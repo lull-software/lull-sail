@@ -195,7 +195,7 @@
 					T3 Code
 					<span class="dim small block">
 						Sees your T3 Code projects and threads, and starts a thread or sends a message when you
-						ask. After a web page or an email in the same conversation, it asks you first.
+						ask. After a web page, an email or music in the same conversation, it asks you first.
 					</span>
 				</span>
 			</label>
@@ -208,8 +208,22 @@
 				<span>
 					Apps and sound
 					<span class="dim small block">
-						Opens apps, plays, pauses and skips music, and sets the volume when you ask. After a web
-						page or an email in the same conversation, it asks you first.
+						Opens apps and sets the volume when you ask. After a web page, an email or music in the
+						same conversation, it asks you first.
+					</span>
+				</span>
+			</label>
+			<label class="check">
+				<input
+					type="checkbox"
+					checked={config.tools.music}
+					onchange={(e) => lull.configure({ tools: { music: e.currentTarget.checked } })}
+				/>
+				<span>
+					Lull Music
+					<span class="dim small block">
+						Plays your vibes and playlists, pauses, skips and says what plays, without asking first.
+						Needs the Lull Music app on this computer.
 					</span>
 				</span>
 			</label>

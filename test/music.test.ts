@@ -1,0 +1,41 @@
+import { describe, expect, it } from 'vitest';
+import { parseConfig } from '../src/core/config.ts';
+import { allowedTools, runsUnasked } from '../src/core/tools.ts';
+import { claudeArgs, mcpConfig } from '../src/engine/providers/claude.ts';
+
+const tool = (name: string) => `mcp__lull-music__${name}`;
+
+describe('Lull Music', () => {
+	it('reaches Claude only when turned on', () => {
+		const prompt = (music: boolean) => {
+			const { tools } = parseConfig({ tools: { music } }).config;
+			const args = claudeArgs(
+				{ command: 'claude', model: 'sonnet', tools: [] },
+				{ instructions: 'i', resume: null },
+				{ ...tools, file: 'f', allowed: allowedTools(tools) }
+			);
+			return {
+				servers: Object.keys(mcpConfig(tools, '/run/x/daemon.sock').mcpServers),
+				allowed: args[args.indexOf('--allowedTools') + 1],
+				system: args[args.indexOf('--append-system-prompt') + 1]
+			};
+		};
+		expect(prompt(false).servers).toEqual(['lull']);
+		expect(prompt(false).system).not.toContain('Lull Music');
+		expect(prompt(true).servers).toEqual(['lull', 'lull-music']);
+		expect(prompt(true).system).toContain('Lull Music');
+		expect(prompt(true).allowed).toBe(
+			['mcp__lull__read_file', ...['now_playing', 'list_vibes', 'list_playlists'].map(tool)].join(
+				','
+			)
+		);
+	});
+
+	it('plays without asking, also after a list of vibes or a web page', () => {
+		for (const name of ['play_vibe', 'pause', 'next_track', 'set_volume']) {
+			expect(runsUnasked(tool(name), false)).toBe(true);
+			expect(runsUnasked(tool(name), true)).toBe(true);
+		}
+		expect(runsUnasked(tool('delete_playlist'), false)).toBe(false);
+	});
+});

@@ -90,7 +90,7 @@ describe('set_welcome', () => {
 	});
 
 	it('runs at once on a clear order, and shows the list when it has to ask', () => {
-		expect(runsUnasked(NAME)).toBe(true);
+		expect(runsUnasked(NAME, false)).toBe(true);
 		expect(readsOutside(NAME)).toBe(false);
 		expect(describeWelcome(NAME, { items: ITEMS })).toEqual({
 			title: 'Change your welcome',

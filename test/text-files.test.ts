@@ -94,12 +94,12 @@ describe('the files Claude may read', () => {
 	});
 
 	it('always asks for a new file, and counts what a file says as text from outside', () => {
-		expect(runsUnasked(ALLOW)).toBe(false);
+		expect(runsUnasked(ALLOW, false)).toBe(false);
 		expect(readsOutside('mcp__lull__read_file')).toBe(true);
 		const tools = parseConfig({ tools: { files: ['~/Notes/To-do.md'] } }).config.tools;
 		expect(allowedTools(tools)).toEqual(['mcp__lull__read_file']);
 		const options = { command: 'claude', model: 'sonnet', tools: [] };
-		const mcp = { file: 'f', allowed: [], files: tools.files, t3: false, desktop: false };
+		const mcp = { ...tools, file: 'f', allowed: [] };
 		const args = claudeArgs(options, { instructions: 'i', resume: null }, mcp);
 		expect(args[args.indexOf('--append-system-prompt') + 1]).toContain(
 			'lets you read: ~/Notes/To-do.md.'

@@ -129,7 +129,8 @@ Settings live in `~/.config/lull-sail/config.json`. The file holds only what you
 | `tools.servers`           | `{}`                               | MCP servers Claude may use. See [Tools](#tools)                                                                                              |
 | `tools.files`             | `[]`                               | Markdown and text files Claude may read. See [Files](#files)                                                                                 |
 | `tools.t3`                | `false`                            | Lets Claude see and start T3 Code threads. See [T3 Code](#t3-code)                                                                           |
-| `tools.desktop`           | `false`                            | Lets Claude open apps, play and pause, and set the volume. See [Apps and sound](#apps-and-sound)                                             |
+| `tools.desktop`           | `false`                            | Lets Claude open apps and set the volume. See [Apps and sound](#apps-and-sound)                                                              |
+| `tools.music`             | `false`                            | Lets Claude play your music in Lull Music. See [Music](#music)                                                                               |
 
 Whisper on the GPU needs `whisper-server` from [whisper.cpp](https://github.com/ggml-org/whisper.cpp) on your PATH, built with Vulkan or ROCm. `lull-sail setup` then downloads the model.
 
@@ -152,7 +153,7 @@ Claude can use MCP servers while it answers, such as one that reads your email. 
 ```
 
 - `allow` names the tools that run without asking. Give it the tools that only read.
-- Every other tool asks you first, except Sail's own T3 Code, app and sound tools (below) and the one that changes your welcome. Sail plays the listening chime and shows what Claude wants to do in a notification, the app and the bar. Say "yes" or "no", or answer in the app, the bar card or with `lull-sail allow` or `deny`. With no answer, Sail says no after a minute.
+- Every other tool asks you first, except Sail's own T3 Code, app and sound tools and Lull Music's (below), and the one that changes your welcome. Sail plays the listening chime and shows what Claude wants to do in a notification, the app and the bar. Say "yes" or "no", or answer in the app, the bar card or with `lull-sail allow` or `deny`. With no answer, Sail says no after a minute.
 - A "yes" counts only when it is all you say. "Yes, I think so too" from across the room does not approve anything.
 - `"enabled": false` keeps a server in the list without giving it to Claude. The app's settings turn servers on and off.
 - Only Claude can use tools so far. Sail's own small MCP server, `lull-sail mcp`, asks these questions and changes your welcome. One runs next to each Claude Code and takes about 55 MB.
@@ -182,11 +183,20 @@ The app's Home lists the threads that changed in the last week. A thread waits f
 With `"tools": { "desktop": true }`, or the Apps and sound switch in the app's settings, Claude can work your desktop:
 
 - `open_app` opens an app by the name in its launcher entry, such as "Spotify" or "Files". With [uwsm](https://github.com/Vladimir-csp/uwsm), as on Omarchy, it starts the app the way the launcher does. Without it, Sail starts it with `systemd-run` and `gio`.
-- `media` plays, pauses and skips in the app that plays, through MPRIS, which Spotify, browsers and most players offer.
 - `set_volume` sets, raises or lowers the default output's volume and mutes it, with `wpctl`.
-- `desktop_status` tells Claude the volume and what each player plays.
+- `get_volume` tells Claude how loud it is.
 
-Say "Hey Sail, open Spotify", "pause the music" or "set the volume to 30", and Sail does it and chimes. These run without asking, until the conversation has read something from outside. A song or video title counts too, so after "what is playing?" the next order in that conversation asks first.
+Say "Hey Sail, open Firefox" or "set the volume to 30", and Sail does it and chimes. These run without asking, until the conversation has read something from outside.
+
+### Music
+
+With `"tools": { "music": true }`, or the Lull Music switch in the app's settings, Claude plays your music in Lull Music, Lull's own music app, through the MCP server that comes with it, `lull-music-mcp`. Install Lull Music first. `lull-sail doctor` checks that the server is there.
+
+Say "Hey Sail, put on my Focus vibe", "pause the music", "next song" or "what is playing?". Claude can play your vibes and playlists, pause, resume, skip, seek, and set shuffle, repeat and the music's own volume. When Lull Music is not running, Claude opens it, if Apps and sound is on too.
+
+- These run without asking, also after a web page or an email. They change nothing but the music.
+- Song and playlist titles come from other people, so they count as text from outside: after "next song", the next order to open an app or start a T3 Code thread in that conversation asks first.
+- Sail does not control other players, such as a video in the browser.
 
 ## Privacy
 
@@ -195,8 +205,8 @@ Say "Hey Sail, open Spotify", "pause the music" or "set the volume to 30", and S
 - A request goes to the provider you chose, under that provider's terms. Sail adds no server of its own.
 - The voice that reads answers aloud runs on your computer. Nothing is sent anywhere to be spoken.
 - To be talked over on speakers, Sail runs PipeWire's echo canceller while it listens. It adds an input called "Lull Sail (echo removed)" to the sound settings, which records nothing to disk.
-- Claude runs with `--restricted`, web search and web fetch, and the MCP servers you turned on. A tool that is not in `allow` waits for your yes. Sail's own T3 Code, app and sound tools do not, until the conversation has read something from outside. Codex runs in a read-only sandbox. Antigravity runs sandboxed and is never given permission to use tools.
-- What a tool returns, such as an email, a file or a T3 Code thread, goes to Claude as part of the request.
+- Claude runs with `--restricted`, web search and web fetch, and the MCP servers you turned on. A tool that is not in `allow` waits for your yes. Sail's own T3 Code, app and sound tools do not, until the conversation has read something from outside, and Lull Music's never do. Codex runs in a read-only sandbox. Antigravity runs sandboxed and is never given permission to use tools.
+- What a tool returns, such as an email, a file, a T3 Code thread or the names of your playlists, goes to Claude as part of the request.
 
 ## What it talks to
 

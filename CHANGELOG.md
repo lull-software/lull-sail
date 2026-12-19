@@ -2,9 +2,10 @@
 
 ## 0.1.0 (unreleased)
 
+- Music: with `tools.music`, Sail plays your music in Lull Music through its MCP server: "put on my Focus vibe", "pause the music", "next song", "what is playing?". It replaces the `media` tool, which worked any player through MPRIS.
 - Files: Claude can read the Markdown and text files you said yes to, such as a task list. "What is on my todo list?" finds the file, shows its path and asks once. The files are in `tools.files`.
 - A welcome when the computer starts: Sail greets you and tells you what you chose, such as the weather and the emails that need an answer. "Hey Sail, set up my welcome" chooses it, by talking or typing, the app asks for it on Home the first time, and `lull-sail welcome` says it now. Sail's own MCP server now always runs next to Claude Code, for about 55 MB each.
-- Apps and sound: with `tools.desktop`, "open Spotify", "pause the music", "next song" and "set the volume to 30" happen at once, with a chime. Apps start the way the launcher starts them, music goes through MPRIS and the volume through `wpctl`. After a web page, an email or a song title in the same conversation, it asks first.
+- Apps and sound: with `tools.desktop`, "open Spotify" and "set the volume to 30" happen at once, with a chime. Apps start the way the launcher starts them and the volume goes through `wpctl`. After a web page or an email in the same conversation, it asks first.
 - The project is called Lull Sail now: the repository, the command `lull-sail`, the service, the bar widget `software.lull.sail` and the folders. Settings, history and models stay when you stop the old daemon with `lull-assistent service uninstall` and rename `lull-assistent` to `lull-sail` in `~/.config`, `~/.local/share` and `~/.local/state`.
 - Parakeet runs on two threads, so Sail hears a request about 0.13 s sooner, for a third more processor time per sentence. A config without `threads` gets two, and "English and Dutch" in Settings picks two.
 - Faster answers: Sail asks Claude as soon as it hears a question and keeps the answer until you are done, so the first word comes about 1.3 s sooner, 2.7 s after you stop instead of 4.0 s (measured with replayed answers). If you go on talking, it asks again with all you said.
