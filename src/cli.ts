@@ -588,6 +588,10 @@ async function mcpCommand() {
 		tools.push(...desktopTools());
 		describers.push(describeDesktop);
 	}
+	if (process.env.LULL_RECALL === '1') {
+		const { recallTool } = await import('./engine/recall.ts');
+		tools.push(recallTool());
+	}
 	const describe = async (name: string, input: Record<string, unknown>) => {
 		for (const d of describers) {
 			const question = await d(name, input);

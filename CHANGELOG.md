@@ -2,6 +2,7 @@
 
 ## 0.1.0 (unreleased)
 
+- What was just said: with `tools.recall`, "Hey Sail, do this", "write that down" and "what did we just decide?" work right after you talked about something. Sail keeps the words of the last two minutes in memory, and Claude looks them up when a request points back at them. It is off until you turn it on, and works with Claude only.
 - Short requests count: "Hey Sail, play music", "Sail, next song" and "Sail, pause" are sent. Before, Sail waited seven seconds for more words and then dropped them.
 - Sail hears its name in the middle of talk: "... to the market first, and hey Sail, how far is it?". Only the words from the name on are sent. Before, the name counted only at the start, so talk without a pause hid it.
 - Parakeet misses fewer requests. Sail puts a tenth of a second of silence around each stretch of speech, because Parakeet wrote nothing for some and lost the first word of others.

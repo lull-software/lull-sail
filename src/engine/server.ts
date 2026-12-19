@@ -178,6 +178,11 @@ export async function serve(daemon: Daemon, socketPath: string, log: (line: stri
 				return daemon.speakers();
 			case 'threads':
 				return daemon.threads();
+			case 'recent': {
+				const said = daemon.recent();
+				if (!said) throw new BadRequest('bad_request', 'Sail is not working on a request.');
+				return said;
+			}
 			default:
 				throw new BadRequest('unknown_method', `Unknown method "${String(method)}".`);
 		}

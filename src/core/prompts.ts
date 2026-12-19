@@ -101,6 +101,13 @@ export const MUSIC_NOTE =
 	'to say what plays. Its own set_volume is for the music alone. When it is not running, open ' +
 	'Lull Music with open_app if you have that tool, then try again.';
 
+export const RECALL_NOTE =
+	' The request may point at something said just before it and not to you: "do this", "write ' +
+	'that down", "what did we just decide?". When it does, call recent_speech first. It returns ' +
+	'what was said near the microphone in the two minutes before the request, by the user, the ' +
+	'people with them or a video. Then do with it what the request says. Do not call it for a ' +
+	'request that is clear without it.';
+
 /** For CLIs without a system-prompt flag: the first turn carries the instructions. */
 export function firstTurnPrompt(instructions: string, request: string): string {
 	return `<instructions>\n${instructions}\n</instructions>\n\n<request>\n${request}\n</request>`;

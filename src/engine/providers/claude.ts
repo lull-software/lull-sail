@@ -5,6 +5,7 @@ import type { Config } from '../../core/config.ts';
 import {
 	DESKTOP_NOTE,
 	MUSIC_NOTE,
+	RECALL_NOTE,
 	T3_NOTE,
 	TOOLS_NOTE,
 	WELCOME_NOTE,
@@ -43,6 +44,7 @@ export interface ClaudeMcp {
 	t3: boolean;
 	desktop: boolean;
 	music: boolean;
+	recall: boolean;
 }
 
 export function mcpConfig(tools: Config['tools'], socket: string) {
@@ -57,7 +59,8 @@ export function mcpConfig(tools: Config['tools'], socket: string) {
 			env: {
 				LULL_SAIL_SOCKET: socket,
 				...(tools.t3 ? { LULL_T3: '1' } : {}),
-				...(tools.desktop ? { LULL_DESKTOP: '1' } : {})
+				...(tools.desktop ? { LULL_DESKTOP: '1' } : {}),
+				...(tools.recall ? { LULL_RECALL: '1' } : {})
 			}
 		}
 	};
@@ -72,8 +75,8 @@ export function writeMcpConfig(tools: Config['tools']): ClaudeMcp {
 	fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
 	fs.writeFileSync(file, JSON.stringify(mcpConfig(tools, paths.socket)), { mode: 0o600 });
 	fs.chmodSync(file, 0o600);
-	const { files, t3, desktop, music } = tools;
-	return { file, allowed: allowedTools(tools), files, t3, desktop, music };
+	const { files, t3, desktop, music, recall } = tools;
+	return { file, allowed: allowedTools(tools), files, t3, desktop, music, recall };
 }
 
 const LOST = /no conversation found/i;
@@ -112,7 +115,8 @@ export function claudeArgs(
 				filesNote(mcp.files) +
 				(mcp.t3 ? T3_NOTE : '') +
 				(mcp.desktop ? DESKTOP_NOTE : '') +
-				(mcp.music ? MUSIC_NOTE : '')
+				(mcp.music ? MUSIC_NOTE : '') +
+				(mcp.recall ? RECALL_NOTE : '')
 			: request.instructions
 	];
 	const allowed = [...options.tools, ...(mcp?.allowed ?? [])];

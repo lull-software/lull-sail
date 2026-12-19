@@ -42,6 +42,7 @@ Both sides send JSON objects, one per line, each line at most 256 KB. The types 
 | `previewSound`             |                                                      | `Status`. Plays the chime at `soundVolume`, if `sounds` is on            |
 | `speakers`                 |                                                      | `Speaker[]`, the output devices. Fails without PipeWire                  |
 | `threads`                  |                                                      | `T3Thread[]`, the T3 Code threads of the last week. Needs `tools.t3`     |
+| `recent`                   |                                                      | `RecentSpeech[]`, the talk before a request. Needs `tools.recall`        |
 
 Error codes: `bad_request`, `unknown_method`, `busy`, `invalid_config`, `too_long`, `failed`.
 
@@ -52,6 +53,8 @@ Sail starts reading an answer aloud while it still streams in, and the phase is 
 A `Speaker` is `{"name", "description", "default", "connected"}`. `name` is what `speakers` in the config holds, `default` marks the system's default output now, and a picked device that is not there, such as a speaker that is switched off, comes with `"connected": false`. The list is sorted by `description`.
 
 A `T3Thread` is `{"id", "title", "project", "status", "waitingForInput", "settled", "snoozed", "updatedAt", "link"}`, newest first. `status` is T3 Code's own word, such as `running`, `completed` or `failed`. `settled` means the user marked it done, `updatedAt` is in ms and `link` opens the thread in T3 Code. The daemon asks `t3` for the threads of each project that changed in the last week, 8 projects at a time, and keeps the answer for a minute.
+
+A `RecentSpeech` is `{"secondsBefore", "text"}`, oldest first, for the two minutes before the request Sail works on. `recent` is for Sail's own MCP server, and fails with `bad_request` while Sail works on none.
 
 With `"aloud": true`, optional, `say` starts a new conversation as if the request was spoken: Sail reads the answer aloud and listens for a follow-up, and the turn has `"typed": false`. `welcome` fails with `bad_request` while `welcome.items` in the config is empty. Once after each start of the computer the daemon makes that request itself.
 

@@ -7,6 +7,7 @@ import {
 	isNo,
 	isYes,
 	endsWithSendPhrase,
+	normalize,
 	words,
 	type WakeWords
 } from './phrases.ts';
@@ -38,6 +39,8 @@ export interface MachineSettings {
 	 * does not reach the microphone.
 	 */
 	talkOver: boolean;
+	/** Keep what was said around Sail for two minutes, for a request such as "do this". */
+	recall: boolean;
 	/** Silence after the last speech before a captured request is sent. */
 	endSilenceMs: number;
 	/** How long to wait for the request after an opener such as "hey Sail". */
@@ -54,6 +57,7 @@ export interface MachineSettings {
 const HEARD_WAIT_MS = 20_000;
 /** After this many pauses for its own voice, an answer no longer pauses: the echo is not removed. */
 const MAX_MISSES = 2;
+const RECALL_MS = 120_000;
 /** How long a question waits for the user's answer before it counts as no. */
 export const QUESTION_MS = 60_000;
 
@@ -133,10 +137,12 @@ export interface State {
 	/** The latest conversation per route; resumed while fresh. */
 	conversations: Partial<Record<RouteId, Conversation>>;
 	lastTurn: Turn | null;
+	/** With `recall`: what was said in the last two minutes and was not for Sail. */
+	recent: Utterance[];
 	settings: MachineSettings;
 }
 
-export type TimerName = 'capture' | 'followup' | 'question' | 'resume';
+export type TimerName = 'capture' | 'followup' | 'question' | 'resume' | 'recall';
 export type Sound = 'wake' | 'done' | 'error' | 'cancel';
 
 export type Event =
@@ -199,7 +205,14 @@ export interface Step {
 }
 
 export function initialState(settings: MachineSettings, muted: boolean): State {
-	return { muted, phase: { kind: 'listening' }, conversations: {}, lastTurn: null, settings };
+	return {
+		muted,
+		phase: { kind: 'listening' },
+		conversations: {},
+		lastTurn: null,
+		recent: [],
+		settings
+	};
 }
 
 /** Effects that bring the outside world in line with a freshly started state. */
@@ -220,11 +233,15 @@ export function step(state: State, event: Event, ctx: Ctx): Step {
 		case 'toggle':
 			return state.muted ? step(state, { type: 'unmute' }, ctx) : mute(state);
 		case 'settings':
-			return same({ ...state, settings: event.settings });
+			return same({
+				...state,
+				settings: event.settings,
+				recent: event.settings.recall ? state.recent : []
+			});
 		case 'speechStart':
 			return speechStart(state, ctx);
 		case 'heard':
-			return heard(state, event.utterance, event.verdict, ctx);
+			return overhear(state, event, ctx);
 		case 'typed':
 			return typed(state, event, ctx);
 		case 'timeout':
@@ -293,7 +310,7 @@ function mute(state: State): Step {
 		next = { ...phase, reading: null };
 	}
 	// A turn that is thinking keeps running: muting closes the mic, it does not drop the answer.
-	return { state: { ...state, muted: true, phase: next }, effects };
+	return { state: { ...state, muted: true, recent: [], phase: next }, effects };
 }
 
 function speechStart(state: State, ctx: Ctx): Step {
@@ -326,8 +343,56 @@ function speechStart(state: State, ctx: Ctx): Step {
 	return same(state);
 }
 
-function heard(state: State, all: Utterance, verdict: GateVerdict | null, ctx: Ctx): Step {
-	const u = verdict?.call ? { ...all, text: verdict.call.said } : all;
+export interface RecentSpeech {
+	secondsBefore: number;
+	text: string;
+}
+
+/** What was said before the request Sail works on, or null while it works on none. */
+export function recentSpeech(state: State): RecentSpeech[] | null {
+	const asked = workingOn(state)?.startedAt;
+	if (asked === undefined) return null;
+	return state.recent
+		.filter((u) => u.at <= asked)
+		.map((u) => ({ secondsBefore: Math.round((asked - u.at) / 1000), text: u.text }));
+}
+
+function overhear(state: State, event: Extract<Event, { type: 'heard' }>, ctx: Ctx): Step {
+	const { phase } = state;
+	const { utterance, verdict } = event;
+	if (!state.settings.recall || state.muted) return heard(state, event, ctx);
+	// While Sail talks, the microphone may hear it.
+	const aside = phase.kind === 'listening' || (phase.kind === 'thinking' && !phase.reading?.talk);
+	const forSail = verdict !== null && verdict.route !== 'none';
+	const text = verdict?.call?.before ?? (aside && !forSail ? utterance.text.trim() : '');
+	if (!text) return heard(state, event, ctx);
+	const kept = forget({ ...state, recent: [...state.recent, { ...utterance, text }] }, ctx);
+	const next = heard(kept.state, event, ctx);
+	return { state: next.state, effects: [...next.effects, ...kept.effects] };
+}
+
+/** Drops what was said over two minutes ago, and comes back when the next words are that old. */
+function forget(state: State, ctx: Ctx): Step {
+	const recent = state.recent.filter((u) => u.at > ctx.now - RECALL_MS);
+	return {
+		state: { ...state, recent },
+		effects: recent.length
+			? [{ type: 'timer', timer: 'recall', at: recent[0]!.at + RECALL_MS }]
+			: []
+	};
+}
+
+/** "Write that down" is the whole request when there is something to write down. */
+function pointsBack(state: State, u: Utterance): boolean {
+	return (
+		state.recent.length > 0 &&
+		/\b(?:this|that|it|dit|dat|het)(?: down| op)?$/.test(normalize(u.text))
+	);
+}
+
+function heard(state: State, event: Extract<Event, { type: 'heard' }>, ctx: Ctx): Step {
+	const { verdict } = event;
+	const u = verdict?.call ? { ...event.utterance, text: verdict.call.said } : event.utterance;
 	const { phase } = state;
 	const { wake } = state.settings;
 	const text = u.text.trim();
@@ -335,7 +400,8 @@ function heard(state: State, all: Utterance, verdict: GateVerdict | null, ctx: C
 
 	if (phase.kind === 'listening') {
 		if (!verdict || verdict.route === 'none') return { state, effects: release([u.id]) };
-		return startCapture(state, verdict.route, u, verdict.complete, null, ctx);
+		const complete = verdict.complete || pointsBack(state, u);
+		return startCapture(state, verdict.route, u, complete, null, ctx);
 	}
 
 	if (phase.kind === 'capturing') {
@@ -686,6 +752,7 @@ function timeout(state: State, timer: TimerName, ctx: Ctx): Step {
 		return same({ ...state, phase: { kind: 'listening' } });
 	}
 	if (timer === 'question') return answer(state, false, 'The user did not answer in time.');
+	if (timer === 'recall') return forget(state, ctx);
 	if (timer === 'resume') {
 		const over = overable(state);
 		if (over?.paused)

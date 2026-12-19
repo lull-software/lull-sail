@@ -239,7 +239,8 @@ describe('T3 Code tools', () => {
 			files: [],
 			t3: true,
 			desktop: false,
-			music: false
+			music: false,
+			recall: false
 		});
 		expect(args[args.indexOf('--append-system-prompt') + 1]).toMatch(/T3 Code .*t3_start_thread/);
 		expect(args[args.indexOf('--allowedTools') + 1]).toBe(allowedTools(on).join(','));

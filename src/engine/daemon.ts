@@ -10,12 +10,14 @@ import {
 } from '../core/config.ts';
 import { NONE, ruleGate } from '../core/gate.ts';
 import {
+	recentSpeech,
 	initialState,
 	startEffects,
 	step,
 	workingOn,
 	type Effect,
-	type Event
+	type Event,
+	type RecentSpeech
 } from '../core/machine.ts';
 import { displayName, findLaterWake, spokenNames } from '../core/phrases.ts';
 import { instructionsFor, welcomeRequest } from '../core/prompts.ts';
@@ -115,6 +117,7 @@ export interface Daemon {
 	previewSound(): Status;
 	speakers(): Promise<Speaker[]>;
 	threads(): Promise<T3Thread[]>;
+	recent(): RecentSpeech[] | null;
 	history(limit?: number): TurnRecord[];
 	clearHistory(): void;
 	config(): ConfigInfo;
@@ -905,6 +908,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 			config.tools.t3
 				? threads()
 				: Promise.reject(new Error('T3 Code is off. Turn it on in Settings, under Tools.')),
+		recent: () => recentSpeech(state),
 		history: (limit) => history.list(limit),
 		clearHistory: () => history.clear(),
 		config: configInfo,
