@@ -172,6 +172,8 @@ export async function serve(daemon: Daemon, socketPath: string, log: (line: stri
 				return daemon.answer(p.allow);
 			case 'previewVoice':
 				return daemon.previewVoice();
+			case 'previewSound':
+				return daemon.previewSound();
 			case 'speakers':
 				return daemon.speakers();
 			case 'threads':

@@ -121,6 +121,8 @@ export interface Methods {
 	answer: { params: { allow: boolean }; result: Status };
 	/** Says a sample sentence in the configured voice. `cancel` stops it. */
 	previewVoice: { params: void; result: Status };
+	/** Plays the listening chime at `soundVolume`. Silent while `sounds` is off. */
+	previewSound: { params: void; result: Status };
 	/** The output devices connected now and the picked ones that are not, by description. */
 	speakers: { params: void; result: Speaker[] };
 	/** The T3 Code threads that changed in the last week, newest first. Needs `tools.t3`. */

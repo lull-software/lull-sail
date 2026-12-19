@@ -112,6 +112,7 @@ export interface Daemon {
 	ask(title: string, detail: string, tool?: string): Promise<{ allow: boolean; reason: string }>;
 	answer(allow: boolean): Status;
 	previewVoice(): Status;
+	previewSound(): Status;
 	speakers(): Promise<Speaker[]>;
 	threads(): Promise<T3Thread[]>;
 	history(limit?: number): TurnRecord[];
@@ -888,6 +889,10 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 			if (!canSpeak()) return status();
 			const { en, nl } = VOICE_SAMPLE;
 			apply({ type: 'preview', text: hearsDutch(listening) ? `${en} ${nl}` : en });
+			return status();
+		},
+		previewSound() {
+			feedback.play('wake');
 			return status();
 		},
 		speakers: () => speakers(config.speakers),

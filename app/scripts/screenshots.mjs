@@ -355,6 +355,14 @@ try {
 	await page.getByRole('radio', { name: 'Faster' }).click();
 	await page.getByRole('radio', { name: 'Faster', checked: true }).waitFor();
 	await shot('settings-speed', { fullPage: true });
+	await page.getByLabel('Chime volume').fill('20');
+	await text('20%');
+	await shot('settings-chimes', { fullPage: true });
+	const chimes = page.getByLabel('Chimes when Sail listens and answers');
+	await chimes.uncheck();
+	await page.getByLabel('Chime volume').waitFor({ state: 'detached' });
+	await shot('settings-chimes-off', { fullPage: true });
+	await chimes.check();
 	fake.set({
 		engines: { ...fake.status.engines, voice: null },
 		download: { model: 'supertonic-3', done: 52e6, total: 128_774_318 }

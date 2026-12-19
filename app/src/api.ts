@@ -24,6 +24,7 @@ export const WINDOW_METHODS = [
 	'configure',
 	'answer',
 	'previewVoice',
+	'previewSound',
 	'speakers',
 	'threads'
 ] as const satisfies readonly Method[];

@@ -123,6 +123,7 @@ Settings live in `~/.config/lull-sail/config.json`. The file holds only what you
 | `speak`                   | on, voice `F1`, speed 1, 2 threads | Reads answers to spoken requests aloud. Voices `F1` to `F5` and `M1` to `M5`. Speed 0.85 to 1.3. `talkOver: false` keeps talking when you do |
 | `timing.followUpMs`       | `8000`                             | How long after an answer you can go on without the name. `0` turns follow-ups off                                                            |
 | `sounds`, `notifications` | `true`                             | Chimes and desktop notifications                                                                                                             |
+| `soundVolume`             | `50`                               | How loud the chimes are, 1 to 100                                                                                                            |
 | `microphone`              | `null`                             | A PipeWire source name, or the default microphone                                                                                            |
 | `speakers`                | `[]`                               | PipeWire output names to talk and chime on, all at once. Empty plays on the default output                                                   |
 | `welcome`                 | on, nothing in it                  | What Sail tells you when the computer starts, up to 12 `items`. `"enabled": false` turns it off. See [The welcome](#the-welcome)             |

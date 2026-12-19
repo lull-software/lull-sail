@@ -39,6 +39,7 @@ Both sides send JSON objects, one per line, each line at most 256 KB. The types 
 | `ask`                      | `{"title": "...", "detail": "...", "tool"}`          | `{"allow", "reason"}` once the user answered, or after a minute          |
 | `answer`                   | `{"allow": true \| false}`                           | `Status`. Answers the question that waits                                |
 | `previewVoice`             |                                                      | `Status`. Says a sample sentence in the chosen voice                     |
+| `previewSound`             |                                                      | `Status`. Plays the chime at `soundVolume`, if `sounds` is on            |
 | `speakers`                 |                                                      | `Speaker[]`, the output devices. Fails without PipeWire                  |
 | `threads`                  |                                                      | `T3Thread[]`, the T3 Code threads of the last week. Needs `tools.t3`     |
 

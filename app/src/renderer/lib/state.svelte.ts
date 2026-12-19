@@ -94,6 +94,7 @@ class Lull {
 	cancel = () => this.#try(() => api.call('cancel'));
 	answer = (allow: boolean) => this.#try(() => api.call('answer', { allow }));
 	previewVoice = () => this.#try(() => api.call('previewVoice'));
+	previewSound = () => this.#try(() => api.call('previewSound'));
 	start = () => this.#try(() => api.startDaemon());
 	open = (path: string) => this.#try(() => api.openPath(path));
 	openLink = (url: string) => this.#try(() => api.openLink(url));

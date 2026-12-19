@@ -33,7 +33,10 @@ const TONES: Record<Sound, [number, number, number][]> = {
 	]
 };
 
-function render(notes: [number, number, number][]): Float32Array {
+/** In decibels, so every step of the slider sounds as big: 0.4 dB each, and 100 is the loudest. */
+const gain = (volume: number) => 0.154 * 10 ** ((volume - 100) / 50);
+
+function render(notes: [number, number, number][], loudness: number): Float32Array {
 	const length = Math.max(...notes.map(([, start, len]) => start + len)) + 0.05;
 	const out = new Float32Array(Math.ceil(length * RATE));
 	for (const [freq, start, len] of notes) {
@@ -44,7 +47,7 @@ function render(notes: [number, number, number][]): Float32Array {
 			// A soft attack and an exponential fade, with one quiet overtone: a small bell.
 			const env = Math.min(1, t / 0.006) * Math.exp((-5 * t) / len);
 			const wave = Math.sin(2 * Math.PI * freq * t) + 0.25 * Math.sin(4 * Math.PI * freq * t);
-			out[from + i]! += 0.22 * env * wave;
+			out[from + i]! += loudness * env * wave;
 		}
 	}
 	return out;
@@ -52,12 +55,16 @@ function render(notes: [number, number, number][]): Float32Array {
 
 export function createFeedback(
 	dir: string,
-	enabled: () => { sounds: boolean; notifications: boolean },
+	settings: () => { sounds: boolean; soundVolume: number; notifications: boolean },
 	speakers: () => string[]
 ) {
 	const player = onPath('pw-play')
 		? (f: string, s: string | null) =>
-				['pw-play', ['--volume', '0.7', ...(s ? ['--target', s] : []), f]] as const
+				[
+					'pw-play',
+					// The name the voice has: PipeWire remembers a volume per name, and any script is "pw-play".
+					['-P', '{ "application.name": "Lull Sail" }', ...(s ? ['--target', s] : []), f]
+				] as const
 		: onPath('paplay')
 			? (f: string, s: string | null) => ['paplay', [...(s ? [`--device=${s}`] : []), f]] as const
 			: onPath('aplay')
@@ -65,11 +72,11 @@ export function createFeedback(
 				: null;
 	const notifier = onPath('notify-send');
 
-	const file = (sound: Sound) => {
-		const f = path.join(dir, `${sound}.wav`);
+	const file = (sound: Sound, volume: number) => {
+		const f = path.join(dir, `${sound}-${volume}.wav`);
 		if (!fs.existsSync(f)) {
 			fs.mkdirSync(dir, { recursive: true });
-			fs.writeFileSync(f, encodeWav(render(TONES[sound]), RATE));
+			fs.writeFileSync(f, encodeWav(render(TONES[sound], gain(volume)), RATE));
 		}
 		return f;
 	};
@@ -82,8 +89,9 @@ export function createFeedback(
 
 	return {
 		play(sound: Sound) {
-			if (!enabled().sounds || !player) return;
-			const f = file(sound);
+			const { sounds, soundVolume } = settings();
+			if (!sounds || !player) return;
+			const f = file(sound, soundVolume);
 			void playOn(speakers()).then((where) => {
 				for (const speaker of where) {
 					const [command, args] = player(f, speaker);
@@ -93,7 +101,7 @@ export function createFeedback(
 		},
 		/** Shows the answer, the saved idea or what went wrong. Cancelled turns stay quiet. */
 		notify(turn: TurnRecord) {
-			if (!enabled().notifications || !notifier || turn.status === 'cancelled') return;
+			if (!settings().notifications || !notifier || turn.status === 'cancelled') return;
 			const message = notification(turn);
 			if (!message) return;
 			run(notifier, [
@@ -104,7 +112,7 @@ export function createFeedback(
 			]);
 		},
 		ask(question: Question) {
-			if (!enabled().notifications || !notifier) return;
+			if (!settings().notifications || !notifier) return;
 			const body = [question.detail, 'Say yes or no, or answer in the app.'].filter(Boolean);
 			run(notifier, [
 				'--app-name=Lull Sail',
