@@ -37,7 +37,34 @@ function called(rest: string[]): GateVerdict {
 }
 
 function verdict(route: RouteId, rest: string[], by: GateVerdict['by']): GateVerdict {
-	return { route, complete: rest.length >= COMPLETE_WORDS[route], by };
+	const complete =
+		rest.length >= COMPLETE_WORDS[route] || (route === 'ask' && isShortRequest(rest));
+	return { route, complete, by };
+}
+
+/** Whole requests of one word. "Play" and "open" need more. */
+const ONE_WORD = new Set(
+	(
+		'pause resume continue skip next previous back louder quieter softer ' +
+		'pauze pauzeer verder volgende vorige terug harder luider zachter stiller'
+	).split(' ')
+);
+
+/** Words nobody ends a request with: after "can you" or "what is" the rest is still to come. */
+const HALFWAY = new Set(
+	(
+		'a an the to of for from in on at by with about and or but if is are was do does did can could ' +
+		'would will should please you i im id we me us my your what whats how who where when why which ' +
+		'um uh er well so like ' +
+		'een de het van voor naar op met over en of als dat is zijn was doe kan kun kunt zou wil je jij ' +
+		'u ik me mij mijn we wat hoe wie waar wanneer waarom welke euh eh nou'
+	).split(' ')
+);
+
+/** "Play music", "do this" and "pause" are whole requests. "Can you" and "what is" are not. */
+function isShortRequest(rest: string[]): boolean {
+	if (rest.length === 1) return ONE_WORD.has(rest[0]!);
+	return rest.length === 2 && !HALFWAY.has(rest[1]!);
 }
 
 export const MODEL_SYSTEM = `You are the gate of a voice assistant named Sail. A microphone is always on, and you get one transcribed utterance at a time. Most speech is not for the assistant: conversations with other people, TV, videos, thinking out loud. Decide whether the speaker is talking to the assistant.

@@ -29,6 +29,30 @@ describe('the rules in front of the local model', () => {
 		expect(ruleGate('Hey Sail', sail, true)).toEqual({ route: 'ask', complete: false, by: 'wake' });
 	});
 
+	it('takes a request of one or two words, and waits for the rest of one that stops halfway', () => {
+		for (const text of [
+			'Hey Sail, play music',
+			'Hey Sail, do this',
+			'Sail, next song',
+			'Sail, pause',
+			'Hé Sail, doe dit',
+			'Hey Sail, volgende'
+		]) {
+			expect(ruleGate(text, sail, true), text).toMatchObject({ route: 'ask', complete: true });
+		}
+		for (const text of [
+			'Hey Sail, can you',
+			'Hey Sail, what is',
+			'Sail, remind me',
+			'Hey Sail, what',
+			'Hey Sail, play',
+			'Hé Sail, kan je',
+			'Hey Sail, uh'
+		]) {
+			expect(ruleGate(text, sail, true), text).toMatchObject({ route: 'ask', complete: false });
+		}
+	});
+
 	it('hears idea openers with or without the name', () => {
 		expect(ruleGate('Hey, I got an idea', sail, true)).toEqual({
 			route: 'idea',
