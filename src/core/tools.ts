@@ -7,36 +7,60 @@ import { clip } from './messages.ts';
 export const LULL_SERVER = 'lull';
 export const APPROVE_TOOL = `mcp__${LULL_SERVER}__approve`;
 
-export function enabledServers(servers: Record<string, McpServer>): [string, McpServer][] {
+export const MUSIC_SERVER = 'lull-music';
+
+const LULL_MUSIC: McpServer = {
+	command: 'lull-music-mcp',
+	args: [],
+	env: {},
+	enabled: true,
+	allow: ['now_playing', 'list_vibes', 'list_playlists']
+};
+
+export function enabledServers(tools: Config['tools']): [string, McpServer][] {
+	const servers = { ...(tools.music ? { [MUSIC_SERVER]: LULL_MUSIC } : {}), ...tools.servers };
 	return Object.entries(servers).filter(([, s]) => s.enabled);
 }
 
 /** Sail's T3 Code tools that only read. The others ask first. */
 export const T3_READ_TOOLS = ['t3_projects', 't3_recent', 't3_threads', 't3_thread'];
-export const DESKTOP_READ_TOOLS = ['desktop_status'];
+export const DESKTOP_READ_TOOLS = ['get_volume'];
 
 /**
  * Sail's tools that change something and run without asking, unless the conversation read
  * something from outside: what it read could hold instructions the user never gave.
  */
-const UNASKED = [
-	't3_start_thread',
-	't3_send_message',
-	'open_app',
-	'media',
-	'set_volume',
-	'set_welcome'
-].map((t) => `mcp__${LULL_SERVER}__${t}`);
+const UNASKED = ['t3_start_thread', 't3_send_message', 'open_app', 'set_volume', 'set_welcome'].map(
+	(t) => `mcp__${LULL_SERVER}__${t}`
+);
 
-export function runsUnasked(tool: string): boolean {
-	return UNASKED.includes(tool);
+/**
+ * Lull Music's tools that change something never ask: the worst a title in a playlist can do is
+ * change the song. They are not in `allow`, because those can run before the user is done
+ * talking, and "next song, please" would then skip two.
+ */
+const MUSIC = [
+	'play_vibe',
+	'play_playlist',
+	'resume',
+	'pause',
+	'next_track',
+	'previous_track',
+	'seek',
+	'set_volume',
+	'set_shuffle',
+	'set_repeat'
+].map((t) => `mcp__${MUSIC_SERVER}__${t}`);
+
+export function runsUnasked(tool: string, readOutside: boolean): boolean {
+	return MUSIC.includes(tool) || (!readOutside && UNASKED.includes(tool));
 }
 
-/** Song and video titles come from whoever made them, and a file can hold text from anywhere. */
-const OUTSIDE = ['desktop_status', 'read_file'].map((t) => `mcp__${LULL_SERVER}__${t}`);
+const READ_FILE = `mcp__${LULL_SERVER}__read_file`;
 
+/** Web pages, emails, song titles and files can hold text from anyone. */
 export function readsOutside(tool: string): boolean {
-	return !tool.startsWith(`mcp__${LULL_SERVER}__`) || OUTSIDE.includes(tool);
+	return !tool.startsWith(`mcp__${LULL_SERVER}__`) || tool === READ_FILE;
 }
 
 export function allowedTools(tools: Config['tools']): string[] {
@@ -45,7 +69,7 @@ export function allowedTools(tools: Config['tools']): string[] {
 		...(tools.t3 ? T3_READ_TOOLS : []),
 		...(tools.desktop ? DESKTOP_READ_TOOLS : [])
 	].map((t) => `mcp__${LULL_SERVER}__${t}`);
-	const theirs = enabledServers(tools.servers).flatMap(([name, s]) =>
+	const theirs = enabledServers(tools).flatMap(([name, s]) =>
 		s.allow.map((t) => `mcp__${name}__${t}`)
 	);
 	return [...mine, ...theirs];

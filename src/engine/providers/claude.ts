@@ -2,7 +2,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Config } from '../../core/config.ts';
-import { DESKTOP_NOTE, T3_NOTE, TOOLS_NOTE, WELCOME_NOTE, filesNote } from '../../core/prompts.ts';
+import {
+	DESKTOP_NOTE,
+	MUSIC_NOTE,
+	T3_NOTE,
+	TOOLS_NOTE,
+	WELCOME_NOTE,
+	filesNote
+} from '../../core/prompts.ts';
 import { APPROVE_TOOL, LULL_SERVER, allowedTools, enabledServers } from '../../core/tools.ts';
 import { paths } from '../paths.ts';
 import { onPath, type Exit } from '../proc.ts';
@@ -35,6 +42,7 @@ export interface ClaudeMcp {
 	files: string[];
 	t3: boolean;
 	desktop: boolean;
+	music: boolean;
 }
 
 export function mcpConfig(tools: Config['tools'], socket: string) {
@@ -53,7 +61,7 @@ export function mcpConfig(tools: Config['tools'], socket: string) {
 			}
 		}
 	};
-	for (const [name, s] of enabledServers(tools.servers)) {
+	for (const [name, s] of enabledServers(tools)) {
 		mcpServers[name] = { command: s.command, args: s.args, env: s.env };
 	}
 	return { mcpServers };
@@ -64,8 +72,8 @@ export function writeMcpConfig(tools: Config['tools']): ClaudeMcp {
 	fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
 	fs.writeFileSync(file, JSON.stringify(mcpConfig(tools, paths.socket)), { mode: 0o600 });
 	fs.chmodSync(file, 0o600);
-	const { files, t3, desktop } = tools;
-	return { file, allowed: allowedTools(tools), files, t3, desktop };
+	const { files, t3, desktop, music } = tools;
+	return { file, allowed: allowedTools(tools), files, t3, desktop, music };
 }
 
 const LOST = /no conversation found/i;
@@ -103,7 +111,8 @@ export function claudeArgs(
 				WELCOME_NOTE +
 				filesNote(mcp.files) +
 				(mcp.t3 ? T3_NOTE : '') +
-				(mcp.desktop ? DESKTOP_NOTE : '')
+				(mcp.desktop ? DESKTOP_NOTE : '') +
+				(mcp.music ? MUSIC_NOTE : '')
 			: request.instructions
 	];
 	const allowed = [...options.tools, ...(mcp?.allowed ?? [])];

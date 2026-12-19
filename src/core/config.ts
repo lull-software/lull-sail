@@ -100,6 +100,8 @@ export interface Config {
 		files: string[];
 		t3: boolean;
 		desktop: boolean;
+		/** Lull Music's MCP server, `lull-music-mcp`. */
+		music: boolean;
 	};
 }
 
@@ -135,7 +137,7 @@ export const DEFAULT_CONFIG: Config = {
 	speakers: [],
 	startMuted: false,
 	welcome: { enabled: true, items: [] },
-	tools: { servers: {}, files: [], t3: false, desktop: false }
+	tools: { servers: {}, files: [], t3: false, desktop: false, music: false }
 };
 
 /** `noEcho`: the voice plays where the microphone does not hear it. */
@@ -235,7 +237,7 @@ function parseSpeech(v: unknown, where: string, problems: string[]): SpeechConfi
 	return null;
 }
 
-/** Claude Code names tools mcp__<server>__<tool>, and "lull" is Sail's own server. */
+/** Claude Code names tools mcp__<server>__<tool>. "lull" is Sail's own server, "lull-music" `tools.music`. */
 const SERVER_NAME = /^[a-z][a-z0-9_-]{0,47}$/;
 
 function parseServers(v: unknown, problems: string[]): Record<string, McpServer> {
@@ -248,8 +250,10 @@ function parseServers(v: unknown, problems: string[]): Record<string, McpServer>
 	const out: Record<string, McpServer> = {};
 	for (const [name, s] of Object.entries(v)) {
 		const where = `tools.servers.${name}`;
-		if (!SERVER_NAME.test(name) || name === 'lull') {
-			problems.push(`${where}: use lower case letters, digits, - and _ ("lull" is taken)`);
+		if (!SERVER_NAME.test(name) || name === 'lull' || name === 'lull-music') {
+			problems.push(
+				`${where}: use lower case letters, digits, - and _ ("lull" and "lull-music" are taken)`
+			);
 			continue;
 		}
 		if (!isObject(s) || typeof s.command !== 'string' || !s.command.trim()) {

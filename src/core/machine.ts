@@ -710,7 +710,7 @@ function ask(state: State, event: Extract<Event, { type: 'ask' }>, ctx: Ctx): St
 		effects: [{ type: 'answered', id: event.id, allow: false, reason }]
 	});
 	if (phase.kind !== 'thinking') return refuse('Sail is not working on a request.');
-	if (event.tool && runsUnasked(event.tool) && !phase.readOutside) {
+	if (event.tool && runsUnasked(event.tool, phase.readOutside)) {
 		return { state, effects: [{ type: 'answered', id: event.id, allow: true, reason: '' }] };
 	}
 	if (phase.question) {

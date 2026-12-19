@@ -99,69 +99,6 @@ export function launchCommand(app: App, uwsm: boolean): [string, string[]] {
 			];
 }
 
-const MPRIS = 'org.mpris.MediaPlayer2';
-const MPRIS_PATH = '/org/mpris/MediaPlayer2';
-const PLAYER = `${MPRIS}.Player`;
-
-export interface Player {
-	bus: string;
-	name: string;
-	status: 'Playing' | 'Paused' | 'Stopped';
-	track: string | null;
-}
-
-type Json = { type?: string; data?: unknown };
-
-async function readPlayer(run: Run, bus: string): Promise<Player> {
-	const get = async (iface: string, prop: string) =>
-		(
-			JSON.parse(
-				await run('busctl', [
-					'--user',
-					'--json=short',
-					'get-property',
-					bus,
-					MPRIS_PATH,
-					iface,
-					prop
-				])
-			) as Json
-		).data;
-	const status = await get(PLAYER, 'PlaybackStatus').catch(() => 'Stopped');
-	const name = await get(MPRIS, 'Identity').catch(() => null);
-	const meta = ((await get(PLAYER, 'Metadata').catch(() => null)) ?? {}) as Record<string, Json>;
-	const title = typeof meta['xesam:title']?.data === 'string' ? meta['xesam:title'].data : null;
-	const artists = Array.isArray(meta['xesam:artist']?.data) ? meta['xesam:artist'].data : [];
-	return {
-		bus,
-		name: typeof name === 'string' && name ? name : bus.slice(MPRIS.length + 1).split('.')[0]!,
-		status: status === 'Playing' || status === 'Paused' ? status : 'Stopped',
-		track: title ? [artists.join(', '), title].filter(Boolean).join(' - ') : null
-	};
-}
-
-export async function listPlayers(run: Run): Promise<Player[]> {
-	const names = (JSON.parse(await run('busctl', ['--user', '--json=short', 'list'])) as Json[])
-		.map((e) => e as { name?: unknown; connection?: unknown })
-		.filter((e) => typeof e.name === 'string' && e.name.startsWith(`${MPRIS}.`))
-		.filter((e) => e.connection !== '(activatable)')
-		.map((e) => e.name as string);
-	return Promise.all(names.map((bus) => readPlayer(run, bus)));
-}
-
-export function pickPlayer(players: Player[], name?: string): Player | null {
-	if (name) {
-		const want = plain(name);
-		return players.find((p) => plain(p.name).includes(want) || plain(p.bus).includes(want)) ?? null;
-	}
-	return (
-		players.find((p) => p.status === 'Playing') ??
-		players.find((p) => p.status === 'Paused') ??
-		players[0] ??
-		null
-	);
-}
-
 const SINK = '@DEFAULT_AUDIO_SINK@';
 
 export function parseVolume(out: string): { level: number; muted: boolean } | null {
@@ -169,16 +106,7 @@ export function parseVolume(out: string): { level: number; muted: boolean } | nu
 	return m ? { level: Math.round(Number(m[1]) * 100), muted: !!m[2] } : null;
 }
 
-const ACTIONS = { play: 'Play', pause: 'Pause', next: 'Next', previous: 'Previous' } as const;
-const DONE = {
-	play: 'Playing',
-	pause: 'Paused',
-	next: 'Skipped to the next track in',
-	previous: 'Went back a track in'
-};
-
 const OPEN_APP = `mcp__${LULL_SERVER}__open_app`;
-const MEDIA = `mcp__${LULL_SERVER}__media`;
 const SET_VOLUME = `mcp__${LULL_SERVER}__set_volume`;
 
 export function describeDesktop(
@@ -187,18 +115,6 @@ export function describeDesktop(
 ): { title: string; detail: string } | null {
 	const said = (v: unknown) => clip(typeof v === 'string' ? v : '', 200);
 	if (name === OPEN_APP) return { title: `Open ${said(input.name) || 'an app'}`, detail: '' };
-	if (name === MEDIA) {
-		const player = said(input.player);
-		const what = player || 'the music';
-		const where = player ? ` in ${player}` : '';
-		const title = {
-			play: `Play ${what}`,
-			pause: `Pause ${what}`,
-			next: `Skip to the next track${where}`,
-			previous: `Go back a track${where}`
-		}[input.action as string];
-		return { title: title ?? `Control ${what}`, detail: '' };
-	}
 	if (name === SET_VOLUME) {
 		const title =
 			input.mute === true
@@ -223,25 +139,14 @@ export function desktopTools(
 	};
 	const sayVolume = (v: { level: number; muted: boolean }) =>
 		v.muted ? `The sound is muted, at ${v.level}%.` : `The volume is ${v.level}%.`;
-	const players = () => listPlayers(run).catch(() => [] as Player[]);
 
 	return [
 		{
-			name: 'desktop_status',
-			description: 'Says how loud the sound is and what plays in which app.',
+			name: 'get_volume',
+			description: 'Says how loud the default output is.',
 			inputSchema: { type: 'object', properties: {} },
 			annotations: { readOnlyHint: true },
-			async call() {
-				const lines = [await volume().then(sayVolume, (e: Error) => e.message)];
-				for (const p of await players()) {
-					const what = p.track ? `: ${p.track}` : '';
-					lines.push(
-						`${p.name} ${p.status === 'Stopped' ? 'is stopped' : `is ${p.status.toLowerCase()}`}${what}.`
-					);
-				}
-				if (lines.length === 1) lines.push('No app plays anything.');
-				return lines.join('\n');
-			}
+			call: async () => sayVolume(await volume())
 		},
 		{
 			name: 'open_app',
@@ -264,35 +169,6 @@ export function desktopTools(
 				const [command, argv] = launchCommand(found, uwsm());
 				await run(command, argv);
 				return `Opened ${found.name}.`;
-			}
-		},
-		{
-			name: 'media',
-			description:
-				'Plays, pauses or skips in a music or video app, through MPRIS. Without a player, ' +
-				'the one that plays, or else the one that was paused. The user may be asked first.',
-			inputSchema: {
-				type: 'object',
-				properties: {
-					action: { type: 'string', enum: Object.keys(ACTIONS) },
-					player: {
-						type: 'string',
-						description: 'The app, such as Spotify, if the user named one.'
-					}
-				},
-				required: ['action']
-			},
-			async call(args) {
-				const action = args.action as keyof typeof ACTIONS;
-				if (!Object.hasOwn(ACTIONS, action))
-					throw new Error('action is play, pause, next or previous.');
-				const player = pickPlayer(
-					await players(),
-					typeof args.player === 'string' ? args.player : undefined
-				);
-				if (!player) throw new Error('No music or video app is running. open_app can start one.');
-				await run('busctl', ['--user', 'call', player.bus, MPRIS_PATH, PLAYER, ACTIONS[action]]);
-				return `${DONE[action]} ${player.name}.`;
 			}
 		},
 		{

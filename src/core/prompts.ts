@@ -93,8 +93,13 @@ export const T3_NOTE =
 	'the user asked for.';
 
 export const DESKTOP_NOTE =
-	' Use open_app to open an app the user names, media to play, pause or skip music and video, ' +
-	'set_volume for the volume, and desktop_status to see what plays and how loud it is.';
+	' Use open_app to open an app the user names, and get_volume and set_volume for the volume of ' +
+	'the whole computer.';
+
+export const MUSIC_NOTE =
+	" The user's music plays in Lull Music: use the lull-music tools to play, pause and skip it and " +
+	'to say what plays. Its own set_volume is for the music alone. When it is not running, open ' +
+	'Lull Music with open_app if you have that tool, then try again.';
 
 /** For CLIs without a system-prompt flag: the first turn carries the instructions. */
 export function firstTurnPrompt(instructions: string, request: string): string {

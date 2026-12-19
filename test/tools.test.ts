@@ -100,6 +100,19 @@ describe('a clear order to T3 Code', () => {
 		}
 	});
 
+	it('plays music after the list of vibes, whose titles count as text from outside', () => {
+		const { effects } = run([
+			[0, typed],
+			[50, used('mcp__lull-music__list_vibes')],
+			[100, order('mcp__lull-music__play_vibe')],
+			[200, order(START, 'q2')]
+		]);
+		expect(answers(effects)).toEqual([{ type: 'answered', id: 'q1', allow: true, reason: '' }]);
+		expect(effects).toContainEqual(
+			expect.objectContaining({ type: 'asked', question: expect.objectContaining({ id: 'q2' }) })
+		);
+	});
+
 	it('still asks for every other tool, and starts a new conversation clean', () => {
 		const other = run([
 			[0, typed],
@@ -220,6 +233,7 @@ describe('tool servers in the config', () => {
 					mail: { command: 'uv', args: ['run', 'server.py'], allow: ['search_emails'] },
 					off: { command: 'x', enabled: false },
 					lull: { command: 'x' },
+					'lull-music': { command: 'x' },
 					'Bad Name': { command: 'x' },
 					empty: { args: [] }
 				}
@@ -234,7 +248,7 @@ describe('tool servers in the config', () => {
 		});
 		expect(config.tools.servers.off?.enabled).toBe(false);
 		expect(Object.keys(config.tools.servers)).toEqual(['mail', 'off']);
-		expect(problems).toHaveLength(3);
+		expect(problems).toHaveLength(4);
 		expect(allowedTools(config.tools)).toEqual([
 			'mcp__lull__read_file',
 			'mcp__mail__search_emails'
@@ -262,7 +276,8 @@ describe('tool servers in the config', () => {
 			allowed: ['mcp__mail__search_emails'],
 			files: [],
 			t3: false,
-			desktop: false
+			desktop: false,
+			music: false
 		});
 		expect(args[args.indexOf('--allowedTools') + 1]).toBe('WebSearch,mcp__mail__search_emails');
 		expect(args[args.indexOf('--mcp-config') + 1]).toBe('/run/x/claude-mcp.json');

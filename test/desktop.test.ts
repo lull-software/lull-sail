@@ -35,9 +35,7 @@ const APPS: App[] = [
 	{ id: 'org.kde.kcalc.desktop', name: 'KCalc', file: '/a/kcalc.desktop' }
 ];
 
-function fakeDesktop(
-	players: Record<string, { identity: string; status: string; title?: string }>
-) {
+function fakeDesktop() {
 	const calls: string[] = [];
 	let volume = 0.4;
 	let muted = false;
@@ -55,28 +53,6 @@ function fakeDesktop(
 		if (command === 'wpctl' && args[0] === 'set-mute') {
 			muted = args.at(-1) === '1';
 			return '';
-		}
-		if (command === 'busctl' && args.includes('list')) {
-			return JSON.stringify([
-				{ name: ':1.4', connection: ':1.4' },
-				{ name: 'org.mpris.MediaPlayer2.vlc', connection: '(activatable)' },
-				...Object.keys(players).map((name) => ({ name, connection: ':1.9' }))
-			]);
-		}
-		if (command === 'busctl' && args.includes('get-property')) {
-			const [bus, , , prop] = args.slice(args.indexOf('get-property') + 1);
-			const p = players[bus!]!;
-			if (prop === 'Identity') return JSON.stringify({ type: 's', data: p.identity });
-			if (prop === 'PlaybackStatus') return JSON.stringify({ type: 's', data: p.status });
-			return JSON.stringify({
-				type: 'a{sv}',
-				data: p.title
-					? {
-							'xesam:title': { type: 's', data: p.title },
-							'xesam:artist': { type: 'as', data: ['Nina Simone'] }
-						}
-					: {}
-			});
 		}
 		return '';
 	};
@@ -136,16 +112,8 @@ describe('apps', () => {
 });
 
 describe('the desktop tools', () => {
-	const players = {
-		'org.mpris.MediaPlayer2.spotify': { identity: 'Spotify', status: 'Paused', title: 'Sinnerman' },
-		'org.mpris.MediaPlayer2.firefox.instance_1_9': {
-			identity: 'Mozilla Firefox',
-			status: 'Playing'
-		}
-	};
-
 	it('opens an app by name, and says so when the name fits none or several', async () => {
-		const { run, calls } = fakeDesktop({});
+		const { run, calls } = fakeDesktop();
 		const tools = desktopTools(
 			run,
 			() => APPS,
@@ -162,33 +130,8 @@ describe('the desktop tools', () => {
 		expect(calls).toHaveLength(1);
 	});
 
-	it('pauses what plays, plays the one named, and needs a player', async () => {
-		const { run, calls } = fakeDesktop(players);
-		const tools = desktopTools(
-			run,
-			() => APPS,
-			() => true
-		);
-		const media = tool(tools, 'media');
-		expect(await media.call({ action: 'pause' })).toBe('Paused Mozilla Firefox.');
-		expect(await media.call({ action: 'play', player: 'spotify' })).toBe('Playing Spotify.');
-		expect(calls.filter((c) => c.includes(' call '))).toEqual([
-			'busctl --user call org.mpris.MediaPlayer2.firefox.instance_1_9 /org/mpris/MediaPlayer2 org.mpris.MediaPlayer2.Player Pause',
-			'busctl --user call org.mpris.MediaPlayer2.spotify /org/mpris/MediaPlayer2 org.mpris.MediaPlayer2.Player Play'
-		]);
-		await expect(media.call({ action: 'shuffle' })).rejects.toThrow(
-			'play, pause, next or previous'
-		);
-		const none = desktopTools(
-			fakeDesktop({}).run,
-			() => APPS,
-			() => true
-		);
-		await expect(tool(none, 'media').call({ action: 'play' })).rejects.toThrow('open_app');
-	});
-
 	it('sets, changes, mutes and unmutes the volume, and reads it back', async () => {
-		const { run, calls } = fakeDesktop({});
+		const { run, calls } = fakeDesktop();
 		const setVolume = tool(
 			desktopTools(
 				run,
@@ -213,28 +156,10 @@ describe('the desktop tools', () => {
 		]);
 	});
 
-	it('tells how loud it is and what plays, and only reads', async () => {
-		const status = tool(
-			desktopTools(
-				fakeDesktop(players).run,
-				() => APPS,
-				() => true
-			),
-			'desktop_status'
-		);
-		expect(status.annotations).toEqual({ readOnlyHint: true });
-		expect(await status.call({})).toBe(
-			'The volume is 40%.\nSpotify is paused: Nina Simone - Sinnerman.\nMozilla Firefox is playing.'
-		);
-		const quiet = tool(
-			desktopTools(
-				fakeDesktop({}).run,
-				() => APPS,
-				() => true
-			),
-			'desktop_status'
-		);
-		expect(await quiet.call({})).toBe('The volume is 40%.\nNo app plays anything.');
+	it('tells how loud it is, and only reads', async () => {
+		const getVolume = tool(desktopTools(fakeDesktop().run), 'get_volume');
+		expect(getVolume.annotations).toEqual({ readOnlyHint: true });
+		expect(await getVolume.call({})).toBe('The volume is 40%.');
 		expect(parseVolume('Volume: 0.35 [MUTED]')).toEqual({ level: 35, muted: true });
 	});
 
@@ -242,19 +167,13 @@ describe('the desktop tools', () => {
 		const q = (tool: string, input: Record<string, unknown>) =>
 			describeDesktop(`mcp__lull__${tool}`, input)?.title;
 		expect(q('open_app', { name: 'Spotify' })).toBe('Open Spotify');
-		expect(q('media', { action: 'next' })).toBe('Skip to the next track');
-		expect(q('media', { action: 'previous', player: 'Spotify' })).toBe(
-			'Go back a track in Spotify'
-		);
-		expect(q('media', { action: 'pause', player: 'Spotify' })).toBe('Pause Spotify');
 		expect(q('set_volume', { level: 30 })).toBe('Set the volume to 30%');
 		expect(q('set_volume', { mute: true })).toBe('Mute the sound');
 		expect(describeDesktop('mcp__mail__send', {})).toBeNull();
-		for (const name of ['open_app', 'media', 'set_volume']) {
-			expect(runsUnasked(`mcp__lull__${name}`)).toBe(true);
+		for (const name of ['open_app', 'set_volume']) {
+			expect(runsUnasked(`mcp__lull__${name}`, false)).toBe(true);
+			expect(runsUnasked(`mcp__lull__${name}`, true)).toBe(false);
 		}
-		expect(runsUnasked('mcp__lull__desktop_status')).toBe(false);
-		expect(readsOutside('mcp__lull__desktop_status')).toBe(true);
 		expect(readsOutside('mcp__lull__open_app')).toBe(false);
 	});
 
@@ -262,12 +181,12 @@ describe('the desktop tools', () => {
 		const off = parseConfig({}).config.tools;
 		const on = parseConfig({ tools: { desktop: true } }).config.tools;
 		expect(mcpConfig(off, '/run/x/daemon.sock').mcpServers.lull?.env.LULL_DESKTOP).toBeUndefined();
-		expect(allowedTools(off)).not.toContain('mcp__lull__desktop_status');
-		expect(allowedTools(on)).toContain('mcp__lull__desktop_status');
+		expect(allowedTools(off)).not.toContain('mcp__lull__get_volume');
+		expect(allowedTools(on)).toContain('mcp__lull__get_volume');
 		expect(mcpConfig(on, '/run/x/daemon.sock').mcpServers.lull?.env.LULL_DESKTOP).toBe('1');
 		const options = { command: 'claude', model: 'sonnet', tools: [] };
 		const request = { prompt: 'p', instructions: 'i', cwd: '/tmp', resume: null };
-		const mcp = { file: 'f', allowed: allowedTools(on), files: [], t3: false, desktop: true };
+		const mcp = { ...on, file: 'f', allowed: allowedTools(on) };
 		const prompt = claudeArgs(options, request, mcp);
 		expect(prompt[prompt.indexOf('--append-system-prompt') + 1]).toMatch(/open_app .*set_volume/);
 	});

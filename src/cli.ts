@@ -8,7 +8,7 @@ import { connect, DaemonError, type Client } from './client.ts';
 import { VOICE_MODEL, type Config } from './core/config.ts';
 import type { ServerEvent, Status } from './core/protocol.ts';
 import type { Tool } from './engine/mcp.ts';
-import { enabledServers } from './core/tools.ts';
+import { MUSIC_SERVER, enabledServers } from './core/tools.ts';
 import type { RouteId, TurnRecord } from './core/types.ts';
 import { readConfig } from './engine/config-file.ts';
 import { installModel, isInstalled, MODELS, type ModelId } from './engine/models.ts';
@@ -438,9 +438,11 @@ async function doctorCommand() {
 		const c = config.providers[other].command;
 		out(`      ${other}: ${onPath(c) ? 'installed' : 'not installed'}`);
 	}
-	for (const [name, server] of enabledServers(config.tools.servers)) {
+	for (const [name, server] of enabledServers(config.tools)) {
 		const found = onPath(server.command);
 		if (found) ok(`MCP server ${name} (${found})`);
+		else if (name === MUSIC_SERVER)
+			fix(`tools.music is on, but ${server.command} is not on PATH. Install Lull Music.`);
 		else fix(`MCP server ${name}: "${server.command}" is not on PATH. Fix tools.servers.${name}.`);
 	}
 	if (config.tools.t3) {
@@ -454,12 +456,9 @@ async function doctorCommand() {
 			);
 	}
 	if (config.tools.desktop) {
-		const missing = ['wpctl', 'busctl'].filter((c) => !onPath(c));
 		const { listApps } = await import('./engine/desktop.ts');
-		if (missing.length)
-			fix(
-				`tools.desktop is on, but ${missing.join(' and ')} is not on PATH. Install pipewire and systemd.`
-			);
+		if (!onPath('wpctl'))
+			fix('tools.desktop is on, but wpctl is not on PATH. Install wireplumber.');
 		else
 			ok(
 				`Apps and sound: ${listApps().length} apps, started with ${onPath('uwsm') ? 'uwsm' : 'systemd-run and gio'}`

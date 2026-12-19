@@ -239,7 +239,13 @@ export async function startFakeDaemon(
 	let config = structuredClone({
 		...DEFAULT_CONFIG,
 		welcome: { enabled: true, items: welcome },
-		tools: { servers: SAMPLE_SERVERS, files: ['~/Notes/todo.md'], t3: true, desktop: true }
+		tools: {
+			servers: SAMPLE_SERVERS,
+			files: ['~/Notes/todo.md'],
+			t3: true,
+			desktop: true,
+			music: true
+		}
 	});
 	let speakers = structuredClone(SAMPLE_SPEAKERS);
 	const failures = new Map();
