@@ -17,7 +17,7 @@ import {
 	type Effect,
 	type Event
 } from '../core/machine.ts';
-import { displayName, spokenNames } from '../core/phrases.ts';
+import { displayName, findLaterWake, spokenNames } from '../core/phrases.ts';
 import { instructionsFor, welcomeRequest } from '../core/prompts.ts';
 import { VOICE_SAMPLE } from '../core/spoken.ts';
 import {
@@ -267,7 +267,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 	}, 15_000).unref();
 
 	// Audio of recent utterances, kept in memory only until the state machine releases it.
-	const audio = new Map<number, { samples: Float32Array; at: number }>();
+	const audio = new Map<number, { samples: Float32Array; at: number; called: boolean }>();
 	let utteranceSeq = 0;
 	/** Goes up when Sail stops talking: speech heard before that was mostly its own voice. */
 	let hearing = 0;
@@ -368,7 +368,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 		const id = ++utteranceSeq;
 		const stale = clock.now() - config.timing.maxCaptureMs - 60_000;
 		for (const [key, a] of audio) if (a.at < stale) audio.delete(key);
-		audio.set(id, { samples, at });
+		audio.set(id, { samples, at, called: !!verdict?.call });
 		apply({ type: 'heard', utterance: { id, text, at }, verdict });
 	}
 
@@ -532,14 +532,19 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 		let text = turn.request ?? turn.heard;
 		if (!turn.typed) {
 			const parts: Float32Array[] = [];
+			let called = false;
 			for (const id of utteranceIds) {
 				const a = audio.get(id);
-				if (a) parts.push(...(parts.length ? [GAP] : []), a.samples);
+				if (!a) continue;
+				parts.push(...(parts.length ? [GAP] : []), a.samples);
+				called ||= a.called;
 			}
 			if (request && parts.length) {
 				try {
 					const accurate = await request.transcribe(concat(parts));
-					if (accurate) text = accurate;
+					// The audio also holds the talk before the name, which must not be sent.
+					const said = called ? findLaterWake(accurate, state.settings.wake)?.said : accurate;
+					if (said) text = said;
 					if (problems.has('request')) setProblem('request', null);
 				} catch (e) {
 					// The listening transcript is still a fair request.

@@ -163,6 +163,31 @@ export function findWake(text: string, wake: WakeWords): WakeHit | null {
 	return null;
 }
 
+/** "Hey" as people call someone. "Okay" and "hello" turn up inside talk. */
+const HAIL = /^(?:hey|hay|hé|hee|hoi|hoy)[,.!]*$/i;
+
+/**
+ * The name after other talk in the same breath: "... to the market first, and hey Sail, how far
+ * is it?" It counts after "hey", and at the start of a sentence in front of a request. `said`
+ * runs from there to the end.
+ */
+export function findLaterWake(
+	text: string,
+	wake: WakeWords
+): (WakeHit & { before: string; said: string }) | null {
+	const spoken = text.normalize('NFC').trim().split(/\s+/);
+	for (let i = 1; i < spoken.length; i++) {
+		const word = spoken[i]!;
+		const hailed = HAIL.test(word) || unglue(nameWords(word), wake).length > 1;
+		if (!hailed && !/[.!?]$/.test(spoken[i - 1]!)) continue;
+		const said = spoken.slice(i).join(' ');
+		const hit = findWake(said, wake);
+		if (!hit || !(hailed || REQUESTS.has(hit.rest[0]!))) continue;
+		return { ...hit, before: spoken.slice(0, i).join(' '), said };
+	}
+	return null;
+}
+
 function meansSail(word: string, before: string | undefined, rest: string[]): boolean {
 	if (!SAIL.test(word)) return false;
 	if (REQUESTS.has(rest[0]!) || findIdeaOpener(rest)) return true;
@@ -173,7 +198,7 @@ function meansSail(word: string, before: string | undefined, rest: string[]): bo
 
 /** "HeySale, what is ...": speech models write a greeting and the name as one word. */
 function unglue(w: string[], wake: WakeWords): string[] {
-	const name = /^(?:hey|hay|hee|hoi|hooi|hoy|hi|hallo|hello|okay)([a-z]{3,})$/.exec(
+	const name = /^(?:hey|hay|hee|he|hoi|hooi|hoy|hi|hallo|hello|okay)([a-z]{3,})$/.exec(
 		w[0] ?? ''
 	)?.[1];
 	const glued = name && (wake.names.has(name) || (wake.sail && SAIL.test(name)));

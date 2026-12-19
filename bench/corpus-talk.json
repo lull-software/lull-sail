@@ -1,0 +1,92 @@
+[
+	{
+		"id": "t01",
+		"lang": "en",
+		"route": "ask",
+		"text": "Yeah, I think we should go to the market first, and hey Sail, what is the capital of Australia?"
+	},
+	{
+		"id": "t02",
+		"lang": "en",
+		"route": "ask",
+		"text": "I do not know, hey Sail, how far away is the moon?"
+	},
+	{
+		"id": "t03",
+		"lang": "en",
+		"route": "ask",
+		"text": "The settings page needs a dark mode with a toggle, hey Sail, start a thread for that."
+	},
+	{
+		"id": "t04",
+		"lang": "en",
+		"route": "ask",
+		"text": "He said seven o'clock but I forgot the day, hey Sail, can you look that up?"
+	},
+	{
+		"id": "t05",
+		"lang": "en",
+		"route": "ask",
+		"text": "That sounds like a good plan. Hey Sail, remind me what time the shops close on Sunday."
+	},
+	{
+		"id": "t06",
+		"lang": "nl",
+		"route": "ask",
+		"text": "Ja dat klopt helemaal, hé Sail, hoe laat is het in Tokio?"
+	},
+	{
+		"id": "t07",
+		"lang": "nl",
+		"route": "ask",
+		"text": "Dan doen we dat morgen wel, hey Sail, wat voor weer wordt het?"
+	},
+	{
+		"id": "t08",
+		"lang": "en",
+		"route": "none",
+		"text": "They put the house up for sale. What do you think about the garden?"
+	},
+	{
+		"id": "t09",
+		"lang": "en",
+		"route": "none",
+		"text": "I got these shoes on sale, can you believe it?"
+	},
+	{
+		"id": "t10",
+		"lang": "en",
+		"route": "none",
+		"text": "That is okay, sale prices only count in the store."
+	},
+	{
+		"id": "t11",
+		"lang": "en",
+		"route": "none",
+		"text": "We were eating, and then, hey, sales called about the invoice again."
+	},
+	{
+		"id": "t12",
+		"lang": "en",
+		"route": "none",
+		"text": "The wind was good and the sail held. What a day that was."
+	},
+	{
+		"id": "t13",
+		"lang": "en",
+		"route": "none",
+		"text": "She waved and said hey, so I walked over to say hello."
+	},
+	{
+		"id": "t14",
+		"lang": "nl",
+		"route": "none",
+		"text": "Het huis staat al een jaar te koop. Hé, zal ik je even helpen met die dozen?"
+	},
+	{
+		"id": "t15",
+		"lang": "nl",
+		"route": "none",
+		"text": "We gaan morgen naar de winkel, want de sale begint dan pas."
+	}
+]

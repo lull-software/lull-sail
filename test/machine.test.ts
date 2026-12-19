@@ -72,6 +72,15 @@ describe('the assistant state machine', () => {
 		expect(effects).toContainEqual({ type: 'sound', sound: 'wake' });
 	});
 
+	it('sends only what was said from the name on', () => {
+		const call = { before: 'We go to the market first.', said: 'Hey Sail, how far is it?' };
+		const { effects } = run([
+			[0, heard(`${call.before} ${call.said}`, { ...ask, call })],
+			[1200, { type: 'timeout', timer: 'capture' }]
+		]);
+		expect(runEffect(effects)?.turn.heard).toBe(call.said);
+	});
+
 	it('waits for the idea after "I got an idea" and sends both parts', () => {
 		const { effects } = run([
 			[0, heard('hey I got an idea', ideaOpener)],
