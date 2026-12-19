@@ -319,6 +319,8 @@ export async function startFakeDaemon(
 				return speakers;
 			case 'threads':
 				return threads;
+			case 'previewSound':
+				return current;
 			case 'previewVoice': {
 				if (!current.engines.voice || ['capturing', 'thinking'].includes(current.phase))
 					return current;

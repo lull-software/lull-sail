@@ -71,6 +71,8 @@ export interface Config {
 	historySize: number;
 	timing: Omit<MachineSettings, 'wake' | 'provider' | 'speak' | 'talkOver'>;
 	sounds: boolean;
+	/** How loud the chimes are, 1 to 100. */
+	soundVolume: number;
 	notifications: boolean;
 	speak: {
 		/** Say the answer to a spoken request. Typed requests stay quiet. */
@@ -131,6 +133,7 @@ export const DEFAULT_CONFIG: Config = {
 		conversationMs: 5 * 60_000
 	},
 	sounds: true,
+	soundVolume: 50,
 	notifications: true,
 	speak: { enabled: true, voice: 'F1', speed: 1, threads: 2, talkOver: true },
 	microphone: null,
@@ -187,6 +190,10 @@ export function parseConfig(raw: unknown): { config: Config; problems: string[] 
 	if (!(merged.speak.speed >= min && merged.speak.speed <= max)) {
 		problems.push(`speak.speed: ${merged.speak.speed} is not between ${min} and ${max}`);
 		merged.speak.speed = DEFAULT_CONFIG.speak.speed;
+	}
+	if (!(merged.soundVolume >= 1 && merged.soundVolume <= 100)) {
+		problems.push(`soundVolume: ${merged.soundVolume} is not between 1 and 100`);
+		merged.soundVolume = DEFAULT_CONFIG.soundVolume;
 	}
 	merged.speak.threads = Math.max(1, Math.floor(merged.speak.threads) || 1);
 	if (!merged.speakers.every((s) => typeof s === 'string' && s.trim())) {

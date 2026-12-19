@@ -136,6 +136,15 @@
 		void lull.previewVoice();
 	}
 
+	let dragged = $state<number | null>(null);
+	const volume = $derived(dragged ?? config?.soundVolume ?? DEFAULT_CONFIG.soundVolume);
+
+	async function setVolume(soundVolume: number) {
+		await lull.configure({ soundVolume });
+		dragged = null;
+		void lull.previewSound();
+	}
+
 	$effect(() => {
 		void lull.listSpeakers();
 		const timer = setInterval(lull.listSpeakers, 3000);
@@ -525,7 +534,7 @@
 		</section>
 
 		<section aria-labelledby="feedback">
-			<h2 id="feedback">Feedback</h2>
+			<h2 id="feedback">Chimes and notifications</h2>
 			<label class="check">
 				<input
 					type="checkbox"
@@ -534,6 +543,24 @@
 				/>
 				<span>Chimes when Sail listens and answers</span>
 			</label>
+			{#if config.sounds}
+				<div class="volume">
+					<input
+						type="range"
+						min="5"
+						max="100"
+						step="5"
+						aria-label="Chime volume"
+						aria-describedby="volume-help"
+						value={volume}
+						style:--filled="{((volume - 5) / 95) * 100}%"
+						oninput={(e) => (dragged = Number(e.currentTarget.value))}
+						onchange={(e) => setVolume(Number(e.currentTarget.value))}
+					/>
+					<span class="percent">{volume}%</span>
+					<span id="volume-help" class="dim small">Let go of the slider to hear it.</span>
+				</div>
+			{/if}
 			<label class="check">
 				<input
 					type="checkbox"
@@ -747,6 +774,52 @@
 
 	.block {
 		display: block;
+	}
+
+	.volume {
+		display: grid;
+		grid-template-columns: minmax(0, 280px) max-content;
+		align-items: center;
+		gap: 2px 14px;
+		margin-top: -10px;
+		padding-left: 30px;
+	}
+
+	.volume .small {
+		grid-column: 1 / -1;
+	}
+
+	.percent {
+		min-width: 40px;
+		font-variant-numeric: tabular-nums;
+	}
+
+	input[type='range'] {
+		width: 100%;
+		height: 28px;
+		margin: 0;
+		appearance: none;
+		background: transparent;
+		cursor: pointer;
+	}
+
+	input[type='range']::-webkit-slider-runnable-track {
+		height: 4px;
+		border-radius: var(--lull-radius);
+		background: linear-gradient(
+			90deg,
+			var(--lull-silver) var(--filled),
+			var(--lull-track) var(--filled)
+		);
+	}
+
+	input[type='range']::-webkit-slider-thumb {
+		width: 14px;
+		height: 14px;
+		margin-top: -5px;
+		border-radius: 50%;
+		background: var(--lull-silver);
+		appearance: none;
 	}
 
 	.list {
