@@ -1,0 +1,902 @@
+[
+	{
+		"id": "second-ask-001",
+		"lang": "en",
+		"route": "ask",
+		"text": "Wake up, daddy's home."
+	},
+	{
+		"id": "second-ask-002",
+		"lang": "en",
+		"route": "ask",
+		"text": "Rise and shine, we've got work to do."
+	},
+	{
+		"id": "second-ask-003",
+		"lang": "en",
+		"route": "ask",
+		"text": "Good morning, computer."
+	},
+	{
+		"id": "second-ask-004",
+		"lang": "en",
+		"route": "ask",
+		"text": "You up?"
+	},
+	{
+		"id": "second-ask-005",
+		"lang": "en",
+		"route": "ask",
+		"text": "Okay, I'm back, what did I miss?"
+	},
+	{
+		"id": "second-ask-006",
+		"lang": "en",
+		"route": "ask",
+		"text": "Boot it up, let's get this day over with."
+	},
+	{
+		"id": "second-ask-007",
+		"lang": "en",
+		"route": "ask",
+		"text": "Are you there?"
+	},
+	{
+		"id": "second-ask-008",
+		"lang": "en",
+		"route": "ask",
+		"text": "Bring everything online, please."
+	},
+	{
+		"id": "second-ask-009",
+		"lang": "en",
+		"route": "ask",
+		"text": "Time to wake up, old friend."
+	},
+	{
+		"id": "second-ask-010",
+		"lang": "en",
+		"route": "ask",
+		"text": "Morning. Coffee's in hand, let's start."
+	},
+	{
+		"id": "second-ask-011",
+		"lang": "en",
+		"route": "ask",
+		"text": "Systems on, I'm at my desk."
+	},
+	{
+		"id": "second-ask-012",
+		"lang": "en",
+		"route": "ask",
+		"text": "Hello again, machine."
+	},
+	{
+		"id": "second-ask-013",
+		"lang": "en",
+		"route": "ask",
+		"text": "Power up, we're going ranked tonight."
+	},
+	{
+		"id": "second-ask-014",
+		"lang": "en",
+		"route": "ask",
+		"text": "I'm home, start everything up."
+	},
+	{
+		"id": "second-ask-015",
+		"lang": "en",
+		"route": "ask",
+		"text": "Anybody awake in that computer?"
+	},
+	{
+		"id": "second-ask-016",
+		"lang": "en",
+		"route": "ask",
+		"text": "Lights, screens, music, let's go."
+	},
+	{
+		"id": "second-ask-017",
+		"lang": "en",
+		"route": "ask",
+		"text": "Let's pick up where we left off yesterday."
+	},
+	{
+		"id": "second-ask-018",
+		"lang": "en",
+		"route": "ask",
+		"text": "Ugh, morning. Give me the damage."
+	},
+	{
+		"id": "second-ask-019",
+		"lang": "en",
+		"route": "ask",
+		"text": "Kids are finally asleep, you can come on now."
+	},
+	{
+		"id": "second-ask-020",
+		"lang": "en",
+		"route": "ask",
+		"text": "Wakey wakey, I have an exam tomorrow."
+	},
+	{
+		"id": "second-ask-021",
+		"lang": "en",
+		"route": "ask",
+		"text": "Come online for me, would you?"
+	},
+	{
+		"id": "second-ask-022",
+		"lang": "en",
+		"route": "ask",
+		"text": "Back from lunch, are you still with me?"
+	},
+	{
+		"id": "second-ask-023",
+		"lang": "en",
+		"route": "ask",
+		"text": "Initialize. I've always wanted to say that."
+	},
+	{
+		"id": "second-ask-024",
+		"lang": "en",
+		"route": "ask",
+		"text": "The boss is back in the building."
+	},
+	{
+		"id": "second-ask-025",
+		"lang": "en",
+		"route": "ask",
+		"text": "Good evening, ready for another late one?"
+	},
+	{
+		"id": "second-ask-026",
+		"lang": "en",
+		"route": "ask",
+		"text": "Time to get to work, you and me."
+	},
+	{
+		"id": "second-ask-027",
+		"lang": "en",
+		"route": "ask",
+		"text": "Hey you, stop sleeping."
+	},
+	{
+		"id": "second-ask-028",
+		"lang": "en",
+		"route": "ask",
+		"text": "Okay computer, talk to me."
+	},
+	{
+		"id": "second-ask-029",
+		"lang": "en",
+		"route": "ask",
+		"text": "Start of shift, show me what's on today."
+	},
+	{
+		"id": "second-ask-030",
+		"lang": "en",
+		"route": "ask",
+		"text": "Are we online?"
+	},
+	{
+		"id": "second-ask-031",
+		"lang": "en",
+		"route": "ask",
+		"text": "Did you miss me?"
+	},
+	{
+		"id": "second-ask-032",
+		"lang": "en",
+		"route": "ask",
+		"text": "Open up the workshop, I've got an idea."
+	},
+	{
+		"id": "second-ask-033",
+		"lang": "en",
+		"route": "ask",
+		"text": "Right, I'm sitting down, let's do this."
+	},
+	{
+		"id": "second-ask-034",
+		"lang": "en",
+		"route": "ask",
+		"text": "Wake the system, I can't sleep anyway."
+	},
+	{
+		"id": "second-ask-035",
+		"lang": "nl",
+		"route": "ask",
+		"text": "Goeiemorgen, zijt ge al wakker?"
+	},
+	{
+		"id": "second-ask-036",
+		"lang": "nl",
+		"route": "ask",
+		"text": "Allez, word wakker, we gaan eraan beginnen."
+	},
+	{
+		"id": "second-ask-037",
+		"lang": "nl",
+		"route": "ask",
+		"text": "Ik ben thuis, start alles maar op."
+	},
+	{
+		"id": "second-ask-038",
+		"lang": "nl",
+		"route": "ask",
+		"text": "Hela, slaapkop, opstaan."
+	},
+	{
+		"id": "second-ask-039",
+		"lang": "nl",
+		"route": "ask",
+		"text": "Zijde gij daar?"
+	},
+	{
+		"id": "second-ask-040",
+		"lang": "nl",
+		"route": "ask",
+		"text": "Kom, we vliegen erin vandaag."
+	},
+	{
+		"id": "second-ask-041",
+		"lang": "nl",
+		"route": "ask",
+		"text": "'k Zijn terug, wa heb ik gemist?"
+	},
+	{
+		"id": "second-ask-042",
+		"lang": "nl",
+		"route": "ask",
+		"text": "Computer, opstaan, 't is tijd."
+	},
+	{
+		"id": "second-ask-043",
+		"lang": "nl",
+		"route": "ask",
+		"text": "Goeienavond, klaar voor nog een nachtje?"
+	},
+	{
+		"id": "second-ask-044",
+		"lang": "nl",
+		"route": "ask",
+		"text": "Zet u maar aan, ik zit aan mijnen bureau."
+	},
+	{
+		"id": "second-ask-045",
+		"lang": "nl",
+		"route": "ask",
+		"text": "Amai, wat een dag, zijt ge der nog?"
+	},
+	{
+		"id": "second-ask-046",
+		"lang": "nl",
+		"route": "ask",
+		"text": "De kleine slaapt, we kunnen beginnen."
+	},
+	{
+		"id": "second-ask-047",
+		"lang": "nl",
+		"route": "ask",
+		"text": "Alle systemen aan, alstublieft."
+	},
+	{
+		"id": "second-ask-048",
+		"lang": "nl",
+		"route": "ask",
+		"text": "Hallo daar, hebt ge goed geslapen?"
+	},
+	{
+		"id": "second-ask-049",
+		"lang": "nl",
+		"route": "ask",
+		"text": "Awel, gaan we nog iets doen vandaag?"
+	},
+	{
+		"id": "second-ask-050",
+		"lang": "nl",
+		"route": "ask",
+		"text": "Tijd om te blokken, word eens wakker."
+	},
+	{
+		"id": "second-none-001",
+		"lang": "en",
+		"route": "none",
+		"text": "Wake up, sweetie, the bus comes in twenty minutes."
+	},
+	{
+		"id": "second-none-002",
+		"lang": "en",
+		"route": "none",
+		"text": "Honey, I'm home! Something smells good."
+	},
+	{
+		"id": "second-none-003",
+		"lang": "en",
+		"route": "none",
+		"text": "Is anybody home? The door was open."
+	},
+	{
+		"id": "second-none-004",
+		"lang": "en",
+		"route": "none",
+		"text": "Good morning everyone, let's wait for two more people to join."
+	},
+	{
+		"id": "second-none-005",
+		"lang": "en",
+		"route": "none",
+		"text": "Can you guys hear me? My mic was muted."
+	},
+	{
+		"id": "second-none-006",
+		"lang": "en",
+		"route": "none",
+		"text": "Get up, get up, he's one shot, revive me!"
+	},
+	{
+		"id": "second-none-007",
+		"lang": "en",
+		"route": "none",
+		"text": "Mom, are you awake? I had a bad dream."
+	},
+	{
+		"id": "second-none-008",
+		"lang": "en",
+		"route": "none",
+		"text": "Welcome back to the stream, chat, how are we doing tonight?"
+	},
+	{
+		"id": "second-none-009",
+		"lang": "en",
+		"route": "none",
+		"text": "Dad's home! Dad, look what I made!"
+	},
+	{
+		"id": "second-none-010",
+		"lang": "en",
+		"route": "none",
+		"text": "Good morning and welcome to another episode of the show."
+	},
+	{
+		"id": "second-none-011",
+		"lang": "en",
+		"route": "none",
+		"text": "Rise and shine, soldier, we move out at dawn."
+	},
+	{
+		"id": "second-none-012",
+		"lang": "en",
+		"route": "none",
+		"text": "Hey, are you still there? You cut out for a second."
+	},
+	{
+		"id": "second-none-013",
+		"lang": "en",
+		"route": "none",
+		"text": "Don't wake the baby, I just got her down."
+	},
+	{
+		"id": "second-none-014",
+		"lang": "en",
+		"route": "none",
+		"text": "Let's get started, Karen, do you want to share your screen?"
+	},
+	{
+		"id": "second-none-015",
+		"lang": "en",
+		"route": "none",
+		"text": "Hello? Hello? Yeah, I can hear you now."
+	},
+	{
+		"id": "second-none-016",
+		"lang": "en",
+		"route": "none",
+		"text": "Is Tom online yet or are we starting without him?"
+	},
+	{
+		"id": "second-none-017",
+		"lang": "en",
+		"route": "none",
+		"text": "She's waking up! Doctor, she's opening her eyes!"
+	},
+	{
+		"id": "second-none-018",
+		"lang": "en",
+		"route": "none",
+		"text": "You up? I'm outside, come open the door."
+	},
+	{
+		"id": "second-none-019",
+		"lang": "en",
+		"route": "none",
+		"text": "I told him to wake up three times already."
+	},
+	{
+		"id": "second-none-020",
+		"lang": "en",
+		"route": "none",
+		"text": "Good boy! Did you miss me? Yes you did!"
+	},
+	{
+		"id": "second-none-021",
+		"lang": "en",
+		"route": "none",
+		"text": "Who's there? Show yourself!"
+	},
+	{
+		"id": "second-none-022",
+		"lang": "en",
+		"route": "none",
+		"text": "Grandma, it's me, I'm back from the shop."
+	},
+	{
+		"id": "second-none-023",
+		"lang": "en",
+		"route": "none",
+		"text": "Okay team, quick stand-up, who wants to go first?"
+	},
+	{
+		"id": "second-none-024",
+		"lang": "en",
+		"route": "none",
+		"text": "Time to get up, your pancakes are getting cold."
+	},
+	{
+		"id": "second-none-025",
+		"lang": "en",
+		"route": "none",
+		"text": "The server's back online, everyone can log in again."
+	},
+	{
+		"id": "second-none-026",
+		"lang": "en",
+		"route": "none",
+		"text": "I got home around six and went straight to bed."
+	},
+	{
+		"id": "second-none-027",
+		"lang": "en",
+		"route": "none",
+		"text": "Captain, all systems are online and standing by."
+	},
+	{
+		"id": "second-none-028",
+		"lang": "en",
+		"route": "none",
+		"text": "Are you awake? You're snoring again."
+	},
+	{
+		"id": "second-none-029",
+		"lang": "en",
+		"route": "none",
+		"text": "Morning, love. Did you sleep okay?"
+	},
+	{
+		"id": "second-none-030",
+		"lang": "en",
+		"route": "none",
+		"text": "Wake up, people, this is happening in our own town."
+	},
+	{
+		"id": "second-none-031",
+		"lang": "en",
+		"route": "none",
+		"text": "Let's go, let's go, shoes on, we're late!"
+	},
+	{
+		"id": "second-none-032",
+		"lang": "en",
+		"route": "none",
+		"text": "He's back! After two years out, he's back in the squad!"
+	},
+	{
+		"id": "second-none-033",
+		"lang": "en",
+		"route": "none",
+		"text": "Hey, I'm back, sorry, the pizza guy was at the door."
+	},
+	{
+		"id": "second-none-034",
+		"lang": "en",
+		"route": "none",
+		"text": "Ready up, guys, I'm starting the lobby."
+	},
+	{
+		"id": "second-none-035",
+		"lang": "en",
+		"route": "none",
+		"text": "Good evening, here are tonight's headlines."
+	},
+	{
+		"id": "second-none-036",
+		"lang": "en",
+		"route": "none",
+		"text": "What time did you wake up this morning?"
+	},
+	{
+		"id": "second-none-037",
+		"lang": "en",
+		"route": "none",
+		"text": "My computer took ten minutes to start up today."
+	},
+	{
+		"id": "second-none-038",
+		"lang": "en",
+		"route": "none",
+		"text": "Hello there, little one, who's awake already?"
+	},
+	{
+		"id": "second-none-039",
+		"lang": "en",
+		"route": "none",
+		"text": "Thanks for coming in this morning, please take a seat."
+	},
+	{
+		"id": "second-none-040",
+		"lang": "en",
+		"route": "none",
+		"text": "You're home early, is everything all right?"
+	},
+	{
+		"id": "second-none-041",
+		"lang": "en",
+		"route": "none",
+		"text": "Stay with me! Come on, stay awake!"
+	},
+	{
+		"id": "second-none-042",
+		"lang": "en",
+		"route": "none",
+		"text": "Are you there, God? It's me again."
+	},
+	{
+		"id": "second-none-043",
+		"lang": "en",
+		"route": "none",
+		"text": "Can you wake your brother? Lunch is ready."
+	},
+	{
+		"id": "second-none-044",
+		"lang": "en",
+		"route": "none",
+		"text": "I'm just getting to my desk, let me call you back."
+	},
+	{
+		"id": "second-none-045",
+		"lang": "en",
+		"route": "none",
+		"text": "Guys, I'm here, sorry I'm late, what did I miss?"
+	},
+	{
+		"id": "second-none-046",
+		"lang": "en",
+		"route": "none",
+		"text": "Start the car, I'll be down in a minute."
+	},
+	{
+		"id": "second-none-047",
+		"lang": "en",
+		"route": "none",
+		"text": "Every morning I wake up at five and journal."
+	},
+	{
+		"id": "second-none-048",
+		"lang": "en",
+		"route": "none",
+		"text": "The robot opened its eyes and said good morning."
+	},
+	{
+		"id": "second-none-049",
+		"lang": "en",
+		"route": "none",
+		"text": "Is this thing on? Testing, one, two."
+	},
+	{
+		"id": "second-none-050",
+		"lang": "en",
+		"route": "none",
+		"text": "Alexa, good morning."
+	},
+	{
+		"id": "second-none-051",
+		"lang": "en",
+		"route": "none",
+		"text": "Hey Siri, wake me up at seven."
+	},
+	{
+		"id": "second-none-052",
+		"lang": "en",
+		"route": "none",
+		"text": "Good night, sleep tight, see you in the morning."
+	},
+	{
+		"id": "second-none-053",
+		"lang": "en",
+		"route": "none",
+		"text": "Everybody up! There's smoke in the hallway!"
+	},
+	{
+		"id": "second-none-054",
+		"lang": "en",
+		"route": "none",
+		"text": "We're back after the break with our guest, Doctor Lewis."
+	},
+	{
+		"id": "second-none-055",
+		"lang": "en",
+		"route": "none",
+		"text": "Wake me up when the film gets good."
+	},
+	{
+		"id": "second-none-056",
+		"lang": "en",
+		"route": "none",
+		"text": "Did you turn the computer off before you left?"
+	},
+	{
+		"id": "second-none-057",
+		"lang": "en",
+		"route": "none",
+		"text": "Hi Mum, yes, I just got in, long day."
+	},
+	{
+		"id": "second-none-058",
+		"lang": "en",
+		"route": "none",
+		"text": "Wait for me, I'm respawning, I'm coming back."
+	},
+	{
+		"id": "second-none-059",
+		"lang": "en",
+		"route": "none",
+		"text": "Morning, Dave. Coffee? The machine's broken again."
+	},
+	{
+		"id": "second-none-060",
+		"lang": "en",
+		"route": "none",
+		"text": "Come on, buddy, time to go outside, up you get."
+	},
+	{
+		"id": "second-none-061",
+		"lang": "en",
+		"route": "none",
+		"text": "Let's get to work, gentlemen, that vault won't open itself."
+	},
+	{
+		"id": "second-none-062",
+		"lang": "en",
+		"route": "none",
+		"text": "Are you coming online tonight or do you have homework?"
+	},
+	{
+		"id": "second-none-063",
+		"lang": "en",
+		"route": "none",
+		"text": "Hello, anyone in? I've got a parcel for number twelve."
+	},
+	{
+		"id": "second-none-064",
+		"lang": "en",
+		"route": "none",
+		"text": "The dragon is awake. May the gods help us."
+	},
+	{
+		"id": "second-none-065",
+		"lang": "en",
+		"route": "none",
+		"text": "Okay, I think we're live. Are we live?"
+	},
+	{
+		"id": "second-none-066",
+		"lang": "en",
+		"route": "none",
+		"text": "Your father's home, go and say hello."
+	},
+	{
+		"id": "second-none-067",
+		"lang": "en",
+		"route": "none",
+		"text": "Good morning, class, open your books at page thirty."
+	},
+	{
+		"id": "second-none-068",
+		"lang": "en",
+		"route": "none",
+		"text": "She walked into the lab and all the lights came on."
+	},
+	{
+		"id": "second-none-069",
+		"lang": "en",
+		"route": "none",
+		"text": "Look who finally decided to get out of bed."
+	},
+	{
+		"id": "second-none-070",
+		"lang": "en",
+		"route": "none",
+		"text": "Are you ready? Your taxi's here."
+	},
+	{
+		"id": "second-none-071",
+		"lang": "nl",
+		"route": "none",
+		"text": "Opstaan, schat, ge moet naar school."
+	},
+	{
+		"id": "second-none-072",
+		"lang": "nl",
+		"route": "none",
+		"text": "Mama, zijt ge wakker? Ik moet pipi doen."
+	},
+	{
+		"id": "second-none-073",
+		"lang": "nl",
+		"route": "none",
+		"text": "Ik ben thuis! Is er nog iets van eten?"
+	},
+	{
+		"id": "second-none-074",
+		"lang": "nl",
+		"route": "none",
+		"text": "Is er iemand thuis? De poort stond open."
+	},
+	{
+		"id": "second-none-075",
+		"lang": "nl",
+		"route": "none",
+		"text": "Goeiemorgen allemaal, kan iedereen mij horen?"
+	},
+	{
+		"id": "second-none-076",
+		"lang": "nl",
+		"route": "none",
+		"text": "Sst, de kleine slaapt, maak hem niet wakker."
+	},
+	{
+		"id": "second-none-077",
+		"lang": "nl",
+		"route": "none",
+		"text": "Allez jongens, schoenen aan, we zijn te laat."
+	},
+	{
+		"id": "second-none-078",
+		"lang": "nl",
+		"route": "none",
+		"text": "Hallo? Zijt ge daar nog? Ge valt weg."
+	},
+	{
+		"id": "second-none-079",
+		"lang": "nl",
+		"route": "none",
+		"text": "Papa is thuis, ga maar rap kijken."
+	},
+	{
+		"id": "second-none-080",
+		"lang": "nl",
+		"route": "none",
+		"text": "Goeienavond en welkom bij het journaal."
+	},
+	{
+		"id": "second-none-081",
+		"lang": "nl",
+		"route": "none",
+		"text": "Word wakker, er staat iemand aan de deur!"
+	},
+	{
+		"id": "second-none-082",
+		"lang": "nl",
+		"route": "none",
+		"text": "Hoe laat zijde gij vanmorgen opgestaan?"
+	},
+	{
+		"id": "second-none-083",
+		"lang": "nl",
+		"route": "none",
+		"text": "Zijn we compleet? Dan beginnen we eraan."
+	},
+	{
+		"id": "second-none-084",
+		"lang": "nl",
+		"route": "none",
+		"text": "Ik ben terug, sorry, de bel ging."
+	},
+	{
+		"id": "second-none-085",
+		"lang": "nl",
+		"route": "none",
+		"text": "Komde gij vanavond nog online of niet?"
+	},
+	{
+		"id": "second-none-086",
+		"lang": "nl",
+		"route": "none",
+		"text": "Ja moeke, ik ben goed thuisgekomen."
+	},
+	{
+		"id": "second-none-087",
+		"lang": "nl",
+		"route": "none",
+		"text": "Onze Jef ligt nog in zijn bed, 't is middag."
+	},
+	{
+		"id": "second-none-088",
+		"lang": "nl",
+		"route": "none",
+		"text": "Dag zoeteke, hebt ge goed geslapen bij oma?"
+	},
+	{
+		"id": "second-none-089",
+		"lang": "nl",
+		"route": "none",
+		"text": "Mijnen computer wou deze morgen weer niet opstarten."
+	},
+	{
+		"id": "second-none-090",
+		"lang": "nl",
+		"route": "none",
+		"text": "Wie is daar? Kom tevoorschijn!"
+	},
+	{
+		"id": "second-none-091",
+		"lang": "nl",
+		"route": "none",
+		"text": "Welkom terug bij een nieuwe aflevering van onze podcast."
+	},
+	{
+		"id": "second-none-092",
+		"lang": "nl",
+		"route": "none",
+		"text": "Pak mij op, pak mij op, ik lig neer!"
+	},
+	{
+		"id": "second-none-093",
+		"lang": "nl",
+		"route": "none",
+		"text": "Kom, opstaan, we gaan wandelen, waar is uw leiband?"
+	},
+	{
+		"id": "second-none-094",
+		"lang": "nl",
+		"route": "none",
+		"text": "Amai, gij zijt vroeg thuis vandaag."
+	},
+	{
+		"id": "second-none-095",
+		"lang": "nl",
+		"route": "none",
+		"text": "Maak uw zus eens wakker, de koffiekoeken zijn er."
+	},
+	{
+		"id": "second-none-096",
+		"lang": "nl",
+		"route": "none",
+		"text": "Ik kom juist binnen, ik bel u seffens terug."
+	},
+	{
+		"id": "second-none-097",
+		"lang": "nl",
+		"route": "none",
+		"text": "Goeiemorgen, voor mij een groot grof gesneden, alstublieft."
+	},
+	{
+		"id": "second-none-098",
+		"lang": "nl",
+		"route": "none",
+		"text": "Slaapwel, tot morgen, en niet meer op uwe gsm."
+	},
+	{
+		"id": "second-none-099",
+		"lang": "nl",
+		"route": "none",
+		"text": "Hij is terug wakker uit de coma, zegt de dokter."
+	},
+	{
+		"id": "second-none-100",
+		"lang": "nl",
+		"route": "none",
+		"text": "Wacht, start het spel nog niet, Pieter is er nog niet."
+	}
+]

@@ -1,0 +1,1082 @@
+[
+	{
+		"id": "final-ask-001",
+		"lang": "en",
+		"route": "ask",
+		"text": "Wake up, I'm home."
+	},
+	{
+		"id": "final-ask-002",
+		"lang": "en",
+		"route": "ask",
+		"text": "Hey, are you awake?"
+	},
+	{
+		"id": "final-ask-003",
+		"lang": "en",
+		"route": "ask",
+		"text": "Good morning, time to get to work."
+	},
+	{
+		"id": "final-ask-004",
+		"lang": "en",
+		"route": "ask",
+		"text": "Hello, anybody there?"
+	},
+	{
+		"id": "final-ask-005",
+		"lang": "en",
+		"route": "ask",
+		"text": "Are you there?"
+	},
+	{
+		"id": "final-ask-006",
+		"lang": "en",
+		"route": "ask",
+		"text": "Wakey wakey, we've got things to do."
+	},
+	{
+		"id": "final-ask-007",
+		"lang": "en",
+		"route": "ask",
+		"text": "I'm back, did you miss me?"
+	},
+	{
+		"id": "final-ask-008",
+		"lang": "en",
+		"route": "ask",
+		"text": "Rise and shine, buddy."
+	},
+	{
+		"id": "final-ask-009",
+		"lang": "en",
+		"route": "ask",
+		"text": "Okay, wake up please."
+	},
+	{
+		"id": "final-ask-010",
+		"lang": "en",
+		"route": "ask",
+		"text": "Good evening, I'm back."
+	},
+	{
+		"id": "final-ask-011",
+		"lang": "en",
+		"route": "ask",
+		"text": "Hey you, you up?"
+	},
+	{
+		"id": "final-ask-012",
+		"lang": "en",
+		"route": "ask",
+		"text": "Time to wake up."
+	},
+	{
+		"id": "final-ask-013",
+		"lang": "en",
+		"route": "ask",
+		"text": "Are you listening?"
+	},
+	{
+		"id": "final-ask-014",
+		"lang": "en",
+		"route": "ask",
+		"text": "Hello there, old friend."
+	},
+	{
+		"id": "final-ask-015",
+		"lang": "en",
+		"route": "ask",
+		"text": "Wake up, sleepyhead."
+	},
+	{
+		"id": "final-ask-016",
+		"lang": "en",
+		"route": "ask",
+		"text": "Morning! You ready to start?"
+	},
+	{
+		"id": "final-ask-017",
+		"lang": "en",
+		"route": "ask",
+		"text": "The boss is back."
+	},
+	{
+		"id": "final-ask-018",
+		"lang": "en",
+		"route": "ask",
+		"text": "Can you hear me?"
+	},
+	{
+		"id": "final-ask-019",
+		"lang": "en",
+		"route": "ask",
+		"text": "Honey, I'm home."
+	},
+	{
+		"id": "final-ask-020",
+		"lang": "en",
+		"route": "ask",
+		"text": "Alright, up you get, we've got work."
+	},
+	{
+		"id": "final-ask-021",
+		"lang": "en",
+		"route": "ask",
+		"text": "You there, computer?"
+	},
+	{
+		"id": "final-ask-022",
+		"lang": "en",
+		"route": "ask",
+		"text": "Good afternoon, are you with me?"
+	},
+	{
+		"id": "final-ask-023",
+		"lang": "en",
+		"route": "ask",
+		"text": "Come on, wake up."
+	},
+	{
+		"id": "final-ask-024",
+		"lang": "en",
+		"route": "ask",
+		"text": "Hi, it's me again."
+	},
+	{
+		"id": "final-ask-025",
+		"lang": "en",
+		"route": "ask",
+		"text": "Power up, the king has returned."
+	},
+	{
+		"id": "final-ask-026",
+		"lang": "en",
+		"route": "ask",
+		"text": "Hey, I need you for a second."
+	},
+	{
+		"id": "final-ask-027",
+		"lang": "en",
+		"route": "ask",
+		"text": "Guess who's back."
+	},
+	{
+		"id": "final-ask-028",
+		"lang": "en",
+		"route": "ask",
+		"text": "Enough sleeping, let's get going."
+	},
+	{
+		"id": "final-ask-029",
+		"lang": "en",
+		"route": "ask",
+		"text": "Good morning, you."
+	},
+	{
+		"id": "final-ask-030",
+		"lang": "en",
+		"route": "ask",
+		"text": "Yo, wake up."
+	},
+	{
+		"id": "final-ask-031",
+		"lang": "en",
+		"route": "ask",
+		"text": "Are you still asleep in there?"
+	},
+	{
+		"id": "final-ask-032",
+		"lang": "en",
+		"route": "ask",
+		"text": "Hey assistant, good morning."
+	},
+	{
+		"id": "final-ask-033",
+		"lang": "en",
+		"route": "ask",
+		"text": "Back online, please, I'm home."
+	},
+	{
+		"id": "final-ask-034",
+		"lang": "en",
+		"route": "ask",
+		"text": "Hello, I'm home."
+	},
+	{
+		"id": "final-ask-035",
+		"lang": "en",
+		"route": "ask",
+		"text": "Knock knock, anyone awake in there?"
+	},
+	{
+		"id": "final-ask-036",
+		"lang": "en",
+		"route": "ask",
+		"text": "Hey, you still there?"
+	},
+	{
+		"id": "final-ask-037",
+		"lang": "en",
+		"route": "ask",
+		"text": "Arise, my digital butler."
+	},
+	{
+		"id": "final-ask-038",
+		"lang": "en",
+		"route": "ask",
+		"text": "Evening. Ready for another late night?"
+	},
+	{
+		"id": "final-ask-039",
+		"lang": "en",
+		"route": "ask",
+		"text": "Nap time's over, I'm back at my desk."
+	},
+	{
+		"id": "final-ask-040",
+		"lang": "en",
+		"route": "ask",
+		"text": "Hey, wake up, I've got a question."
+	},
+	{
+		"id": "final-ask-041",
+		"lang": "nl",
+		"route": "ask",
+		"text": "Word eens wakker."
+	},
+	{
+		"id": "final-ask-042",
+		"lang": "nl",
+		"route": "ask",
+		"text": "Goeiemorgen, zijt ge daar?"
+	},
+	{
+		"id": "final-ask-043",
+		"lang": "nl",
+		"route": "ask",
+		"text": "Hallo, ik ben thuis."
+	},
+	{
+		"id": "final-ask-044",
+		"lang": "nl",
+		"route": "ask",
+		"text": "Zijde gij al wakker?"
+	},
+	{
+		"id": "final-ask-045",
+		"lang": "nl",
+		"route": "ask",
+		"text": "Hey, hoort ge mij?"
+	},
+	{
+		"id": "final-ask-046",
+		"lang": "nl",
+		"route": "ask",
+		"text": "Komaan, wakker worden."
+	},
+	{
+		"id": "final-ask-047",
+		"lang": "nl",
+		"route": "ask",
+		"text": "Ik ben terug, hebt ge mij gemist?"
+	},
+	{
+		"id": "final-ask-048",
+		"lang": "nl",
+		"route": "ask",
+		"text": "Goeienavond, ik ben er weer."
+	},
+	{
+		"id": "final-ask-049",
+		"lang": "nl",
+		"route": "ask",
+		"text": "Allez, opstaan, we hebben werk."
+	},
+	{
+		"id": "final-ask-050",
+		"lang": "nl",
+		"route": "ask",
+		"text": "Is daar iemand?"
+	},
+	{
+		"id": "final-ask-051",
+		"lang": "nl",
+		"route": "ask",
+		"text": "Dag maat, zijn we er klaar voor?"
+	},
+	{
+		"id": "final-ask-052",
+		"lang": "nl",
+		"route": "ask",
+		"text": "Wakker worden, slaapkop."
+	},
+	{
+		"id": "final-ask-053",
+		"lang": "nl",
+		"route": "ask",
+		"text": "Hey, zijt ge er nog?"
+	},
+	{
+		"id": "final-ask-054",
+		"lang": "nl",
+		"route": "ask",
+		"text": "Goeiemorgen, we gaan eraan beginnen."
+	},
+	{
+		"id": "final-ask-055",
+		"lang": "nl",
+		"route": "ask",
+		"text": "De baas is terug thuis."
+	},
+	{
+		"id": "final-ask-056",
+		"lang": "nl",
+		"route": "ask",
+		"text": "Hallo, luistert ge?"
+	},
+	{
+		"id": "final-ask-057",
+		"lang": "nl",
+		"route": "ask",
+		"text": "Genoeg geslapen, aan 't werk."
+	},
+	{
+		"id": "final-ask-058",
+		"lang": "nl",
+		"route": "ask",
+		"text": "Joehoe, ik ben thuis."
+	},
+	{
+		"id": "final-ask-059",
+		"lang": "nl",
+		"route": "ask",
+		"text": "Goeiemiddag, slaapt ge nog?"
+	},
+	{
+		"id": "final-ask-060",
+		"lang": "nl",
+		"route": "ask",
+		"text": "Hey, word wakker, ik heb u nodig."
+	},
+	{
+		"id": "final-none-001",
+		"lang": "en",
+		"route": "none",
+		"text": "Emma, wake up, the school bus is here in ten minutes."
+	},
+	{
+		"id": "final-none-002",
+		"lang": "en",
+		"route": "none",
+		"text": "Did the baby wake up again last night?"
+	},
+	{
+		"id": "final-none-003",
+		"lang": "en",
+		"route": "none",
+		"text": "I woke up at four and couldn't get back to sleep."
+	},
+	{
+		"id": "final-none-004",
+		"lang": "en",
+		"route": "none",
+		"text": "Good morning everyone, let's wait two minutes for the others to join."
+	},
+	{
+		"id": "final-none-005",
+		"lang": "en",
+		"route": "none",
+		"text": "Hi Mark, can you hear me? I think you're on mute."
+	},
+	{
+		"id": "final-none-006",
+		"lang": "en",
+		"route": "none",
+		"text": "Mom, I'm home, what's for dinner?"
+	},
+	{
+		"id": "final-none-007",
+		"lang": "en",
+		"route": "none",
+		"text": "I'll be home around six, traffic is terrible."
+	},
+	{
+		"id": "final-none-008",
+		"lang": "en",
+		"route": "none",
+		"text": "Don't wake your sister up, she's finally sleeping."
+	},
+	{
+		"id": "final-none-009",
+		"lang": "en",
+		"route": "none",
+		"text": "He's not awake yet, call back after nine."
+	},
+	{
+		"id": "final-none-010",
+		"lang": "en",
+		"route": "none",
+		"text": "Good morning, you've reached the dental office, please hold."
+	},
+	{
+		"id": "final-none-011",
+		"lang": "en",
+		"route": "none",
+		"text": "Dude, wake up, they're pushing B."
+	},
+	{
+		"id": "final-none-012",
+		"lang": "en",
+		"route": "none",
+		"text": "Is Tom back yet or is he still making a sandwich?"
+	},
+	{
+		"id": "final-none-013",
+		"lang": "en",
+		"route": "none",
+		"text": "Welcome back to the show, we have a great guest tonight."
+	},
+	{
+		"id": "final-none-014",
+		"lang": "en",
+		"route": "none",
+		"text": "Good evening, here is the news at eight."
+	},
+	{
+		"id": "final-none-015",
+		"lang": "en",
+		"route": "none",
+		"text": "The computer won't wake up from sleep mode anymore."
+	},
+	{
+		"id": "final-none-016",
+		"lang": "en",
+		"route": "none",
+		"text": "I need to set an alarm to wake up early tomorrow."
+	},
+	{
+		"id": "final-none-017",
+		"lang": "en",
+		"route": "none",
+		"text": "Hello, yes, this is he, who's calling?"
+	},
+	{
+		"id": "final-none-018",
+		"lang": "en",
+		"route": "none",
+		"text": "Good boy, yes, daddy's home, down, down."
+	},
+	{
+		"id": "final-none-019",
+		"lang": "en",
+		"route": "none",
+		"text": "Are you there yet, or still on the highway?"
+	},
+	{
+		"id": "final-none-020",
+		"lang": "en",
+		"route": "none",
+		"text": "Hey Sarah, are you still there? You froze for a second."
+	},
+	{
+		"id": "final-none-021",
+		"lang": "en",
+		"route": "none",
+		"text": "Say good morning to grandma, sweetie."
+	},
+	{
+		"id": "final-none-022",
+		"lang": "en",
+		"route": "none",
+		"text": "She said she'd be back online after lunch."
+	},
+	{
+		"id": "final-none-023",
+		"lang": "en",
+		"route": "none",
+		"text": "Were you even listening to what I just said, Kevin?"
+	},
+	{
+		"id": "final-none-024",
+		"lang": "en",
+		"route": "none",
+		"text": "That movie where he walks in and says daddy's home."
+	},
+	{
+		"id": "final-none-025",
+		"lang": "en",
+		"route": "none",
+		"text": "Time to get up, kids, breakfast is ready."
+	},
+	{
+		"id": "final-none-026",
+		"lang": "en",
+		"route": "none",
+		"text": "I'm so tired, I barely woke up this morning."
+	},
+	{
+		"id": "final-none-027",
+		"lang": "en",
+		"route": "none",
+		"text": "Good night, sleep tight, see you in the morning."
+	},
+	{
+		"id": "final-none-028",
+		"lang": "en",
+		"route": "none",
+		"text": "Can you two come upstairs? Your father's home."
+	},
+	{
+		"id": "final-none-029",
+		"lang": "en",
+		"route": "none",
+		"text": "Can you share your screen, please?"
+	},
+	{
+		"id": "final-none-030",
+		"lang": "en",
+		"route": "none",
+		"text": "We should push the deadline to next Friday."
+	},
+	{
+		"id": "final-none-031",
+		"lang": "en",
+		"route": "none",
+		"text": "I think the invoice went to the wrong address."
+	},
+	{
+		"id": "final-none-032",
+		"lang": "en",
+		"route": "none",
+		"text": "Let's take that offline after the meeting."
+	},
+	{
+		"id": "final-none-033",
+		"lang": "en",
+		"route": "none",
+		"text": "Who left the milk out of the fridge?"
+	},
+	{
+		"id": "final-none-034",
+		"lang": "en",
+		"route": "none",
+		"text": "Your shoes are under the stairs."
+	},
+	{
+		"id": "final-none-035",
+		"lang": "en",
+		"route": "none",
+		"text": "Reloading, cover me for a second."
+	},
+	{
+		"id": "final-none-036",
+		"lang": "en",
+		"route": "none",
+		"text": "There's a sniper on the roof, left side."
+	},
+	{
+		"id": "final-none-037",
+		"lang": "en",
+		"route": "none",
+		"text": "One more round and then I'm off to bed."
+	},
+	{
+		"id": "final-none-038",
+		"lang": "en",
+		"route": "none",
+		"text": "Why did you take my loot again?"
+	},
+	{
+		"id": "final-none-039",
+		"lang": "en",
+		"route": "none",
+		"text": "Where did I put that charger?"
+	},
+	{
+		"id": "final-none-040",
+		"lang": "en",
+		"route": "none",
+		"text": "Okay, so if I move this function, the test should pass."
+	},
+	{
+		"id": "final-none-041",
+		"lang": "en",
+		"route": "none",
+		"text": "No, that can't be right, it was working yesterday."
+	},
+	{
+		"id": "final-none-042",
+		"lang": "en",
+		"route": "none",
+		"text": "Twenty percent off all mattresses, this weekend only."
+	},
+	{
+		"id": "final-none-043",
+		"lang": "en",
+		"route": "none",
+		"text": "Scattered showers tomorrow with a high of twelve degrees."
+	},
+	{
+		"id": "final-none-044",
+		"lang": "en",
+		"route": "none",
+		"text": "And he shoots, what a save by the goalkeeper!"
+	},
+	{
+		"id": "final-none-045",
+		"lang": "en",
+		"route": "none",
+		"text": "You have the right to remain silent."
+	},
+	{
+		"id": "final-none-046",
+		"lang": "en",
+		"route": "none",
+		"text": "I never loved you, Richard, and you know it."
+	},
+	{
+		"id": "final-none-047",
+		"lang": "en",
+		"route": "none",
+		"text": "Did you pay the electricity bill?"
+	},
+	{
+		"id": "final-none-048",
+		"lang": "en",
+		"route": "none",
+		"text": "The plumber's coming between one and four."
+	},
+	{
+		"id": "final-none-049",
+		"lang": "en",
+		"route": "none",
+		"text": "Can you pick up some bread on the way?"
+	},
+	{
+		"id": "final-none-050",
+		"lang": "en",
+		"route": "none",
+		"text": "Finish your homework before you touch that tablet."
+	},
+	{
+		"id": "final-none-051",
+		"lang": "en",
+		"route": "none",
+		"text": "Yeah, I'll send you the contract this afternoon."
+	},
+	{
+		"id": "final-none-052",
+		"lang": "en",
+		"route": "none",
+		"text": "Sorry, could you repeat the last part?"
+	},
+	{
+		"id": "final-none-053",
+		"lang": "en",
+		"route": "none",
+		"text": "The client wants three versions of the logo."
+	},
+	{
+		"id": "final-none-054",
+		"lang": "en",
+		"route": "none",
+		"text": "I'd like to order two large pizzas, please."
+	},
+	{
+		"id": "final-none-055",
+		"lang": "en",
+		"route": "none",
+		"text": "Stop hitting your brother with that."
+	},
+	{
+		"id": "final-none-056",
+		"lang": "en",
+		"route": "none",
+		"text": "What was I about to do again?"
+	},
+	{
+		"id": "final-none-057",
+		"lang": "en",
+		"route": "none",
+		"text": "Three hundred and forty, plus tax, so about four hundred."
+	},
+	{
+		"id": "final-none-058",
+		"lang": "en",
+		"route": "none",
+		"text": "This coffee is already cold."
+	},
+	{
+		"id": "final-none-059",
+		"lang": "en",
+		"route": "none",
+		"text": "Happy birthday, how old are you now?"
+	},
+	{
+		"id": "final-none-060",
+		"lang": "en",
+		"route": "none",
+		"text": "The dog needs to go out."
+	},
+	{
+		"id": "final-none-061",
+		"lang": "en",
+		"route": "none",
+		"text": "Somebody's at the door, can you get it?"
+	},
+	{
+		"id": "final-none-062",
+		"lang": "en",
+		"route": "none",
+		"text": "I'm stuck on the second boss, he keeps healing."
+	},
+	{
+		"id": "final-none-063",
+		"lang": "en",
+		"route": "none",
+		"text": "My ping is awful tonight."
+	},
+	{
+		"id": "final-none-064",
+		"lang": "en",
+		"route": "none",
+		"text": "Let's go over the numbers from last quarter."
+	},
+	{
+		"id": "final-none-065",
+		"lang": "en",
+		"route": "none",
+		"text": "I'll have to check my calendar and get back to you."
+	},
+	{
+		"id": "final-none-066",
+		"lang": "en",
+		"route": "none",
+		"text": "Previously, on the final season."
+	},
+	{
+		"id": "final-none-067",
+		"lang": "en",
+		"route": "none",
+		"text": "Scientists have discovered a new species of deep sea squid."
+	},
+	{
+		"id": "final-none-068",
+		"lang": "en",
+		"route": "none",
+		"text": "Put your plate in the dishwasher, please."
+	},
+	{
+		"id": "final-none-069",
+		"lang": "en",
+		"route": "none",
+		"text": "The washing machine is making that noise again."
+	},
+	{
+		"id": "final-none-070",
+		"lang": "en",
+		"route": "none",
+		"text": "We're thinking of going to Spain in July."
+	},
+	{
+		"id": "final-none-071",
+		"lang": "en",
+		"route": "none",
+		"text": "No way, she actually said that to him?"
+	},
+	{
+		"id": "final-none-072",
+		"lang": "en",
+		"route": "none",
+		"text": "Right, shower first, then emails."
+	},
+	{
+		"id": "final-none-073",
+		"lang": "en",
+		"route": "none",
+		"text": "Why is this printer always offline?"
+	},
+	{
+		"id": "final-none-074",
+		"lang": "en",
+		"route": "none",
+		"text": "I can't find the password for the router."
+	},
+	{
+		"id": "final-none-075",
+		"lang": "en",
+		"route": "none",
+		"text": "Love you too, drive safely."
+	},
+	{
+		"id": "final-none-076",
+		"lang": "en",
+		"route": "none",
+		"text": "Is it bin day today or tomorrow?"
+	},
+	{
+		"id": "final-none-077",
+		"lang": "en",
+		"route": "none",
+		"text": "He has a fever, so he's staying home from school."
+	},
+	{
+		"id": "final-none-078",
+		"lang": "en",
+		"route": "none",
+		"text": "Ouch, I hit my knee on the desk."
+	},
+	{
+		"id": "final-none-079",
+		"lang": "en",
+		"route": "none",
+		"text": "Thanks for calling, have a nice weekend."
+	},
+	{
+		"id": "final-none-080",
+		"lang": "en",
+		"route": "none",
+		"text": "We've got two open positions on the design team."
+	},
+	{
+		"id": "final-none-081",
+		"lang": "nl",
+		"route": "none",
+		"text": "Lotte, wakker worden, ge moet naar school."
+	},
+	{
+		"id": "final-none-082",
+		"lang": "nl",
+		"route": "none",
+		"text": "Is de kleine al wakker?"
+	},
+	{
+		"id": "final-none-083",
+		"lang": "nl",
+		"route": "none",
+		"text": "Ik was vannacht om drie uur wakker."
+	},
+	{
+		"id": "final-none-084",
+		"lang": "nl",
+		"route": "none",
+		"text": "Goeiemorgen allemaal, we wachten nog even op Pieter."
+	},
+	{
+		"id": "final-none-085",
+		"lang": "nl",
+		"route": "none",
+		"text": "Hallo Jan, hoort ge mij? Uw micro staat af."
+	},
+	{
+		"id": "final-none-086",
+		"lang": "nl",
+		"route": "none",
+		"text": "Mama, ik ben thuis, wat eten we?"
+	},
+	{
+		"id": "final-none-087",
+		"lang": "nl",
+		"route": "none",
+		"text": "Ik ben rond zes uur thuis, er staat file."
+	},
+	{
+		"id": "final-none-088",
+		"lang": "nl",
+		"route": "none",
+		"text": "Stil zijn, anders maakt ge uw broer wakker."
+	},
+	{
+		"id": "final-none-089",
+		"lang": "nl",
+		"route": "none",
+		"text": "Goeienavond en welkom bij het nieuws van zeven uur."
+	},
+	{
+		"id": "final-none-090",
+		"lang": "nl",
+		"route": "none",
+		"text": "Is papa al terug van de winkel?"
+	},
+	{
+		"id": "final-none-091",
+		"lang": "nl",
+		"route": "none",
+		"text": "Bram, zijt ge er nog? Ge valt precies weg."
+	},
+	{
+		"id": "final-none-092",
+		"lang": "nl",
+		"route": "none",
+		"text": "Slaap wel, schatteke, tot morgen."
+	},
+	{
+		"id": "final-none-093",
+		"lang": "nl",
+		"route": "none",
+		"text": "Allez jongens, opstaan, 't is al acht uur."
+	},
+	{
+		"id": "final-none-094",
+		"lang": "nl",
+		"route": "none",
+		"text": "Goeiemorgen, met de garage, uw auto is klaar."
+	},
+	{
+		"id": "final-none-095",
+		"lang": "nl",
+		"route": "none",
+		"text": "Zeg eens dag tegen de oma."
+	},
+	{
+		"id": "final-none-096",
+		"lang": "nl",
+		"route": "none",
+		"text": "Wie heeft mijn sleutels gezien?"
+	},
+	{
+		"id": "final-none-097",
+		"lang": "nl",
+		"route": "none",
+		"text": "Kunt ge straks nog melk meebrengen?"
+	},
+	{
+		"id": "final-none-098",
+		"lang": "nl",
+		"route": "none",
+		"text": "De vergadering is verzet naar donderdag."
+	},
+	{
+		"id": "final-none-099",
+		"lang": "nl",
+		"route": "none",
+		"text": "Ik stuur u die offerte vanmiddag nog door."
+	},
+	{
+		"id": "final-none-100",
+		"lang": "nl",
+		"route": "none",
+		"text": "Er zit er een achter die muur, pas op."
+	},
+	{
+		"id": "final-none-101",
+		"lang": "nl",
+		"route": "none",
+		"text": "Nog één spelleke en dan ga ik slapen."
+	},
+	{
+		"id": "final-none-102",
+		"lang": "nl",
+		"route": "none",
+		"text": "Amai, wat een goal was dat."
+	},
+	{
+		"id": "final-none-103",
+		"lang": "nl",
+		"route": "none",
+		"text": "Morgen wisselvallig met kans op een bui."
+	},
+	{
+		"id": "final-none-104",
+		"lang": "nl",
+		"route": "none",
+		"text": "Doe uw schoenen uit, ik heb juist gedweild."
+	},
+	{
+		"id": "final-none-105",
+		"lang": "nl",
+		"route": "none",
+		"text": "Waar heb ik dat papier nu weer gelegd?"
+	},
+	{
+		"id": "final-none-106",
+		"lang": "nl",
+		"route": "none",
+		"text": "De hond heeft weer aan de zetel geknabbeld."
+	},
+	{
+		"id": "final-none-107",
+		"lang": "nl",
+		"route": "none",
+		"text": "We eten frietjes vanavond."
+	},
+	{
+		"id": "final-none-108",
+		"lang": "nl",
+		"route": "none",
+		"text": "Heb je je huiswerk al gemaakt?"
+	},
+	{
+		"id": "final-none-109",
+		"lang": "nl",
+		"route": "none",
+		"text": "Dat werkt niet, ik moet iets anders proberen."
+	},
+	{
+		"id": "final-none-110",
+		"lang": "nl",
+		"route": "none",
+		"text": "De klant is niet tevreden met de kleuren."
+	},
+	{
+		"id": "final-none-111",
+		"lang": "nl",
+		"route": "none",
+		"text": "Ja, dat is goed, ik bel u straks terug."
+	},
+	{
+		"id": "final-none-112",
+		"lang": "nl",
+		"route": "none",
+		"text": "Zet die televisie eens wat stiller."
+	},
+	{
+		"id": "final-none-113",
+		"lang": "nl",
+		"route": "none",
+		"text": "Op de E40 staat twintig minuten file richting Brussel."
+	},
+	{
+		"id": "final-none-114",
+		"lang": "nl",
+		"route": "none",
+		"text": "Zaterdag gaan we naar het feest van nonkel Luc."
+	},
+	{
+		"id": "final-none-115",
+		"lang": "nl",
+		"route": "none",
+		"text": "Mijn rug doet zeer van heel de dag te zitten."
+	},
+	{
+		"id": "final-none-116",
+		"lang": "nl",
+		"route": "none",
+		"text": "Hoeveel kost dat nu eigenlijk per maand?"
+	},
+	{
+		"id": "final-none-117",
+		"lang": "nl",
+		"route": "none",
+		"text": "Ge moet links gaan, daar ligt betere loot."
+	},
+	{
+		"id": "final-none-118",
+		"lang": "nl",
+		"route": "none",
+		"text": "Er staat iemand aan de deur met een pakske."
+	},
+	{
+		"id": "final-none-119",
+		"lang": "nl",
+		"route": "none",
+		"text": "De was moet nog in de droogkast."
+	},
+	{
+		"id": "final-none-120",
+		"lang": "nl",
+		"route": "none",
+		"text": "Eerst een tas koffie en dan die mails."
+	}
+]

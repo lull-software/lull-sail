@@ -89,6 +89,23 @@ What this does not show: the voices are synthetic and the room is quiet. Why Par
 
 One run each on the same clips. The 5 are Dutch, where Parakeet wrote "hé Sail" as "heestel" or "hey Seleel". It also writes "hezel" or "hecel", and that counts now: on the clips above, 17 of 280 requests are missed in `corpus.json` and 56 of 260 in `corpus-nl.json`. Their 720 background clips are still all dropped. The person who wrote the rule wrote the 15 sentences too, and people who talk at the same time are not in them.
 
+### Waking without the name
+
+`bench/wakeup/` holds three sets of sentences that other Claude models wrote: calls such as "Systems on, I'm at my desk", and talk between people that is close to them, such as "Wake up, sweetie, you'll be late for school". The first two were used while the gate was made. `final.json` was not read before the classifier was done. After that only two spellings of "wakker worden" were added, which did not change its numbers. `node bench/heard.ts --corpus bench/wakeup/final.json [--quiet]` speaks it in ten voices:
+
+| `final.json`                      | Calls heard | Other sentences let through |
+| --------------------------------- | ----------- | --------------------------- |
+| As text, after a quiet while      | 45 of 60    | 3 of 120                    |
+| Parakeet v3, after a quiet while  | 369 of 600  | 24 of 1200                  |
+| Moonshine tiny, English, the same | 256 of 400  | 2 of 800                    |
+| Parakeet v3, while people talk    | 20 of 600   | 0 of 1200                   |
+
+One run each. While people talk, only sentences such as "wake up, daddy's home" are meant to count, and `final.json` has few. After a quiet while 8 of the 720 background clips of `corpus.json` and `corpus-nl.json` got through, and none while people talk. On 599,758 English and Dutch film lines (OPUS OpenSubtitles v1, as text) the gate let 24 in 10,000 through after a quiet while, and none while people talk.
+
+`uv run --with scikit-learn --with scipy python -I bench/wakeup/train.py <folder>` trains the classifier on 5,721 made-up calls, about 10,000 other made-up sentences and about 87,000 everyday ones from [Tatoeba](https://tatoeba.org) (CC BY 2.0 FR), and prints how it does alone. Two runs gave the same weights. Without Tatoeba it fooled itself: it did as well on the look-alikes, and then fired on 81 of 10,000 English film lines, "Hi." and "Tell me." among them.
+
+What this does not show: Claude wrote the calls and the tests, so they share a style, and nobody has said them in a real room. A household that calls "I'm home!" to each other after a quiet while will get an answer from Sail.
+
 ## Names
 
 `bench/corpus-names.json` holds 12 sentences for a user who added a name of their own. 8 are requests that call the assistant "mister AI" or "Jarvis" (6 English, 2 Dutch). 4 are background sentences with "mister" or "A.I." in them. `bench/stt/clips.py <S> bench/corpus-names.json` speaks the English ones with the four English voices and the Dutch ones with four Dutch voices, 48 clips in all. `node bench/gate.ts llama3.2:1b <stt-results.json> --corpus bench/corpus-names.json` judges each item with its name next to "lull".

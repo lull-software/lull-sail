@@ -23,17 +23,19 @@ microphone (pw-record, 16 kHz mono)
 
 **Speech** (`src/engine/speech.ts`). sherpa-onnx runs Moonshine or Parakeet inside the daemon. Parakeet gets 0.1 s of silence on both sides of each clip, because it loses words at an edge the voice detector cut tight. whisper.cpp runs as `whisper-server` on a private socket next to the daemon's, started on the first request and stopped after ten idle minutes, so the GPU memory is only held while it is used.
 
-**Gate** (`src/core/gate.ts`, `src/core/phrases.ts`, `src/engine/gate-model.ts`). Three tiers, cheapest first:
+**Gate** (`src/core/gate.ts`, `src/core/phrases.ts`, `src/core/wakeup.ts`, `src/engine/gate-model.ts`). Four tiers, cheapest first:
 
 1. The wake word as the first word or after a greeting. "Sail" also matches what speech models write for it (sale, sell, syle), after a greeting or in front of a request. Two people who talk leave no silence before the name, so one utterance can hold talk and then a request. There the name counts after "hey", or at the start of a sentence in front of a request, and the request runs from there to the end. What was said before it is not sent. A request model hears the whole utterance again, so its transcript is cut at the name too.
 2. Idea openers at the start: "I got an idea", "note to self", "write down", "ik heb een idee".
-3. A local model, only for sentences with a hint word (idea, remember, note), or a word near the start that is close to a name you typed ("Javis"). It answers with JSON constrained by a schema: route and whether the request is complete.
+3. A call without the name, such as "wake up, daddy's home". A sentence counts at any time when it consists only of known parts and holds a wake part with an arrival, a "are you there" or a "we have work to do". The two halves may be up to 4 s apart, because the voice detector cuts at a pause. When nobody has spoken for five minutes, one such part is enough, and a linear classifier judges what has other words in it: 32,768 weights over words, word pairs, triples and letter groups, 12 µs a sentence. It is too often wrong for the middle of talk. `bench/wakeup/train.py` makes the weights.
+4. A local model, only for sentences with a hint word (idea, remember, note), or a word near the start that is close to a name you typed ("Javis"). It answers with JSON constrained by a schema: route and whether the request is complete.
 
 The prompt is tuned for precision: a missed request can be repeated, a false trigger spends the user's subscription and surprises them.
 
 **State machine** (`src/core/machine.ts`). A pure reducer: `step(state, event) → {state, effects}`. Events are speech starting, an utterance heard (with the gate's verdict), timers, provider replies, and commands. Effects are opening the microphone, chimes, timers, running a turn, aborting it, recording it and releasing audio. All timing rules live here and are tested without audio or processes:
 
 - A complete question goes to the provider as soon as it is heard, and its answer waits for 1.4 s of silence: until then Sail says nothing and a tool question is held. More words in that time interrupt the run and ask again with the whole request, in the same session once the provider has told it, and a tool question it held is turned down. A tool that runs without asking, such as web search or one in a server's `allow` list, can run before the user is done. An idea is sent after the silence. After only an opener ("Hey Sail"), or a request that stops halfway ("Hey Sail, can you"), Sail waits 7 s for the rest. "Play music" and "pause" are whole requests.
+- The machine remembers when someone last spoke, for the gate's third tier, and the words only when they may be half of a call ("wake up").
 - Speech that starts during a capture holds the send, up to 60 s in total.
 - "Never mind" cancels, "that's it" sends at once.
 - After an answer, 8 s of follow-up: speech continues the conversation without the name; "thanks" ends it.

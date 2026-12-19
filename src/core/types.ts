@@ -12,8 +12,16 @@ export interface Utterance {
 	at: number;
 }
 
-/** Which tier of the gate decided: the wake word, a fixed opener phrase, the local model, or nothing matched. */
-export type GateSource = 'wake' | 'phrase' | 'model' | 'none';
+/** Which tier of the gate decided: the wake word, a fixed opener phrase, a call such as "wake up, daddy's home", the local model, or nothing matched. */
+export type GateSource = 'wake' | 'phrase' | 'wakeup' | 'model' | 'none';
+
+/** What the room was like just before an utterance. */
+export interface Room {
+	/** Nobody has spoken for a while. */
+	quiet: boolean;
+	/** A call that did not count by itself, seconds ago: the "wake up" before "daddy's home". */
+	before: string;
+}
 
 export interface GateVerdict {
 	route: RouteId | 'none';

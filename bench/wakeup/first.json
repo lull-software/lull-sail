@@ -1,0 +1,590 @@
+[
+	{
+		"id": "first-ask-001",
+		"lang": "en",
+		"route": "ask",
+		"text": "Rise and shine."
+	},
+	{
+		"id": "first-ask-002",
+		"lang": "en",
+		"route": "ask",
+		"text": "Hey, are you awake?"
+	},
+	{
+		"id": "first-ask-003",
+		"lang": "en",
+		"route": "ask",
+		"text": "I'm home."
+	},
+	{
+		"id": "first-ask-004",
+		"lang": "en",
+		"route": "ask",
+		"text": "Honey, I'm home."
+	},
+	{
+		"id": "first-ask-005",
+		"lang": "en",
+		"route": "ask",
+		"text": "Okay, time to get to work."
+	},
+	{
+		"id": "first-ask-006",
+		"lang": "en",
+		"route": "ask",
+		"text": "Good morning, are you up yet?"
+	},
+	{
+		"id": "first-ask-007",
+		"lang": "en",
+		"route": "ask",
+		"text": "Hello? Anybody there?"
+	},
+	{
+		"id": "first-ask-008",
+		"lang": "en",
+		"route": "ask",
+		"text": "I'm back, let's get started."
+	},
+	{
+		"id": "first-ask-009",
+		"lang": "en",
+		"route": "ask",
+		"text": "Wake up, we've got work to do."
+	},
+	{
+		"id": "first-ask-010",
+		"lang": "en",
+		"route": "ask",
+		"text": "Are you there?"
+	},
+	{
+		"id": "first-ask-011",
+		"lang": "en",
+		"route": "ask",
+		"text": "Time to wake up."
+	},
+	{
+		"id": "first-ask-012",
+		"lang": "en",
+		"route": "ask",
+		"text": "Hey, I'm back."
+	},
+	{
+		"id": "first-ask-013",
+		"lang": "en",
+		"route": "ask",
+		"text": "Let's get going, shall we?"
+	},
+	{
+		"id": "first-ask-014",
+		"lang": "en",
+		"route": "ask",
+		"text": "Rise and shine, I'm home early today."
+	},
+	{
+		"id": "first-ask-015",
+		"lang": "en",
+		"route": "ask",
+		"text": "Good morning, computer."
+	},
+	{
+		"id": "first-ask-016",
+		"lang": "en",
+		"route": "ask",
+		"text": "Are you up?"
+	},
+	{
+		"id": "first-ask-017",
+		"lang": "en",
+		"route": "ask",
+		"text": "Boot up, I'm here."
+	},
+	{
+		"id": "first-ask-018",
+		"lang": "en",
+		"route": "ask",
+		"text": "Come on, wake up, let's go."
+	},
+	{
+		"id": "first-ask-019",
+		"lang": "en",
+		"route": "ask",
+		"text": "Hello, I'm back at my desk."
+	},
+	{
+		"id": "first-ask-020",
+		"lang": "en",
+		"route": "ask",
+		"text": "Anyone home?"
+	},
+	{
+		"id": "first-ask-021",
+		"lang": "en",
+		"route": "ask",
+		"text": "Look alive, we've got a long day ahead."
+	},
+	{
+		"id": "first-ask-022",
+		"lang": "en",
+		"route": "ask",
+		"text": "Alright, I'm here, time to start."
+	},
+	{
+		"id": "first-ask-023",
+		"lang": "en",
+		"route": "ask",
+		"text": "Hey, you awake in there?"
+	},
+	{
+		"id": "first-ask-024",
+		"lang": "en",
+		"route": "ask",
+		"text": "Daddy's back, let's get to it."
+	},
+	{
+		"id": "first-ask-025",
+		"lang": "en",
+		"route": "ask",
+		"text": "Systems up, I'm in."
+	},
+	{
+		"id": "first-ask-026",
+		"lang": "en",
+		"route": "ask",
+		"text": "Good evening, I'm finally home."
+	},
+	{
+		"id": "first-ask-027",
+		"lang": "en",
+		"route": "ask",
+		"text": "Come on, get up, we have things to do."
+	},
+	{
+		"id": "first-ask-028",
+		"lang": "en",
+		"route": "ask",
+		"text": "Hey, you there? Let's get to work."
+	},
+	{
+		"id": "first-ask-029",
+		"lang": "nl",
+		"route": "ask",
+		"text": "Wakker worden, ik ben er."
+	},
+	{
+		"id": "first-ask-030",
+		"lang": "nl",
+		"route": "ask",
+		"text": "Allez, aan het werk."
+	},
+	{
+		"id": "first-ask-031",
+		"lang": "nl",
+		"route": "ask",
+		"text": "Ik ben thuis."
+	},
+	{
+		"id": "first-ask-032",
+		"lang": "nl",
+		"route": "ask",
+		"text": "Goeiemorgen, ben je er al?"
+	},
+	{
+		"id": "first-ask-033",
+		"lang": "nl",
+		"route": "ask",
+		"text": "Hallo, is daar iemand?"
+	},
+	{
+		"id": "first-ask-034",
+		"lang": "nl",
+		"route": "ask",
+		"text": "Ik ben terug, we gaan eraan beginnen."
+	},
+	{
+		"id": "first-ask-035",
+		"lang": "nl",
+		"route": "ask",
+		"text": "Ben je wakker?"
+	},
+	{
+		"id": "first-ask-036",
+		"lang": "nl",
+		"route": "ask",
+		"text": "Komaan, opstaan, er is werk aan de winkel."
+	},
+	{
+		"id": "first-ask-037",
+		"lang": "nl",
+		"route": "ask",
+		"text": "Ik ben er weer, zijt ge klaar?"
+	},
+	{
+		"id": "first-ask-038",
+		"lang": "nl",
+		"route": "ask",
+		"text": "Hey, ben je daar nog?"
+	},
+	{
+		"id": "first-ask-039",
+		"lang": "nl",
+		"route": "ask",
+		"text": "Goeiendag, ik ben thuisgekomen."
+	},
+	{
+		"id": "first-ask-040",
+		"lang": "nl",
+		"route": "ask",
+		"text": "Wakker, we gaan beginnen."
+	},
+	{
+		"id": "first-none-001",
+		"lang": "en",
+		"route": "none",
+		"text": "Wake up, sweetie, you'll be late for school."
+	},
+	{
+		"id": "first-none-002",
+		"lang": "en",
+		"route": "none",
+		"text": "Is daddy home yet?"
+	},
+	{
+		"id": "first-none-003",
+		"lang": "en",
+		"route": "none",
+		"text": "Daddy's home, kids!"
+	},
+	{
+		"id": "first-none-004",
+		"lang": "en",
+		"route": "none",
+		"text": "Shh, the baby is finally asleep."
+	},
+	{
+		"id": "first-none-005",
+		"lang": "en",
+		"route": "none",
+		"text": "Are you awake? Breakfast is ready."
+	},
+	{
+		"id": "first-none-006",
+		"lang": "en",
+		"route": "none",
+		"text": "Good morning, everyone, thanks for joining the call."
+	},
+	{
+		"id": "first-none-007",
+		"lang": "en",
+		"route": "none",
+		"text": "Can you hear me? Is anyone there?"
+	},
+	{
+		"id": "first-none-008",
+		"lang": "en",
+		"route": "none",
+		"text": "I'll be back in five minutes."
+	},
+	{
+		"id": "first-none-009",
+		"lang": "en",
+		"route": "none",
+		"text": "Sorry, I'm up to my neck in work today."
+	},
+	{
+		"id": "first-none-010",
+		"lang": "en",
+		"route": "none",
+		"text": "When are you coming home?"
+	},
+	{
+		"id": "first-none-011",
+		"lang": "en",
+		"route": "none",
+		"text": "Wake me up at seven tomorrow."
+	},
+	{
+		"id": "first-none-012",
+		"lang": "en",
+		"route": "none",
+		"text": "I just got back from the shops."
+	},
+	{
+		"id": "first-none-013",
+		"lang": "en",
+		"route": "none",
+		"text": "Are you ready to go?"
+	},
+	{
+		"id": "first-none-014",
+		"lang": "en",
+		"route": "none",
+		"text": "Morning, Sarah, did you sleep well?"
+	},
+	{
+		"id": "first-none-015",
+		"lang": "en",
+		"route": "none",
+		"text": "Hello? Hello? I think we lost him."
+	},
+	{
+		"id": "first-none-016",
+		"lang": "en",
+		"route": "none",
+		"text": "Daddy, can you read me a story?"
+	},
+	{
+		"id": "first-none-017",
+		"lang": "en",
+		"route": "none",
+		"text": "Get up, you'll miss the bus."
+	},
+	{
+		"id": "first-none-018",
+		"lang": "en",
+		"route": "none",
+		"text": "We're back after the break."
+	},
+	{
+		"id": "first-none-019",
+		"lang": "en",
+		"route": "none",
+		"text": "I stayed up all night finishing the report."
+	},
+	{
+		"id": "first-none-020",
+		"lang": "en",
+		"route": "none",
+		"text": "Is mommy back from work yet?"
+	},
+	{
+		"id": "first-none-021",
+		"lang": "en",
+		"route": "none",
+		"text": "Let's get back to the agenda, shall we?"
+	},
+	{
+		"id": "first-none-022",
+		"lang": "en",
+		"route": "none",
+		"text": "He woke up in a cold sweat and looked around the room."
+	},
+	{
+		"id": "first-none-023",
+		"lang": "en",
+		"route": "none",
+		"text": "Welcome home, honey, how was your day?"
+	},
+	{
+		"id": "first-none-024",
+		"lang": "en",
+		"route": "none",
+		"text": "Wake up, Neo."
+	},
+	{
+		"id": "first-none-025",
+		"lang": "en",
+		"route": "none",
+		"text": "I'm working from home tomorrow."
+	},
+	{
+		"id": "first-none-026",
+		"lang": "en",
+		"route": "none",
+		"text": "Don't wait up for me, I'll be late."
+	},
+	{
+		"id": "first-none-027",
+		"lang": "en",
+		"route": "none",
+		"text": "Anyone there? I can't see your screen."
+	},
+	{
+		"id": "first-none-028",
+		"lang": "en",
+		"route": "none",
+		"text": "Time to go to bed, sleepyhead."
+	},
+	{
+		"id": "first-none-029",
+		"lang": "en",
+		"route": "none",
+		"text": "Are you up for pizza tonight?"
+	},
+	{
+		"id": "first-none-030",
+		"lang": "en",
+		"route": "none",
+		"text": "Good morning, Vietnam!"
+	},
+	{
+		"id": "first-none-031",
+		"lang": "en",
+		"route": "none",
+		"text": "I'll call you back when I get home."
+	},
+	{
+		"id": "first-none-032",
+		"lang": "en",
+		"route": "none",
+		"text": "Is your homework ready?"
+	},
+	{
+		"id": "first-none-033",
+		"lang": "en",
+		"route": "none",
+		"text": "Go back to sleep, it's still early."
+	},
+	{
+		"id": "first-none-034",
+		"lang": "en",
+		"route": "none",
+		"text": "Hey, I'm here, sorry I'm late."
+	},
+	{
+		"id": "first-none-035",
+		"lang": "en",
+		"route": "none",
+		"text": "Wake up and smell the coffee."
+	},
+	{
+		"id": "first-none-036",
+		"lang": "en",
+		"route": "none",
+		"text": "She's not home, she's at work."
+	},
+	{
+		"id": "first-none-037",
+		"lang": "en",
+		"route": "none",
+		"text": "Rise and shine, everyone, the sun is out."
+	},
+	{
+		"id": "first-none-038",
+		"lang": "en",
+		"route": "none",
+		"text": "Is he awake yet?"
+	},
+	{
+		"id": "first-none-039",
+		"lang": "en",
+		"route": "none",
+		"text": "Welcome back to the show."
+	},
+	{
+		"id": "first-none-040",
+		"lang": "en",
+		"route": "none",
+		"text": "I need to get back to work."
+	},
+	{
+		"id": "first-none-041",
+		"lang": "en",
+		"route": "none",
+		"text": "Is anybody home?"
+	},
+	{
+		"id": "first-none-042",
+		"lang": "en",
+		"route": "none",
+		"text": "Papa, wake up, it's Christmas!"
+	},
+	{
+		"id": "first-none-043",
+		"lang": "nl",
+		"route": "none",
+		"text": "Sta op, je gaat te laat zijn voor school."
+	},
+	{
+		"id": "first-none-044",
+		"lang": "nl",
+		"route": "none",
+		"text": "Is papa al thuis?"
+	},
+	{
+		"id": "first-none-045",
+		"lang": "nl",
+		"route": "none",
+		"text": "Papa is thuis, kinderen!"
+	},
+	{
+		"id": "first-none-046",
+		"lang": "nl",
+		"route": "none",
+		"text": "Is de kleine al in slaap gevallen?"
+	},
+	{
+		"id": "first-none-047",
+		"lang": "nl",
+		"route": "none",
+		"text": "Ben je wakker? Het ontbijt staat klaar."
+	},
+	{
+		"id": "first-none-048",
+		"lang": "nl",
+		"route": "none",
+		"text": "Goeiemorgen allemaal, bedankt om erbij te zijn."
+	},
+	{
+		"id": "first-none-049",
+		"lang": "nl",
+		"route": "none",
+		"text": "Hoort ge mij? Is daar iemand?"
+	},
+	{
+		"id": "first-none-050",
+		"lang": "nl",
+		"route": "none",
+		"text": "Ik ben binnen vijf minuten terug."
+	},
+	{
+		"id": "first-none-051",
+		"lang": "nl",
+		"route": "none",
+		"text": "Wanneer kom je thuis?"
+	},
+	{
+		"id": "first-none-052",
+		"lang": "nl",
+		"route": "none",
+		"text": "Maak me morgen wakker om zeven uur."
+	},
+	{
+		"id": "first-none-053",
+		"lang": "nl",
+		"route": "none",
+		"text": "Ik ben juist terug van de winkel."
+	},
+	{
+		"id": "first-none-054",
+		"lang": "nl",
+		"route": "none",
+		"text": "Zijt ge klaar om te vertrekken?"
+	},
+	{
+		"id": "first-none-055",
+		"lang": "nl",
+		"route": "none",
+		"text": "Goeiemorgen, hebt ge goed geslapen?"
+	},
+	{
+		"id": "first-none-056",
+		"lang": "nl",
+		"route": "none",
+		"text": "Ik werk morgen van thuis uit."
+	},
+	{
+		"id": "first-none-057",
+		"lang": "nl",
+		"route": "none",
+		"text": "Ga maar terug slapen, het is nog vroeg."
+	},
+	{
+		"id": "first-none-058",
+		"lang": "nl",
+		"route": "none",
+		"text": "Is mama al terug van het werk?"
+	}
+]

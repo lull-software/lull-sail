@@ -7,7 +7,8 @@ import {
 	words,
 	type WakeWords
 } from './phrases.ts';
-import { ROUTES, type GateVerdict, type RouteId } from './types.ts';
+import { ROUTES, type GateVerdict, type Room, type RouteId } from './types.ts';
+import { isWakeUp } from './wakeup.ts';
 
 // The gate decides, for each utterance heard while idle, whether the user is talking to the
 // assistant. Three tiers, cheapest first: the wake word, fixed idea openers, then the local
@@ -18,8 +19,16 @@ export const NONE: GateVerdict = { route: 'none', complete: false, by: 'none' };
 /** Words needed after the opener before a request counts as complete. */
 const COMPLETE_WORDS: Record<RouteId, number> = { ask: 3, idea: 5 };
 
-/** A verdict from the fixed rules, or 'model' when only the local model can tell. */
-export function ruleGate(text: string, wake: WakeWords, model: boolean): GateVerdict | 'model' {
+/**
+ * A verdict from the fixed rules, or 'model' when only the local model can tell. Without a `room`,
+ * only the name and the idea phrases count.
+ */
+export function ruleGate(
+	text: string,
+	wake: WakeWords,
+	model: boolean,
+	room: Room | null = null
+): GateVerdict | 'model' {
 	const hit = findWake(text, wake);
 	if (hit) return called(hit.rest);
 	const idea = findIdeaOpener(words(text));
@@ -28,6 +37,11 @@ export function ruleGate(text: string, wake: WakeWords, model: boolean): GateVer
 	if (later) {
 		return { ...called(later.rest), call: { before: later.before, said: later.said } };
 	}
+	if (room && isWakeUp(`${room.before} ${text}`, wake, room.quiet)) {
+		return { route: 'ask', complete: true, by: 'wakeup' };
+	}
+	const woken = findWake(text.replace(/^\s*(?:wake up|word wakker|wakker worden)\b/i, 'hey'), wake);
+	if (woken) return called(woken.rest);
 	return model && hasHint(text, wake) ? 'model' : NONE;
 }
 

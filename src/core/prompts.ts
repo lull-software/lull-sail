@@ -18,7 +18,10 @@ export const INSTRUCTIONS: Record<RouteId, string> = {
 		'message or a prompt for a coding agent, say in one short sentence what you wrote, then ' +
 		'give the text in one fenced block (```): the screen shows it with a copy button, and it is ' +
 		'not read aloud. ' +
-		'If the request is unclear, say what you understood and ask one short question.',
+		'If the request is unclear, say what you understood and ask one short question. ' +
+		'The user may also wake you without asking anything, as in "wake up, daddy\'s home" or "are ' +
+		'you there?". Answer that with one short line in the same spirit, like a loyal butler with ' +
+		'dry humour.',
 	idea:
 		"You are Sail, a voice assistant that keeps the user's ideas. " +
 		HEARD +
@@ -48,6 +51,7 @@ export function welcomeNote(items: string[]): string {
 		'sources: a greeting, what there is to know, and last what there is to do today. The ' +
 		'greeting follows the time in the request, such as "Good morning" for "It is 08:12", and ' +
 		'is "Hi" when the request holds no time. Say in a few words what you could not look up. ' +
+		'When the user only wakes you, ask in your answer whether they want to hear it. ' +
 		'Only the welcome is in the language of the list: answer everything else in the language ' +
 		'the user spoke.'
 	);

@@ -17,12 +17,14 @@ import type {
 	GateVerdict,
 	ProviderId,
 	Question,
+	Room,
 	RouteId,
 	Turn,
 	TurnError,
 	TurnStatus,
 	Utterance
 } from './types.ts';
+import { isWakeUp } from './wakeup.ts';
 
 // The assistant as a pure state machine: step(state, event) returns the next state and the
 // effects the daemon must carry out (open the mic, play a sound, run a provider, ...).
@@ -41,6 +43,8 @@ export interface MachineSettings {
 	talkOver: boolean;
 	/** Keep what was said around Sail for two minutes, for a request such as "do this". */
 	recall: boolean;
+	/** Wake on "wake up, daddy's home" and the like, without the name. */
+	wakeUp: boolean;
 	/** Silence after the last speech before a captured request is sent. */
 	endSilenceMs: number;
 	/** How long to wait for the request after an opener such as "hey Sail". */
@@ -58,6 +62,10 @@ const HEARD_WAIT_MS = 20_000;
 /** After this many pauses for its own voice, an answer no longer pauses: the echo is not removed. */
 const MAX_MISSES = 2;
 const RECALL_MS = 120_000;
+/** After this long without speech, someone who speaks may have just walked in. */
+const QUIET_MS = 5 * 60_000;
+/** "Wake up" and "daddy's home" belong together when they end this close to each other. */
+const HALVES_MS = 4_000;
 /** How long a question waits for the user's answer before it counts as no. */
 export const QUESTION_MS = 60_000;
 
@@ -139,6 +147,8 @@ export interface State {
 	lastTurn: Turn | null;
 	/** With `recall`: what was said in the last two minutes and was not for Sail. */
 	recent: Utterance[];
+	/** When someone last spoke. `call` holds the words only if they may be half of a call. */
+	lastHeard: { at: number; call: string } | null;
 	settings: MachineSettings;
 }
 
@@ -211,6 +221,7 @@ export function initialState(settings: MachineSettings, muted: boolean): State {
 		conversations: {},
 		lastTurn: null,
 		recent: [],
+		lastHeard: null,
 		settings
 	};
 }
@@ -240,8 +251,10 @@ export function step(state: State, event: Event, ctx: Ctx): Step {
 			});
 		case 'speechStart':
 			return speechStart(state, ctx);
-		case 'heard':
-			return overhear(state, event, ctx);
+		case 'heard': {
+			const next = overhear(state, event, ctx);
+			return { ...next, state: { ...next.state, lastHeard: lastHeard(state, event) } };
+		}
 		case 'typed':
 			return typed(state, event, ctx);
 		case 'timeout':
@@ -310,7 +323,7 @@ function mute(state: State): Step {
 		next = { ...phase, reading: null };
 	}
 	// A turn that is thinking keeps running: muting closes the mic, it does not drop the answer.
-	return { state: { ...state, muted: true, recent: [], phase: next }, effects };
+	return { state: { ...state, muted: true, recent: [], lastHeard: null, phase: next }, effects };
 }
 
 function speechStart(state: State, ctx: Ctx): Step {
@@ -341,6 +354,22 @@ function speechStart(state: State, ctx: Ctx): Step {
 		};
 	}
 	return same(state);
+}
+
+export function room(state: State, at: number): Room | null {
+	if (!state.settings.wakeUp) return null;
+	const { lastHeard } = state;
+	if (!lastHeard) return { quiet: true, before: '' };
+	const ago = at - lastHeard.at;
+	return { quiet: ago >= QUIET_MS, before: ago <= HALVES_MS ? lastHeard.call : '' };
+}
+
+function lastHeard(state: State, event: Extract<Event, { type: 'heard' }>): State['lastHeard'] {
+	const { text, at } = event.utterance;
+	if (!text.trim()) return state.lastHeard;
+	const { wake, wakeUp } = state.settings;
+	const half = wakeUp && event.verdict?.route === 'none' && isWakeUp(text, wake, true);
+	return { at, call: half ? text : '' };
 }
 
 export interface RecentSpeech {

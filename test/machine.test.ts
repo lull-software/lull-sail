@@ -16,6 +16,7 @@ const settings: MachineSettings = {
 	speak: false,
 	talkOver: false,
 	recall: false,
+	wakeUp: true,
 	endSilenceMs: 1200,
 	openerWaitMs: 6000,
 	maxCaptureMs: 60_000,
