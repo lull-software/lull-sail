@@ -21,11 +21,9 @@
 	const status = $derived(lull.status);
 
 	let wake = $state('');
-	let ideas = $state('');
 	$effect(() => {
 		if (!config) return;
 		wake = config.wakeWords.join(', ');
-		ideas = config.ideasDir;
 	});
 
 	function saveWake() {
@@ -36,11 +34,6 @@
 		if (words.length && words.join(',') !== config?.wakeWords.join(',')) {
 			void lull.configure({ wakeWords: words });
 		}
-	}
-
-	function saveIdeas() {
-		const dir = ideas.trim();
-		if (dir && dir !== config?.ideasDir) void lull.configure({ ideasDir: dir });
 	}
 
 	let confirmClear = $state(false);
@@ -597,14 +590,6 @@
 					onchange={(e) => lull.configure({ notifications: e.currentTarget.checked })}
 				/>
 				<span>Show answers as notifications</span>
-			</label>
-		</section>
-
-		<section aria-labelledby="ideas">
-			<h2 id="ideas">Ideas</h2>
-			<label class="text">
-				<span>Folder for idea notes</span>
-				<input class="field" bind:value={ideas} onchange={saveIdeas} spellcheck="false" />
 			</label>
 		</section>
 

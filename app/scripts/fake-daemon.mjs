@@ -30,7 +30,7 @@ export function sampleTurn(id, minutesAgo, fields, now = Date.now()) {
 	};
 }
 
-const NOTES = '/home/you/Documents/Lull/Ideas';
+const NOTES = '/home/you/lull/Ideas';
 
 export const SAMPLE_SERVERS = {
 	mail: {

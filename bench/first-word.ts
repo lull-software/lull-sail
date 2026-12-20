@@ -160,12 +160,13 @@ for (const xdg of ['config', 'data', 'state', 'cache']) {
 fs.symlinkSync(realModels, path.join(dir, 'data', 'lull-sail', 'models'));
 process.env.PATH = `${bin}:${process.env.PATH}`;
 process.env.LULL_SAIL_SOCKET = path.join(dir, 'daemon.sock');
+process.env.LULL_DATABASE = path.join(dir, 'lull');
+fs.mkdirSync(path.join(dir, 'lull', '.lull'), { recursive: true });
 fs.writeFileSync(
 	path.join(dir, 'config', 'lull-sail', 'config.json'),
 	JSON.stringify({
 		sounds: false,
 		notifications: false,
-		ideasDir: path.join(dir, 'ideas'),
 		listen: { engine: 'parakeet-v3', threads: Number(values.threads) },
 		providers: { claude: { command: path.join(bin, 'claude'), ready: !values.cold } },
 		speak: { enabled: true, voice: 'F1', threads: 2 }

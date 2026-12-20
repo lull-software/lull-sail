@@ -59,7 +59,7 @@ async function act({ route = 'ask', heard, request, reply }) {
 	turn = { ...turn, status: 'done', endedAt: Date.now() };
 	fake.finish({
 		...turn,
-		note: route === 'idea' ? '/home/you/Documents/Lull/Ideas/demo.md' : null
+		note: route === 'idea' ? '/home/you/lull/Ideas/demo.md' : null
 	});
 	fake.set({ phase: 'followup', turn });
 	await sleep(6000);
