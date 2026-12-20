@@ -21,7 +21,7 @@ microphone (pw-record, 16 kHz mono)
 
 **Listener** (`src/engine/listener.ts`). The loudness gate tracks the noise floor (down at once, up slowly while nobody talks) and opens 9 dB above it, with 256 ms of pre-roll so a word's start is not lost. Only open frames reach Silero VAD. In a quiet room most frames never reach a model.
 
-**Speech** (`src/engine/speech.ts`). sherpa-onnx runs Moonshine or Parakeet inside the daemon. whisper.cpp runs as `whisper-server` on a private socket next to the daemon's, started on the first request and stopped after ten idle minutes, so the GPU memory is only held while it is used.
+**Speech** (`src/engine/speech.ts`). sherpa-onnx runs Moonshine or Parakeet inside the daemon. Parakeet gets 0.1 s of silence on both sides of each clip, because it loses words at an edge the voice detector cut tight. whisper.cpp runs as `whisper-server` on a private socket next to the daemon's, started on the first request and stopped after ten idle minutes, so the GPU memory is only held while it is used.
 
 **Gate** (`src/core/gate.ts`, `src/core/phrases.ts`, `src/engine/gate-model.ts`). Three tiers, cheapest first:
 

@@ -49,6 +49,35 @@ About 137 ms of each model call is Ollama's fixed overhead, whatever the prompt.
 
 What this does not show: the corpus is small and was written by the same person who tuned the rules and the prompt, and one extra example in the prompt once cut recall by about 8 points. The numbers are optimistic for a real room.
 
+## On the daemon's own path
+
+`bench/stt/clips.py` puts 0.3 s of silence around each sentence, and the tables above were made that way. The daemon hears less: the voice detector cuts right at the first and last sound. `bench/heard.ts` takes each sentence through the loudness gate, the voice detector, the speech model and the fixed rules, as the daemon does, without the local model. Sail's ten voices say every sentence. `--clips` keeps the clips, so two versions are judged on the same ones.
+
+```sh
+node bench/heard.ts --clips clips/en
+node bench/heard.ts --corpus bench/corpus-nl.json --clips clips/nl
+node bench/heard.ts --engine moonshine-tiny-en --threads 1 --clips clips/en
+```
+
+Silence of 0.1 s on both sides of each clip makes Parakeet miss fewer requests, and Moonshine more:
+
+| Speech model, sentences           | Silence | Clips with no words | Requests missed | Background sent on |
+| --------------------------------- | ------- | ------------------- | --------------- | ------------------ |
+| Parakeet v3, `corpus.json`        | none    | 8 of 680            | 33 of 280       | 0 of 400           |
+|                                   | 0.1 s   | 0                   | 18 of 280       | 0 of 400           |
+|                                   | 0.2 s   | 0                   | 25 of 280       | 0 of 400           |
+|                                   | 0.3 s   | 1                   | 26 of 280       | 0 of 400           |
+| Parakeet v3, `corpus-nl.json`     | none    | 3 of 580            | 59 of 260       | 0 of 320           |
+|                                   | 0.1 s   | 0                   | 59 of 260       | 0 of 320           |
+|                                   | 0.3 s   | 0                   | 54 of 260       | 0 of 320           |
+| Moonshine tiny, English sentences | none    | 0 of 640            | 37 of 260       | 0 of 380           |
+|                                   | 0.1 s   | 0                   | 50 of 260       | 0 of 380           |
+|                                   | 0.3 s   | 0                   | 51 of 260       | 0 of 380           |
+
+One run each. The same clips give the same words every time. 0.1 s was picked on these clips, so both sides ran once more on newly spoken ones: 38 of 280 missed without and 25 with in `corpus.json`, 55 and 49 of 260 in `corpus-nl.json`. The silence is more sound to transcribe. The median per clip went from 151 to 156 ms, and from 141 to 158 ms in Dutch, with desktop apps open.
+
+What this does not show: the voices are synthetic and the room is quiet. Why Parakeet needs the silence is not known, only that its words come back with it.
+
 ## Names
 
 `bench/corpus-names.json` holds 12 sentences for a user who added a name of their own. 8 are requests that call the assistant "mister AI" or "Jarvis" (6 English, 2 Dutch). 4 are background sentences with "mister" or "A.I." in them. `bench/stt/clips.py <S> bench/corpus-names.json` speaks the English ones with the four English voices and the Dutch ones with four Dutch voices, 48 clips in all. `node bench/gate.ts llama3.2:1b <stt-results.json> --corpus bench/corpus-names.json` judges each item with its name next to "lull".

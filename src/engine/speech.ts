@@ -93,6 +93,17 @@ export class MissingModelError extends Error {
 	readonly code = 'model_missing';
 }
 
+/**
+ * The voice detector cuts right at the first and last sound. Parakeet then writes nothing for some
+ * clips and loses the first word of others, often the name. Moonshine gets worse with silence.
+ */
+function withSilence(samples: Float32Array): Float32Array {
+	const edge = 0.1 * SAMPLE_RATE;
+	const padded = new Float32Array(samples.length + 2 * edge);
+	padded.set(samples, edge);
+	return padded;
+}
+
 export async function createSpeechEngine(
 	cfg: SpeechConfig,
 	wakeWords: string[]
@@ -124,6 +135,7 @@ async function sherpaEngine(
 						mergedDecoder: m('decoder_model_merged.ort')
 					}
 				};
+	const ready = cfg.engine === 'parakeet-v3' ? withSilence : (samples: Float32Array) => samples;
 	const recognizer = await sherpa.OfflineRecognizer.createAsync({
 		featConfig: { sampleRate: SAMPLE_RATE, featureDim: 80 },
 		modelConfig: {
@@ -138,7 +150,7 @@ async function sherpaEngine(
 		label: cfg.engine,
 		async transcribe(samples) {
 			const stream = recognizer.createStream();
-			stream.acceptWaveform({ samples, sampleRate: SAMPLE_RATE });
+			stream.acceptWaveform({ samples: ready(samples), sampleRate: SAMPLE_RATE });
 			const result = await recognizer.decodeAsync(stream);
 			return cleanTranscript(result.text);
 		},
