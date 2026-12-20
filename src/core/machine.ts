@@ -326,7 +326,8 @@ function speechStart(state: State, ctx: Ctx): Step {
 	return same(state);
 }
 
-function heard(state: State, u: Utterance, verdict: GateVerdict | null, ctx: Ctx): Step {
+function heard(state: State, all: Utterance, verdict: GateVerdict | null, ctx: Ctx): Step {
+	const u = verdict?.call ? { ...all, text: verdict.call.said } : all;
 	const { phase } = state;
 	const { wake } = state.settings;
 	const text = u.text.trim();

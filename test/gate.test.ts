@@ -77,6 +77,7 @@ describe('the rules in front of the local model', () => {
 			'Sales, what is 12% of 85?',
 			'Hé Syle, hoe laat is het in Tokio?',
 			'Heesel, laat een agent een donkere modus toevoegen',
+			'Hecel, hoe ver is het van Amsterdam naar Parijs?',
 			'Hey cell, play something calm'
 		]) {
 			expect(ruleGate(text, sail, true), text).toMatchObject({ route: 'ask', by: 'wake' });
@@ -95,6 +96,46 @@ describe('the rules in front of the local model', () => {
 			'Hé, zal ik je even helpen?',
 			'Hé, sale is pas volgende week hoor',
 			'He sailed across the lake'
+		]) {
+			expect(ruleGate(text, sail, true), text).toEqual(NONE);
+		}
+	});
+
+	it('hears the name in the middle of other talk, and lets go of that talk', () => {
+		for (const [text, said] of [
+			[
+				'Yeah, I think we should go to the market first. And hey, Sale, what is the capital of Australia?',
+				'hey, Sale, what is the capital of Australia?'
+			],
+			['I do not know, hey sale how far is the moon?', 'hey sale how far is the moon?'],
+			['That is the plan. Sale, what time is it in Tokyo?', 'Sale, what time is it in Tokyo?'],
+			['Ja dat klopt, hé sale, hoe laat is het?', 'hé sale, hoe laat is het?'],
+			['We could do that. HeySale, play something calm', 'HeySale, play something calm']
+		] as const) {
+			const verdict = ruleGate(text, sail, true);
+			expect(verdict, text).toMatchObject({ route: 'ask', complete: true, by: 'wake' });
+			expect(verdict, text).toHaveProperty('call.said', said);
+		}
+		expect(ruleGate('It needs a toggle. Hey Sail', sail, true)).toMatchObject({
+			complete: false,
+			call: { before: 'It needs a toggle.', said: 'Hey Sail' }
+		});
+		expect(ruleGate('So that is it, hey Jarvis, stop', wakeWords(['jarvis']), true)).toMatchObject({
+			call: { said: 'hey Jarvis, stop' }
+		});
+	});
+
+	it('leaves "sale" the word alone in the middle of talk', () => {
+		for (const text of [
+			'They put the house up for sale. What do you think?',
+			'We got it on sale, can you believe it?',
+			'It was cheap. Sale ends on Friday',
+			'That is okay, sale prices only count in the store',
+			'I said he sailed. What a trip',
+			'And then, hey, sales called about the invoice',
+			'Sure, sell it. Can you help me carry it?',
+			'Hessel, hoe laat kom je morgen?',
+			'He said it was nice. Hell, what do I know'
 		]) {
 			expect(ruleGate(text, sail, true), text).toEqual(NONE);
 		}

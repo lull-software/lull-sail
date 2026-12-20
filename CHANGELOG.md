@@ -2,6 +2,7 @@
 
 ## 0.1.0 (unreleased)
 
+- Sail hears its name in the middle of talk: "... to the market first, and hey Sail, how far is it?". Only the words from the name on are sent. Before, the name counted only at the start, so talk without a pause hid it.
 - Parakeet misses fewer requests. Sail puts a tenth of a second of silence around each stretch of speech, because Parakeet wrote nothing for some and lost the first word of others.
 - Quieter chimes, with a volume slider in Settings: `soundVolume`, 1 to 100. The new default, 50, has a tenth of the amplitude they had, and 100 is as loud as before.
 - Music: with `tools.music`, Sail plays your music in Lull Music through its MCP server: "put on my Focus vibe", "pause the music", "next song", "what is playing?". It replaces the `media` tool, which worked any player through MPRIS.

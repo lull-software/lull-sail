@@ -1,4 +1,12 @@
-import { findIdeaOpener, findWake, hasHint, normalize, words, type WakeWords } from './phrases.ts';
+import {
+	findIdeaOpener,
+	findLaterWake,
+	findWake,
+	hasHint,
+	normalize,
+	words,
+	type WakeWords
+} from './phrases.ts';
 import { ROUTES, type GateVerdict, type RouteId } from './types.ts';
 
 // The gate decides, for each utterance heard while idle, whether the user is talking to the
@@ -13,14 +21,19 @@ const COMPLETE_WORDS: Record<RouteId, number> = { ask: 3, idea: 5 };
 /** A verdict from the fixed rules, or 'model' when only the local model can tell. */
 export function ruleGate(text: string, wake: WakeWords, model: boolean): GateVerdict | 'model' {
 	const hit = findWake(text, wake);
-	if (hit) {
-		const idea = findIdeaOpener(hit.rest);
-		if (idea) return verdict('idea', idea, 'wake');
-		return verdict('ask', hit.rest, 'wake');
-	}
+	if (hit) return called(hit.rest);
 	const idea = findIdeaOpener(words(text));
 	if (idea) return verdict('idea', idea, 'phrase');
+	const later = findLaterWake(text, wake);
+	if (later) {
+		return { ...called(later.rest), call: { before: later.before, said: later.said } };
+	}
 	return model && hasHint(text, wake) ? 'model' : NONE;
+}
+
+function called(rest: string[]): GateVerdict {
+	const idea = findIdeaOpener(rest);
+	return idea ? verdict('idea', idea, 'wake') : verdict('ask', rest, 'wake');
 }
 
 function verdict(route: RouteId, rest: string[], by: GateVerdict['by']): GateVerdict {

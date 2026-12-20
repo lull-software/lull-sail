@@ -78,6 +78,17 @@ One run each. The same clips give the same words every time. 0.1 s was picked on
 
 What this does not show: the voices are synthetic and the room is quiet. Why Parakeet needs the silence is not known, only that its words come back with it.
 
+### The name in the middle of talk
+
+`bench/corpus-talk.json` holds 15 sentences, 7 that call Sail after other talk without a pause and 8 of background talk with "sale", "hey" or a question in them. `node bench/heard.ts --corpus bench/corpus-talk.json` on Parakeet, 10 voices:
+
+|                                   | Requests missed | Background sent on |
+| --------------------------------- | --------------- | ------------------ |
+| The name counts only at the start | 69 of 70        | 0 of 80            |
+| It counts after other talk too    | 5 of 70         | 0 of 80            |
+
+One run each on the same clips. The 5 are Dutch, where Parakeet wrote "hé Sail" as "heestel" or "hey Seleel". It also writes "hezel" or "hecel", and that counts now: on the clips above, 17 of 280 requests are missed in `corpus.json` and 56 of 260 in `corpus-nl.json`. Their 720 background clips are still all dropped. The person who wrote the rule wrote the 15 sentences too, and people who talk at the same time are not in them.
+
 ## Names
 
 `bench/corpus-names.json` holds 12 sentences for a user who added a name of their own. 8 are requests that call the assistant "mister AI" or "Jarvis" (6 English, 2 Dutch). 4 are background sentences with "mister" or "A.I." in them. `bench/stt/clips.py <S> bench/corpus-names.json` speaks the English ones with the four English voices and the Dutch ones with four Dutch voices, 48 clips in all. `node bench/gate.ts llama3.2:1b <stt-results.json> --corpus bench/corpus-names.json` judges each item with its name next to "lull".

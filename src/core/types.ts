@@ -20,6 +20,8 @@ export interface GateVerdict {
 	/** True when the utterance already holds the request, false when it only opens one ("hey Sail"). */
 	complete: boolean;
 	by: GateSource;
+	/** The name came after other talk, which is not part of the request. */
+	call?: { before: string; said: string };
 }
 
 export interface TurnError {

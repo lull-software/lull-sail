@@ -25,7 +25,7 @@ microphone (pw-record, 16 kHz mono)
 
 **Gate** (`src/core/gate.ts`, `src/core/phrases.ts`, `src/engine/gate-model.ts`). Three tiers, cheapest first:
 
-1. The wake word as the first word or after a greeting. "Sail" also matches what speech models write for it (sale, sell, syle), after a greeting or in front of a request.
+1. The wake word as the first word or after a greeting. "Sail" also matches what speech models write for it (sale, sell, syle), after a greeting or in front of a request. Two people who talk leave no silence before the name, so one utterance can hold talk and then a request. There the name counts after "hey", or at the start of a sentence in front of a request, and the request runs from there to the end. What was said before it is not sent. A request model hears the whole utterance again, so its transcript is cut at the name too.
 2. Idea openers at the start: "I got an idea", "note to self", "write down", "ik heb een idee".
 3. A local model, only for sentences with a hint word (idea, remember, note), or a word near the start that is close to a name you typed ("Javis"). It answers with JSON constrained by a schema: route and whether the request is complete.
 
