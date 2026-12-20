@@ -244,7 +244,8 @@ export async function startFakeDaemon(
 			files: ['~/Notes/todo.md'],
 			t3: true,
 			desktop: true,
-			music: true
+			music: true,
+			recall: true
 		}
 	});
 	let speakers = structuredClone(SAMPLE_SPEAKERS);

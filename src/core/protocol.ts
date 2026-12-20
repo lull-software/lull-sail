@@ -1,4 +1,5 @@
 import type { Config } from './config.ts';
+import type { RecentSpeech } from './machine.ts';
 import type { ProviderId, Question, RouteId, Turn, TurnRecord } from './types.ts';
 
 // The daemon's API: JSON objects, one per line, over a Unix socket only the user can open
@@ -127,6 +128,11 @@ export interface Methods {
 	speakers: { params: void; result: Speaker[] };
 	/** The T3 Code threads that changed in the last week, newest first. Needs `tools.t3`. */
 	threads: { params: void; result: T3Thread[] };
+	/**
+	 * For Sail's MCP server, with `tools.recall`: what was said in the two minutes before the
+	 * request Sail works on. Fails while it works on none.
+	 */
+	recent: { params: void; result: RecentSpeech[] };
 }
 
 export type Method = keyof Methods;

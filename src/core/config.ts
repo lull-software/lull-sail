@@ -69,7 +69,7 @@ export interface Config {
 	ideasDir: string;
 	/** Finished requests kept in the history file. 0 keeps none. */
 	historySize: number;
-	timing: Omit<MachineSettings, 'wake' | 'provider' | 'speak' | 'talkOver'>;
+	timing: Omit<MachineSettings, 'wake' | 'provider' | 'speak' | 'talkOver' | 'recall'>;
 	sounds: boolean;
 	/** How loud the chimes are, 1 to 100. */
 	soundVolume: number;
@@ -104,6 +104,8 @@ export interface Config {
 		desktop: boolean;
 		/** Lull Music's MCP server, `lull-music-mcp`. */
 		music: boolean;
+		/** Claude may look up what was said in the two minutes before a request. */
+		recall: boolean;
 	};
 }
 
@@ -140,7 +142,7 @@ export const DEFAULT_CONFIG: Config = {
 	speakers: [],
 	startMuted: false,
 	welcome: { enabled: true, items: [] },
-	tools: { servers: {}, files: [], t3: false, desktop: false, music: false }
+	tools: { servers: {}, files: [], t3: false, desktop: false, music: false, recall: false }
 };
 
 /** `noEcho`: the voice plays where the microphone does not hear it. */
@@ -154,6 +156,7 @@ export function machineSettings(
 		provider: config.provider,
 		speak: config.speak.enabled && canSpeak,
 		talkOver: config.speak.talkOver && noEcho,
+		recall: config.tools.recall && config.provider === 'claude',
 		...config.timing
 	};
 }

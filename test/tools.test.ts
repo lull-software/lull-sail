@@ -20,6 +20,7 @@ const settings: MachineSettings = {
 	provider: 'claude',
 	speak: false,
 	talkOver: false,
+	recall: false,
 	endSilenceMs: 1200,
 	openerWaitMs: 6000,
 	maxCaptureMs: 60_000,
@@ -277,7 +278,8 @@ describe('tool servers in the config', () => {
 			files: [],
 			t3: false,
 			desktop: false,
-			music: false
+			music: false,
+			recall: false
 		});
 		expect(args[args.indexOf('--allowedTools') + 1]).toBe('WebSearch,mcp__mail__search_emails');
 		expect(args[args.indexOf('--mcp-config') + 1]).toBe('/run/x/claude-mcp.json');

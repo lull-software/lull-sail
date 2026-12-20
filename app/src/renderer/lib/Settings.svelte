@@ -236,6 +236,21 @@
 					</span>
 				</span>
 			</label>
+			<label class="check">
+				<input
+					type="checkbox"
+					checked={config.tools.recall}
+					onchange={(e) => lull.configure({ tools: { recall: e.currentTarget.checked } })}
+				/>
+				<span>
+					What was just said
+					<span class="dim small block">
+						Lets you say "Sail, do this" right after you talked about something. Sail keeps the
+						words of the last two minutes in memory, also those of people near you. Claude gets them
+						only when your request needs them, and then asks before it changes something.
+					</span>
+				</span>
+			</label>
 			{#each servers as [name, server] (name)}
 				<label class="check">
 					<input
@@ -592,7 +607,7 @@
 				/>
 				<span>
 					Keep a history of what you asked
-					<span class="dim small block">Background talk is never kept.</span>
+					<span class="dim small block">Background talk never goes in it.</span>
 				</span>
 			</label>
 			{#if confirmClear}

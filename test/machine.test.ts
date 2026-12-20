@@ -15,6 +15,7 @@ const settings: MachineSettings = {
 	provider: 'claude',
 	speak: false,
 	talkOver: false,
+	recall: false,
 	endSilenceMs: 1200,
 	openerWaitMs: 6000,
 	maxCaptureMs: 60_000,

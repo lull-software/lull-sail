@@ -56,18 +56,19 @@ export function runsUnasked(tool: string, readOutside: boolean): boolean {
 	return MUSIC.includes(tool) || (!readOutside && UNASKED.includes(tool));
 }
 
-const READ_FILE = `mcp__${LULL_SERVER}__read_file`;
+const OUTSIDE = ['read_file', 'recent_speech'].map((t) => `mcp__${LULL_SERVER}__${t}`);
 
-/** Web pages, emails, song titles and files can hold text from anyone. */
+/** Web pages, emails, song titles, files and a video in the room can hold words from anyone. */
 export function readsOutside(tool: string): boolean {
-	return !tool.startsWith(`mcp__${LULL_SERVER}__`) || tool === READ_FILE;
+	return !tool.startsWith(`mcp__${LULL_SERVER}__`) || OUTSIDE.includes(tool);
 }
 
 export function allowedTools(tools: Config['tools']): string[] {
 	const mine = [
 		'read_file',
 		...(tools.t3 ? T3_READ_TOOLS : []),
-		...(tools.desktop ? DESKTOP_READ_TOOLS : [])
+		...(tools.desktop ? DESKTOP_READ_TOOLS : []),
+		...(tools.recall ? ['recent_speech'] : [])
 	].map((t) => `mcp__${LULL_SERVER}__${t}`);
 	const theirs = enabledServers(tools).flatMap(([name, s]) =>
 		s.allow.map((t) => `mcp__${name}__${t}`)

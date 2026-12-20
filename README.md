@@ -15,7 +15,7 @@ Speech goes through four steps. Each step is cheaper than the next and lets less
 3. Moonshine tiny writes each stretch down, on the CPU, in about 42 ms. With Dutch on, Parakeet does, in about 0.35 s.
 4. A gate decides whether the sentence is for Sail. "Hey Sail" and idea phrases ("I got an idea", "note to self") count at once. Speech models write "Sail" as "sale", so that counts too, after a greeting or in front of a request, but not in "Sale ends Friday". The name also counts in the middle of other talk, "... to the market first, and hey Sail, how far is it?", and only the words from there on are the request. Sentences with a hint word ("idea", "remember", something close to a name of your own) go to a small local model in Ollama, llama3.2:1b by default. Everything else is dropped.
 
-Only a request reaches Claude, Codex or Antigravity. Optionally, a request is first transcribed again with Whisper large-v3-turbo on the GPU, for a better transcript than the listening model's.
+Only a request reaches Claude, Codex or Antigravity. If you turn on [What was just said](#what-was-just-said), Claude can also look up the two minutes before one. Optionally, a request is first transcribed again with Whisper large-v3-turbo on the GPU, for a better transcript than the listening model's.
 
 The answer comes back as text, and Sail reads it aloud with Supertonic 3, a voice that runs on the CPU and speaks English and Dutch. It needs a median of 636 ms for the first sentence and about 0.36 s of CPU per second of speech (2 threads, 3 runs). It can talk faster: at 1.3 times its own pace the same answers take a fifth less time to say, and a few short words get lost. Sail asks Claude as soon as it hears a question, while it waits 1.4 s to be sure you are done, and keeps the answer until then. It starts at the answer's first whole sentence while the rest still streams in, and keeps a Claude Code started for the next question. The first word came a median of 2.7 s after a spoken question ended, down from 4.0 s when Sail asked only after the wait (12 questions each, three Claude answers replayed with their timing). If you go on talking, Sail stops Claude and asks again with all you said.
 
@@ -29,6 +29,7 @@ On a Ryzen 7 5800X, listening in a quiet room costs 0.22% of one CPU core (media
 - **"Stop"** while Sail reads cuts it short, as do "hou op", a click on the bar icon and the app's Stop button. A question you type gets no spoken answer.
 - **Talking over Sail** makes it go quiet. "Mhm", "okay" or a cough lets it go on from the sentence it stopped in. Anything else is your next request, in the same conversation, and an answer still coming in is cut short. With follow-ups off, that takes the name. On speakers this needs PipeWire's echo canceller, so Sail does not hear itself. Without it, only "stop" counts there.
 - **A name of your own.** Type any name in Settings, such as "mister AI" or "Jarvis". "Heyyy mister AI" and "Mr. A.I." both count. When the speech model gets the name a little wrong, as "Mr. Aye" or "Javis", the local model decides. A word you often say for other reasons makes a poor name.
+- **"Hey Sail, do this"** or **"write that down"** works right after you talked about something, once you turn on [What was just said](#what-was-just-said).
 - **"Hey Sail, set up my welcome"** chooses what Sail tells you when your computer starts. See [The welcome](#the-welcome).
 - **"I got an idea, ..."**, **"note to self, ..."**, **"write down ..."** saves a note in `~/Documents/Lull/Ideas`, with a soft chime. The provider gives it a title and up to three open questions. If the provider is unavailable, your own words are saved anyway.
 - For a few seconds after an answer you can go on without "Hey Sail": "and what about New Zealand?". "Thanks" ends it.
@@ -132,6 +133,7 @@ Settings live in `~/.config/lull-sail/config.json`. The file holds only what you
 | `tools.t3`                | `false`                            | Lets Claude see and start T3 Code threads. See [T3 Code](#t3-code)                                                                           |
 | `tools.desktop`           | `false`                            | Lets Claude open apps and set the volume. See [Apps and sound](#apps-and-sound)                                                              |
 | `tools.music`             | `false`                            | Lets Claude play your music in Lull Music. See [Music](#music)                                                                               |
+| `tools.recall`            | `false`                            | Lets Claude look up the two minutes before a request. See [What was just said](#what-was-just-said)                                          |
 
 Whisper on the GPU needs `whisper-server` from [whisper.cpp](https://github.com/ggml-org/whisper.cpp) on your PATH, built with Vulkan or ROCm. `lull-sail setup` then downloads the model.
 
@@ -157,7 +159,7 @@ Claude can use MCP servers while it answers, such as one that reads your email. 
 - Every other tool asks you first, except Sail's own T3 Code, app and sound tools and Lull Music's (below), and the one that changes your welcome. Sail plays the listening chime and shows what Claude wants to do in a notification, the app and the bar. Say "yes" or "no", or answer in the app, the bar card or with `lull-sail allow` or `deny`. With no answer, Sail says no after a minute.
 - A "yes" counts only when it is all you say. "Yes, I think so too" from across the room does not approve anything.
 - `"enabled": false` keeps a server in the list without giving it to Claude. The app's settings turn servers on and off.
-- Only Claude can use tools so far. Sail's own small MCP server, `lull-sail mcp`, asks these questions and changes your welcome. One runs next to each Claude Code and takes about 55 MB.
+- Only Claude can use tools so far. Sail's own small MCP server, `lull-sail mcp`, asks these questions, changes your welcome and looks up what was just said. One runs next to each Claude Code and takes about 55 MB.
 
 ### Files
 
@@ -199,15 +201,25 @@ Say "Hey Sail, put on my Focus vibe", "pause the music", "next song" or "what is
 - Song and playlist titles come from other people, so they count as text from outside: after "next song", the next order to open an app or start a T3 Code thread in that conversation asks first.
 - Sail does not control other players, such as a video in the browser.
 
+### What was just said
+
+With `"tools": { "recall": true }`, or the "What was just said" switch in the app's settings, you can talk something over first and then say "Hey Sail, do this", "write that down" or "what did we just decide?".
+
+- Sail keeps the words of the last two minutes, in memory only. It keeps no sound, and nothing from before a mute.
+- Claude looks them up with `recent_speech` when your request points back at them. A request that is clear by itself goes without them.
+- The words can be anyone's: the people with you, a call, a video. Tell the people you talk with, and leave it off where you cannot.
+- They count as text from outside, like an email. An order that changes something, such as "start a thread for this", asks you first once Claude has read them.
+
 ## Privacy
 
 - Audio never touches the disk. It stays in memory until the gate has decided, and is dropped right after.
-- Background speech is never logged, saved or sent anywhere. Only requests are kept, in `~/.local/state/lull-sail/history.jsonl`, readable by you only.
+- Background speech is never logged, saved or sent anywhere, with one exception that is off until you turn it on. With `tools.recall`, the words of the last two minutes stay in memory, and those Claude looks up for a request go to Anthropic. Claude Code also keeps them in its own session file on your disk, as it does with every request.
+- Only requests are kept, in `~/.local/state/lull-sail/history.jsonl`, readable by you only.
 - A request goes to the provider you chose, under that provider's terms. Sail adds no server of its own.
 - The voice that reads answers aloud runs on your computer. Nothing is sent anywhere to be spoken.
 - To be talked over on speakers, Sail runs PipeWire's echo canceller while it listens. It adds an input called "Lull Sail (echo removed)" to the sound settings, which records nothing to disk.
 - Claude runs with `--restricted`, web search and web fetch, and the MCP servers you turned on. A tool that is not in `allow` waits for your yes. Sail's own T3 Code, app and sound tools do not, until the conversation has read something from outside, and Lull Music's never do. Codex runs in a read-only sandbox. Antigravity runs sandboxed and is never given permission to use tools.
-- What a tool returns, such as an email, a file, a T3 Code thread or the names of your playlists, goes to Claude as part of the request.
+- What a tool returns, such as an email, a file, a T3 Code thread, the names of your playlists or what was just said, goes to Claude as part of the request.
 
 ## What it talks to
 
