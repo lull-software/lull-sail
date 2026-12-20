@@ -523,6 +523,20 @@
 			<label class="check">
 				<input
 					type="checkbox"
+					checked={config.wakeUp}
+					onchange={(e) => lull.configure({ wakeUp: e.currentTarget.checked })}
+				/>
+				<span>
+					Wake up without the name
+					<span class="dim small block">
+						"Wake up, daddy's home" works at any time. When nobody has spoken for five minutes, "I'm
+						back" or "are you there?" is enough.
+					</span>
+				</span>
+			</label>
+			<label class="check">
+				<input
+					type="checkbox"
 					checked={followUp}
 					onchange={(e) =>
 						lull.configure({

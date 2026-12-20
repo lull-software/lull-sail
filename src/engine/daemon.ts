@@ -10,8 +10,9 @@ import {
 } from '../core/config.ts';
 import { NONE, ruleGate } from '../core/gate.ts';
 import {
-	recentSpeech,
 	initialState,
+	recentSpeech,
+	room,
 	startEffects,
 	step,
 	workingOn,
@@ -365,7 +366,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 		} catch (e) {
 			setProblem('listen', `Transcription failed: ${(e as Error).message}`);
 		}
-		const verdict = text ? await gate(text) : null;
+		const verdict = text ? await gate(text, at) : null;
 		if (verdict && verdict.route !== 'none') stats.gated++;
 		if (state.muted || heardDuring !== hearing) return;
 		const id = ++utteranceSeq;
@@ -379,14 +380,14 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 	 * The gate runs while idle, after a reply to catch a switch to the other route, and while
 	 * Sail talks with talking over on, to hear its name.
 	 */
-	async function gate(text: string): Promise<GateVerdict | null> {
+	async function gate(text: string, at: number): Promise<GateVerdict | null> {
 		const phase = state.phase.kind;
 		const talking = phase === 'talking' || (phase === 'thinking' && talk !== null);
 		if (phase !== 'listening' && phase !== 'followup' && !(talking && state.settings.talkOver)) {
 			return null;
 		}
 		const model = phase === 'listening' ? gateModel : null;
-		const rule = ruleGate(text, state.settings.wake, model !== null);
+		const rule = ruleGate(text, state.settings.wake, model !== null, room(state, at));
 		if (rule !== 'model') return rule;
 		stats.modelCalls++;
 		try {

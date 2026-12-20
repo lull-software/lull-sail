@@ -1,9 +1,10 @@
 // Measures what Sail makes of speech on the daemon's own path: the loudness gate and voice
 // detector cut the clip, the speech model writes it down, and the fixed rules judge it. Usage:
-//   node bench/heard.ts [--engine parakeet-v3] [--threads 2] [--corpus <file>] [--clips <folder>] [--verbose]
+//   node bench/heard.ts [--engine parakeet-v3] [--threads 2] [--corpus <file>] [--clips <folder>] [--quiet] [--verbose]
 // Sail's ten voices each say every sentence, the English ones only for a Moonshine model. The
 // clips in bench/stt have silence around them, which the voice detector takes away here. The voices
 // differ a little each time, so --clips keeps the clips to judge two versions on the same ones.
+// --quiet judges each sentence as the first one after a quiet while (src/core/wakeup.ts).
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
@@ -31,6 +32,7 @@ const { values } = parseArgs({
 		threads: { type: 'string', default: '2' },
 		corpus: { type: 'string' },
 		clips: { type: 'string' },
+		quiet: { type: 'boolean', default: false },
 		verbose: { type: 'boolean', default: false }
 	}
 });
@@ -112,7 +114,9 @@ for (const item of items) {
 		}
 		utterances += texts.length;
 		empty += texts.filter((t) => !t).length;
-		const verdicts = texts.map((t) => ruleGate(t, wake, false));
+		const verdicts = texts.map((t) =>
+			ruleGate(t, wake, false, { quiet: values.quiet, before: '' })
+		);
 		const heard = verdicts.some((v) => v !== 'model' && v.route !== 'none');
 		const wanted = item.route !== 'none';
 		if (wanted) requests++;

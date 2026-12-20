@@ -40,6 +40,8 @@ export interface McpServer {
 export interface Config {
 	/** Names the assistant answers to. After a greeting, "Sail" also matches sale, sell, ... */
 	wakeWords: string[];
+	/** "Wake up, daddy's home" also wakes it. */
+	wakeUp: boolean;
 	provider: ProviderId;
 	providers: {
 		claude: {
@@ -69,7 +71,7 @@ export interface Config {
 	ideasDir: string;
 	/** Finished requests kept in the history file. 0 keeps none. */
 	historySize: number;
-	timing: Omit<MachineSettings, 'wake' | 'provider' | 'speak' | 'talkOver' | 'recall'>;
+	timing: Omit<MachineSettings, 'wake' | 'wakeUp' | 'provider' | 'speak' | 'talkOver' | 'recall'>;
 	sounds: boolean;
 	/** How loud the chimes are, 1 to 100. */
 	soundVolume: number;
@@ -111,6 +113,7 @@ export interface Config {
 
 export const DEFAULT_CONFIG: Config = {
 	wakeWords: ['sail'],
+	wakeUp: true,
 	provider: 'claude',
 	providers: {
 		claude: { command: 'claude', model: 'sonnet', tools: ['WebSearch', 'WebFetch'], ready: true },
@@ -153,6 +156,7 @@ export function machineSettings(
 ): MachineSettings {
 	return {
 		wake: wakeWords(config.wakeWords),
+		wakeUp: config.wakeUp,
 		provider: config.provider,
 		speak: config.speak.enabled && canSpeak,
 		talkOver: config.speak.talkOver && noEcho,
