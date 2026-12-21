@@ -51,10 +51,6 @@ export function createNotes(dirOf: () => string) {
 			fs.writeFileSync(tmp, `${front}\n${body.trimEnd()}\n`);
 			fs.renameSync(tmp, note.file);
 			return note.file;
-		},
-		/** Forgets which file a conversation writes to, e.g. when the folder setting changes. */
-		reset() {
-			open.clear();
 		}
 	};
 }

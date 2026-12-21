@@ -56,8 +56,9 @@ import { createGateModel, type GateModel } from './gate-model.ts';
 import { createHistory } from './history.ts';
 import { createListener } from './listener.ts';
 import { installModel, isInstalled, modelFile, type ModelId } from './models.ts';
+import { ideasDir } from './database.ts';
 import { createNotes } from './notes.ts';
-import { expandHome, paths } from './paths.ts';
+import { paths } from './paths.ts';
 import { createProviders, ProviderError, type Provider } from './providers/index.ts';
 import { createSpeakerList, echoOutput } from './speakers.ts';
 import { createThreadList } from './t3.ts';
@@ -162,7 +163,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 		});
 	let gateModel: GateModel | null = newGateModel();
 	let providers = options.provider ? only(options.provider) : createProviders(config);
-	const notes = createNotes(() => expandHome(config.ideasDir));
+	const notes = createNotes(ideasDir);
 	const history = createHistory(paths.history, () => config.historySize);
 	const feedback = createFeedback(
 		paths.sounds,
@@ -591,6 +592,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 		let note: string | null = null;
 		try {
 			note = notes.save(turn);
+			if (note) setProblem('notes', null);
 		} catch (e) {
 			setProblem('notes', `The idea could not be saved: ${(e as Error).message}`);
 		}
@@ -813,7 +815,6 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 			providers = createProviders(next);
 		}
 		readyProvider();
-		if (changed((c) => c.ideasDir)) notes.reset();
 		setProblem('config', nextProblems.length ? nextProblems.join('; ') : null);
 		apply({ type: 'settings', settings: machineSettings(next, canSpeak(), noEcho) });
 		if (!fileMode && changed((c) => [c.microphone, echoRemoval(c) && c.speakers])) {

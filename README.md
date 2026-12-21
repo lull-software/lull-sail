@@ -32,12 +32,20 @@ On a Ryzen 7 5800X, listening in a quiet room costs 0.22% of one CPU core (media
 - **"Wake up, daddy's home"** wakes Sail without its name, and it answers in kind. When nobody has spoken for five minutes, as when you walk in, "I'm back", "rise and shine" or "are you there?" is enough. People on a call say those to each other, so they do not count in the middle of talk. Settings has a switch for it, under Listening.
 - **"Hey Sail, do this"** or **"write that down"** works right after you talked about something, once you turn on [What was just said](#what-was-just-said).
 - **"Hey Sail, set up my welcome"** chooses what Sail tells you when your computer starts. See [The welcome](#the-welcome).
-- **"I got an idea, ..."**, **"note to self, ..."**, **"write down ..."** saves a note in `~/Documents/Lull/Ideas`, with a soft chime. The provider gives it a title and up to three open questions. If the provider is unavailable, your own words are saved anyway.
+- **"I got an idea, ..."**, **"note to self, ..."**, **"write down ..."** saves a note in `Ideas/` in your [Lull database](#where-ideas-go), with a soft chime. The provider gives it a title and up to three open questions. If the provider is unavailable, your own words are saved anyway.
 - For a few seconds after an answer you can go on without "Hey Sail": "and what about New Zealand?". "Thanks" ends it.
 - **"Never mind"** cancels. **"That's it"** sends right away.
 - **Dutch** works once you pick "English and Dutch" under Settings, Language. Say "Hé Sail, hoe laat is het in Tokio?", "ik heb een idee", "ja, doe maar" or "dank je". Sail downloads Parakeet for it, 464 MB, and listens in English until that is done. Parakeet holds about 1 GB of memory and takes about nine times the processor time per sentence.
 
 A follow-up resumes the provider's own session, so the context stays with the provider and Sail sends only the new sentence. A new question within five minutes continues the last one. A new idea always starts a new note.
+
+### Where ideas go
+
+Ideas are notes in `Ideas/` in your Lull database, the folder every Lull app works in, so Lull and Lull Notes show them too. The database is `~/lull`, or the folder you chose in Lull, such as an Obsidian vault. [The database spec](https://github.com/lull-software/lull-app/blob/main/docs/database-spec.md) says how every app finds it.
+
+- With no database yet, Sail starts one in `~/lull` when it saves your first idea.
+- When the folder you chose is not there, such as a drive that is not connected, Sail saves no note and says so in the app. Your words stay in the history, unless you turned it off.
+- Ideas that an older version saved in `~/Documents/Lull/Ideas` stay there. Move them to `Ideas/` in your database to see them in Lull.
 
 ## Install
 
@@ -106,7 +114,6 @@ Settings live in `~/.config/lull-sail/config.json`. The file holds only what you
 {
 	"provider": "codex",
 	"wakeWords": ["sail", "jarvis"],
-	"ideasDir": "~/Notes/Ideas",
 	"request": { "engine": "whisper.cpp", "model": "whisper-large-v3-turbo" },
 	"timing": { "followUpMs": 0 }
 }
@@ -121,7 +128,6 @@ Settings live in `~/.config/lull-sail/config.json`. The file holds only what you
 | `listen`                  | Moonshine tiny, 1 thread           | The model that transcribes everything. `parakeet-v3` also hears Dutch, on 2 threads                                                          |
 | `request`                 | `null`                             | A second, better model for requests only. `null` reuses the listening transcript                                                             |
 | `gate`                    | Ollama, `llama3.2:1b`              | The local model. `"model": null` turns it off                                                                                                |
-| `ideasDir`                | `~/Documents/Lull/Ideas`           | Where idea notes go                                                                                                                          |
 | `historySize`             | `500`                              | Requests kept in the history. `0` keeps none                                                                                                 |
 | `speak`                   | on, voice `F1`, speed 1, 2 threads | Reads answers to spoken requests aloud. Voices `F1` to `F5` and `M1` to `M5`. Speed 0.85 to 1.3. `talkOver: false` keeps talking when you do |
 | `timing.followUpMs`       | `8000`                             | How long after an answer you can go on without the name. `0` turns follow-ups off                                                            |

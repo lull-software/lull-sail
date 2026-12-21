@@ -68,7 +68,6 @@ export interface Config {
 		/** How long Ollama keeps the model loaded between calls. */
 		keepAlive: string;
 	};
-	ideasDir: string;
 	/** Finished requests kept in the history file. 0 keeps none. */
 	historySize: number;
 	timing: Omit<MachineSettings, 'wake' | 'wakeUp' | 'provider' | 'speak' | 'talkOver' | 'recall'>;
@@ -128,7 +127,6 @@ export const DEFAULT_CONFIG: Config = {
 		model: 'llama3.2:1b',
 		keepAlive: '30m'
 	},
-	ideasDir: '~/Documents/Lull/Ideas',
 	historySize: 500,
 	timing: {
 		endSilenceMs: 1400,
