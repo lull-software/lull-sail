@@ -27,7 +27,7 @@ src/engine/providers claude.ts, codex.ts, antigravity.ts, fake.ts (tests and rep
 src/cli.ts           the lull-sail command
 src/client.ts        socket client for the CLI and the apps
 bench/               gate benchmark, session builder, speech-to-text benchmark scripts;
-                     wakeup/ trains the classifier in src/core/wakeup-weights.ts
+                     quick/ holds the test sentences for src/core/quick.ts, wakeup/ trains the classifier in src/core/wakeup-weights.ts
 test/                vitest: machine, gate, providers, notes, history, config
 docs/                architecture, protocol, benchmarks
 app/                 the Electron app: src/main holds the socket, src/renderer is Svelte 5 with the

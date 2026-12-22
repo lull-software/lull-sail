@@ -21,7 +21,8 @@ import {
 	type RecentSpeech
 } from '../core/machine.ts';
 import { displayName, findLaterWake, spokenNames } from '../core/phrases.ts';
-import { instructionsFor, outputsNote, welcomeRequest } from '../core/prompts.ts';
+import { afterQuick, instructionsFor, outputsNote, welcomeRequest } from '../core/prompts.ts';
+import { quickCommand } from '../core/quick.ts';
 import type { ProviderModel } from '../core/provider-models.ts';
 import { VOICE_SAMPLE } from '../core/spoken.ts';
 import {
@@ -57,6 +58,7 @@ import { createFeedback } from './feedback.ts';
 import { createGateModel, type GateModel } from './gate-model.ts';
 import { createHistory } from './history.ts';
 import { createListener } from './listener.ts';
+import { runQuick } from './music.ts';
 import { installModel, isInstalled, modelFile, type ModelId } from './models.ts';
 import { ideasDir } from './database.ts';
 import { createNotes } from './notes.ts';
@@ -456,6 +458,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 				return active.get(effect.turnId)?.abort();
 			case 'finished':
 				refreshMyOutputs();
+				if (effect.turn.id !== lastQuick) lastAnswered = effect.turn.conversationId;
 				return record(effect.turn);
 			case 'release':
 				for (const id of effect.utteranceIds) audio.delete(id);
@@ -558,6 +561,37 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 	/** The last CLI may still be saving its session after its answer. The next one waits. */
 	let lastCli: Promise<void> = Promise.resolve();
 
+	/** What Sail did by itself, until the provider of that conversation has heard of it. */
+	let done: { conversationId: string; request: string; note: string }[] = [];
+	let lastQuick: string | null = null;
+	/** The conversation the provider spoke in last. */
+	let lastAnswered: string | null = null;
+
+	/** Carries out a short order about the music right away. False when the provider has to. */
+	async function quickly(turn: Turn): Promise<boolean> {
+		if (!config.tools.music || turn.route !== 'ask') return false;
+		const command = quickCommand(turn.heard, state.settings.wake);
+		if (!command || (!command.sure && lastAnswered === turn.conversationId)) return false;
+		const did = await runQuick(command, () => {
+			// The user went on talking, and the whole request comes in a turn of its own.
+			if (!thinkingAbout(turn.id)) return false;
+			lastQuick = turn.id;
+			apply({ type: 'transcribed', turnId: turn.id, text: turn.heard });
+			apply({ type: 'quick', turnId: turn.id });
+			return true;
+		});
+		if (!did) return false;
+		const { conversationId, heard: request } = turn;
+		done = [...done, { conversationId, request, note: did.note }].slice(-10);
+		if (did.reply === null) {
+			lastQuick = null;
+			return false;
+		}
+		stats.turns++;
+		apply({ type: 'replyDone', turnId: turn.id, text: did.reply, sessionId: null });
+		return true;
+	}
+
 	async function runTurn(turn: Turn, utteranceIds: number[], resume: string | null) {
 		let text = turn.request ?? turn.heard;
 		if (!turn.typed) {
@@ -569,6 +603,8 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 				parts.push(...(parts.length ? [GAP] : []), a.samples);
 				called ||= a.called;
 			}
+			if (await quickly(turn)) return;
+			if (!thinkingAbout(turn.id)) return;
 			if (request && parts.length) {
 				try {
 					const accurate = await request.transcribe(concat(parts));
@@ -583,13 +619,16 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 			}
 			apply({ type: 'transcribed', turnId: turn.id, text });
 			if (!thinkingAbout(turn.id)) return;
+		} else if (await quickly(turn)) {
+			return;
 		}
 		await lastCli;
 		if (!thinkingAbout(turn.id)) return;
 		stats.turns++;
+		const told = done.filter((d) => d.conversationId === turn.conversationId);
 		const run = providers[turn.provider].run(
 			{
-				prompt: text,
+				prompt: afterQuick(told, text),
 				instructions: instructions(turn.route),
 				resume,
 				cwd: paths.workspace,
@@ -601,6 +640,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 		lastCli = run.exited;
 		try {
 			const reply = await run.done;
+			done = done.filter((d) => !told.includes(d));
 			apply({ type: 'replyDone', turnId: turn.id, text: reply.text, sessionId: reply.sessionId });
 		} catch (e) {
 			const error =

@@ -206,6 +206,7 @@ With `"tools": { "music": true }`, or the Lull Music switch in the app's setting
 
 Say "Hey Sail, put on my Focus vibe", "pause the music", "next song" or "what is playing?". Claude can play your vibes and playlists, pause, resume, skip, seek, and set shuffle, repeat, the music's own volume and the speakers it plays on. "My speakers" are the ones you picked in the app's settings, under Sound. When Lull Music is not running, Claude opens it, if Apps and sound is on too.
 
+- Sail carries out short orders itself, in a few milliseconds and without Claude: louder, quieter, a volume in percent, pause, resume, next and previous, and "what song is this?", in English and Dutch. "Turn it down, I'm on the phone" counts too. With one word more than that, as in "turn it up in the kitchen", or when the order does not fit what plays, Claude gets the request as before. This part works with Codex and Antigravity too.
 - These run without asking, also after a web page or an email. They change nothing but the music.
 - Song and playlist titles come from other people, so they count as text from outside: after "next song", the next order to open an app or start a T3 Code thread in that conversation asks first.
 - Sail does not control other players, such as a video in the browser.

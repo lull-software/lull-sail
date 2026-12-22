@@ -10,6 +10,7 @@ microphone (pw-record, 16 kHz mono)
   → gate                      wake word → idea phrases → local model (only with a hint word)
   → state machine             listening · capturing · thinking · talking · follow-up
   → request model (optional)  Whisper on the GPU, only for the request
+  → quick orders              "turn it up" goes straight to Lull Music, everything else on
   → provider CLI              claude stays up for a conversation · codex · agy, one process per turn
   → voice                     Supertonic 3 on the CPU reads a spoken request's answer aloud
   → note, history, chime, notification, socket event
@@ -44,6 +45,10 @@ The prompt is tuned for precision: a missed request can be repeated, a false tri
 - A typed request with `aloud` starts a new conversation as if it was spoken: read aloud, with a follow-up after it. The welcome is one, and so is the setup the app starts.
 - With `tools.recall`, the machine keeps the text of what it heard in the last two minutes and was not for Sail, such as the talk before the name. It keeps nothing it hears while Sail talks, which may be Sail. A timer drops each sentence when it is two minutes old, and mute drops them all. The daemon gives them out only while it works on a request, through the socket's `recent`, which Sail's MCP server offers Claude as `recent_speech`. "Write that down" is then a whole idea, not the start of one.
 - A follow-up and a new question within five minutes resume the provider's session. A new idea starts a new conversation and a new note. A session the provider lost is forgotten.
+
+**Quick orders** (`src/core/quick.ts`, `src/engine/music.ts`). With `tools.music`, a short order about the music that plays skips the provider and the 1.4 s of silence. A sentence counts only when it consists of known parts, such as a verb, "the music", "up" and "a bit", and the parts make one order. One unknown word sends the sentence to the provider, so a second task, another device, a "don't" and a "when" need no rules of their own. A clause that gives a reason ("I'm on the phone") is left out, unless it holds a word that can change the order. There is no language model: the small ones that were tried ran wrong orders ([benchmarks](benchmarks.md#quick-orders)).
+
+`quickPlan` then reads `now_playing` and turns the order into calls. An order that does not fit, such as "louder" while the music is paused, goes to the provider. So does one that names neither Sail nor the music right after an answer: "louder" may then be about Sail's voice. The daemon sends the calls over the socket Lull Music opens for `lull-music-mcp`. When Lull Music does not answer, the provider gets the request. The `quick` event ends the capture before the calls go out, so more words become a follow-up and "next song ... please" does not skip twice. The next prompt of that conversation tells the provider what Sail did, so "not enough" makes sense. It leaves out song titles, which come from other people.
 
 **Providers** (`src/engine/providers/`). Codex and Antigravity start once per turn, with the prompt on stdin where the CLI allows it. Each adapter parses the CLI's JSON stream into the reply so far, the final answer and the session id, and sorts errors into `limit`, `not_signed_in`, `not_installed`, `session_lost`, `timeout` and `failed`. Variables a parent Claude Code session or Electron sets are removed from the child's environment. Context lives in the provider's own session: a follow-up sends only the new sentence and the session id, as T3 Code does. A turn ends when the CLI reports its answer. The CLI still tidies up for most of a second after that, and the next turn waits until it has exited.
 

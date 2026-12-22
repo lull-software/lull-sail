@@ -69,6 +69,8 @@ export interface MachineSettings {
 const HEARD_WAIT_MS = 20_000;
 /** After this many pauses for its own voice, an answer no longer pauses: the echo is not removed. */
 const MAX_MISSES = 2;
+/** A request done sooner than this after the wake chime gets no second chime on top of it. */
+const CHIME_GAP_MS = 1_000;
 const RECALL_MS = 120_000;
 /** After this long without speech, someone who speaks may have just walked in. */
 const QUIET_MS = 5 * 60_000;
@@ -174,6 +176,8 @@ export type Event =
 	| { type: 'typed'; text: string; route: RouteId; aloud?: boolean }
 	| { type: 'timeout'; timer: TimerName }
 	| { type: 'transcribed'; turnId: string; text: string }
+	/** Sail carries this request out itself, so it does not wait for the user to say more. */
+	| { type: 'quick'; turnId: string }
 	| { type: 'replyDelta'; turnId: string; text: string; sessionId?: string | null }
 	| { type: 'replyDone'; turnId: string; text: string; sessionId: string | null }
 	| { type: 'replyFailed'; turnId: string; error: TurnError }
@@ -241,7 +245,7 @@ export function startEffects(state: State): Effect[] {
 }
 
 export function step(state: State, event: Event, ctx: Ctx): Step {
-	const held = early(state, event);
+	const held = early(state, event, ctx);
 	if (held) return held;
 	switch (event.type) {
 		case 'mute':
@@ -274,6 +278,8 @@ export function step(state: State, event: Event, ctx: Ctx): Step {
 				request: event.text,
 				status: 'thinking'
 			}));
+		case 'quick':
+			return same(state);
 		case 'replyDelta':
 			return replyDelta(state, event.turnId, event.text, event.sessionId ?? null, ctx);
 		case 'replyDone':
@@ -599,7 +605,7 @@ export function workingOn(state: State): Turn | null {
 	return null;
 }
 
-function early(state: State, event: Event): Step | null {
+function early(state: State, event: Event, ctx: Ctx): Step | null {
 	const { phase } = state;
 	if (phase.kind !== 'capturing' || !phase.draft.early) return null;
 	const run = phase.draft.early;
@@ -615,6 +621,8 @@ function early(state: State, event: Event): Step | null {
 	switch (event.type) {
 		case 'transcribed':
 			return keep({ turn: { ...run.turn, request: event.text, status: 'thinking' } });
+		case 'quick':
+			return commit(state, phase.draft, run, ctx);
 		case 'toolUsed':
 			return keep({ readOutside: run.readOutside || readsOutside(event.name) });
 		case 'replyDone':
@@ -959,9 +967,14 @@ function replyDone(
 		}
 	}
 	const opened = openFollowUp(next, talked, ctx);
+	const chimed = !turn.typed && ctx.now - turn.startedAt < CHIME_GAP_MS;
 	return {
 		state: opened.state,
-		effects: [...effects, { type: 'sound', sound: 'done' }, ...opened.effects]
+		effects: [
+			...effects,
+			...(chimed ? [] : [{ type: 'sound', sound: 'done' } as const]),
+			...opened.effects
+		]
 	};
 }
 

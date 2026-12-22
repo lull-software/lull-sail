@@ -1,0 +1,1662 @@
+[
+	{
+		"text": "Wat is het volgende nummer?",
+		"do": "claude",
+		"lang": "nl"
+	},
+	{
+		"text": "What does the word melancholy mean exactly?",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Mag het een beetje harder?",
+		"do": "volume_up",
+		"lang": "nl",
+		"amount": "bit"
+	},
+	{
+		"text": "Previous song.",
+		"do": "previous",
+		"lang": "en"
+	},
+	{
+		"text": "Turn off the lights in the hallway.",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Turn the heating down a little.",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Play this song on repeat.",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Skip this one.",
+		"do": "next",
+		"lang": "en"
+	},
+	{
+		"text": "Turn it down.",
+		"do": "volume_down",
+		"lang": "en",
+		"amount": "normal"
+	},
+	{
+		"text": "Speel iets van Clouseau.",
+		"do": "claude",
+		"lang": "nl"
+	},
+	{
+		"text": "Next song, please.",
+		"do": "next",
+		"lang": "en"
+	},
+	{
+		"text": "Zet het vorige liedje terug op.",
+		"do": "previous",
+		"lang": "nl"
+	},
+	{
+		"text": "Josh, turn that game down and come and eat.",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Muziek uit en doe ook het licht uit.",
+		"do": "claude",
+		"lang": "nl"
+	},
+	{
+		"text": "Set the bedroom speaker to twenty percent.",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Zet het wat stiller, de tv bedoel ik.",
+		"do": "claude",
+		"lang": "nl"
+	},
+	{
+		"text": "Volume 30.",
+		"do": "volume_set",
+		"lang": "en",
+		"percent": 30
+	},
+	{
+		"text": "Skip deze.",
+		"do": "next",
+		"lang": "nl"
+	},
+	{
+		"text": "Maak eens een mailtje voor de huisbaas over dat lek.",
+		"do": "claude",
+		"lang": "nl"
+	},
+	{
+		"text": "Turn the music down whenever the doorbell rings.",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Vorige aflevering, alsjeblieft.",
+		"do": "claude",
+		"lang": "nl"
+	},
+	{
+		"text": "Pauze.",
+		"do": "pause",
+		"lang": "nl"
+	},
+	{
+		"text": "Put on something calm for dinner.",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Set a timer for twelve minutes.",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Play the playlist we had on at Mum's party.",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Doe de rolluiken naar beneden.",
+		"do": "claude",
+		"lang": "nl"
+	},
+	{
+		"text": "Open the garage door.",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Zachter, alsjeblieft.",
+		"do": "volume_down",
+		"lang": "nl",
+		"amount": "normal"
+	},
+	{
+		"text": "Terug naar het liedje van daarnet.",
+		"do": "previous",
+		"lang": "nl"
+	},
+	{
+		"text": "Oh wait, I liked that one, go back a song.",
+		"do": "previous",
+		"lang": "en"
+	},
+	{
+		"text": "What's the capital of Mongolia?",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Do you need a lift to practice, or is Dad taking you?",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Volume at ten percent, she's just gone to sleep.",
+		"do": "volume_set",
+		"lang": "en",
+		"percent": 10
+	},
+	{
+		"text": "Which song is playing right now?",
+		"do": "song",
+		"lang": "en"
+	},
+	{
+		"text": "Vroeger zetten wij de radio altijd op zijn hardst in de auto.",
+		"do": "claude",
+		"lang": "nl"
+	},
+	{
+		"text": "Zet de muziek uit in de badkamer.",
+		"do": "claude",
+		"lang": "nl"
+	},
+	{
+		"text": "Um, make it fifteen percent.",
+		"do": "volume_set",
+		"lang": "en",
+		"percent": 15
+	},
+	{
+		"text": "How many tablespoons are in a cup?",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Zet het volume van de televisie op twintig.",
+		"do": "claude",
+		"lang": "nl"
+	},
+	{
+		"text": "Can you un-pause the music?",
+		"do": "resume",
+		"lang": "en"
+	},
+	{
+		"text": "Doe die vorige nog eens, die was goed.",
+		"do": "previous",
+		"lang": "nl"
+	},
+	{
+		"text": "Remind me to call the dentist on Monday.",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Skip to the chorus.",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Zet hem even stil, ik krijg telefoon.",
+		"do": "pause",
+		"lang": "nl"
+	},
+	{
+		"text": "Zet hem op tachtig procent, alsjeblieft.",
+		"do": "volume_set",
+		"lang": "nl",
+		"percent": 80
+	},
+	{
+		"text": "Doe maar verder met de muziek.",
+		"do": "resume",
+		"lang": "nl"
+	},
+	{
+		"text": "Pause the music, please.",
+		"do": "pause",
+		"lang": "en"
+	},
+	{
+		"text": "Vorig nummer.",
+		"do": "previous",
+		"lang": "nl"
+	},
+	{
+		"text": "We should pause for a second and think about what this costs.",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "What song is this?",
+		"do": "song",
+		"lang": "en"
+	},
+	{
+		"text": "Can you turn the music up a little?",
+		"do": "volume_up",
+		"lang": "en",
+		"amount": "bit"
+	},
+	{
+		"text": "Zet de verwarming wat lager.",
+		"do": "claude",
+		"lang": "nl"
+	},
+	{
+		"text": "Volgend liedje, alsjeblieft.",
+		"do": "next",
+		"lang": "nl"
+	},
+	{
+		"text": "Zet de muziek eens wat luider.",
+		"do": "volume_up",
+		"lang": "nl",
+		"amount": "normal"
+	},
+	{
+		"text": "Sla deze over en speel hem nooit meer.",
+		"do": "claude",
+		"lang": "nl"
+	},
+	{
+		"text": "Start the music again.",
+		"do": "resume",
+		"lang": "en"
+	},
+	{
+		"text": "Bah, niet weer dit liedje, doe het volgende.",
+		"do": "next",
+		"lang": "nl"
+	},
+	{
+		"text": "Vorige.",
+		"do": "previous",
+		"lang": "nl"
+	},
+	{
+		"text": "I went to a concert once where the volume was at a hundred percent the whole night.",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Volume up on the TV, please.",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Ugh, I don't like this, skip it.",
+		"do": "next",
+		"lang": "en"
+	},
+	{
+		"text": "Volume op dertig.",
+		"do": "volume_set",
+		"lang": "nl",
+		"percent": 30
+	},
+	{
+		"text": "Waarom stopte de muziek ineens?",
+		"do": "claude",
+		"lang": "nl"
+	},
+	{
+		"text": "Set an alarm for half six.",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Wat luider in de keuken, maar niet in de living.",
+		"do": "claude",
+		"lang": "nl"
+	},
+	{
+		"text": "Could you make it a tiny bit softer, please?",
+		"do": "volume_down",
+		"lang": "en",
+		"amount": "bit"
+	},
+	{
+		"text": "Laat de muziek maar terug spelen.",
+		"do": "resume",
+		"lang": "nl"
+	},
+	{
+		"text": "Doe de muziek heel zacht, de kleine slaapt.",
+		"do": "volume_down",
+		"lang": "nl",
+		"amount": "lot"
+	},
+	{
+		"text": "What album is this song from?",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Euh, volume op vijfenvijftig procent.",
+		"do": "volume_set",
+		"lang": "nl",
+		"percent": 55
+	},
+	{
+		"text": "Zet de lampen op dertig procent.",
+		"do": "claude",
+		"lang": "nl"
+	},
+	{
+		"text": "Zet de muziek stiller als de kinderen in bed liggen.",
+		"do": "claude",
+		"lang": "nl"
+	},
+	{
+		"text": "Euh, welk nummer staat er nu op?",
+		"do": "song",
+		"lang": "nl"
+	},
+	{
+		"text": "Muziek naar 25 procent.",
+		"do": "volume_set",
+		"lang": "nl",
+		"percent": 25
+	},
+	{
+		"text": "Music off.",
+		"do": "pause",
+		"lang": "en"
+	},
+	{
+		"text": "Pause the dishwasher.",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Turn it up.",
+		"do": "volume_up",
+		"lang": "en",
+		"amount": "normal"
+	},
+	{
+		"text": "That's way too loud, turn it right down.",
+		"do": "volume_down",
+		"lang": "en",
+		"amount": "lot"
+	},
+	{
+		"text": "The music stopped for some reason, what happened?",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Previous.",
+		"do": "previous",
+		"lang": "en"
+	},
+	{
+		"text": "Zet de muziek over een kwartier uit.",
+		"do": "claude",
+		"lang": "nl"
+	},
+	{
+		"text": "Zet de muziek op 20%.",
+		"do": "volume_set",
+		"lang": "nl",
+		"percent": 20
+	},
+	{
+		"text": "Sla deze maar over.",
+		"do": "next",
+		"lang": "nl"
+	},
+	{
+		"text": "Sla de volgende drie liedjes over.",
+		"do": "claude",
+		"lang": "nl"
+	},
+	{
+		"text": "Ga verder met de muziek.",
+		"do": "resume",
+		"lang": "nl"
+	},
+	{
+		"text": "The previous owner painted all of this, can you believe it?",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Tell me what's playing, please.",
+		"do": "song",
+		"lang": "en"
+	},
+	{
+		"text": "Je mag weer verder spelen.",
+		"do": "resume",
+		"lang": "nl"
+	},
+	{
+		"text": "Zet de muziek op honderd procent.",
+		"do": "volume_set",
+		"lang": "nl",
+		"percent": 100
+	},
+	{
+		"text": "Wat betekent dat woord, procrastineren?",
+		"do": "claude",
+		"lang": "nl"
+	},
+	{
+		"text": "Pause the movie, please.",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Volume omlaag.",
+		"do": "volume_down",
+		"lang": "nl",
+		"amount": "normal"
+	},
+	{
+		"text": "Niet stoppen met de muziek, hè.",
+		"do": "claude",
+		"lang": "nl"
+	},
+	{
+		"text": "Veel luider, ik hoor bijna niks.",
+		"do": "volume_up",
+		"lang": "nl",
+		"amount": "lot"
+	},
+	{
+		"text": "Zet eens wat rustige muziek op.",
+		"do": "claude",
+		"lang": "nl"
+	},
+	{
+		"text": "Full volume, one hundred percent.",
+		"do": "volume_set",
+		"lang": "en",
+		"percent": 100
+	},
+	{
+		"text": "What time does the pharmacy close today?",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Turn it down if it's after ten.",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Last track again, please.",
+		"do": "previous",
+		"lang": "en"
+	},
+	{
+		"text": "Wie zingt dit?",
+		"do": "song",
+		"lang": "nl"
+	},
+	{
+		"text": "Wie heeft er gewonnen gisteren, Club of Anderlecht?",
+		"do": "claude",
+		"lang": "nl"
+	},
+	{
+		"text": "Bring it down just a little bit.",
+		"do": "volume_down",
+		"lang": "en",
+		"amount": "bit"
+	},
+	{
+		"text": "Muziek uit.",
+		"do": "pause",
+		"lang": "nl"
+	},
+	{
+		"text": "Set the volume to fifty percent.",
+		"do": "volume_set",
+		"lang": "en",
+		"percent": 50
+	},
+	{
+		"text": "Louder in the living room, quieter upstairs.",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Write a birthday message for my sister, she's turning forty.",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Just a touch louder, please.",
+		"do": "volume_up",
+		"lang": "en",
+		"amount": "bit"
+	},
+	{
+		"text": "Skip this one and never play it again.",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Next.",
+		"do": "next",
+		"lang": "en"
+	},
+	{
+		"text": "Play the last song again.",
+		"do": "previous",
+		"lang": "en"
+	},
+	{
+		"text": "Who wrote this song?",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Zet het maar op tien procent, de kinderen slapen.",
+		"do": "volume_set",
+		"lang": "nl",
+		"percent": 10
+	},
+	{
+		"text": "Zet de muziek eens af.",
+		"do": "pause",
+		"lang": "nl"
+	},
+	{
+		"text": "Is de was al klaar?",
+		"do": "claude",
+		"lang": "nl"
+	},
+	{
+		"text": "Volgende week dinsdag, heb ik dan iets?",
+		"do": "claude",
+		"lang": "nl"
+	},
+	{
+		"text": "Who is this?",
+		"do": "song",
+		"lang": "en"
+	},
+	{
+		"text": "Put the music at 70 percent.",
+		"do": "volume_set",
+		"lang": "en",
+		"percent": 70
+	},
+	{
+		"text": "Play some jazz.",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Hoe lang moet witloof in de oven?",
+		"do": "claude",
+		"lang": "nl"
+	},
+	{
+		"text": "Why do my tomato plants have yellow leaves?",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Skip.",
+		"do": "next",
+		"lang": "en"
+	},
+	{
+		"text": "Kun je terug naar het vorige nummer?",
+		"do": "previous",
+		"lang": "nl"
+	},
+	{
+		"text": "Uh, the music's too loud.",
+		"do": "volume_down",
+		"lang": "en",
+		"amount": "normal"
+	},
+	{
+		"text": "Heb jij de sleutels van de auto gezien?",
+		"do": "claude",
+		"lang": "nl"
+	},
+	{
+		"text": "Set the lights to forty percent.",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Turn it down to 20%.",
+		"do": "volume_set",
+		"lang": "en",
+		"percent": 20
+	},
+	{
+		"text": "Mijn moeder belt straks nog, denk ik.",
+		"do": "claude",
+		"lang": "nl"
+	},
+	{
+		"text": "Carry on with the music.",
+		"do": "resume",
+		"lang": "en"
+	},
+	{
+		"text": "Ga twintig seconden terug.",
+		"do": "claude",
+		"lang": "nl"
+	},
+	{
+		"text": "Slightly quieter.",
+		"do": "volume_down",
+		"lang": "en",
+		"amount": "bit"
+	},
+	{
+		"text": "Go back thirty seconds.",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Ooh, this is nice, who's the artist?",
+		"do": "song",
+		"lang": "en"
+	},
+	{
+		"text": "Uit welk jaar is dit nummer?",
+		"do": "claude",
+		"lang": "nl"
+	},
+	{
+		"text": "Stop the music.",
+		"do": "pause",
+		"lang": "en"
+	},
+	{
+		"text": "Herinner me eraan dat ik morgen de vuilbakken buiten zet.",
+		"do": "claude",
+		"lang": "nl"
+	},
+	{
+		"text": "Kan je het geluid van de muziek op 65 procent zetten?",
+		"do": "volume_set",
+		"lang": "nl",
+		"percent": 65
+	},
+	{
+		"text": "Skip back.",
+		"do": "previous",
+		"lang": "en"
+	},
+	{
+		"text": "Did anyone feed the cat?",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Dat vorige huis had toch een grotere tuin, vond ik.",
+		"do": "claude",
+		"lang": "nl"
+	},
+	{
+		"text": "Zet eens iets op uit de jaren tachtig.",
+		"do": "claude",
+		"lang": "nl"
+	},
+	{
+		"text": "Is the volume at fifty percent?",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Pauzeer de film even.",
+		"do": "claude",
+		"lang": "nl"
+	},
+	{
+		"text": "Something a bit more cheerful, please.",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Play that new Taylor Swift album.",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "I turned the music down because Grandma was sleeping.",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Turn the bass up a bit.",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Turn it up to sixty.",
+		"do": "volume_set",
+		"lang": "en",
+		"percent": 60
+	},
+	{
+		"text": "Muziek weer aan.",
+		"do": "resume",
+		"lang": "nl"
+	},
+	{
+		"text": "Can you set the music to 45%, please?",
+		"do": "volume_set",
+		"lang": "en",
+		"percent": 45
+	},
+	{
+		"text": "Zet melk en boter op het boodschappenlijstje.",
+		"do": "claude",
+		"lang": "nl"
+	},
+	{
+		"text": "Kun je de muziek stoppen? Er staat iemand aan de deur.",
+		"do": "pause",
+		"lang": "nl"
+	},
+	{
+		"text": "Kun je naar het volgende nummer gaan?",
+		"do": "next",
+		"lang": "nl"
+	},
+	{
+		"text": "Can you stop the music? Someone's at the door.",
+		"do": "pause",
+		"lang": "en"
+	},
+	{
+		"text": "Hervat de muziek.",
+		"do": "resume",
+		"lang": "nl"
+	},
+	{
+		"text": "What's the next song?",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Waar gaat dit liedje over?",
+		"do": "claude",
+		"lang": "nl"
+	},
+	{
+		"text": "What was that song you played this morning?",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Don't stop the music.",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Can you go back to the song before this?",
+		"do": "previous",
+		"lang": "en"
+	},
+	{
+		"text": "Who won the match last night?",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Wat speelt er nu?",
+		"do": "song",
+		"lang": "nl"
+	},
+	{
+		"text": "Next song, and add this one to my running playlist.",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Speel verder.",
+		"do": "resume",
+		"lang": "nl"
+	},
+	{
+		"text": "Hoe oud is Stromae eigenlijk?",
+		"do": "claude",
+		"lang": "nl"
+	},
+	{
+		"text": "Okay, I'm off the phone, you can put the music back on.",
+		"do": "resume",
+		"lang": "en"
+	},
+	{
+		"text": "Turn it down, but only in the kitchen.",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Resume my audiobook.",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Doe maar iets vrolijks voor bij het koken.",
+		"do": "claude",
+		"lang": "nl"
+	},
+	{
+		"text": "Mag het ietsje stiller?",
+		"do": "volume_down",
+		"lang": "nl",
+		"amount": "bit"
+	},
+	{
+		"text": "Turn it up when the kids have left for school.",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Good morning, what's on my calendar today?",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Is the washing machine finished?",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Fade the music out slowly over five minutes.",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Hoe laat vertrekt de trein naar Utrecht?",
+		"do": "claude",
+		"lang": "nl"
+	},
+	{
+		"text": "Is this the live version of this song?",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Uh, what's this one called?",
+		"do": "song",
+		"lang": "en"
+	},
+	{
+		"text": "When is ABBA playing in London?",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Volume up, please.",
+		"do": "volume_up",
+		"lang": "en",
+		"amount": "normal"
+	},
+	{
+		"text": "What's the weather like tomorrow?",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "What's this song?",
+		"do": "song",
+		"lang": "en"
+	},
+	{
+		"text": "Zet de muziek zachter en bel ons ma.",
+		"do": "claude",
+		"lang": "nl"
+	},
+	{
+		"text": "Lotte, zet die tablet eens stiller, we gaan eten.",
+		"do": "claude",
+		"lang": "nl"
+	},
+	{
+		"text": "Doe het licht in de gang uit.",
+		"do": "claude",
+		"lang": "nl"
+	},
+	{
+		"text": "Stop de wekker.",
+		"do": "claude",
+		"lang": "nl"
+	},
+	{
+		"text": "Kun je de, euh, de",
+		"do": "claude",
+		"lang": "nl"
+	},
+	{
+		"text": "Shuffle my liked songs.",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "How old was Freddie Mercury when he died?",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Skip the next two songs.",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Pause the music in ten minutes.",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Volgende.",
+		"do": "next",
+		"lang": "nl"
+	},
+	{
+		"text": "Zet de muziek terug zoals daarstraks.",
+		"do": "claude",
+		"lang": "nl"
+	},
+	{
+		"text": "I was going to say, the next",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Wat hoor ik nu voor muziek?",
+		"do": "song",
+		"lang": "nl"
+	},
+	{
+		"text": "Turn the volume down a lot, the baby's asleep.",
+		"do": "volume_down",
+		"lang": "en",
+		"amount": "lot"
+	},
+	{
+		"text": "Welk liedje was dat daarnet?",
+		"do": "claude",
+		"lang": "nl"
+	},
+	{
+		"text": "Don't skip this one.",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Wat is dit voor nummer?",
+		"do": "song",
+		"lang": "nl"
+	},
+	{
+		"text": "Stop the music and lock the front door.",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Nee, ik heb gezegd dat we om halfacht komen.",
+		"do": "claude",
+		"lang": "nl"
+	},
+	{
+		"text": "Speel het vorige nummer nog eens.",
+		"do": "previous",
+		"lang": "nl"
+	},
+	{
+		"text": "Doe maar de volgende.",
+		"do": "next",
+		"lang": "nl"
+	},
+	{
+		"text": "Volgende halte, waar is dat, ben ik er dan?",
+		"do": "claude",
+		"lang": "nl"
+	},
+	{
+		"text": "Do I have any new emails from the school?",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Amai, veel te luid, zet dat eens een pak stiller.",
+		"do": "volume_down",
+		"lang": "nl",
+		"amount": "lot"
+	},
+	{
+		"text": "Zet de muziek maar terug aan.",
+		"do": "resume",
+		"lang": "nl"
+	},
+	{
+		"text": "Resume.",
+		"do": "resume",
+		"lang": "en"
+	},
+	{
+		"text": "Continue the music.",
+		"do": "resume",
+		"lang": "en"
+	},
+	{
+		"text": "Luider.",
+		"do": "volume_up",
+		"lang": "nl",
+		"amount": "normal"
+	},
+	{
+		"text": "Turn it down, I mean the telly.",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "De muziek staat te hard.",
+		"do": "volume_down",
+		"lang": "nl",
+		"amount": "normal"
+	},
+	{
+		"text": "Pause it, pause it, I'm getting a call.",
+		"do": "pause",
+		"lang": "en"
+	},
+	{
+		"text": "Oh, dit is schoon, wie is dat?",
+		"do": "song",
+		"lang": "nl"
+	},
+	{
+		"text": "Pauzeer de muziek, alsjeblieft.",
+		"do": "pause",
+		"lang": "nl"
+	},
+	{
+		"text": "Not this one again, next.",
+		"do": "next",
+		"lang": "en"
+	},
+	{
+		"text": "Zet het volume op 50 procent.",
+		"do": "volume_set",
+		"lang": "nl",
+		"percent": 50
+	},
+	{
+		"text": "Um, could you, could you bring the volume up a notch?",
+		"do": "volume_up",
+		"lang": "en",
+		"amount": "bit"
+	},
+	{
+		"text": "Speel Het is een nacht van Guus Meeuwis.",
+		"do": "claude",
+		"lang": "nl"
+	},
+	{
+		"text": "Van wie is dit nummer?",
+		"do": "song",
+		"lang": "nl"
+	},
+	{
+		"text": "Can you lower the volume?",
+		"do": "volume_down",
+		"lang": "en",
+		"amount": "normal"
+	},
+	{
+		"text": "Allee, zet dat nog een klein beetje luider.",
+		"do": "volume_up",
+		"lang": "nl",
+		"amount": "bit"
+	},
+	{
+		"text": "Louder.",
+		"do": "volume_up",
+		"lang": "en",
+		"amount": "normal"
+	},
+	{
+		"text": "Doe de muziek maar uit.",
+		"do": "pause",
+		"lang": "nl"
+	},
+	{
+		"text": "Turn the music up, I'm doing the dishes.",
+		"do": "volume_up",
+		"lang": "en",
+		"amount": "normal"
+	},
+	{
+		"text": "Pause.",
+		"do": "pause",
+		"lang": "en"
+	},
+	{
+		"text": "Put the previous one back on.",
+		"do": "previous",
+		"lang": "en"
+	},
+	{
+		"text": "Stop de muziek.",
+		"do": "pause",
+		"lang": "nl"
+	},
+	{
+		"text": "Turn the",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Who sings this?",
+		"do": "song",
+		"lang": "en"
+	},
+	{
+		"text": "Unpause it, please.",
+		"do": "resume",
+		"lang": "en"
+	},
+	{
+		"text": "Welk liedje is dit?",
+		"do": "song",
+		"lang": "nl"
+	},
+	{
+		"text": "Play the next episode.",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Oké, ik ben klaar met bellen, zet de muziek maar weer aan.",
+		"do": "resume",
+		"lang": "nl"
+	},
+	{
+		"text": "Connect to the speaker in the garden.",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "How loud is the music right now?",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Welke artiest is dit?",
+		"do": "song",
+		"lang": "nl"
+	},
+	{
+		"text": "Zet elke ochtend om zeven uur de muziek aan.",
+		"do": "claude",
+		"lang": "nl"
+	},
+	{
+		"text": "Harder, alsjeblieft.",
+		"do": "volume_up",
+		"lang": "nl",
+		"amount": "normal"
+	},
+	{
+		"text": "Stiller.",
+		"do": "volume_down",
+		"lang": "nl",
+		"amount": "normal"
+	},
+	{
+		"text": "Hoe hard staat de muziek nu?",
+		"do": "claude",
+		"lang": "nl"
+	},
+	{
+		"text": "Next track.",
+		"do": "next",
+		"lang": "en"
+	},
+	{
+		"text": "Next Friday, what have I got on?",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Move on to the next song, would you?",
+		"do": "next",
+		"lang": "en"
+	},
+	{
+		"text": "Wacht, zet de muziek even op pauze.",
+		"do": "pause",
+		"lang": "nl"
+	},
+	{
+		"text": "Crank it up!",
+		"do": "volume_up",
+		"lang": "en",
+		"amount": "lot"
+	},
+	{
+		"text": "Kun je de muziek wat zachter zetten? Ik zit te bellen.",
+		"do": "volume_down",
+		"lang": "nl",
+		"amount": "normal"
+	},
+	{
+		"text": "No, I told her we'd be there around six.",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Can you skip this song?",
+		"do": "next",
+		"lang": "en"
+	},
+	{
+		"text": "Doe het volume eens omhoog.",
+		"do": "volume_up",
+		"lang": "nl",
+		"amount": "normal"
+	},
+	{
+		"text": "Music off and lights off, I'm going to bed.",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Right, where were we, play the music again.",
+		"do": "resume",
+		"lang": "en"
+	},
+	{
+		"text": "Turn the music down, I'm on the phone.",
+		"do": "volume_down",
+		"lang": "en",
+		"amount": "normal"
+	},
+	{
+		"text": "Volgend nummer, en zet dit in mijn favorieten.",
+		"do": "claude",
+		"lang": "nl"
+	},
+	{
+		"text": "Stop the music at eleven tonight.",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Wat voor weer wordt het morgen?",
+		"do": "claude",
+		"lang": "nl"
+	},
+	{
+		"text": "Back to the previous track, please.",
+		"do": "previous",
+		"lang": "en"
+	},
+	{
+		"text": "Ik heb de muziek daarstraks al stiller gezet.",
+		"do": "claude",
+		"lang": "nl"
+	},
+	{
+		"text": "Hang on, pause that.",
+		"do": "pause",
+		"lang": "en"
+	},
+	{
+		"text": "What's the name of this track?",
+		"do": "song",
+		"lang": "en"
+	},
+	{
+		"text": "Nee, wacht, ga terug naar de vorige.",
+		"do": "previous",
+		"lang": "nl"
+	},
+	{
+		"text": "Go to the next one.",
+		"do": "next",
+		"lang": "en"
+	},
+	{
+		"text": "Doe maar veertig procent.",
+		"do": "volume_set",
+		"lang": "nl",
+		"percent": 40
+	},
+	{
+		"text": "What's this song about?",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Keep playing.",
+		"do": "resume",
+		"lang": "en"
+	},
+	{
+		"text": "What's playing?",
+		"do": "song",
+		"lang": "en"
+	},
+	{
+		"text": "Een tikkeltje luider graag.",
+		"do": "volume_up",
+		"lang": "nl",
+		"amount": "bit"
+	},
+	{
+		"text": "Turn it up. No, never mind, leave it.",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Wanneer treedt Froukje op in Tivoli?",
+		"do": "claude",
+		"lang": "nl"
+	},
+	{
+		"text": "Play Dancing Queen by ABBA.",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Set the volume to 30 percent every morning at seven.",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Stop the timer.",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Harder. Nee, laat maar, het is goed zo.",
+		"do": "claude",
+		"lang": "nl"
+	},
+	{
+		"text": "Add oat milk to the shopping list.",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Zet een timer van acht minuten.",
+		"do": "claude",
+		"lang": "nl"
+	},
+	{
+		"text": "Can you, um, can you put the",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Speel de afspeellijst van de barbecue.",
+		"do": "claude",
+		"lang": "nl"
+	},
+	{
+		"text": "Volgend nummer.",
+		"do": "next",
+		"lang": "nl"
+	},
+	{
+		"text": "Stop de muziek om tien uur.",
+		"do": "claude",
+		"lang": "nl"
+	},
+	{
+		"text": "Okay, that's enough music, stop it.",
+		"do": "pause",
+		"lang": "en"
+	},
+	{
+		"text": "Kan de muziek wat harder? Ik sta onder de afzuigkap.",
+		"do": "volume_up",
+		"lang": "nl",
+		"amount": "normal"
+	},
+	{
+		"text": "Music to 35, please.",
+		"do": "volume_set",
+		"lang": "en",
+		"percent": 35
+	},
+	{
+		"text": "Go back to the start of the playlist.",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Turn the music off, please.",
+		"do": "pause",
+		"lang": "en"
+	},
+	{
+		"text": "How long do I boil an egg if I want it soft?",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Play the previous playlist, not the previous song.",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "You skipped my favourite song earlier.",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Stop the music from playing on Emma's phone.",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Schat, kom je even helpen met de tafel?",
+		"do": "claude",
+		"lang": "nl"
+	},
+	{
+		"text": "Eentje terug, alsjeblieft.",
+		"do": "previous",
+		"lang": "nl"
+	},
+	{
+		"text": "Zet hem maar goed hard, dit is mijn nummer.",
+		"do": "volume_up",
+		"lang": "nl",
+		"amount": "lot"
+	},
+	{
+		"text": "Hoe heet dit liedje?",
+		"do": "song",
+		"lang": "nl"
+	},
+	{
+		"text": "Quieter, please.",
+		"do": "volume_down",
+		"lang": "en",
+		"amount": "normal"
+	},
+	{
+		"text": "Play.",
+		"do": "resume",
+		"lang": "en"
+	},
+	{
+		"text": "Zet de muziek eens wat stiller.",
+		"do": "volume_down",
+		"lang": "nl",
+		"amount": "normal"
+	},
+	{
+		"text": "I can't hear the music over the extractor fan, make it louder.",
+		"do": "volume_up",
+		"lang": "en",
+		"amount": "normal"
+	},
+	{
+		"text": "Pause my subscription to the gym.",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Speel dit nummer nog drie keer.",
+		"do": "claude",
+		"lang": "nl"
+	},
+	{
+		"text": "Ik wou nog zeggen, dat volgende",
+		"do": "claude",
+		"lang": "nl"
+	},
+	{
+		"text": "Dit vind ik niks, volgende.",
+		"do": "next",
+		"lang": "nl"
+	},
+	{
+		"text": "Stop maar met spelen.",
+		"do": "pause",
+		"lang": "nl"
+	},
+	{
+		"text": "Turn it back to what it was before.",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Thanks, that was perfect.",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Doe de bas eens wat minder.",
+		"do": "claude",
+		"lang": "nl"
+	},
+	{
+		"text": "Ga verder met mijn luisterboek.",
+		"do": "claude",
+		"lang": "nl"
+	},
+	{
+		"text": "Heeft de juf nog gemaild over de schoolreis?",
+		"do": "claude",
+		"lang": "nl"
+	},
+	{
+		"text": "Haal de muziek van pauze.",
+		"do": "resume",
+		"lang": "nl"
+	},
+	{
+		"text": "Ga eens naar het volgende liedje.",
+		"do": "next",
+		"lang": "nl"
+	},
+	{
+		"text": "Laat de muziek nog een halfuurtje spelen en zet ze dan af.",
+		"do": "claude",
+		"lang": "nl"
+	},
+	{
+		"text": "Ga eens een liedje terug.",
+		"do": "previous",
+		"lang": "nl"
+	},
+	{
+		"text": "Mia, did you put your shoes by the door?",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Oh, I love this one, turn it way up.",
+		"do": "volume_up",
+		"lang": "en",
+		"amount": "lot"
+	},
+	{
+		"text": "Bedankt, dat was het.",
+		"do": "claude",
+		"lang": "nl"
+	},
+	{
+		"text": "Een klein beetje zachter graag.",
+		"do": "volume_down",
+		"lang": "nl",
+		"amount": "bit"
+	},
+	{
+		"text": "Zet de muziek eens",
+		"do": "claude",
+		"lang": "nl"
+	},
+	{
+		"text": "I need to wrap the presents before Sam gets home.",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Hoeveel is driehonderd gedeeld door zeven?",
+		"do": "claude",
+		"lang": "nl"
+	},
+	{
+		"text": "Keep playing until I fall asleep, then turn it off.",
+		"do": "claude",
+		"lang": "en"
+	},
+	{
+		"text": "Stop playing.",
+		"do": "pause",
+		"lang": "en"
+	},
+	{
+		"text": "Zet de stofzuiger op pauze.",
+		"do": "claude",
+		"lang": "nl"
+	},
+	{
+		"text": "Wat eten we vanavond?",
+		"do": "claude",
+		"lang": "nl"
+	},
+	{
+		"text": "Go back one.",
+		"do": "previous",
+		"lang": "en"
+	}
+]
