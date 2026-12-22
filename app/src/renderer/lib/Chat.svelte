@@ -3,8 +3,7 @@
 	import { lull } from './state.svelte.ts';
 	import TurnView from './TurnView.svelte';
 
-	const status = $derived(lull.status);
-	const current = $derived(status?.turn ?? null);
+	const current = $derived(lull.status?.turn ?? null);
 	const midnight = new Date().setHours(0, 0, 0, 0);
 	const today = $derived(
 		[...lull.history.filter((t) => t.id !== current?.id), ...(current ? [current] : [])]
@@ -33,12 +32,14 @@
 			</p>
 		</div>
 	{/if}
-	<Composer disabled={status?.phase === 'thinking' || status?.turn?.status === 'thinking'} />
+	<Composer />
 </main>
 
 <style>
 	main {
-		display: grid;
+		flex: 1;
+		display: flex;
+		flex-direction: column;
 		gap: 16px;
 	}
 
