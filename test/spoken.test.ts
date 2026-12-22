@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isHush, wakeWords } from '../src/core/phrases.ts';
+import { isHush, isNo, isYes, pickedChoice, wakeWords } from '../src/core/phrases.ts';
 import {
 	languageOf,
 	plainSpeech,
@@ -7,7 +7,8 @@ import {
 	sentences,
 	speakable,
 	quietReply,
-	spokenAnswer
+	spokenAnswer,
+	spokenQuestion
 } from '../src/core/spoken.ts';
 import type { Turn } from '../src/core/types.ts';
 
@@ -77,6 +78,20 @@ describe('what Sail says aloud', () => {
 		expect(quietReply(' ✔️ Done.')).toBe('Done.');
 		expect(quietReply('Started a thread. ✓')).toBe(null);
 		expect(quietReply('I could not start the thread.')).toBe(null);
+	});
+
+	it('asks in words that do not answer the question', () => {
+		const ask = (title: string, choices?: string[]) =>
+			spokenQuestion({ id: 'q', title, detail: '', choices, askedAt: 0 });
+		expect(ask('Read ~/My Vault/Work/TODOs Werk.md')).toBe('May I read TODOs Werk?');
+		expect(ask('Use create_event from calendar')).toBe('May I use create event from calendar?');
+		expect(ask('Save this as your welcome')).toBe('May I save this as your welcome?');
+		const pick = ask('Read one of these files', ['~/a.md', '~/b.md']);
+		expect(pick).toContain('There are 2 on your screen.');
+		const wake = wakeWords(['sail']);
+		for (const said of sentences(pick)) {
+			expect(isYes(said, wake) || isNo(said, wake) || pickedChoice(said, wake)).toBeFalsy();
+		}
 	});
 
 	it('reads a streaming answer one whole sentence at a time', () => {

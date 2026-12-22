@@ -12,7 +12,14 @@ import {
 	words,
 	type WakeWords
 } from './phrases.ts';
-import { languageOf, quietReply, readable, spokenAnswer, type Lang } from './spoken.ts';
+import {
+	languageOf,
+	quietReply,
+	readable,
+	spokenAnswer,
+	spokenQuestion,
+	type Lang
+} from './spoken.ts';
 import { readsOutside, runsUnasked } from './tools.ts';
 import type {
 	GateVerdict,
@@ -461,18 +468,20 @@ function heard(state: State, event: Extract<Event, { type: 'heard' }>, ctx: Ctx)
 	}
 
 	if (phase.kind === 'thinking') {
+		const choice = pickedChoice(text, wake) ?? undefined;
+		// With talking over off, Sail may hear itself ask.
+		const mayAnswer = !phase.reading?.talk || state.settings.talkOver;
+		if (phase.question && mayAnswer && (choice || isYes(text, wake) || isNo(text, wake))) {
+			const allow = !isNo(text, wake);
+			const answered = answer(state, allow, allow ? '' : 'The user said no.', choice);
+			return { state: answered.state, effects: [...answered.effects, ...release([u.id])] };
+		}
 		if (phase.reading?.talk) {
 			if (isHush(text, wake)) return hushReading(state, phase, [u.id]);
 			if (overable(state)) return talkedOver(state, u, verdict, ctx);
 			return { state, effects: release([u.id]) };
 		}
 		if (text && isCancel(text, wake)) return cancel(state, ctx, [u.id]);
-		const choice = pickedChoice(text, wake) ?? undefined;
-		if (phase.question && (choice || isYes(text, wake) || isNo(text, wake))) {
-			const allow = !isNo(text, wake);
-			const answered = answer(state, allow, allow ? '' : 'The user said no.', choice);
-			return { state: answered.state, effects: [...answered.effects, ...release([u.id])] };
-		}
 		return { state, effects: release([u.id]) };
 	}
 
@@ -823,15 +832,27 @@ function ask(state: State, event: Extract<Event, { type: 'ask' }>, ctx: Ctx): St
 		...(event.choices ? { choices: event.choices } : {}),
 		askedAt: ctx.now
 	};
-	// Sail stops talking to ask, so it hears the answer.
+	// Asked out loud, Sail asks out loud, instead of the rest of what it was saying.
 	const talk = phase.reading?.talk;
-	const reading = talk ? { ...phase.reading!, talk: null } : phase.reading;
+	const aloud = phase.reading && !phase.reading.hushed ? ctx.newId() : null;
+	const reading = phase.reading && { ...phase.reading, talk: aloud, paused: false };
 	return {
 		state: { ...state, phase: { ...phase, question, reading } },
 		effects: [
 			...(talk ? [{ type: 'hush', id: talk } as const] : []),
 			{ type: 'asked', question },
 			{ type: 'sound', sound: 'wake' },
+			...(aloud
+				? [
+						{
+							type: 'speak',
+							id: aloud,
+							text: spokenQuestion(question),
+							more: false,
+							lang: 'en'
+						} as const
+					]
+				: []),
 			{ type: 'timer', timer: 'question', at: ctx.now + QUESTION_MS }
 		]
 	};
@@ -844,8 +865,15 @@ function answer(state: State, allow: boolean, reason: string, choice?: number): 
 	const { choices } = phase.question;
 	if (allow && (choices ? !choices[(choice ?? 0) - 1] : choice)) return same(state);
 	return {
-		state: { ...state, phase: { ...phase, question: null } },
-		effects: dropQuestion(phase, allow, reason, choice)
+		state: {
+			...state,
+			phase: {
+				...phase,
+				question: null,
+				reading: phase.reading && { ...phase.reading, talk: null }
+			}
+		},
+		effects: [...hushTalk(phase), ...dropQuestion(phase, allow, reason, choice)]
 	};
 }
 
@@ -1028,11 +1056,12 @@ function cancel(state: State, ctx: Ctx, alsoRelease: number[] = []): Step {
 	}
 	if (phase.kind === 'thinking') {
 		// While Sail reads the answer, cancel stops the voice, like Stop in the app.
-		if (phase.reading?.talk) return hushReading(state, phase, alsoRelease);
+		if (phase.reading?.talk && !phase.question) return hushReading(state, phase, alsoRelease);
 		const turn = finish(phase.turn, 'cancelled', ctx, {});
 		return {
 			state: { ...state, lastTurn: turn, phase: { kind: 'listening' } },
 			effects: [
+				...hushTalk(phase),
 				...dropQuestion(phase, false, 'The user cancelled the request.'),
 				{ type: 'abort', turnId: turn.id },
 				{ type: 'finished', turn },

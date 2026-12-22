@@ -583,14 +583,27 @@ describe('reading an answer while it streams in', () => {
 			[1200, { type: 'timeout', timer: 'capture' }],
 			delta(2000, 'I will mail Bob now. One'),
 			delta(2050, 'I will mail Bob now. One moment.'),
-			[2100, { type: 'ask', id: 'q1', title: 'Send mail?', detail: 'To Bob' }]
+			[2100, { type: 'ask', id: 'q1', title: 'Send mail', detail: 'To Bob' }]
 		];
 		const asking = run(steps, talking);
 		expect(asking.effects).toContainEqual(say('id3', 'I will mail Bob now.', true));
 		expect(asking.effects).toContainEqual({ type: 'hush', id: 'id3' });
-		expect(asking.state.phase).toMatchObject({ kind: 'thinking', reading: { talk: null } });
+		expect(asking.effects).toContainEqual(say('id4', 'May I send mail?'));
+		// It may hear itself ask, so an answer counts once it is done.
+		const during = run([[2300, heard('yes')]], asking.state);
+		expect(during.effects.some((e) => e.type === 'answered')).toBe(false);
+		const cancelled = run([[2300, { type: 'cancel' }]], asking.state);
+		expect(cancelled.effects).toContainEqual({ type: 'hush', id: 'id4' });
+		expect(cancelled.effects).toContainEqual({ type: 'abort', turnId: 'id1' });
 
-		const yes = run([[2500, heard('yes')]], asking.state, 'later');
+		const yes = run(
+			[
+				[2400, { type: 'spoken', id: 'id4' }],
+				[2500, heard('yes')]
+			],
+			asking.state,
+			'later'
+		);
 		expect(yes.effects).toContainEqual({ type: 'answered', id: 'q1', allow: true, reason: '' });
 
 		const after = run(
@@ -615,6 +628,22 @@ describe('reading an answer while it streams in', () => {
 			say('later1', 'Done, Bob knows.', true),
 			say('later1', 'Anything else?')
 		]);
+	});
+
+	it('takes an answer while it still asks when the microphone does not hear it', () => {
+		const over = initialState({ ...settings, speak: true, talkOver: true }, false);
+		const { state, effects } = run(
+			[
+				[0, heard('hey sail mail bob that I am late', ask)],
+				[1200, { type: 'timeout', timer: 'capture' }],
+				[2100, { type: 'ask', id: 'q1', title: 'Send mail', detail: 'To Bob' }],
+				[2300, heard('yes')]
+			],
+			over
+		);
+		expect(effects).toContainEqual({ type: 'answered', id: 'q1', allow: true, reason: '' });
+		expect(effects).toContainEqual({ type: 'hush', id: 'id3' });
+		expect(state.phase).toMatchObject({ kind: 'thinking', reading: { talk: null } });
 	});
 
 	it('reads the end of a message the provider left for a tool, then the answer', () => {
