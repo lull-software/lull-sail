@@ -1,10 +1,12 @@
 import { firstTurnPrompt } from '../../core/prompts.ts';
+import { antigravityModels, type Effort } from '../../core/provider-models.ts';
 import type { Exit } from '../proc.ts';
 import {
 	ProviderError,
 	classify,
 	lastError,
 	obj,
+	printed,
 	runCli,
 	str,
 	type Provider,
@@ -16,6 +18,7 @@ import {
 export interface AntigravityOptions {
 	command: string;
 	model: string | null;
+	effort?: Effort | null;
 }
 
 const LOST = /conversation "[^"]*" not found|conversation not found/i;
@@ -32,6 +35,7 @@ export function antigravityArgs(options: AntigravityOptions, request: ProviderRe
 		: firstTurnPrompt(request.instructions, request.prompt);
 	const args = ['--output-format', 'stream-json', '--sandbox', '--disable-slash-commands'];
 	if (options.model) args.push('--model', options.model);
+	if (options.effort) args.push('--effort', options.effort);
 	if (request.resume) args.push('--conversation', request.resume);
 	args.push(`--print=${prompt}`);
 	return args;
@@ -76,6 +80,9 @@ export function antigravityProvider(options: AntigravityOptions): Provider {
 		id: 'antigravity',
 		label: 'Antigravity',
 		command: options.command,
+		async models() {
+			return antigravityModels(await printed(this, ['models']));
+		},
 		run(request, onText) {
 			return runCli(
 				this,

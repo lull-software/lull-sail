@@ -10,6 +10,7 @@
 	import { PROVIDER_NAMES } from '../../../../src/core/messages.ts';
 	import { PROVIDERS, type ProviderId } from '../../../../src/core/types.ts';
 	import { lull, type SettingsPage } from './state.svelte.ts';
+	import ModelChoice from './ModelChoice.svelte';
 	import WelcomeList from './WelcomeList.svelte';
 
 	const PLANS: Record<ProviderId, string> = {
@@ -206,6 +207,11 @@
 					<p class="dim small">
 						Sail starts the app you are signed in to. It never sees your password or a key.
 					</p>
+				</section>
+
+				<section aria-labelledby="model">
+					<h2 id="model">Model</h2>
+					<ModelChoice />
 				</section>
 			{:else if page === 'welcome'}
 				<section aria-labelledby="welcome">

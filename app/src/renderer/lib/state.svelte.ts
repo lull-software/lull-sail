@@ -1,5 +1,6 @@
 import type { ConfigInfo, Speaker, Status, T3Thread } from '../../../../src/core/protocol.ts';
-import type { RouteId, TurnRecord } from '../../../../src/core/types.ts';
+import type { ProviderModel } from '../../../../src/core/provider-models.ts';
+import type { ProviderId, RouteId, TurnRecord } from '../../../../src/core/types.ts';
 import type { Connection, LullApi } from '../../api.ts';
 
 // The window's state: what the daemon last said, kept in sync through the main process.
@@ -26,6 +27,9 @@ class Lull {
 	/** The output devices, read again while Settings is open. */
 	speakers = $state<Speaker[] | null>(null);
 	speakersError = $state<string | null>(null);
+	/** The models of the provider in use, read when a place to choose one opens. */
+	models = $state<ProviderModel[] | null>(null);
+	modelsError = $state<string | null>(null);
 	/** The T3 Code threads of the last week, read again when Home shows. */
 	threads = $state<T3Thread[] | null>(null);
 	threadsError = $state<string | null>(null);
@@ -81,6 +85,17 @@ class Lull {
 			this.speakersError = null;
 		} catch (e) {
 			this.speakersError = reason(e);
+		}
+	};
+
+	listModels = async (provider: ProviderId) => {
+		const current = () => this.config?.config.provider === provider;
+		this.models = this.modelsError = null;
+		try {
+			const models = await api.call('models');
+			if (current()) this.models = models;
+		} catch (e) {
+			if (current()) this.modelsError = reason(e);
 		}
 	};
 

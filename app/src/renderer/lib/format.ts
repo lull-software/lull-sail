@@ -1,3 +1,13 @@
+import type { Effort } from '../../../../src/core/provider-models.ts';
+
+export const EFFORT_NAMES: Record<Effort, string> = {
+	low: 'Low',
+	medium: 'Medium',
+	high: 'High',
+	xhigh: 'Extra high',
+	max: 'Max'
+};
+
 /** "14:05" (or "2:05 PM") today, "Mon 14:05" this week, "3 Dec 14:05" before that. */
 export function when(ms: number, now = Date.now()): string {
 	const d = new Date(ms);

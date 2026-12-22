@@ -39,6 +39,11 @@
 		if (lull.view !== 'settings') back = lull.view;
 	});
 
+	const answering = $derived(lull.config?.config.provider);
+	$effect(() => {
+		if (answering) void lull.listModels(answering);
+	});
+
 	const orb = $derived.by((): OrbState => {
 		if (!online || !status) return 'offline';
 		if (status.muted) return 'muted';
