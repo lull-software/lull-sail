@@ -89,13 +89,15 @@ describe('set_welcome', () => {
 		await expect(tool.call({ items: 'the weather' })).rejects.toThrow('Give items or enabled.');
 	});
 
-	it('runs at once on a clear order, and shows the list when it has to ask', () => {
-		expect(runsUnasked(NAME, false)).toBe(true);
+	it('always asks, with the whole list as Claude wrote it', () => {
+		expect(runsUnasked(NAME, false)).toBe(false);
 		expect(readsOutside(NAME)).toBe(false);
 		expect(describeWelcome(NAME, { items: ITEMS })).toEqual({
-			title: 'Change your welcome',
-			detail: ITEMS.join('\n')
+			title: 'Save this as your welcome',
+			detail: `1. ${ITEMS[0]}\n2. ${ITEMS[1]}`
 		});
+		expect(describeWelcome(NAME, { enabled: true })?.title).toBe('Turn on your welcome');
+		expect(describeWelcome(NAME, { items: [] })?.title).toBe('Empty your welcome');
 		expect(describeWelcome(NAME, { enabled: false })?.title).toBe('Turn off your welcome');
 		expect(describeWelcome('mcp__lull__media', {})).toBeNull();
 	});

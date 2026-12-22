@@ -96,7 +96,7 @@ When your computer starts, Sail can greet you and tell you what you want to know
 
 > "Hey Sail, set up my welcome. The weather in Antwerp, my emails that need an answer, and the open tasks in my todo file."
 
-Claude turns that into a list and saves it under `welcome.items`. "Add my T3 Code threads to my welcome" changes it, and "stop welcoming me" turns it off. Sail can tell you what Claude can look up: anything on the web, the [files](#files) you let it read, and what your [tools](#tools) read. With Codex or Antigravity, write the list yourself, in the app's Settings.
+Claude turns that into a list, shows it to you, and saves it under `welcome.items` once you allow it. "Add my T3 Code threads to my welcome" changes it, and "stop welcoming me" turns it off. Sail can tell you what Claude can look up: anything on the web, the [files](#files) you let it read, and what your [tools](#tools) read. With Codex or Antigravity, write the list yourself, in the app's Settings.
 
 The app asks for it on Home the first time you open it. Type what you want to hear, or press "Talk about it" and Sail asks you out loud. "Not now" puts the question away. Settings has the same list, under Welcome, to add to, edit, delete from or turn off. "Change your welcome" below a welcome opens it. "Tasks from a file" lets you pick the task list yourself, so Sail does not have to guess which one you mean.
 
@@ -104,7 +104,7 @@ The app asks for it on Home the first time you open it. Type what you want to he
 - The answer is also in the notification, the app and the bar card, and you can go on without "Hey Sail".
 - While Sail is muted, as with `startMuted`, it shows the welcome and says nothing.
 - `lull-sail welcome` says it now.
-- The list is part of the instructions for every question. So once the conversation has read something from outside, such as an email, Claude cannot change it without your yes.
+- The list is part of the instructions for every question. So Claude never changes it without your yes, and the question shows the whole list.
 
 ## Settings
 
@@ -165,7 +165,7 @@ Claude can use MCP servers while it answers, such as one that reads your email. 
 ```
 
 - `allow` names the tools that run without asking. Give it the tools that only read.
-- Every other tool asks you first, except Sail's own T3 Code, app and sound tools and Lull Music's (below), and the one that changes your welcome. Sail plays the listening chime and shows what Claude wants to do in a notification, the app and the bar. Say "yes" or "no", or answer in the app, the bar card or with `lull-sail allow` or `deny`. With no answer, Sail says no after a minute.
+- Every other tool asks you first, except Sail's own T3 Code, app and sound tools and Lull Music's (below). Sail plays the listening chime and shows what Claude wants to do in a notification, the app and the bar. Say "yes" or "no", or answer in the app, the bar card or with `lull-sail allow` or `deny`. With no answer, Sail says no after a minute.
 - A "yes" counts only when it is all you say. "Yes, I think so too" from across the room does not approve anything.
 - `"enabled": false` keeps a server in the list without giving it to Claude. The app's settings turn servers on and off.
 - Only Claude can use tools so far. Sail's own small MCP server, `lull-sail mcp`, asks these questions, changes your welcome and looks up what was just said. One runs next to each Claude Code and takes about 55 MB.
