@@ -51,6 +51,7 @@ async function shot(name, { fullPage = false, scrollY } = {}) {
 	const noScrollbar = fullPage
 		? await page.addStyleTag({ content: 'html { scrollbar-width: none !important; }' })
 		: null;
+	await page.mouse.move(0, 0);
 	for (const [kind, size] of Object.entries(SIZES)) {
 		await resize(size);
 		// The top bar stays in the window, so a full page is taken from the top.
@@ -318,18 +319,38 @@ try {
 
 	await page.getByRole('button', { name: 'Settings' }).click();
 	await text('Answers come from');
-	await shot('settings', { fullPage: true });
+	const settings = (name) =>
+		page
+			.getByRole('navigation', { name: 'Settings' })
+			.getByRole('button', { name, exact: true })
+			.click();
+	for (const name of [
+		'Answers',
+		'Welcome',
+		'Listening',
+		'Voice',
+		'Sound',
+		'Tools',
+		'History',
+		'Status'
+	]) {
+		await settings(name);
+		await shot(`settings-${name.toLowerCase()}`, { fullPage: true });
+	}
+	await settings('Tools');
 	await page.getByRole('checkbox', { name: /^mail/ }).uncheck();
 	await page.waitForFunction(async () => {
 		const { config } = await window.lull.call('config');
 		return !config.tools.servers.mail.enabled;
 	});
+	await settings('History');
 	await page.getByRole('button', { name: 'Clear history' }).click();
 	await text('This cannot be undone');
 	await shot('settings-clear', { fullPage: true });
 
 	await page.getByRole('button', { name: 'Keep it' }).click();
 
+	await settings('Listening');
 	const name = page.getByLabel('Name to call it');
 	await name.fill('mister AI, Sail');
 	await name.blur();
@@ -354,12 +375,14 @@ try {
 	await text('Sail answers in the language you speak');
 	await shot('settings-dutch', { fullPage: true });
 
+	await settings('Voice');
 	await page.getByRole('radio', { name: 'Warm' }).click();
-	await text('supertonic-3 M5');
-	await shot('settings-voice', { fullPage: true });
+	await page.getByRole('radio', { name: 'Warm', checked: true }).waitFor();
+	await shot('settings-voice-picked', { fullPage: true });
 	await page.getByRole('radio', { name: 'Faster' }).click();
 	await page.getByRole('radio', { name: 'Faster', checked: true }).waitFor();
 	await shot('settings-speed', { fullPage: true });
+	await settings('Sound');
 	await page.getByLabel('Chime volume').fill('20');
 	await text('20%');
 	await shot('settings-chimes', { fullPage: true });
@@ -368,6 +391,7 @@ try {
 	await page.getByLabel('Chime volume').waitFor({ state: 'detached' });
 	await shot('settings-chimes-off', { fullPage: true });
 	await chimes.check();
+	await settings('Voice');
 	fake.set({
 		engines: { ...fake.status.engines, voice: null },
 		download: { model: 'supertonic-3', done: 52e6, total: 128_774_318 }
@@ -388,6 +412,7 @@ try {
 	await shot('settings-voice-failed', { fullPage: true });
 	fake.set({ problems: [], engines: { ...fake.status.engines, voice: 'supertonic-3 M5' } });
 
+	await settings('Sound');
 	const systemDefault = page.getByRole('checkbox', { name: /System default/ });
 	await page.getByRole('checkbox', { name: /Kitchen speaker/ }).check();
 	await page.getByRole('checkbox', { name: /System default/, checked: false }).waitFor();
