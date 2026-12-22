@@ -41,6 +41,7 @@ Both sides send JSON objects, one per line, each line at most 256 KB. The types 
 | `previewVoice`             |                                                      | `Status`. Says a sample sentence in the chosen voice                     |
 | `previewSound`             |                                                      | `Status`. Plays the chime at `soundVolume`, if `sounds` is on            |
 | `speakers`                 |                                                      | `Speaker[]`, the output devices. Fails without PipeWire                  |
+| `models`                   |                                                      | `ProviderModel[]`, the models of the provider in use                     |
 | `threads`                  |                                                      | `T3Thread[]`, the T3 Code threads of the last week. Needs `tools.t3`     |
 | `recent`                   |                                                      | `RecentSpeech[]`, the talk before a request. Needs `tools.recall`        |
 
@@ -51,6 +52,8 @@ Error codes: `bad_request`, `unknown_method`, `busy`, `invalid_config`, `too_lon
 Sail starts reading an answer aloud while it still streams in, and the phase is `talking` from then on. `cancel` then stops the voice and the answer still arrives. A second `cancel` stops the request.
 
 A `Speaker` is `{"name", "description", "default", "connected"}`. `name` is what `speakers` in the config holds, `default` marks the system's default output now, and a picked device that is not there, such as a speaker that is switched off, comes with `"connected": false`. The list is sorted by `description`.
+
+A `ProviderModel` is `{"id", "name", "about", "efforts"}`. `id` and one of `efforts` go in the config as `providers.<provider>.model` and `.effort`. Claude's list is fixed. Codex and Antigravity are asked for theirs, and `models` fails when that CLI does.
 
 A `T3Thread` is `{"id", "title", "project", "status", "waitingForInput", "settled", "snoozed", "updatedAt", "link"}`, newest first. `status` is T3 Code's own word, such as `running`, `completed` or `failed`. `settled` means the user marked it done, `updatedAt` is in ms and `link` opens the thread in T3 Code. The daemon asks `t3` for the threads of each project that changed in the last week, 8 projects at a time, and keeps the answer for a minute.
 

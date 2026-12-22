@@ -283,6 +283,13 @@ try {
 	await tab('Chat');
 	await page.getByLabel('Question').waitFor();
 	await shot('chat', { fullPage: true });
+	const choose = page.getByTitle('Choose the model');
+	await choose.click();
+	await page.getByRole('radio', { name: /Opus/ }).click();
+	await page.getByRole('radio', { name: 'High', exact: true }).click();
+	await page.getByText('Opus High').waitFor();
+	await shot('chat-model');
+	await page.keyboard.press('Escape');
 	await page.getByLabel('Question').fill('What is the time in Tokyo?\nAnd in New York?');
 	await shot('chat-typing');
 	fake.failNext('say', 'busy', 'Sail is still answering. Cancel it first.');
@@ -344,6 +351,13 @@ try {
 		await settings(name);
 		await shot(`settings-${name.toLowerCase()}`, { fullPage: true });
 	}
+	await settings('Answers');
+	fake.failNext('models', 'failed', 'Codex is not installed.');
+	await page.getByRole('radio', { name: /^Codex/ }).click();
+	await text('Codex is not installed');
+	await shot('settings-models-failed', { fullPage: true });
+	await page.getByRole('radio', { name: /^Claude/ }).click();
+	await page.getByRole('radio', { name: /^Opus/, checked: true }).waitFor();
 	await settings('Welcome');
 	const items = async () =>
 		(await page.evaluate(() => window.lull.call('config'))).config.welcome.items;

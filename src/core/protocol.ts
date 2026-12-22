@@ -1,5 +1,6 @@
 import type { Config } from './config.ts';
 import type { RecentSpeech } from './machine.ts';
+import type { ProviderModel } from './provider-models.ts';
 import type { ProviderId, Question, RouteId, Turn, TurnRecord } from './types.ts';
 
 // The daemon's API: JSON objects, one per line, over a Unix socket only the user can open
@@ -126,6 +127,8 @@ export interface Methods {
 	previewSound: { params: void; result: Status };
 	/** The output devices connected now and the picked ones that are not, by description. */
 	speakers: { params: void; result: Speaker[] };
+	/** The models the provider in use offers, for `providers.<provider>.model`. */
+	models: { params: void; result: ProviderModel[] };
 	/** The T3 Code threads that changed in the last week, newest first. Needs `tools.t3`. */
 	threads: { params: void; result: T3Thread[] };
 	/**

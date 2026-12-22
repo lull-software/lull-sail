@@ -22,6 +22,7 @@ import {
 } from '../core/machine.ts';
 import { displayName, findLaterWake, spokenNames } from '../core/phrases.ts';
 import { instructionsFor, welcomeRequest } from '../core/prompts.ts';
+import type { ProviderModel } from '../core/provider-models.ts';
 import { VOICE_SAMPLE } from '../core/spoken.ts';
 import {
 	PROTOCOL_VERSION,
@@ -118,6 +119,7 @@ export interface Daemon {
 	previewVoice(): Status;
 	previewSound(): Status;
 	speakers(): Promise<Speaker[]>;
+	models(): Promise<ProviderModel[]>;
 	threads(): Promise<T3Thread[]>;
 	recent(): RecentSpeech[] | null;
 	history(limit?: number): TurnRecord[];
@@ -906,6 +908,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 			return status();
 		},
 		speakers: () => speakers(config.speakers),
+		models: () => providers[config.provider].models(),
 		threads: () =>
 			config.tools.t3
 				? threads()

@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
 import { DEFAULT_CONFIG } from '../../src/core/config.ts';
+import { CLAUDE_MODELS } from '../../src/core/provider-models.ts';
 import { displayName } from '../../src/core/phrases.ts';
 import { welcomeRequest } from '../../src/core/prompts.ts';
 
@@ -29,6 +30,12 @@ export function sampleTurn(id, minutesAgo, fields, now = Date.now()) {
 		...fields
 	};
 }
+
+/** Made-up models for the providers that list their own. */
+const OTHER_MODELS = [
+	{ id: 'swift-2', name: 'Swift 2', about: 'Fast', efforts: ['low', 'medium', 'high'] },
+	{ id: 'deep-2', name: 'Deep 2', about: 'For hard problems', efforts: ['medium', 'high', 'xhigh'] }
+];
 
 const NOTES = '/home/you/lull/Ideas';
 
@@ -318,6 +325,8 @@ export async function startFakeDaemon(
 			case 'speakers':
 				if (!speakers) throw { code: 'failed', message: 'Sail needs PipeWire (pw-dump).' };
 				return speakers;
+			case 'models':
+				return config.provider === 'claude' ? CLAUDE_MODELS : OTHER_MODELS;
 			case 'threads':
 				return threads;
 			case 'previewSound':

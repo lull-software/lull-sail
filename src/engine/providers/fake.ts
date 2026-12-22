@@ -10,6 +10,7 @@ export function fakeProvider(delayMs = 30): Provider {
 		id: 'claude',
 		label: 'Fake',
 		command: 'fake',
+		models: async () => [],
 		run(request, onText) {
 			let timer: NodeJS.Timeout | undefined;
 			let reject: (e: Error) => void = () => {};

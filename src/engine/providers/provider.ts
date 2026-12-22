@@ -1,3 +1,6 @@
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import type { ProviderModel } from '../../core/provider-models.ts';
 import type { ProviderId, TurnError } from '../../core/types.ts';
 import { childEnv, jsonLines, onPath, spawnTracked, type Exit } from '../proc.ts';
 
@@ -39,6 +42,8 @@ export interface Provider {
 	command: string;
 	/** onText gets the whole reply so far, each time it grows, and the session once it is known. */
 	run(request: ProviderRequest, onText: OnText): ProviderRun;
+	/** The models the user can choose from. */
+	models(): Promise<ProviderModel[]>;
 	/** Starts what a new question with these instructions needs, so it does not wait for it. */
 	ready?(instructions: string, cwd: string): void;
 	/** Ends what it keeps running. An answer in progress still comes in. */
@@ -106,6 +111,22 @@ export function notInstalled(provider: { label: string; command: string }): Prov
 		`${provider.label} is not installed: "${provider.command}" is not on PATH.`
 	);
 	return { done: Promise.reject(error), exited: Promise.resolve(), abort() {} };
+}
+
+/** What a CLI prints for a command that only lists something. */
+export async function printed(
+	provider: { label: string; command: string },
+	args: string[]
+): Promise<string> {
+	const binary = onPath(provider.command);
+	if (!binary) throw new Error(`${provider.label} is not installed.`);
+	try {
+		const options = { env: childEnv(), timeout: 20_000, maxBuffer: 16 * 1024 * 1024 };
+		return (await promisify(execFile)(binary, args, options)).stdout;
+	} catch (e) {
+		const { stderr, message } = e as Error & { stderr?: string };
+		throw new Error(lastError(stderr ?? '') || message);
+	}
 }
 
 /** Starts a CLI, feeds its JSON lines to a parser and settles the turn when it exits. */

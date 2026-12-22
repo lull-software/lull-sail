@@ -122,7 +122,8 @@ Settings live in `~/.config/lull-sail/config.json`. The file holds only what you
 | Setting                   | Default                            | What it does                                                                                                                                 |
 | ------------------------- | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | `provider`                | `claude`                           | `claude`, `codex` or `antigravity`                                                                                                           |
-| `providers.claude`        | `sonnet`, web search and fetch     | The model and the only tools Claude may use. `ready: false` starts Claude for each question                                                  |
+| `providers.claude`        | `sonnet`, web search and fetch     | The `model`, the `effort` it thinks with (`low` to `max`), and the only `tools` it may use. `ready: false` starts it for each question       |
+| `providers.codex`         | the CLI's own                      | Its `model` and `effort`. `null` leaves them to the CLI. `providers.antigravity` has the same                                                |
 | `wakeWords`               | `["sail"]`                         | Names it answers to. A name can be more than one word, like `"mister AI"`                                                                    |
 | `wakeUp`                  | `true`                             | "Wake up, daddy's home" and the like wake it without a name                                                                                  |
 | `listen`                  | Moonshine tiny, 1 thread           | The model that transcribes everything. `parakeet-v3` also hears Dutch, on 2 threads                                                          |
@@ -251,7 +252,7 @@ The daemon is the only part that listens. Clients talk to it over a Unix socket,
 
 ![The app's Home tab while Sail listens: a greeting, the last idea and the T3 Code threads](docs/app-listening.png)
 
-The app has three tabs. Home shows what Sail is doing and the last answer, with a button to mute the microphone, and with T3 Code on, the threads that wait for you and the ones you worked on lately. Chat holds today's questions and answers, with a box at the bottom of the window to type a question or an idea in. Enter sends it, Shift+Enter starts a new line. History holds everything you asked before, and the gear opens the settings. It is a client like the others, so closing it never stops Sail. When Sail is not running, the app offers to start it.
+The app has three tabs. Home shows what Sail is doing and the last answer, with a button to mute the microphone, and with T3 Code on, the threads that wait for you and the ones you worked on lately. Chat holds today's questions and answers, with a box at the bottom of the window to type a question or an idea in. Enter sends it, Shift+Enter starts a new line, and the menu in the box chooses the model and how long it thinks, also for what you ask out loud. History holds everything you asked before, and the gear opens the settings. It is a client like the others, so closing it never stops Sail. When Sail is not running, the app offers to start it.
 
 ```sh
 cd app

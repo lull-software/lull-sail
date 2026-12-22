@@ -1,4 +1,5 @@
 import type { MachineSettings } from './machine.ts';
+import { EFFORTS, type Effort } from './provider-models.ts';
 import { PROVIDERS, type ProviderId } from './types.ts';
 import { normalize, wakeWords } from './phrases.ts';
 
@@ -47,12 +48,14 @@ export interface Config {
 		claude: {
 			command: string;
 			model: string;
+			/** How long it thinks. Null leaves it to the CLI, as does a null model below. */
+			effort: Effort | null;
 			tools: string[];
 			/** Keep a Claude Code started for the next question. */
 			ready: boolean;
 		};
-		codex: { command: string; model: string | null };
-		antigravity: { command: string; model: string | null };
+		codex: { command: string; model: string | null; effort: Effort | null };
+		antigravity: { command: string; model: string | null; effort: Effort | null };
 	};
 	/** Transcribes every stretch of speech while idle. Cheap. */
 	listen: SpeechConfig;
@@ -115,9 +118,15 @@ export const DEFAULT_CONFIG: Config = {
 	wakeUp: true,
 	provider: 'claude',
 	providers: {
-		claude: { command: 'claude', model: 'sonnet', tools: ['WebSearch', 'WebFetch'], ready: true },
-		codex: { command: 'codex', model: null },
-		antigravity: { command: 'agy', model: null }
+		claude: {
+			command: 'claude',
+			model: 'sonnet',
+			effort: null,
+			tools: ['WebSearch', 'WebFetch'],
+			ready: true
+		},
+		codex: { command: 'codex', model: null, effort: null },
+		antigravity: { command: 'agy', model: null, effort: null }
 	},
 	listen: { engine: 'moonshine-tiny-en', threads: 1 },
 	request: null,
@@ -173,6 +182,12 @@ export function parseConfig(raw: unknown): { config: Config; problems: string[] 
 	if (!PROVIDERS.includes(merged.provider)) {
 		problems.push(`provider: "${merged.provider}" is not one of ${PROVIDERS.join(', ')}`);
 		merged.provider = DEFAULT_CONFIG.provider;
+	}
+	for (const id of PROVIDERS) {
+		const own = merged.providers[id];
+		if (own.effort === null || EFFORTS.includes(own.effort)) continue;
+		problems.push(`providers.${id}.effort: "${own.effort}" is not one of ${EFFORTS.join(', ')}`);
+		own.effort = null;
 	}
 	const isName = (w: unknown) => typeof w === 'string' && normalize(w) && w.trim().length <= 40;
 	if (!merged.wakeWords.every(isName)) {
@@ -301,8 +316,11 @@ const WHOLE = new Set([
 	'request',
 	'gate.model',
 	'microphone',
+	'providers.claude.effort',
 	'providers.codex.model',
+	'providers.codex.effort',
 	'providers.antigravity.model',
+	'providers.antigravity.effort',
 	'tools.servers'
 ]);
 

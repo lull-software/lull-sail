@@ -1,10 +1,12 @@
 import { firstTurnPrompt } from '../../core/prompts.ts';
+import { codexModels, type Effort } from '../../core/provider-models.ts';
 import type { Exit } from '../proc.ts';
 import {
 	ProviderError,
 	classify,
 	lastError,
 	obj,
+	printed,
 	runCli,
 	str,
 	type Provider,
@@ -16,6 +18,7 @@ import {
 export interface CodexOptions {
 	command: string;
 	model: string | null;
+	effort?: Effort | null;
 }
 
 const LOST = /no rollout found|thread\/resume failed/i;
@@ -35,6 +38,7 @@ export function codexArgs(options: CodexOptions, request: ProviderRequest): stri
 		'sandbox_mode="read-only"'
 	];
 	if (options.model) shared.push('-m', options.model);
+	if (options.effort) shared.push('-c', `model_reasoning_effort="${options.effort}"`);
 	return request.resume
 		? ['exec', 'resume', ...shared, request.resume, '-']
 		: ['exec', ...shared, '-'];
@@ -97,6 +101,9 @@ export function codexProvider(options: CodexOptions): Provider {
 		id: 'codex',
 		label: 'Codex',
 		command: options.command,
+		async models() {
+			return codexModels(await printed(this, ['debug', 'models']));
+		},
 		run(request, onText) {
 			return runCli(
 				this,

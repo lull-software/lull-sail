@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Config } from '../../core/config.ts';
+import { CLAUDE_MODELS, type Effort } from '../../core/provider-models.ts';
 import {
 	DESKTOP_NOTE,
 	MUSIC_NOTE,
@@ -31,6 +32,7 @@ import {
 export interface ClaudeOptions {
 	command: string;
 	model: string;
+	effort?: Effort | null;
 	/** Built-in tools Claude may use without asking. Web search by default; nothing that edits or runs code. */
 	tools: string[];
 	ready: boolean;
@@ -122,6 +124,7 @@ export function claudeArgs(
 	const allowed = [...options.tools, ...(mcp?.allowed ?? [])];
 	if (allowed.length) args.push('--allowedTools', allowed.join(','));
 	if (mcp) args.push('--mcp-config', mcp.file, '--permission-prompt-tool', APPROVE_TOOL);
+	if (options.effort) args.push('--effort', options.effort);
 	if (request.resume) args.push('--resume', request.resume);
 	return args;
 }
@@ -233,6 +236,7 @@ export function claudeProvider(options: ClaudeOptions, mcp: ClaudeMcp | null = n
 		id: 'claude',
 		label: 'Claude',
 		command: options.command,
+		models: async () => CLAUDE_MODELS,
 		ready(instructions, cwd) {
 			wanted = { instructions, cwd };
 			prepare();
