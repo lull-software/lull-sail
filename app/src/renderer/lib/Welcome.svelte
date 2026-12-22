@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { lull } from './state.svelte.ts';
+	import WelcomeList from './WelcomeList.svelte';
 
 	const welcome = $derived(lull.config?.config.welcome ?? null);
 	const unset = $derived(welcome !== null && welcome.enabled && !welcome.items.length);
@@ -80,18 +81,16 @@
 {:else if started && welcome?.items.length}
 	<section class="card" aria-labelledby="welcome-title">
 		<h2 id="welcome-title">When your computer starts, Sail tells you</h2>
-		<ul>
-			{#each welcome.items as item, i (i)}
-				<li>{item}</li>
-			{/each}
-		</ul>
+		<WelcomeList />
 		<div class="other">
 			<button class="ghost filled" type="button" disabled={busy} onclick={lull.welcome}
 				>Say it now</button
 			>
 			<button class="ghost" type="button" onclick={() => (started = false)}>Done</button>
 		</div>
-		<p class="small dim">Change it in Settings, or tell Sail what to add.</p>
+		<p class="small dim">
+			Change it later in Settings, under Welcome, or tell Sail what to change.
+		</p>
 	</section>
 {/if}
 
@@ -129,31 +128,6 @@
 		display: flex;
 		align-items: center;
 		gap: 4px;
-	}
-
-	ul {
-		display: grid;
-		gap: 6px;
-		margin: 0;
-		padding: 0;
-		list-style: none;
-		color: var(--lull-silver);
-	}
-
-	li {
-		padding-left: 18px;
-		position: relative;
-		overflow-wrap: anywhere;
-	}
-
-	li::before {
-		content: '';
-		position: absolute;
-		left: 2px;
-		top: 0.75em;
-		width: 6px;
-		height: 1px;
-		background: var(--lull-soft);
 	}
 
 	@media (max-width: 520px) {

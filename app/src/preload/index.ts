@@ -14,6 +14,7 @@ const api: LullApi = {
 	connection: () => ipcRenderer.invoke('lull:connection'),
 	startDaemon: () => ipcRenderer.invoke('lull:start'),
 	openPath: (target) => ipcRenderer.invoke('lull:open', target),
+	chooseFile: () => ipcRenderer.invoke('lull:choose-file'),
 	openLink: (url) => ipcRenderer.invoke('lull:open-link', url)
 };
 

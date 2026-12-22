@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import electron from 'electron';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -6,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { _electron } from 'playwright';
 import {
 	SAMPLE_SPEAKERS,
+	SAMPLE_WELCOME,
 	sampleHistory,
 	sampleStatus,
 	sampleTurn,
@@ -141,6 +143,9 @@ try {
 	await text('return the ladder');
 	await tab('Done');
 	await shot('welcome-said', { fullPage: true });
+	await tab('Change your welcome');
+	await text('When your computer starts');
+	await tab('Settings');
 	await fake.close();
 	fake = await startFakeDaemon(socket, {
 		status: { ...first, muted: true },
@@ -337,7 +342,25 @@ try {
 		await settings(name);
 		await shot(`settings-${name.toLowerCase()}`, { fullPage: true });
 	}
+	await settings('Welcome');
+	const items = async () =>
+		(await page.evaluate(() => window.lull.call('config'))).config.welcome.items;
+	await page.getByRole('button', { name: 'Edit The open tasks in ~/Notes/todo.md' }).click();
+	await page.getByLabel('What Sail tells you').fill('The open tasks in ~/Notes/home.md');
+	await shot('settings-welcome-editing', { fullPage: true });
+	await page.getByRole('button', { name: 'Save' }).click();
+	await page.getByRole('button', { name: 'Delete The open tasks in ~/Notes/home.md' }).click();
+	await page.getByText('home.md').waitFor({ state: 'detached' });
+	const picked = path.join(scratch, 'All tasks.md');
+	fs.writeFileSync(picked, '- [ ] Call the plumber\n');
+	await app.evaluate(({ dialog }, file) => {
+		dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [file] });
+	}, picked);
+	await page.getByRole('button', { name: 'Tasks from a file' }).click();
+	await text('All tasks.md');
+	assert.deepEqual(await items(), [...SAMPLE_WELCOME.slice(0, 2), `The open tasks in ${picked}`]);
 	await settings('Tools');
+	await text('All tasks.md');
 	await page.getByRole('checkbox', { name: /^mail/ }).uncheck();
 	await page.waitForFunction(async () => {
 		const { config } = await window.lull.call('config');

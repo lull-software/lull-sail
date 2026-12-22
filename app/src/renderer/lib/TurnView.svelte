@@ -13,6 +13,12 @@
 	const isWelcome = $derived(isWelcomeRequest(said));
 	const body = $derived(blocks(turn.reply));
 
+	function changeWelcome() {
+		lull.settingsPage = 'welcome';
+		lull.view = 'settings';
+		window.scrollTo(0, 0);
+	}
+
 	let copied = $state<number | null>(null);
 	async function copy(text: string, i: number) {
 		await navigator.clipboard.writeText(text);
@@ -63,6 +69,13 @@
 					<p>{block.text}</p>
 				{/if}
 			{/each}
+		</div>
+	{/if}
+
+	{#if isWelcome && !compact}
+		<div class="actions">
+			<button class="ghost change" type="button" onclick={changeWelcome}>Change your welcome</button
+			>
 		</div>
 	{/if}
 
@@ -189,5 +202,9 @@
 		justify-content: space-between;
 		gap: 12px;
 		margin-top: 4px;
+	}
+
+	.change {
+		margin-left: -16px;
 	}
 </style>

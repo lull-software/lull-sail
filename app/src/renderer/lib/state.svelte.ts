@@ -8,6 +8,8 @@ const api = (window as unknown as { lull: LullApi }).lull;
 
 export type Tab = 'home' | 'chat' | 'history';
 export type View = Tab | 'settings';
+export type SettingsPage =
+	'answers' | 'welcome' | 'listening' | 'voice' | 'sound' | 'tools' | 'history' | 'status';
 
 const reason = (e: unknown) =>
 	(e as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
@@ -18,6 +20,7 @@ class Lull {
 	history = $state<TurnRecord[]>([]);
 	config = $state<ConfigInfo | null>(null);
 	view = $state<View>('home');
+	settingsPage = $state<SettingsPage>('answers');
 	/** The last thing that went wrong in the window, shown until the next action. */
 	error = $state<string | null>(null);
 	/** The output devices, read again while Settings is open. */
@@ -95,6 +98,12 @@ class Lull {
 	answer = (allow: boolean) => this.#try(() => api.call('answer', { allow }));
 	previewVoice = () => this.#try(() => api.call('previewVoice'));
 	previewSound = () => this.#try(() => api.call('previewSound'));
+	/** Asks for a Markdown or text file. Null when the user picks none. */
+	chooseFile = async () => {
+		let file: string | null = null;
+		await this.#try(async () => (file = await api.chooseFile()));
+		return file as string | null;
+	};
 	start = () => this.#try(() => api.startDaemon());
 	open = (path: string) => this.#try(() => api.openPath(path));
 	openLink = (url: string) => this.#try(() => api.openLink(url));

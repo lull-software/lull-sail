@@ -42,6 +42,8 @@ export interface LullApi {
 	startDaemon(): Promise<void>;
 	/** Opens an idea note or the ideas folder in the default app. */
 	openPath(path: string): Promise<void>;
+	/** Asks for a Markdown or text file: ~/Notes/todo.md, or null when the user picks none. */
+	chooseFile(): Promise<string | null>;
 	/** Opens a T3 Code thread's link in the browser. */
 	openLink(url: string): Promise<void>;
 }
