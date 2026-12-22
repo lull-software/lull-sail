@@ -32,12 +32,12 @@
 	}
 
 	function toggleSettings() {
-		if (lull.view === 'settings') show(back);
-		else {
-			back = lull.view;
-			show('settings');
-		}
+		show(lull.view === 'settings' ? back : 'settings');
 	}
+
+	$effect(() => {
+		if (lull.view !== 'settings') back = lull.view;
+	});
 
 	const orb = $derived.by((): OrbState => {
 		if (!online || !status) return 'offline';

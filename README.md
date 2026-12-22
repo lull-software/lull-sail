@@ -98,7 +98,7 @@ When your computer starts, Sail can greet you and tell you what you want to know
 
 Claude turns that into a list and saves it under `welcome.items`. "Add my T3 Code threads to my welcome" changes it, and "stop welcoming me" turns it off. Sail can tell you what Claude can look up: anything on the web, the [files](#files) you let it read, and what your [tools](#tools) read. With Codex or Antigravity, write the list yourself, in the app's Settings.
 
-The app asks for it on Home the first time you open it. Type what you want to hear, or press "Talk about it" and Sail asks you out loud. "Not now" puts the question away. Settings has the same list, to add to, take from or turn off.
+The app asks for it on Home the first time you open it. Type what you want to hear, or press "Talk about it" and Sail asks you out loud. "Not now" puts the question away. Settings has the same list, under Welcome, to add to, edit, delete from or turn off. "Change your welcome" below a welcome opens it. "Tasks from a file" lets you pick the task list yourself, so Sail does not have to guess which one you mean.
 
 - Sail says it once after each start of the computer, as soon as you are logged in and online. Restarting Sail does not repeat it.
 - The answer is also in the notification, the app and the bar card, and you can go on without "Hey Sail".
@@ -171,7 +171,7 @@ Claude can use MCP servers while it answers, such as one that reads your email. 
 
 ### Files
 
-Claude can read Markdown and text files you said yes to, such as a task list. Say "Hey Sail, what is on my todo list?" and Sail looks in your home folder for a file with those words in its name, shows you the path and asks. After your yes, it reads that file whenever you ask and for your welcome, without asking again.
+Claude can read Markdown and text files you said yes to, such as a task list. Say "Hey Sail, what is on my todo list?" and Sail looks in your home folder for a file with those words in its name, shows you the path and asks. After your yes, it reads that file whenever you ask and for your welcome, without asking again. A file you pick with "Tasks from a file" in the app counts as a yes too.
 
 - `allow_file` finds the file and always asks. It skips hidden folders, `node_modules` and network drives. A file on a network drive needs its path.
 - `read_file` reads only the files in `tools.files`, up to 40,000 characters, and never writes.

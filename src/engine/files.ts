@@ -17,7 +17,7 @@ const MAX_CHARS = 40_000;
 const squash = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
 
 /** ~/Notes/todo.md for a file in the home folder, as the user knows it. */
-function shortPath(file: string, home: string): string {
+export function shortPath(file: string, home: string): string {
 	return file.startsWith(home + path.sep) ? `~${file.slice(home.length)}` : file;
 }
 

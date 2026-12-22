@@ -1,10 +1,11 @@
-import { app, BrowserWindow, ipcMain, Menu, nativeImage, shell, Tray } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, shell, Tray } from 'electron';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { connect, DaemonError, type Client } from '../../../src/client.ts';
 import type { ServerEvent, Status } from '../../../src/core/protocol.ts';
+import { findFile, shortPath } from '../../../src/engine/files.ts';
 import { paths } from '../../../src/engine/paths.ts';
 import { childEnv, onPath } from '../../../src/engine/proc.ts';
 import { WINDOW_METHODS, type Connection } from '../api.ts';
@@ -184,6 +185,18 @@ ipcMain.handle('lull:open', async (_event, target: string) => {
 	const isNote = target.endsWith('.md') && fs.statSync(target).isFile();
 	if (!isNote && !fs.statSync(target).isDirectory()) return;
 	await shell.openPath(target);
+});
+ipcMain.handle('lull:choose-file', async () => {
+	if (!win) return null;
+	const { canceled, filePaths } = await dialog.showOpenDialog(win, {
+		title: 'Choose a file Sail may read',
+		properties: ['openFile'],
+		filters: [{ name: 'Markdown and text', extensions: ['md', 'markdown', 'txt'] }]
+	});
+	if (canceled || !filePaths[0]) return null;
+	const file = findFile(filePaths[0]);
+	if (!file) throw new Error('Sail reads only Markdown and text files.');
+	return shortPath(file, app.getPath('home'));
 });
 ipcMain.handle('lull:open-link', async (_event, url: string) => {
 	if (typeof url === 'string' && URL.parse(url)?.protocol === 'https:')

@@ -9,7 +9,8 @@
 	} from '../../../../src/core/config.ts';
 	import { PROVIDER_NAMES } from '../../../../src/core/messages.ts';
 	import { PROVIDERS, type ProviderId } from '../../../../src/core/types.ts';
-	import { lull } from './state.svelte.ts';
+	import { lull, type SettingsPage } from './state.svelte.ts';
+	import WelcomeList from './WelcomeList.svelte';
 
 	const PLANS: Record<ProviderId, string> = {
 		claude: 'Your Claude plan, through Claude Code.',
@@ -17,7 +18,7 @@
 		antigravity: 'Your Google AI plan, through Antigravity.'
 	};
 
-	const PAGES = [
+	const PAGES: { id: SettingsPage; label: string }[] = [
 		{ id: 'answers', label: 'Answers' },
 		{ id: 'welcome', label: 'Welcome' },
 		{ id: 'listening', label: 'Listening' },
@@ -26,11 +27,11 @@
 		{ id: 'tools', label: 'Tools' },
 		{ id: 'history', label: 'History' },
 		{ id: 'status', label: 'Status' }
-	] as const;
-	let page = $state<(typeof PAGES)[number]['id']>('answers');
+	];
+	const page = $derived(lull.settingsPage);
 
-	function show(id: typeof page) {
-		page = id;
+	function show(id: SettingsPage) {
+		lull.settingsPage = id;
 		confirmClear = false;
 		window.scrollTo(0, 0);
 	}
@@ -70,16 +71,6 @@
 	}
 
 	const welcome = $derived(config?.welcome.items ?? []);
-	let wanted = $state('');
-
-	async function addWelcome(event: SubmitEvent) {
-		event.preventDefault();
-		const item = wanted.trim();
-		if (!item) return;
-		await lull.configure({ welcome: { enabled: true, items: [...welcome, item] } });
-		if (!lull.error) wanted = '';
-	}
-
 	const LANGUAGES: { id: string; name: string; about: string; listen: SpeechConfig }[] = [
 		{
 			id: 'en',
@@ -233,24 +224,8 @@
 								</span>
 							</span>
 						</label>
-						<div class="list">
-							{#each welcome as item, i (i)}
-								{@render removable(item, () =>
-									lull.configure({ welcome: { items: welcome.filter((_, at) => at !== i) } })
-								)}
-							{/each}
-						</div>
 					{/if}
-					<form class="add" onsubmit={addWelcome}>
-						<input
-							class="field"
-							bind:value={wanted}
-							placeholder="The weather in Antwerp"
-							aria-label="Something Sail tells you when your computer starts"
-							maxlength="300"
-						/>
-						<button class="voice" type="submit" disabled={!wanted.trim()}>Add</button>
-					</form>
+					<WelcomeList />
 					{#if welcome.length}
 						<div>
 							{#if status?.phase === 'talking' && status.route}
@@ -918,11 +893,6 @@
 		border-radius: var(--lull-radius);
 		background: var(--lull-surface);
 		overflow-wrap: anywhere;
-	}
-
-	.add {
-		display: flex;
-		gap: 8px;
 	}
 
 	.confirm {
