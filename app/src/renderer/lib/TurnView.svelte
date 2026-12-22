@@ -105,6 +105,8 @@
 	}
 
 	.said {
+		white-space: pre-wrap;
+		overflow-wrap: anywhere;
 		color: var(--lull-mid);
 	}
 

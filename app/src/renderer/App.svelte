@@ -101,7 +101,7 @@
 	});
 </script>
 
-<div class="app">
+<div class="app" class:chat={online && lull.view === 'chat'}>
 	<header>
 		<div class="brand">
 			<Logo />
@@ -232,9 +232,16 @@
 	.app {
 		max-width: 784px;
 		margin: 0 auto;
+		min-height: 100dvh;
 		padding: 0 32px 40px;
-		display: grid;
+		display: flex;
+		flex-direction: column;
 		gap: 16px;
+	}
+
+	/* The box to type in reaches the bottom of the window. */
+	.chat {
+		padding-bottom: 0;
 	}
 
 	header {
@@ -368,7 +375,7 @@
 
 	@media (max-width: 820px) {
 		.app {
-			padding: 0 18px 32px;
+			padding-inline: 18px;
 			gap: 12px;
 		}
 

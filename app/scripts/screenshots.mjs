@@ -283,9 +283,11 @@ try {
 	await tab('Chat');
 	await page.getByLabel('Question').waitFor();
 	await shot('chat', { fullPage: true });
+	await page.getByLabel('Question').fill('What is the time in Tokyo?\nAnd in New York?');
+	await shot('chat-typing');
 	fake.failNext('say', 'busy', 'Sail is still answering. Cancel it first.');
 	await page.getByLabel('Question').fill('What is the time in Tokyo?');
-	await page.getByRole('button', { name: 'Ask', exact: true }).last().click();
+	await page.getByRole('button', { name: 'Send', exact: true }).click();
 	await text('still answering');
 	await shot('busy');
 	await page.reload();
