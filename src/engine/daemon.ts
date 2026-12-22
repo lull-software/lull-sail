@@ -21,7 +21,7 @@ import {
 	type RecentSpeech
 } from '../core/machine.ts';
 import { displayName, findLaterWake, spokenNames } from '../core/phrases.ts';
-import { instructionsFor, welcomeRequest } from '../core/prompts.ts';
+import { instructionsFor, outputsNote, welcomeRequest } from '../core/prompts.ts';
 import type { ProviderModel } from '../core/provider-models.ts';
 import { VOICE_SAMPLE } from '../core/spoken.ts';
 import {
@@ -206,10 +206,27 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 			});
 	};
 	warmGate();
+	// The names of the picked speakers. A bluetooth one has its name only once PipeWire saw it.
+	let myOutputs: string[] = [];
+	const findMyOutputs = async (): Promise<boolean> => {
+		if (!config.tools.music) return false;
+		const list = await speakers(config.speakers).catch(() => []);
+		const names = list
+			.filter((s) => config.speakers.includes(s.name) && s.description !== s.name)
+			.map((s) => s.description);
+		if (!list.length || names.join('\n') === myOutputs.join('\n')) return false;
+		myOutputs = names;
+		return true;
+	};
+	const refreshMyOutputs = () => void findMyOutputs().then((found) => found && readyProvider());
 	const instructions = (route: RouteId) =>
-		instructionsFor(route, spokenNames(config.wakeWords), config.welcome.items);
+		instructionsFor(route, spokenNames(config.wakeWords), config.welcome.items) +
+		(route === 'ask' && config.tools.music && config.provider === 'claude'
+			? outputsNote(myOutputs)
+			: '');
 	const readyProvider = () =>
 		providers[config.provider].ready?.(instructions('ask'), paths.workspace);
+	await findMyOutputs();
 	readyProvider();
 	if (request && config.request && !isInstalled(speechModelId(config.request))) {
 		setProblem('request', 'The request model is not installed. Run: lull-sail setup');
@@ -438,6 +455,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 			case 'abort':
 				return active.get(effect.turnId)?.abort();
 			case 'finished':
+				refreshMyOutputs();
 				return record(effect.turn);
 			case 'release':
 				for (const id of effect.utteranceIds) audio.delete(id);
@@ -825,6 +843,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 			providers = createProviders(next);
 		}
 		readyProvider();
+		if (changed((c) => [c.speakers, c.tools.music])) refreshMyOutputs();
 		setProblem('config', nextProblems.length ? nextProblems.join('; ') : null);
 		apply({ type: 'settings', settings: machineSettings(next, canSpeak(), noEcho) });
 		if (!fileMode && changed((c) => [c.microphone, echoRemoval(c) && c.speakers])) {

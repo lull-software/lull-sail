@@ -204,7 +204,7 @@ Say "Hey Sail, open Firefox" or "set the volume to 30", and Sail does it and chi
 
 With `"tools": { "music": true }`, or the Lull Music switch in the app's settings, Claude plays your music in Lull Music, Lull's own music app, through the MCP server that comes with it, `lull-music-mcp`. Install Lull Music first. `lull-sail doctor` checks that the server is there.
 
-Say "Hey Sail, put on my Focus vibe", "pause the music", "next song" or "what is playing?". Claude can play your vibes and playlists, pause, resume, skip, seek, and set shuffle, repeat and the music's own volume. When Lull Music is not running, Claude opens it, if Apps and sound is on too.
+Say "Hey Sail, put on my Focus vibe", "pause the music", "next song" or "what is playing?". Claude can play your vibes and playlists, pause, resume, skip, seek, and set shuffle, repeat, the music's own volume and the speakers it plays on. "My speakers" are the ones you picked in the app's settings, under Sound. When Lull Music is not running, Claude opens it, if Apps and sound is on too.
 
 - These run without asking, also after a web page or an email. They change nothing but the music.
 - Song and playlist titles come from other people, so they count as text from outside: after "next song", the next order to open an app or start a T3 Code thread in that conversation asks first.

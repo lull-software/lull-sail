@@ -14,7 +14,7 @@ const LULL_MUSIC: McpServer = {
 	args: [],
 	env: {},
 	enabled: true,
-	allow: ['now_playing', 'list_vibes', 'list_playlists']
+	allow: ['now_playing', 'list_vibes', 'list_playlists', 'list_outputs']
 };
 
 export function enabledServers(tools: Config['tools']): [string, McpServer][] {
@@ -36,7 +36,7 @@ const UNASKED = ['t3_start_thread', 't3_send_message', 'open_app', 'set_volume']
 
 /**
  * Lull Music's tools that change something never ask: the worst a title in a playlist can do is
- * change the song. They are not in `allow`, because those can run before the user is done
+ * change the song or where it plays. They are not in `allow`, because those can run before the user is done
  * talking, and "next song, please" would then skip two.
  */
 const MUSIC = [
@@ -48,6 +48,7 @@ const MUSIC = [
 	'previous_track',
 	'seek',
 	'set_volume',
+	'set_output',
 	'set_shuffle',
 	'set_repeat'
 ].map((t) => `mcp__${MUSIC_SERVER}__${t}`);

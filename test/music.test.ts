@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseConfig } from '../src/core/config.ts';
+import { outputsNote } from '../src/core/prompts.ts';
 import { allowedTools, runsUnasked } from '../src/core/tools.ts';
 import { claudeArgs, mcpConfig } from '../src/engine/providers/claude.ts';
 
@@ -25,17 +26,24 @@ describe('Lull Music', () => {
 		expect(prompt(true).servers).toEqual(['lull', 'lull-music']);
 		expect(prompt(true).system).toContain('Lull Music');
 		expect(prompt(true).allowed).toBe(
-			['mcp__lull__read_file', ...['now_playing', 'list_vibes', 'list_playlists'].map(tool)].join(
-				','
-			)
+			[
+				'mcp__lull__read_file',
+				...['now_playing', 'list_vibes', 'list_playlists', 'list_outputs'].map(tool)
+			].join(',')
 		);
 	});
 
 	it('plays without asking, also after a list of vibes or a web page', () => {
-		for (const name of ['play_vibe', 'pause', 'next_track', 'set_volume']) {
+		for (const name of ['play_vibe', 'pause', 'next_track', 'set_volume', 'set_output']) {
 			expect(runsUnasked(tool(name), false)).toBe(true);
 			expect(runsUnasked(tool(name), true)).toBe(true);
 		}
 		expect(runsUnasked(tool('delete_playlist'), false)).toBe(false);
+	});
+
+	it("knows which speakers are the user's, and asks when it does not", () => {
+		expect(outputsNote(['Scarlett 4i4'])).toContain('own speakers are "Scarlett 4i4".');
+		expect(outputsNote([])).not.toContain('own speakers');
+		expect(outputsNote([])).toContain('do not pick one');
 	});
 });
