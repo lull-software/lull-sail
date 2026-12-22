@@ -24,7 +24,8 @@ describe('a short order about the music', () => {
 		['Hey Sail, sla dit nummer maar over', { do: 'next' }],
 		['Hey Sail, go back a song', { do: 'previous' }],
 		['Hey Sail, wie zingt dit?', { do: 'song' }],
-		["Hey Sail, turn it down, I'm on the phone.", { do: 'volume_down' }]
+		["Hey Sail, turn it down, I'm on the phone.", { do: 'volume_down' }],
+		['Hey Sail, oh I love this one. Turn it way up.', { do: 'volume_up', amount: 'lot' }]
 	])('%s', (text, want) => expect(of(text)).toMatchObject(want));
 
 	it.each([

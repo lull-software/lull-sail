@@ -261,8 +261,10 @@ function withoutReasons(clauses: string[], wake: WakeWords): Command | null {
 }
 
 /** "I'm on the phone", next to an order. It says why, so the order stands by itself. */
-const isReason = (clause: string) =>
-	STATEMENT.test(clause) && !CHANGES.test(clause) && clause.split(' ').length <= 9;
+const isReason = (clause: string) => {
+	const said = clause.replace(/^(?:(?:oh|ooh|okay|ok|oke|ja|yeah|uh|um|euh|sorry|man) )+/, '');
+	return STATEMENT.test(said) && !CHANGES.test(said) && said.split(' ').length <= 9;
+};
 
 const ABOUT_MUSIC = new RegExp(`(?:^| )(?:music|muziek|volume|${SONG}|zingt|sings)(?: |$)`);
 
