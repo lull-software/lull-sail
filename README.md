@@ -35,7 +35,7 @@ On a Ryzen 7 5800X, listening in a quiet room costs 0.22% of one CPU core (media
 - **"I got an idea, ..."**, **"note to self, ..."**, **"write down ..."** saves a note in `Ideas/` in your [Lull database](#where-ideas-go), with a soft chime. The provider gives it a title and up to three open questions. If the provider is unavailable, your own words are saved anyway.
 - For a few seconds after an answer you can go on without "Hey Sail": "and what about New Zealand?". "Thanks" ends it.
 - **"Never mind"** cancels. **"That's it"** sends right away.
-- **Dutch** works once you pick "English and Dutch" under Settings, Language. Say "Hé Sail, hoe laat is het in Tokio?", "ik heb een idee", "ja, doe maar" or "dank je". Sail downloads Parakeet for it, 464 MB, and listens in English until that is done. Parakeet holds about 1 GB of memory and takes about nine times the processor time per sentence.
+- **Dutch** works once you pick "English and Dutch" in Settings, under Listening. Say "Hé Sail, hoe laat is het in Tokio?", "ik heb een idee", "ja, doe maar" or "dank je". Sail downloads Parakeet for it, 464 MB, and listens in English until that is done. Parakeet holds about 1 GB of memory and takes about nine times the processor time per sentence.
 
 A follow-up resumes the provider's own session, so the context stays with the provider and Sail sends only the new sentence. A new question within five minutes continues the last one. A new idea always starts a new note.
 
@@ -88,7 +88,7 @@ lull-sail speakers        # the output devices; speakers 1 3 talks on two at onc
 
 Muting stops the recorder process, so the microphone is closed, not ignored.
 
-Sail talks and chimes on the system's default output, or on the devices you pick under Speakers in the app's Settings or with `lull-sail speakers`. With more than one picked, each plays the same sound at the same time. A picked device that is switched off is skipped, and when none of them is connected Sail talks on the default output.
+Sail talks and chimes on the system's default output, or on the devices you pick in the app's Settings, under Sound, or with `lull-sail speakers`. With more than one picked, each plays the same sound at the same time. A picked device that is switched off is skipped, and when none of them is connected Sail talks on the default output.
 
 ## The welcome
 
