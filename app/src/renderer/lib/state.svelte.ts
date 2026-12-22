@@ -108,7 +108,8 @@ class Lull {
 		});
 	configure = (patch: Record<string, unknown>) =>
 		this.#try(async () => {
-			this.config = await api.call('configure', { patch });
+			// Parts of the config in a patch are Svelte proxies, which IPC cannot clone.
+			this.config = await api.call('configure', { patch: $state.snapshot(patch) });
 		});
 }
 

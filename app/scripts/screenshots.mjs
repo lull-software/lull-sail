@@ -319,6 +319,11 @@ try {
 	await page.getByRole('button', { name: 'Settings' }).click();
 	await text('Answers come from');
 	await shot('settings', { fullPage: true });
+	await page.getByRole('checkbox', { name: /^mail/ }).uncheck();
+	await page.waitForFunction(async () => {
+		const { config } = await window.lull.call('config');
+		return !config.tools.servers.mail.enabled;
+	});
 	await page.getByRole('button', { name: 'Clear history' }).click();
 	await text('This cannot be undone');
 	await shot('settings-clear', { fullPage: true });
