@@ -63,6 +63,8 @@ export interface Question {
 	id: string;
 	title: string;
 	detail: string;
+	/** What to pick from. A plain yes does not answer a question with choices. */
+	choices?: string[];
 	askedAt: number;
 }
 

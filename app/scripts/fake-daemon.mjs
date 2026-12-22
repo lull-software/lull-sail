@@ -227,7 +227,7 @@ function merge(base, patch) {
  * Serves the fake daemon on socketPath. The returned handle changes what it reports:
  * set() merges into the status, finish() records a turn, failNext() makes the next call of a
  * method fail, setSpeakers() changes the output devices (null: PipeWire cannot list them),
- * close() stops it as if the daemon quit.
+ * answer holds the last answer to a question, close() stops it as if the daemon quit.
  */
 export async function startFakeDaemon(
 	socketPath,
@@ -238,6 +238,7 @@ export async function startFakeDaemon(
 		welcome = SAMPLE_WELCOME
 	} = {}
 ) {
+	let answer = null;
 	fs.mkdirSync(path.dirname(socketPath), { recursive: true, mode: 0o700 });
 	fs.rmSync(socketPath, { force: true });
 
@@ -305,6 +306,7 @@ export async function startFakeDaemon(
 			case 'welcome':
 				return { turnId: reply(welcomeRequest(new Date()), 'ask', true) };
 			case 'answer':
+				answer = params;
 				return set({ question: null });
 			case 'history':
 				return turns.slice(-(params.limit ?? 50));
@@ -431,6 +433,9 @@ export async function startFakeDaemon(
 		},
 		get history() {
 			return turns;
+		},
+		get answer() {
+			return answer;
 		},
 		set,
 		finish,

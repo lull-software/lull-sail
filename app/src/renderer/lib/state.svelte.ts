@@ -110,7 +110,8 @@ class Lull {
 
 	toggleMute = () => this.#try(() => api.call('toggle'));
 	cancel = () => this.#try(() => api.call('cancel'));
-	answer = (allow: boolean) => this.#try(() => api.call('answer', { allow }));
+	answer = (allow: boolean, choice?: number) =>
+		this.#try(() => api.call('answer', { allow, choice }));
 	previewVoice = () => this.#try(() => api.call('previewVoice'));
 	previewSound = () => this.#try(() => api.call('previewSound'));
 	/** Asks for a Markdown or text file. Null when the user picks none. */

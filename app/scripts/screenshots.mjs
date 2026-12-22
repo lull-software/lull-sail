@@ -124,13 +124,25 @@ try {
 		}),
 		question: {
 			id: 'q0',
-			title: 'Read ~/Notes/todo.md',
+			title: 'Read one of these files',
 			detail: 'From now on, when you ask for it and for your welcome.',
+			choices: [
+				'~/Notes/todo.md',
+				'~/Work/Client projects/2026/Website/todo website.md',
+				'~/todo.md'
+			],
 			askedAt: Date.now()
 		}
 	});
-	await text('Say yes or no');
+	await text('Which one?');
 	await shot('welcome-asking', { fullPage: true });
+	await tab('Chat');
+	await text('None of these');
+	await shot('welcome-asking-chat');
+	await tab('Home');
+	await page.getByRole('button', { name: 'todo website.md' }).click();
+	await text('Asking Claude');
+	assert.deepEqual(fake.answer, { allow: true, choice: 2 });
 	fake.set({
 		question: {
 			id: 'q0b',

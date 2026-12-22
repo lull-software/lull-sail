@@ -1,5 +1,6 @@
 import { createInterface } from 'node:readline';
 import { callDaemon } from '../client.ts';
+import type { Methods } from '../core/protocol.ts';
 import { describeTool } from '../core/tools.ts';
 import { obj, str } from './providers/provider.ts';
 
@@ -15,9 +16,15 @@ export interface Tool {
 	call(args: Record<string, unknown>): Promise<string>;
 }
 
-type Question = { title: string; detail: string; tool?: string };
-type Ask = (question: Question) => Promise<{ allow: boolean; reason: string }>;
-type Describe = (name: string, input: Record<string, unknown>) => Promise<Question>;
+type Ask = (question: Methods['ask']['params']) => Promise<Methods['ask']['result']>;
+/** The question for a tool call. `picked` hears which of its choices the user took, from 0. */
+export interface Described {
+	title: string;
+	detail: string;
+	choices?: string[];
+	picked?(index: number): void;
+}
+type Describe = (name: string, input: Record<string, unknown>) => Promise<Described>;
 
 export const askDaemon: Ask = (question) => callDaemon('ask', question);
 
@@ -40,10 +47,12 @@ export function approveTool(
 		},
 		async call(args) {
 			const input = obj(args.input) ?? {};
-			let answer: { allow: boolean; reason: string };
+			let answer: Methods['ask']['result'];
 			try {
 				const tool = str(args.tool_name) ?? 'a tool';
-				answer = await ask({ ...(await describe(tool, input)), tool });
+				const { picked, ...question } = await describe(tool, input);
+				answer = await ask({ ...question, tool });
+				if (answer.allow && answer.choice) picked?.(answer.choice - 1);
 			} catch (e) {
 				answer = { allow: false, reason: `Sail could not ask the user: ${(e as Error).message}` };
 			}

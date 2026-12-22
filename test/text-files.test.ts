@@ -4,7 +4,7 @@ import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { parseConfig } from '../src/core/config.ts';
 import { allowedTools, readsOutside, runsUnasked } from '../src/core/tools.ts';
-import { fileTools, findFile, networkMounts } from '../src/engine/files.ts';
+import { fileTools, findFiles, networkMounts } from '../src/engine/files.ts';
 import { claudeArgs } from '../src/engine/providers/claude.ts';
 
 const home = fs.mkdtempSync(path.join(os.tmpdir(), 'lull-home-'));
@@ -21,7 +21,7 @@ function put(file: string, text: string, changed: number) {
 const todo = put('Notes/To-do.md', '- [ ] Call the plumber\n', 1000);
 const older = put('Work/app/TODO.md', '- [ ] Fix the login\n', 500);
 const list = put('Notes/Groceries list.txt', 'Milk', 1000);
-put('Notes/todo archive.md', '', 9000);
+const archive = put('Notes/todo archive.md', '', 9000);
 put('Work/node_modules/x/todo.md', '', 9000);
 put('.cache/todo.md', '', 9000);
 const drive = put('Drive/todo.md', '', 9000);
@@ -31,22 +31,21 @@ const none = new Set<string>();
 describe('finding a file the user names', () => {
 	it('takes the words the user said, however the file spells them', () => {
 		const skip = new Set([path.join(home, 'Drive')]);
-		expect(findFile('todo', home, skip)).toBe(todo);
-		expect(findFile('to do.md', home, skip)).toBe(todo);
-		expect(findFile('work todo', home, skip)).toBe(older);
-		expect(findFile('groceries', home, skip)).toBe(list);
-		expect(findFile('Notes', home, skip)).toBeNull();
-		expect(findFile('taxes', home, skip)).toBeNull();
-		expect(findFile('?', home, skip)).toBeNull();
+		expect(findFiles('todo', home, skip)).toEqual([todo, older, archive]);
+		expect(findFiles('to do.md', home, skip)).toEqual([todo, older, archive]);
+		expect(findFiles('work todo', home, skip)).toEqual([older]);
+		expect(findFiles('groceries', home, skip)).toEqual([list]);
+		for (const nothing of ['Notes', 'taxes', '?'])
+			expect(findFiles(nothing, home, skip)).toEqual([]);
 	});
 
 	it('takes a path, only to a Markdown or text file', () => {
-		expect(findFile('~/Work/app/TODO.md', home, none)).toBe(older);
-		expect(findFile(drive, home, none)).toBe(drive);
-		expect(findFile(secret, home, none)).toBeNull();
+		expect(findFiles('~/Work/app/TODO.md', home, none)).toEqual([older]);
+		expect(findFiles(drive, home, none)).toEqual([drive]);
+		expect(findFiles(secret, home, none)).toEqual([]);
 		fs.symlinkSync(secret, path.join(home, 'link.md'));
-		expect(findFile('~/link.md', home, none)).toBeNull();
-		expect(findFile('~/Notes', home, none)).toBeNull();
+		expect(findFiles('~/link.md', home, none)).toEqual([]);
+		expect(findFiles('~/Notes', home, none)).toEqual([]);
 	});
 
 	it('knows network drives, which are too slow to search', () => {
@@ -84,6 +83,33 @@ describe('the files Claude may read', () => {
 		fs.rmSync(late);
 		expect(() => describe(ALLOW, { name: 'taxes' })).toThrow('matches "taxes"');
 		expect(describe('mcp__lull__read_file', {})).toBeNull();
+	});
+
+	it('lets the user pick when more than one file matches, and guesses nothing', async () => {
+		const { saved, describe, call } = setup();
+		const question = describe(ALLOW, { name: 'todo' })!;
+		expect(question).toMatchObject({
+			title: 'Read one of these files',
+			choices: [
+				'~/Drive/todo.md',
+				'~/Notes/To-do.md',
+				'~/Work/app/TODO.md',
+				'~/Notes/todo archive.md'
+			]
+		});
+		await expect(call('allow_file', { name: 'todo' })).rejects.toThrow('was not asked');
+		question.picked!(2);
+		expect(await call('allow_file', { name: 'todo' })).toContain('~/Work/app/TODO.md');
+		expect(saved).toEqual([['~/Work/app/TODO.md']]);
+	});
+
+	it('says how many files it left out of a long list', () => {
+		const many = Array.from({ length: 8 }, (_, i) => put(`Plans/plan ${i}.md`, '', 1000 + i));
+		const { describe } = setup();
+		const question = describe(ALLOW, { name: 'plan' })!;
+		expect(question.choices).toHaveLength(6);
+		expect(question.detail).toContain('2 more files match');
+		for (const file of many) fs.rmSync(file);
 	});
 
 	it('reads only what is on the list', async () => {

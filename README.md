@@ -98,7 +98,7 @@ When your computer starts, Sail can greet you and tell you what you want to know
 
 Claude turns that into a list, shows it to you, and saves it under `welcome.items` once you allow it. "Add my T3 Code threads to my welcome" changes it, and "stop welcoming me" turns it off. Sail can tell you what Claude can look up: anything on the web, the [files](#files) you let it read, and what your [tools](#tools) read. With Codex or Antigravity, write the list yourself, in the app's Settings.
 
-The app asks for it on Home the first time you open it. Type what you want to hear, or press "Talk about it" and Sail asks you out loud. "Not now" puts the question away. Settings has the same list, under Welcome, to add to, edit, delete from or turn off. "Change your welcome" below a welcome opens it. "Tasks from a file" lets you pick the task list yourself, so Sail does not have to guess which one you mean.
+The app asks for it on Home the first time you open it. Type what you want to hear, or press "Talk about it" and Sail asks you out loud. "Not now" puts the question away. Settings has the same list, under Welcome, to add to, edit, delete from or turn off. "Change your welcome" below a welcome opens it. "Tasks from a file" lets you pick the task list yourself, so Sail does not have to look for it.
 
 - Sail says it once after each start of the computer, as soon as you are logged in and online. Restarting Sail does not repeat it.
 - The answer is also in the notification, the app and the bar card, and you can go on without "Hey Sail".
@@ -165,16 +165,16 @@ Claude can use MCP servers while it answers, such as one that reads your email. 
 ```
 
 - `allow` names the tools that run without asking. Give it the tools that only read.
-- Every other tool asks you first, except Sail's own T3 Code, app and sound tools and Lull Music's (below). Sail plays the listening chime and shows what Claude wants to do in a notification, the app and the bar. Say "yes" or "no", or answer in the app, the bar card or with `lull-sail allow` or `deny`. With no answer, Sail says no after a minute.
+- Every other tool asks you first, except Sail's own T3 Code, app and sound tools and Lull Music's (below). Sail plays the listening chime and shows what Claude wants to do in a notification, the app and the bar. Say "yes" or "no", or answer in the app, the bar card or with `lull-sail allow` or `deny`. A list to pick from takes "the second one" or `lull-sail allow 2`. With no answer, Sail says no after a minute.
 - A "yes" counts only when it is all you say. "Yes, I think so too" from across the room does not approve anything.
 - `"enabled": false` keeps a server in the list without giving it to Claude. The app's settings turn servers on and off.
 - Only Claude can use tools so far. Sail's own small MCP server, `lull-sail mcp`, asks these questions, changes your welcome and looks up what was just said. One runs next to each Claude Code and takes about 55 MB.
 
 ### Files
 
-Claude can read Markdown and text files you said yes to, such as a task list. Say "Hey Sail, what is on my todo list?" and Sail looks in your home folder for a file with those words in its name, shows you the path and asks. After your yes, it reads that file whenever you ask and for your welcome, without asking again. A file you pick with "Tasks from a file" in the app counts as a yes too.
+Claude can read Markdown and text files you said yes to, such as a task list. Say "Hey Sail, what is on my todo list?" and Sail looks in your home folder for a file with those words in its name, shows you the path and asks. When more than one file matches, it lists them and you pick: say "the second one", or click it. After that, it reads that file whenever you ask and for your welcome, without asking again. A file you pick with "Tasks from a file" in the app counts as a yes too.
 
-- `allow_file` finds the file and always asks. It skips hidden folders, `node_modules` and network drives. A file on a network drive needs its path.
+- `allow_file` finds the files and always asks. It lists at most six, those you changed last first, and says how many more match. It skips hidden folders, `node_modules` and network drives. A file on a network drive needs its path.
 - `read_file` reads only the files in `tools.files`, up to 40,000 characters, and never writes.
 - What a file says counts as text from outside, like an email: after that, the next order in the conversation asks first.
 - Press Remove next to a file in Settings, under Tools, and Claude can no longer read it.

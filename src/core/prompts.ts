@@ -86,7 +86,8 @@ export function filesNote(files: string[]): string {
 		' read_file reads the files the user lets you read' +
 		(files.length ? `: ${files.join(', ')}.` : ', none so far.') +
 		' When the user wants you to read another one, such as a task list, call allow_file, which ' +
-		'finds it and asks the user. If they say no, ask which folder it is in.'
+		'finds it and lets the user pick when more than one matches. Go on with the file it ' +
+		'returns. If they say no, ask which folder it is in.'
 	);
 }
 

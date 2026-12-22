@@ -78,7 +78,12 @@ function readTurn(raw) {
 
 function readQuestion(raw) {
   if (!raw || typeof raw !== "object" || typeof raw.title !== "string" || !raw.title.trim()) return null;
-  return { title: clip(raw.title, 160), detail: clipLines(raw.detail, 400, 8) };
+  var choices = Array.isArray(raw.choices) ? raw.choices.slice(0, 6) : [];
+  return {
+    title: clip(raw.title, 160),
+    detail: clipLines(raw.detail, 400, 8),
+    choices: choices.map(function (c) { return clip(c, 300); })
+  };
 }
 
 function readName(raw) {
@@ -150,6 +155,9 @@ function request(id, method) {
   return JSON.stringify({ id: id, method: method }) + "\n";
 }
 
-function answerRequest(id, allow) {
-  return JSON.stringify({ id: id, method: "answer", params: { allow: allow === true } }) + "\n";
+/** `choice` is the number of the picked choice, from 1, for a question that has them. */
+function answerRequest(id, allow, choice) {
+  var params = { allow: allow === true };
+  if (choice > 0) params.choice = Math.floor(choice);
+  return JSON.stringify({ id: id, method: "answer", params: params }) + "\n";
 }

@@ -500,6 +500,12 @@ const YES = new Set([
 const NO = new Set([
 	'no',
 	'nope',
+	'none',
+	'none of them',
+	'none of these',
+	'geen',
+	'geen van die',
+	'geen van allemaal',
 	'nah',
 	'no thanks',
 	'no thank you',
@@ -527,6 +533,28 @@ export function isYes(text: string, wake: WakeWords): boolean {
 
 export function isNo(text: string, wake: WakeWords): boolean {
 	return NO.has(withoutName(text, wake).join(' '));
+}
+
+const CHOICES = [
+	['1', 'one', 'first', '1st', 'een', 'eerste'],
+	['2', 'two', 'second', '2nd', 'twee', 'tweede'],
+	['3', 'three', 'third', '3rd', 'drie', 'derde'],
+	['4', 'four', 'fourth', '4th', 'vier', 'vierde'],
+	['5', 'five', 'fifth', '5th', 'vijf', 'vijfde'],
+	['6', 'six', 'sixth', '6th', 'zes', 'zesde']
+];
+
+/** Which of the listed choices "the second one" or "number two" picks, from 1. */
+export function pickedChoice(text: string, wake: WakeWords): number | null {
+	const said = withoutName(text, wake)
+		.join(' ')
+		.replace(/^(yes|yeah|ja) /, '')
+		.replace(/^(the|this|that|de|het|die|dat) /, '')
+		.replace(/^(number|option|file|nummer|optie|bestand) /, '')
+		.replace(/ (please|graag)$/, '')
+		.replace(/ (one|file|option|bestand|optie)$/, '');
+	const at = CHOICES.findIndex((names) => names.includes(said));
+	return at < 0 ? null : at + 1;
 }
 
 const SEND = [

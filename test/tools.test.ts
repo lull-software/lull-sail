@@ -10,7 +10,7 @@ import {
 	type MachineSettings,
 	type State
 } from '../src/core/machine.ts';
-import { isNo, isYes, wakeWords } from '../src/core/phrases.ts';
+import { isNo, isYes, pickedChoice, wakeWords } from '../src/core/phrases.ts';
 import { allowedTools, describeTool } from '../src/core/tools.ts';
 import { approveTool, serveMcp, type Tool } from '../src/engine/mcp.ts';
 import { claudeArgs, mcpConfig } from '../src/engine/providers/claude.ts';
@@ -182,6 +182,36 @@ describe('a question before a tool changes something', () => {
 		});
 	});
 
+	it('waits for a pick when there are choices, by voice or in an app', () => {
+		const choices = ['~/All TODOs.md', '~/Work/todo.md'];
+		const asked = run([
+			[0, typed],
+			[100, { ...ask(), choices } as Event]
+		]).state;
+		expect(asked.phase.kind === 'thinking' && asked.phase.question?.choices).toEqual(choices);
+		// Neither says which one.
+		for (const vague of [heard('yes'), heard('the third one'), { type: 'answer', allow: true }]) {
+			const { state, effects } = run([[1, vague as Event]], asked);
+			expect(answers(effects)).toEqual([]);
+			expect(state.phase.kind === 'thinking' && state.phase.question).toBeTruthy();
+		}
+		const second = { type: 'answered', id: 'q1', allow: true, reason: '', choice: 2 };
+		expect(answers(run([[1, heard('the second one')]], asked).effects)).toEqual([second]);
+		const clicked: Event = { type: 'answer', allow: true, choice: 2 };
+		expect(answers(run([[1, clicked]], asked).effects)).toEqual([second]);
+		expect(answers(run([[1, heard('none of these')]], asked).effects)[0]).toMatchObject({
+			allow: false
+		});
+	});
+
+	it('does not take a number as a yes', () => {
+		const asked = run([
+			[0, typed],
+			[100, ask()]
+		]).state;
+		expect(answers(run([[1, heard('the first one')]], asked).effects)).toEqual([]);
+	});
+
 	it('does not take a yes inside other talk as an answer', () => {
 		const asked = run([
 			[0, typed],
@@ -213,6 +243,21 @@ describe('a question before a tool changes something', () => {
 			[200, ask('q2')]
 		]);
 		expect(answers(second.effects)).toEqual([expect.objectContaining({ id: 'q2', allow: false })]);
+	});
+
+	it('hears which one, and only when that is all the user says', () => {
+		const picks: [string, number][] = [
+			['The first one.', 1],
+			['Two', 2],
+			['This second one.', 2],
+			['Yes, number three', 3],
+			['Sail, the second file please', 2],
+			['De tweede', 2],
+			['nummer 4', 4]
+		];
+		for (const [said, n] of picks) expect(pickedChoice(said, settings.wake), said).toBe(n);
+		for (const other of ['one more thing', 'the first time I saw it', 'yes', 'seven'])
+			expect(pickedChoice(other, settings.wake), other).toBeNull();
 	});
 
 	it('hears short answers only', () => {
@@ -354,5 +399,22 @@ describe("Sail's MCP server", () => {
 		expect(asked).toEqual([
 			{ title: 'Use send from mail', detail: 'to: x', tool: 'mcp__mail__send' }
 		]);
+	});
+
+	it('tells the tool which choice the user picked, and nothing on a no', async () => {
+		const picked: number[] = [];
+		const describe = async () => ({
+			title: 'Read one of these files',
+			detail: '',
+			choices: ['a.md', 'b.md'],
+			picked: (i: number) => void picked.push(i)
+		});
+		const input = { tool_name: 'mcp__lull__allow_file', input: { name: 'todo' } };
+		const no = approveTool(async () => ({ allow: false, reason: '' }), describe);
+		await session([no], [call(1, 'approve', input)]);
+		expect(picked).toEqual([]);
+		const yes = approveTool(async () => ({ allow: true, reason: '', choice: 2 }), describe);
+		await session([yes], [call(1, 'approve', input)]);
+		expect(picked).toEqual([1]);
 	});
 });

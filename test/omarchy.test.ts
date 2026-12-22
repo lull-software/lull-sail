@@ -181,7 +181,16 @@ describe('what the bar shows', () => {
 	it('shows a question while a turn waits for it, also when muted', () => {
 		const question = { id: 'q', title: 'Use create_event from calendar', detail: 'a: 1\n\nb:   2' };
 		const asking = s({ phase: 'thinking', muted: true, question });
-		expect(asking.question).toEqual({ title: question.title, detail: 'a: 1\nb: 2' });
+		expect(asking.question).toEqual({
+			title: question.title,
+			detail: 'a: 1\nb: 2',
+			choices: []
+		});
+		const files = { title: 'Read one of these files', choices: ['~/a.md', '~/b.md'] };
+		expect(s({ phase: 'thinking', question: files }).question.choices).toEqual(files.choices);
+		expect(
+			s({ phase: 'thinking', question: { title: 't', choices: 'x' } }).question.choices
+		).toEqual([]);
 		expect(Logic.modeOf(true, asking)).toBe('asking');
 		expect(s({ phase: 'listening', question }).question).toBeNull();
 		expect(s({ phase: 'thinking', question: { title: 42 } }).question).toBeNull();
@@ -198,6 +207,7 @@ describe('what the bar shows', () => {
 		expect(JSON.parse(Logic.request(4, 'toggle'))).toEqual({ id: 4, method: 'toggle' });
 		expect(Logic.request(1, 'subscribe').endsWith('\n')).toBe(true);
 		expect(JSON.parse(Logic.answerRequest(5, true)).params).toEqual({ allow: true });
+		expect(JSON.parse(Logic.answerRequest(5, true, 2)).params).toEqual({ allow: true, choice: 2 });
 		expect(JSON.parse(Logic.answerRequest(6, 'yes')).params).toEqual({ allow: false });
 	});
 });

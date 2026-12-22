@@ -4,7 +4,7 @@ import path from 'node:path';
 import { callDaemon } from '../client.ts';
 import { clip } from '../core/messages.ts';
 import { LULL_SERVER } from '../core/tools.ts';
-import type { Tool } from './mcp.ts';
+import type { Described, Tool } from './mcp.ts';
 import { expandHome } from './paths.ts';
 
 // Claude reads only the files in tools.files, and only the user's yes puts one there.
@@ -13,6 +13,7 @@ const TEXT = /\.(md|markdown|txt)$/i;
 const MAX_DEPTH = 6;
 const MAX_ENTRIES = 200_000;
 const MAX_CHARS = 40_000;
+const MAX_CHOICES = 6;
 
 const squash = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
 
@@ -33,22 +34,22 @@ export function networkMounts(mountinfo: string): Set<string> {
 }
 
 /**
- * The text file the user means: by its path, or by words from its name and folders. Of several,
- * one whose whole name matches comes first, then the one changed last. By words it looks on this
- * computer only; a path may lead to a network drive.
+ * The text files the user may mean: the one at a path, or all that match words from their name
+ * and folders. One whose whole name matches comes first, then the one changed last. By words it
+ * looks on this computer only; a path may lead to a network drive.
  */
-export function findFile(
+export function findFiles(
 	wanted: string,
 	home = os.homedir(),
 	skip = networkMounts(fs.readFileSync('/proc/self/mountinfo', 'utf8'))
-): string | null {
+): string[] {
 	const direct = wanted.startsWith('~/') ? path.join(home, wanted.slice(2)) : wanted;
 	if (path.isAbsolute(direct)) {
 		try {
 			const real = fs.realpathSync(direct);
-			return TEXT.test(real) && fs.statSync(real).isFile() ? real : null;
+			return TEXT.test(real) && fs.statSync(real).isFile() ? [real] : [];
 		} catch {
-			return null;
+			return [];
 		}
 	}
 	const name = wanted.replace(TEXT, '');
@@ -56,7 +57,7 @@ export function findFile(
 		.split(/[^\p{L}\p{N}]+/u)
 		.filter(Boolean)
 		.map(squash);
-	if (!words.length) return null;
+	if (!words.length) return [];
 
 	const found: { file: string; exact: boolean; changed: number }[] = [];
 	let folders = [home];
@@ -88,7 +89,7 @@ export function findFile(
 		folders = next;
 	}
 	found.sort((a, b) => Number(b.exact) - Number(a.exact) || b.changed - a.changed);
-	return found[0]?.file ?? null;
+	return found.map((f) => f.file);
 }
 
 export interface FileAccess {
@@ -102,18 +103,29 @@ const daemonAccess: FileAccess = {
 };
 
 export function fileTools(access: FileAccess = daemonAccess, home = os.homedir()) {
-	/** What the user was asked about, so a yes never opens another file than the one they saw. */
+	/** The file the user said yes to or picked, so it never opens another one than they saw. */
 	const asked = new Map<string, string>();
 
-	const describe = (name: string, input: Record<string, unknown>) => {
+	const describe = (name: string, input: Record<string, unknown>): Described | null => {
 		if (name !== `mcp__${LULL_SERVER}__allow_file`) return null;
 		const wanted = typeof input.name === 'string' ? input.name.trim() : '';
-		const file = findFile(wanted, home);
-		if (!file) throw new Error(`no Markdown or text file matches "${clip(wanted, 80)}"`);
-		asked.set(wanted, shortPath(file, home));
+		const files = findFiles(wanted, home).map((file) => shortPath(file, home));
+		if (!files.length) throw new Error(`no Markdown or text file matches "${clip(wanted, 80)}"`);
+		const detail = 'From now on, when you ask for it and for your welcome.';
+		asked.delete(wanted);
+		if (files.length === 1) {
+			asked.set(wanted, files[0]!);
+			return { title: `Read ${clip(files[0]!, 290)}`, detail };
+		}
+		const choices = files.slice(0, MAX_CHOICES);
+		const more = files.length - choices.length;
 		return {
-			title: `Read ${clip(asked.get(wanted)!, 290)}`,
-			detail: 'From now on, when you ask for it and for your welcome.'
+			title: 'Read one of these files',
+			detail: more
+				? `${detail} ${more} more ${more === 1 ? 'file matches' : 'files match'}: if it is none of these, say no and name its folder.`
+				: detail,
+			choices,
+			picked: (index) => asked.set(wanted, choices[index]!)
 		};
 	};
 
@@ -139,8 +151,8 @@ export function fileTools(access: FileAccess = daemonAccess, home = os.homedir()
 		{
 			name: 'allow_file',
 			description:
-				'Finds a Markdown or text file in the home folder and asks the user whether Sail may ' +
-				'read it from now on. Returns its path for read_file.',
+				'Finds Markdown and text files in the home folder and asks the user which one Sail may ' +
+				'read from now on. Returns the path of that one for read_file.',
 			inputSchema: {
 				type: 'object',
 				properties: {

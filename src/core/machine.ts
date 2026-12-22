@@ -6,6 +6,7 @@ import {
 	isHush,
 	isNo,
 	isYes,
+	pickedChoice,
 	endsWithSendPhrase,
 	normalize,
 	words,
@@ -169,9 +170,10 @@ export type Event =
 	| { type: 'replyDelta'; turnId: string; text: string; sessionId?: string | null }
 	| { type: 'replyDone'; turnId: string; text: string; sessionId: string | null }
 	| { type: 'replyFailed'; turnId: string; error: TurnError }
-	| { type: 'ask'; id: string; title: string; detail: string; tool?: string }
+	| { type: 'ask'; id: string; title: string; detail: string; tool?: string; choices?: string[] }
 	| { type: 'toolUsed'; turnId: string; name: string }
-	| { type: 'answer'; allow: boolean }
+	/** `choice` counts from 1. */
+	| { type: 'answer'; allow: boolean; choice?: number }
 	| { type: 'cancel' }
 	/** Sail finished saying something, or could not say it. */
 	| { type: 'spoken'; id: string }
@@ -190,7 +192,7 @@ export type Effect =
 	/** The daemon may drop the audio of these utterances. */
 	| { type: 'release'; utteranceIds: number[] }
 	| { type: 'asked'; question: Question }
-	| { type: 'answered'; id: string; allow: boolean; reason: string }
+	| { type: 'answered'; id: string; allow: boolean; reason: string; choice?: number }
 	/**
 	 * Say this aloud. While `more`, more text for the same talk follows. Once the last of it was
 	 * said, send `spoken` with the id. `lang` is for sentences that do not show their language.
@@ -280,7 +282,7 @@ export function step(state: State, event: Event, ctx: Ctx): Step {
 			return same({ ...state, phase: { ...phase, readOutside: true } });
 		}
 		case 'answer':
-			return answer(state, event.allow, event.allow ? '' : 'The user said no.');
+			return answer(state, event.allow, event.allow ? '' : 'The user said no.', event.choice);
 		case 'cancel':
 			return cancel(state, ctx);
 		case 'spoken':
@@ -465,9 +467,10 @@ function heard(state: State, event: Extract<Event, { type: 'heard' }>, ctx: Ctx)
 			return { state, effects: release([u.id]) };
 		}
 		if (text && isCancel(text, wake)) return cancel(state, ctx, [u.id]);
-		if (phase.question && (isYes(text, wake) || isNo(text, wake))) {
-			const allow = isYes(text, wake);
-			const answered = answer(state, allow, allow ? '' : 'The user said no.');
+		const choice = pickedChoice(text, wake) ?? undefined;
+		if (phase.question && (choice || isYes(text, wake) || isNo(text, wake))) {
+			const allow = !isNo(text, wake);
+			const answered = answer(state, allow, allow ? '' : 'The user said no.', choice);
 			return { state: answered.state, effects: [...answered.effects, ...release([u.id])] };
 		}
 		return { state, effects: release([u.id]) };
@@ -817,6 +820,7 @@ function ask(state: State, event: Extract<Event, { type: 'ask' }>, ctx: Ctx): St
 		id: event.id,
 		title: event.title,
 		detail: event.detail,
+		...(event.choices ? { choices: event.choices } : {}),
 		askedAt: ctx.now
 	};
 	// Sail stops talking to ask, so it hears the answer.
@@ -833,20 +837,29 @@ function ask(state: State, event: Extract<Event, { type: 'ask' }>, ctx: Ctx): St
 	};
 }
 
-function answer(state: State, allow: boolean, reason: string): Step {
+function answer(state: State, allow: boolean, reason: string, choice?: number): Step {
 	const { phase } = state;
 	if (phase.kind !== 'thinking' || !phase.question) return same(state);
+	// "Yes" does not say which one, and "the first one" says nothing about a yes or no question.
+	const { choices } = phase.question;
+	if (allow && (choices ? !choices[(choice ?? 0) - 1] : choice)) return same(state);
 	return {
 		state: { ...state, phase: { ...phase, question: null } },
-		effects: dropQuestion(phase, allow, reason)
+		effects: dropQuestion(phase, allow, reason, choice)
 	};
 }
 
-function dropQuestion(phase: Phase, allow: boolean, reason: string): Effect[] {
+function dropQuestion(phase: Phase, allow: boolean, reason: string, choice?: number): Effect[] {
 	if (phase.kind !== 'thinking' || !phase.question) return [];
 	return [
 		{ type: 'clearTimer', timer: 'question' },
-		{ type: 'answered', id: phase.question.id, allow, reason }
+		{
+			type: 'answered',
+			id: phase.question.id,
+			allow,
+			reason,
+			...(allow && choice ? { choice } : {})
+		}
 	];
 }
 

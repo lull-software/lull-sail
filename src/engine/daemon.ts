@@ -27,6 +27,7 @@ import { VOICE_SAMPLE } from '../core/spoken.ts';
 import {
 	PROTOCOL_VERSION,
 	type ConfigInfo,
+	type Methods,
 	type Problem,
 	type ServerEvent,
 	type Speaker,
@@ -114,8 +115,8 @@ export interface Daemon {
 	say(text: string, route: RouteId, aloud?: boolean): string | null;
 	/** Says the welcome. Null while Sail is busy. */
 	welcome(): string | null;
-	ask(title: string, detail: string, tool?: string): Promise<{ allow: boolean; reason: string }>;
-	answer(allow: boolean): Status;
+	ask(question: Methods['ask']['params']): Promise<Methods['ask']['result']>;
+	answer(allow: boolean, choice?: number): Status;
 	previewVoice(): Status;
 	previewSound(): Status;
 	speakers(): Promise<Speaker[]>;
@@ -282,7 +283,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 	const running = new Set<Promise<void>>();
 	const active = new Map<string, ProviderRun>();
 	const listeners = new Set<(event: ServerEvent) => void>();
-	const questions = new Map<string, (answer: { allow: boolean; reason: string }) => void>();
+	const questions = new Map<string, (answer: Methods['ask']['result']) => void>();
 
 	const listener = createListener({
 		vadModel: modelFile('silero-vad', 'silero_vad.onnx'),
@@ -444,7 +445,11 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 			case 'asked':
 				return feedback.ask(effect.question);
 			case 'answered':
-				questions.get(effect.id)?.({ allow: effect.allow, reason: effect.reason });
+				questions.get(effect.id)?.({
+					allow: effect.allow,
+					reason: effect.reason,
+					choice: effect.choice
+				});
 				questions.delete(effect.id);
 				return;
 			case 'speak': {
@@ -886,15 +891,15 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 		},
 		say,
 		welcome,
-		ask(title, detail, tool) {
+		ask(question) {
 			const id = crypto.randomUUID();
 			return new Promise((resolve) => {
 				questions.set(id, resolve);
-				apply({ type: 'ask', id, title, detail, tool });
+				apply({ type: 'ask', id, ...question });
 			});
 		},
-		answer(allow) {
-			apply({ type: 'answer', allow });
+		answer(allow, choice) {
+			apply({ type: 'answer', allow, choice });
 			return status();
 		},
 		previewVoice() {
