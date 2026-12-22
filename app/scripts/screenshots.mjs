@@ -221,6 +221,10 @@ try {
 	});
 	await text('Say yes or no');
 	await shot('asking');
+	await tab('Chat');
+	await text('Claude wants to');
+	await shot('asking-chat');
+	await tab('Home');
 
 	const task = sampleTurn('task', 0, {
 		request: 'Have an agent add a dark mode to the app',

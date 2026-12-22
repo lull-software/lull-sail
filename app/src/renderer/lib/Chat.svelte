@@ -1,9 +1,11 @@
 <script lang="ts">
 	import Composer from './Composer.svelte';
+	import Question from './Question.svelte';
 	import { lull } from './state.svelte.ts';
 	import TurnView from './TurnView.svelte';
 
 	const current = $derived(lull.status?.turn ?? null);
+	const question = $derived(lull.status?.question ?? null);
 	const midnight = new Date().setHours(0, 0, 0, 0);
 	const today = $derived(
 		[...lull.history.filter((t) => t.id !== current?.id), ...(current ? [current] : [])]
@@ -12,7 +14,7 @@
 	);
 
 	$effect(() => {
-		if (today.length) window.scrollTo(0, document.documentElement.scrollHeight);
+		if (today.length || question) window.scrollTo(0, document.documentElement.scrollHeight);
 	});
 </script>
 
@@ -32,6 +34,7 @@
 			</p>
 		</div>
 	{/if}
+	<Question />
 	<Composer />
 </main>
 

@@ -252,7 +252,7 @@ The daemon is the only part that listens. Clients talk to it over a Unix socket,
 
 ![The app's Home tab while Sail listens: a greeting, the last idea and the T3 Code threads](docs/app-listening.png)
 
-The app has three tabs. Home shows what Sail is doing and the last answer, with a button to mute the microphone, and with T3 Code on, the threads that wait for you and the ones you worked on lately. Chat holds today's questions and answers, with a box at the bottom of the window to type a question or an idea in. Enter sends it, Shift+Enter starts a new line, and the menu in the box chooses the model and how long it thinks, also for what you ask out loud. History holds everything you asked before, and the gear opens the settings. It is a client like the others, so closing it never stops Sail. When Sail is not running, the app offers to start it.
+The app has three tabs. Home shows what Sail is doing and the last answer, with a button to mute the microphone, and with T3 Code on, the threads that wait for you and the ones you worked on lately. Chat holds today's questions and answers, with a box at the bottom of the window to type a question or an idea in. Enter sends it, Shift+Enter starts a new line, and the menu in the box chooses the model and how long it thinks, also for what you ask out loud. When Claude asks before it changes something, Allow and Don't are on Home and in Chat. History holds everything you asked before, and the gear opens the settings. It is a client like the others, so closing it never stops Sail. When Sail is not running, the app offers to start it.
 
 ```sh
 cd app
