@@ -2,6 +2,7 @@
 
 ## 0.1.0 (unreleased)
 
+- An MCP server that hangs holds Claude up for at most 10 seconds. It was 30.
 - Short orders happen sooner: a median of 0.44 s after your last word instead of 0.8 s. Sail acts in the pause after the order and no longer waits half a second to be sure you are done.
 - Quick orders in your own words: in English, "my ears hurt, bring it down a touch" turns the music down at once, without Claude. The same goes for opening an app ("get Steam up") and, while no music plays in Lull Music, for the volume of the computer. Both need `tools.desktop`. While music plays, an order that steers it needs no name.
 - No name needed: in English, "what's the weather tomorrow?" is enough when nobody has spoken for a few seconds. A small model of Sail's own decides, on the CPU, in about 4 ms and 35 MB of memory. In the middle of a conversation, the name is still needed. `withoutName: false`, or the switch in Settings under Listening, turns it off.
