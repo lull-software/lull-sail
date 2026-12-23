@@ -5,17 +5,18 @@
 		CATEGORY_IDS,
 		guessCategory,
 		type CategoryId
-	} from '../../../../src/core/servers/categories.ts';
-	import { ABOUT_MAX, launchOf, type McpServer } from '../../../../src/core/servers/server.ts';
+	} from '../../../../../src/core/servers/categories.ts';
+	import { ABOUT_MAX, launchOf, type McpServer } from '../../../../../src/core/servers/server.ts';
 	import {
 		readPasted,
 		serverName,
 		toFields,
 		withFields,
 		type Field
-	} from '../../../../src/core/servers/pasted.ts';
-	import type { ServerCheck, ServerTool } from '../../../../src/core/servers/check.ts';
-	import { lull, reason } from './state.svelte.ts';
+	} from '../../../../../src/core/servers/pasted.ts';
+	import type { ServerCheck } from '../../../../../src/core/servers/check.ts';
+	import { lull, reason } from '../state.svelte.ts';
+	import FreeTools from './FreeTools.svelte';
 
 	let {
 		saved = null,
@@ -137,27 +138,6 @@
 		if (!lull.error) onclose();
 	}
 
-	// ---- what it may do without asking ----
-
-	const groups = $derived(
-		[
-			{ label: 'Look things up without asking', tools: tools.filter((t) => t.reads) },
-			{ label: 'Change things without asking', tools: tools.filter((t) => !t.reads) }
-		].filter((g) => g.tools.length)
-	);
-	const free = (tool: ServerTool) => allow.includes(tool.name) || unasked.includes(tool.name);
-
-	function setFree(which: ServerTool[], on: boolean) {
-		const names = which.map((t) => t.name);
-		const others = (list: string[]) => list.filter((n) => !names.includes(n));
-		const added = (reads: boolean) =>
-			on ? which.filter((t) => t.reads === reads).map((t) => t.name) : [];
-		allow = [...others(allow), ...added(true)];
-		unasked = [...others(unasked), ...added(false)];
-	}
-
-	const changes = $derived(tools.some((t) => !t.reads && free(t)));
-	const trusted = $derived('ownWords' in CATEGORIES[category]);
 	const host = $derived(launch && 'url' in launch ? URL.parse(launch.url)?.host : null);
 </script>
 
@@ -313,46 +293,8 @@
 		</label>
 	{/if}
 
-	{#if groups.length}
-		<div class="free">
-			{#each groups as group (group.label)}
-				{@const all = group.tools.every(free)}
-				<label class="check">
-					<input
-						type="checkbox"
-						checked={all}
-						indeterminate={!all && group.tools.some(free)}
-						onchange={(e) => setFree(group.tools, e.currentTarget.checked)}
-					/>
-					<span>
-						{group.label}
-						<span class="dim small block names">{group.tools.map((t) => t.name).join(', ')}</span>
-					</span>
-				</label>
-			{/each}
-			{#if changes}
-				<p class="dim small">
-					{trusted
-						? 'It still asks after Claude read a web page or an email in the same conversation.'
-						: 'It still asks when you leave out the name, and after Claude read something other people wrote, such as a web page or an email.'}
-				</p>
-			{/if}
-			{#if tools.length > 1}
-				<details>
-					<summary class="small">Choose for each one</summary>
-					{#each tools as tool (tool.name)}
-						<label class="check">
-							<input
-								type="checkbox"
-								checked={free(tool)}
-								onchange={(e) => setFree([tool], e.currentTarget.checked)}
-							/>
-							<span class="names">{tool.name}</span>
-						</label>
-					{/each}
-				</details>
-			{/if}
-		</div>
+	{#if tools.length}
+		<FreeTools {tools} {category} bind:allow bind:unasked />
 	{/if}
 
 	{#if removing}
@@ -462,26 +404,6 @@
 
 	.status:empty {
 		display: none;
-	}
-
-	.free {
-		display: grid;
-		gap: 12px;
-	}
-
-	.names {
-		overflow-wrap: anywhere;
-	}
-
-	details {
-		display: grid;
-		gap: 4px;
-	}
-
-	summary {
-		padding: 6px 0;
-		color: var(--lull-soft);
-		cursor: pointer;
 	}
 
 	.confirm {

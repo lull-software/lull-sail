@@ -5,7 +5,7 @@
 	import Logo from './lib/Logo.svelte';
 	import Orb, { type OrbState } from './lib/Orb.svelte';
 	import Question from './lib/Question.svelte';
-	import Settings from './lib/Settings.svelte';
+	import Settings from './lib/settings/Settings.svelte';
 	import { lull, type Tab, type View } from './lib/state.svelte.ts';
 	import Threads from './lib/Threads.svelte';
 	import TurnView from './lib/TurnView.svelte';

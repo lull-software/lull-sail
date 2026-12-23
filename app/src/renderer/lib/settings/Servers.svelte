@@ -1,8 +1,10 @@
 <script lang="ts">
-	import { CATEGORIES } from '../../../../src/core/servers/categories.ts';
-	import type { McpServer } from '../../../../src/core/servers/server.ts';
-	import type { ServerCheck } from '../../../../src/core/servers/check.ts';
-	import { lull } from './state.svelte.ts';
+	import { CATEGORIES } from '../../../../../src/core/servers/categories.ts';
+	import type { McpServer } from '../../../../../src/core/servers/server.ts';
+	import type { ServerCheck } from '../../../../../src/core/servers/check.ts';
+	import { lull } from '../state.svelte.ts';
+	import Check from './Check.svelte';
+	import Section from './Section.svelte';
 	import ServerEditor from './ServerEditor.svelte';
 
 	const servers = $derived(Object.entries(lull.config?.config.tools.servers ?? {}));
@@ -27,8 +29,7 @@
 	}
 </script>
 
-<section aria-labelledby="own-tools">
-	<h2 id="own-tools">Your own tools</h2>
+<Section id="own-tools" title="Your own tools">
 	<p class="dim small">
 		Connect anything that has an MCP server, such as Notion, GitHub or Home Assistant.
 	</p>
@@ -38,22 +39,16 @@
 		{:else}
 			{@const wrong = server.enabled ? trouble(lull.checks[name]) : null}
 			<div class="server">
-				<label class="check">
-					<input
-						type="checkbox"
-						checked={server.enabled}
-						onchange={(e) => setEnabled(name, server, e.currentTarget.checked)}
-					/>
-					<span class="words">
-						{name}
-						<span class="dim small block">
-							{CATEGORIES[server.category].label}{server.about ? `, ${server.about}` : ''}
-						</span>
-						{#if wrong}
-							<span class="wrong small block">{wrong}</span>
-						{/if}
-					</span>
-				</label>
+				<Check
+					title={name}
+					about={[CATEGORIES[server.category].label, server.about].filter(Boolean).join(', ')}
+					checked={server.enabled}
+					onchange={(on) => setEnabled(name, server, on)}
+				>
+					{#if wrong}
+						<span class="wrong small block">{wrong}</span>
+					{/if}
+				</Check>
 				<button
 					class="ghost"
 					type="button"
@@ -70,29 +65,14 @@
 			<button class="voice" type="button" onclick={() => (open = '')}>Add a tool</button>
 		</div>
 	{/if}
-</section>
+</Section>
 
 <style>
-	section {
-		display: grid;
-		gap: 14px;
-	}
-
-	h2 {
-		font-size: 15px;
-		font-weight: 400;
-		color: var(--lull-soft);
-	}
-
 	.server {
 		display: flex;
 		align-items: flex-start;
 		justify-content: space-between;
 		gap: 12px;
-	}
-
-	.words {
-		overflow-wrap: anywhere;
 	}
 
 	/* No red: a problem is silver at weight 500. */
