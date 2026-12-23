@@ -559,8 +559,8 @@
 						<span>
 							Apps and sound
 							<span class="dim small block">
-								Opens apps and sets the volume when you ask. After a web page, an email or music in
-								the same conversation, it asks you first.
+								Opens apps and sets the volume when you ask. Claude asks you first after a web page,
+								an email or music in the same conversation.
 							</span>
 						</span>
 					</label>
