@@ -150,7 +150,9 @@ Whisper on the GPU needs `whisper-server` from [whisper.cpp](https://github.com/
 
 ## Tools
 
-Claude can use MCP servers while it answers, such as one that reads your email. Add them under `tools.servers`, in the format Claude Code uses, plus a few fields of Sail's own:
+Claude can use MCP servers while it answers, such as one that reads your email. To add one, open **Settings**, then **Tools**, and choose **Add a tool**. Paste what the page of the server says: its link, its command or its JSON for Claude, Cursor or VS Code. Sail starts it, shows what it can do and guesses what it is for. You choose what it may do without asking. When a server wants you to sign in, your browser opens. Claude Code keeps that sign-in, and Sail never sees it.
+
+The app writes to `tools.servers` in the config, where you can also add a server yourself, in the format Claude Code uses, plus a few fields of Sail's own:
 
 ```json
 {

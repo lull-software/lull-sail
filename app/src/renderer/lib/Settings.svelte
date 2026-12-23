@@ -11,6 +11,7 @@
 	import { PROVIDERS, type ProviderId } from '../../../../src/core/types.ts';
 	import { lull, type SettingsPage } from './state.svelte.ts';
 	import ModelChoice from './ModelChoice.svelte';
+	import Servers from './Servers.svelte';
 	import WelcomeList from './WelcomeList.svelte';
 
 	const PLANS: Record<ProviderId, string> = {
@@ -61,14 +62,6 @@
 	async function clearHistory() {
 		await lull.clearHistory();
 		confirmClear = false;
-	}
-
-	const servers = $derived(Object.entries(config?.tools.servers ?? {}));
-
-	function setServer(name: string, enabled: boolean) {
-		if (!config) return;
-		const all = config.tools.servers;
-		void lull.configure({ tools: { servers: { ...all, [name]: { ...all[name], enabled } } } });
 	}
 
 	const welcome = $derived(config?.welcome.items ?? []);
@@ -593,29 +586,16 @@
 							</span>
 						</span>
 					</label>
-					{#each servers as [name, server] (name)}
-						<label class="check">
-							<input
-								type="checkbox"
-								checked={server.enabled}
-								onchange={(e) => setServer(name, e.currentTarget.checked)}
-							/>
-							<span>
-								{name}
-								<span class="dim small block">
-									{server.allow.length
-										? `${server.allow.join(', ')} run without asking. Other tools ask you first.`
-										: 'Every tool asks you first.'}
-								</span>
-							</span>
-						</label>
-					{/each}
-					<p class="dim small">
-						{config.provider === 'claude' ? 'Claude' : 'Only Claude'} can use these tools when it answers.
-						Add an MCP server under "tools" in <span class="path">{lull.config?.path}</span>.
-					</p>
+					{#if config.provider !== 'claude'}
+						<p class="small">Only Claude can use tools when it answers.</p>
+					{/if}
+				</section>
+
+				<Servers />
+
+				<section aria-labelledby="files">
+					<h2 id="files">Files it may read</h2>
 					<div class="list">
-						<span>Files it may read</span>
 						{#each config.tools.files as file (file)}
 							{@render removable(file, () =>
 								lull.configure({ tools: { files: config.tools.files.filter((f) => f !== file) } })
@@ -813,46 +793,6 @@
 		gap: 4px;
 	}
 
-	.voice {
-		padding: 10px 12px;
-		border: 0;
-		border-radius: var(--lull-radius);
-		background: var(--lull-surface);
-		color: var(--lull-mid);
-	}
-
-	.voice:hover:not(:disabled) {
-		background: var(--lull-hover);
-	}
-
-	.voice[aria-checked='true'] {
-		background: var(--lull-elevated);
-		box-shadow: inset 0 -2px 0 var(--lull-silver);
-		color: var(--lull-silver);
-		font-weight: 500;
-	}
-
-	.voice:disabled {
-		opacity: 0.5;
-	}
-
-	.check {
-		display: flex;
-		align-items: flex-start;
-		gap: 14px;
-		min-height: 32px;
-		color: var(--lull-mid);
-		cursor: pointer;
-	}
-
-	.check input {
-		margin-top: 5px;
-	}
-
-	.block {
-		display: block;
-	}
-
 	.volume {
 		display: grid;
 		grid-template-columns: minmax(0, 280px) max-content;
@@ -929,7 +869,6 @@
 		gap: 8px;
 	}
 
-	.path,
 	.device {
 		overflow-wrap: anywhere;
 	}

@@ -1,5 +1,7 @@
+import type { McpServer } from '../../../../src/core/config.ts';
 import type { ConfigInfo, Speaker, Status, T3Thread } from '../../../../src/core/protocol.ts';
 import type { ProviderModel } from '../../../../src/core/provider-models.ts';
+import type { ServerCheck } from '../../../../src/core/server-tools.ts';
 import type { ProviderId, RouteId, TurnRecord } from '../../../../src/core/types.ts';
 import type { Connection, LullApi } from '../../api.ts';
 
@@ -12,7 +14,7 @@ export type View = Tab | 'settings';
 export type SettingsPage =
 	'answers' | 'welcome' | 'listening' | 'voice' | 'sound' | 'tools' | 'history' | 'status';
 
-const reason = (e: unknown) =>
+export const reason = (e: unknown) =>
 	(e as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
 
 class Lull {
@@ -33,6 +35,8 @@ class Lull {
 	/** The T3 Code threads of the last week, read again when Home shows. */
 	threads = $state<T3Thread[] | null>(null);
 	threadsError = $state<string | null>(null);
+	/** What came of starting the user's own tools, by name, read when Settings shows them. */
+	checks = $state<Record<string, ServerCheck>>({});
 
 	constructor() {
 		api.onConnection((c) => this.#setConnection(c));
@@ -107,6 +111,16 @@ class Lull {
 			this.threadsError = reason(e);
 		}
 	};
+
+	/** Without `servers`, checks the ones that are on. */
+	checkServers = async (servers?: Record<string, McpServer>) => {
+		const found = await api.call('checkServers', { servers: $state.snapshot(servers) });
+		this.checks = { ...this.checks, ...found };
+		return found;
+	};
+	signIn = (name: string, server: McpServer) =>
+		api.call('signIn', { name, server: $state.snapshot(server) });
+	signOut = (name: string) => api.call('signOut', { name }).catch(() => null);
 
 	toggleMute = () => this.#try(() => api.call('toggle'));
 	cancel = () => this.#try(() => api.call('cancel'));

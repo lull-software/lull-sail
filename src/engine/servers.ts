@@ -3,9 +3,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { McpServer, WebServer } from '../core/config.ts';
 import { readsByName, type ServerCheck, type ServerTool } from '../core/server-tools.ts';
+import { launchOf } from '../core/tools.ts';
 import { paths } from './paths.ts';
 import { childEnv, jsonLines, onPath, spawnTracked } from './proc.ts';
-import { launchOf } from './providers/claude.ts';
 import { lastError, obj, str } from './providers/provider.ts';
 
 // The MCP servers the user adds. Claude Code starts them, tells what they offer and signs the

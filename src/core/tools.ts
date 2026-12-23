@@ -1,5 +1,5 @@
 import { CATEGORIES } from './categories.ts';
-import type { Config, McpServer } from './config.ts';
+import type { Config, McpServer, ServerLaunch } from './config.ts';
 import { clip } from './messages.ts';
 
 // Tools Claude may use while it answers. Sail's own MCP server, "lull", is Claude Code's
@@ -24,6 +24,13 @@ const LULL_MUSIC: McpServer = {
 export function enabledServers(tools: Config['tools']): [string, McpServer][] {
 	const servers = { ...(tools.music ? { [MUSIC_SERVER]: LULL_MUSIC } : {}), ...tools.servers };
 	return Object.entries(servers).filter(([, s]) => s.enabled);
+}
+
+/** A server without Sail's own fields, as Claude Code takes it. */
+export function launchOf(s: McpServer): ServerLaunch {
+	return 'url' in s
+		? { type: s.type, url: s.url, headers: s.headers }
+		: { command: s.command, args: s.args, env: s.env };
 }
 
 /** Sail's T3 Code tools that only read. The others ask first. */

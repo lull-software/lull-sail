@@ -27,7 +27,10 @@ export const WINDOW_METHODS = [
 	'previewSound',
 	'speakers',
 	'models',
-	'threads'
+	'threads',
+	'checkServers',
+	'signIn',
+	'signOut'
 ] as const satisfies readonly Method[];
 
 export type WindowMethod = (typeof WINDOW_METHODS)[number];
