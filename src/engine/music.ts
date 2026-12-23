@@ -33,6 +33,13 @@ function call(tool: string, args: Record<string, unknown>, within: number): Prom
 	});
 }
 
+/** Whether Lull Music plays right now. */
+export const musicPlays = (): Promise<boolean> =>
+	call('now_playing', {}, LOOK_WITHIN_MS).then(
+		(now) => /^(?:Playing|Starting) "/m.test(now),
+		() => false
+	);
+
 /**
  * Carries out a command. Null when it is for the provider after all. `start` is asked just before it
  * happens, and can still call it off. Without a `reply` it may or may not have happened.

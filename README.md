@@ -29,7 +29,7 @@ On a Ryzen 7 5800X, listening in a quiet room costs 0.22% of one CPU core (media
 - **"Stop"** while Sail reads cuts it short, as do "hou op", a click on the bar icon and the app's Stop button. A question you type gets no spoken answer.
 - **Talking over Sail** makes it go quiet. "Mhm", "okay" or a cough lets it go on from the sentence it stopped in. Anything else is your next request, in the same conversation, and an answer still coming in is cut short. With follow-ups off, that takes the name. On speakers this needs PipeWire's echo canceller, so Sail does not hear itself. Without it, only "stop" counts there.
 - **A name of your own.** Type any name in Settings, such as "mister AI" or "Jarvis". "Heyyy mister AI" and "Mr. A.I." both count. When the speech model gets the name a little wrong, as "Mr. Aye" or "Javis", the local model in Ollama decides, if you turned it on. A word you often say for other reasons makes a poor name.
-- **No name at all**, in English, when nobody has spoken for a few seconds: "what's the weather tomorrow?". Sail's own small model decides whether you mean Sail. When it is in doubt it does nothing, so say the name then. In the middle of a conversation it always takes the name. When Claude hears that a sentence was not for it after all, Sail drops it without a sound. Settings has a switch for it, under Listening.
+- **No name at all**, in English, when nobody has spoken for a few seconds: "what's the weather tomorrow?". Sail's own small model decides whether you mean Sail. When it is in doubt it does nothing, so say the name then. In the middle of a conversation it takes the name, except for an order to [music](#music) that plays. When Claude hears that a sentence was not for it after all, Sail drops it without a sound. Settings has a switch for it, under Listening.
 - **"Wake up, daddy's home"** wakes Sail without its name, and it answers in kind. When nobody has spoken for five minutes, as when you walk in, "I'm back", "rise and shine" or "are you there?" is enough. People on a call say those to each other, so they do not count in the middle of talk. Settings has a switch for it, under Listening.
 - **"Hey Sail, do this"** or **"write that down"** works right after you talked about something, once you turn on [What was just said](#what-was-just-said).
 - **"Hey Sail, set up my welcome"** chooses what Sail tells you when your computer starts. See [The welcome](#the-welcome).
@@ -142,7 +142,7 @@ Settings live in `~/.config/lull-sail/config.json`. The file holds only what you
 | `tools.servers`           | `{}`                               | MCP servers Claude may use. See [Tools](#tools)                                                                                              |
 | `tools.files`             | `[]`                               | Markdown and text files Claude may read. See [Files](#files)                                                                                 |
 | `tools.t3`                | `false`                            | Lets Claude see and start T3 Code threads. See [T3 Code](#t3-code)                                                                           |
-| `tools.desktop`           | `false`                            | Lets Claude open apps and set the volume. See [Apps and sound](#apps-and-sound)                                                              |
+| `tools.desktop`           | `false`                            | Lets Sail and Claude open apps and set the volume. See [Apps and sound](#apps-and-sound)                                                     |
 | `tools.music`             | `false`                            | Lets Claude play your music in Lull Music. See [Music](#music)                                                                               |
 | `tools.recall`            | `false`                            | Lets Claude look up the two minutes before a request. See [What was just said](#what-was-just-said)                                          |
 
@@ -200,7 +200,7 @@ With `"tools": { "desktop": true }`, or the Apps and sound switch in the app's s
 - `set_volume` sets, raises or lowers the default output's volume and mutes it, with `wpctl`.
 - `get_volume` tells Claude how loud it is.
 
-Say "Hey Sail, open Firefox" or "set the volume to 30", and Sail does it and chimes. These run without asking, until the conversation has read something from outside.
+Say "Hey Sail, open Firefox" or "set the volume to 30", and Sail does it and chimes. In English it does so itself, without Claude, when your words name one installed app, or ask for a volume while no music plays in Lull Music. When Claude does it, it runs without asking until the conversation has read something from outside.
 
 ### Music
 
@@ -208,7 +208,8 @@ With `"tools": { "music": true }`, or the Lull Music switch in the app's setting
 
 Say "Hey Sail, put on my Focus vibe", "pause the music", "next song" or "what is playing?". Claude can play your vibes and playlists, pause, resume, skip, seek, and set shuffle, repeat, the music's own volume and the speakers it plays on. "My speakers" are the ones you picked in the app's settings, under Sound. When Lull Music is not running, Claude opens it, if Apps and sound is on too.
 
-- Sail carries out short orders itself, in a few milliseconds and without Claude: louder, quieter, a volume in percent, pause, resume, next and previous, and "what song is this?", in English and Dutch. "Turn it down, I'm on the phone" counts too. With one word more than that, as in "turn it up in the kitchen", or when the order does not fit what plays, Claude gets the request as before. This part works with Codex and Antigravity too.
+- Sail carries out short orders itself, in a few milliseconds and without Claude: louder, quieter, a volume in percent, pause, resume, next and previous, and "what song is this?". In English you can say it your own way: "my ears hurt, bring it down a touch" counts, and Sail's own small model picks the order. In Dutch the words have to be plain. An order with a condition, a time or a count, as in "pause it in ten minutes", or one that does not fit what plays, goes to Claude as before. This part works with Codex and Antigravity too.
+- While music plays, an English order of two words or more that steers it needs no name, also while people talk: "turn that down a bit".
 - These run without asking, also after a web page or an email. They change nothing but the music.
 - Song and playlist titles come from other people, so they count as text from outside: after "next song", the next order to open an app or start a T3 Code thread in that conversation asks first.
 - Sail does not control other players, such as a video in the browser.

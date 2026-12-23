@@ -5,9 +5,9 @@
 // that counts as a request is a false start.
 import fs from 'node:fs';
 import path from 'node:path';
-import { INTENTS, isForSail, orderIn } from '../../src/core/intent.ts';
+import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
+import { INTENTS, isForSail, shortOrder, steersMusic } from '../../src/core/intent.ts';
 import { wakeWords } from '../../src/core/phrases.ts';
-import { quickCommand } from '../../src/core/quick.ts';
 import { loadIntentModel } from '../../src/engine/intent.ts';
 
 const [folder, evenings] = process.argv.slice(2);
@@ -15,6 +15,29 @@ if (!folder) throw new Error('Give the folder with weights.bin and vocab.txt.');
 const read = (file: string) => JSON.parse(fs.readFileSync(file, 'utf8'));
 const own = (file: string) => read(path.join(import.meta.dirname, file));
 const model = loadIntentModel(path.join(folder, 'weights.bin'), path.join(folder, 'vocab.txt'));
+
+// The evenings hold 87,613 lines, so eight copies of this script share them.
+if (!isMainThread) {
+	const lines = workerData as string[];
+	parentPort!.postMessage(lines.filter((l) => steersMusic(model.judge(l), l)).length);
+	process.exit();
+}
+const HELPERS = 8;
+const steering = (lines: string[]): Promise<number> =>
+	Promise.all(
+		Array.from(
+			{ length: HELPERS },
+			(_, n) =>
+				new Promise<number>((resolve, reject) =>
+					new Worker(new URL(import.meta.url), {
+						argv: [folder],
+						workerData: lines.filter((_, i) => i % HELPERS === n)
+					})
+						.on('message', resolve)
+						.on('error', reject)
+				)
+		)
+	).then((counts) => counts.reduce((a, b) => a + b));
 
 const exam: { text: string; to: 'sail' | 'other'; kind: string }[] = own('sentences/exam.json');
 for (const [after, silence] of [
@@ -30,7 +53,10 @@ for (const [after, silence] of [
 }
 
 const wake = wakeWords(['sail']);
-const rule = (text: string) => quickCommand(`Sail, ${text}`, wake)?.do ?? null;
+const order = (text: string, judge?: (text: string) => number[]) => {
+	const found = shortOrder(`Sail, ${text}`, wake, judge);
+	return typeof found === 'string' ? found : (found?.do ?? null);
+};
 type Order = { text: string; do: string; lang?: string };
 const sets: [string, Order[]][] = [
 	['exam-orders', own('sentences/exam-orders.json')],
@@ -44,8 +70,8 @@ const sets: [string, Order[]][] = [
 for (const [name, items] of sets) {
 	const orders = items.filter((i) => i.do !== 'claude').length;
 	for (const [who, answer] of [
-		['rules', rule],
-		['rules, then the model', (t: string) => rule(t) ?? orderIn(model.judge(t))]
+		['rules', (t: string) => order(t)],
+		['rules, then the model', (t: string) => order(t, model.judge)]
 	] as const) {
 		const said = items.map((i) => [i.do, answer(i.text)] as const);
 		const right = said.filter(([want, got]) => got === want).length;
@@ -66,6 +92,8 @@ if (evenings) {
 			`evenings, ${half} half: ${starts.length} false starts in ${hours.toFixed(1)} hours, ` +
 				`${quiet} of them after ten quiet seconds`
 		);
+		const steered = await steering(lines.map((l) => l.text));
+		console.log(`evenings, ${half} half: ${steered} lines steer the music, if it plays`);
 	}
 }
 

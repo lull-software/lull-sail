@@ -149,6 +149,15 @@ What this does not show: about ten models were scored on the exam while this one
 
 The rows marked unseen are the ones to trust. They were run once, with the rules of that moment. A missed order goes to the provider, which carries it out later. The wrong action was half a sentence, "Ik wou nog zeggen, dat volgende", which skipped a song. The rules take 0.13 to 0.15 ms a sentence on one core and add about 10 MB to the daemon (3 runs).
 
+These are the rules alone. An English sentence they do not know goes to the intent model. `node bench/intent/score.ts` (see [Without the name](#without-the-name)) scores both together, one run:
+
+| Set                                                       | Rules, orders | With the model | Rules, wrong actions | With the model |
+| --------------------------------------------------------- | ------------- | -------------- | -------------------- | -------------- |
+| `exam-orders.json`, 240, free wording, unseen in training | 8 of 160      | 111 of 160     | 0                    | 3              |
+| The three sets above, English part, 430                   | 183 of 200    | 199 of 200     | 0                    | 5              |
+
+An order here counts when Sail knows which one it is. An app also has to be installed under that name. While music plays, an order to steer it counts without the name: in the 49.4 hours of dinner parties, 31 lines would have done something, such as "oh, turn it down". Nobody checked how many of those people did mean the music.
+
 `node bench/quick.ts <file> --show` lists the orders it finds in plain text, one sentence a line.
 
 What this does not show: Claude wrote the sentences and sorted them, so they are its idea of how people talk. They are text. A speech model that mishears "up" as "down" makes Sail do the wrong thing, as it would with a provider.

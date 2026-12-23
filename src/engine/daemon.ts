@@ -5,12 +5,13 @@ import {
 	hearsDutch,
 	INTENT_MODEL,
 	machineSettings,
+	usesIntent,
 	VOICE_MODEL,
 	type Config,
 	type SpeechConfig
 } from '../core/config.ts';
 import { NONE, ruleGate } from '../core/gate.ts';
-import { isForSail } from '../core/intent.ts';
+import { isForSail, shortOrder, steersMusic } from '../core/intent.ts';
 import {
 	initialState,
 	recentSpeech,
@@ -31,9 +32,9 @@ import {
 	outputsNote,
 	welcomeRequest
 } from '../core/prompts.ts';
-import { quickCommand } from '../core/quick.ts';
+import { namesMusic } from '../core/quick.ts';
 import type { ProviderModel } from '../core/provider-models.ts';
-import { VOICE_SAMPLE } from '../core/spoken.ts';
+import { languageOf, VOICE_SAMPLE } from '../core/spoken.ts';
 import {
 	PROTOCOL_VERSION,
 	type ConfigInfo,
@@ -68,7 +69,8 @@ import { createGateModel, type GateModel } from './gate-model.ts';
 import { createHistory } from './history.ts';
 import { loadIntentModel, type IntentModel } from './intent.ts';
 import { createListener } from './listener.ts';
-import { runQuick } from './music.ts';
+import { openNamed, quickVolume } from './desktop.ts';
+import { musicPlays, runQuick } from './music.ts';
 import { installModel, isInstalled, modelFile, type ModelId } from './models.ts';
 import { ideasDir } from './database.ts';
 import { createNotes } from './notes.ts';
@@ -179,7 +181,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 	let gateModel: GateModel | null = newGateModel();
 	let intent: IntentModel | null = null;
 	const loadIntent = () => {
-		const wanted = config.withoutName && isInstalled(INTENT_MODEL);
+		const wanted = usesIntent(config) && isInstalled(INTENT_MODEL);
 		if (!wanted) intent = null;
 		else
 			intent ??= loadIntentModel(
@@ -433,9 +435,17 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 		}
 		const model = phase === 'listening' ? gateModel : null;
 		const rule = ruleGate(text, state.settings.wake, model !== null, room(state, at));
-		if (phase === 'listening' && (rule === 'model' || rule.route === 'none')) {
+		if (
+			config.withoutName &&
+			phase === 'listening' &&
+			(rule === 'model' || rule.route === 'none')
+		) {
 			const chances = intent?.judge(text);
-			if (chances && isForSail(chances, silenceBefore(state, start))) {
+			if (
+				chances &&
+				(isForSail(chances, silenceBefore(state, start)) ||
+					(config.tools.music && steersMusic(chances, text) && (await musicPlays())))
+			) {
 				return { route: 'ask', complete: true, by: 'intent' };
 			}
 		}
@@ -593,19 +603,26 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 	/** The conversation the provider spoke in last. */
 	let lastAnswered: string | null = null;
 
-	/** Carries out a short order about the music right away. False when the provider has to. */
+	/** Carries out a short order right away. False when the provider has to. */
 	async function quickly(turn: Turn): Promise<boolean> {
-		if (!config.tools.music || turn.route !== 'ask') return false;
-		const command = quickCommand(turn.heard, state.settings.wake);
-		if (!command || (!command.sure && lastAnswered === turn.conversationId)) return false;
-		const did = await runQuick(command, () => {
+		const { music, desktop } = config.tools;
+		if (turn.route !== 'ask' || !(music || desktop)) return false;
+		const order = shortOrder(turn.heard, state.settings.wake, intent?.judge);
+		if (!order) return false;
+		if (order !== 'open_app' && !order.sure && lastAnswered === turn.conversationId) return false;
+		const start = () => {
 			// The user went on talking, and the whole request comes in a turn of its own.
 			if (!thinkingAbout(turn.id)) return false;
 			lastQuick = turn.id;
 			apply({ type: 'transcribed', turnId: turn.id, text: turn.heard });
 			apply({ type: 'quick', turnId: turn.id });
 			return true;
-		});
+		};
+		let did = music && order !== 'open_app' ? await runQuick(order, start) : null;
+		if (!did && desktop) {
+			if (order === 'open_app') did = await openNamed(turn.heard, languageOf(turn.heard), start);
+			else if (!namesMusic(turn.heard)) did = await quickVolume(order, start);
+		}
 		if (!did) return false;
 		const { conversationId, heard: request } = turn;
 		done = [...done, { conversationId, request, note: did.note }].slice(-10);
@@ -781,7 +798,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 
 	const missingModels = (): ModelId[] => {
 		const ids: ModelId[] = [speechModelId(config.listen)];
-		if (config.withoutName) ids.push(INTENT_MODEL);
+		if (usesIntent(config)) ids.push(INTENT_MODEL);
 		if (config.speak.enabled && voice && canPlay()) ids.push(VOICE_MODEL);
 		return ids.filter((id) => !isInstalled(id));
 	};
@@ -894,7 +911,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 		config = next;
 		if (isInstalled(wanted)) setProblem('download', null);
 		if (!next.speak.enabled) setProblem('voice', null);
-		if (!next.withoutName) setProblem('intent', null);
+		if (!usesIntent(next)) setProblem('intent', null);
 		loadIntent();
 		checkPlayer();
 		fetchModels();

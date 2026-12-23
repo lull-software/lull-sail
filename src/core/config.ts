@@ -117,6 +117,9 @@ export interface Config {
 	};
 }
 
+/** Sail's own small model hears requests without the name, and short orders. */
+export const usesIntent = (c: Config): boolean => c.withoutName || c.tools.music || c.tools.desktop;
+
 export const DEFAULT_CONFIG: Config = {
 	wakeWords: ['sail'],
 	wakeUp: true,
