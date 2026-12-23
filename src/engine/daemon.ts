@@ -208,7 +208,6 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 				publishSoon();
 			});
 	};
-	warmGate();
 	// The names of the picked speakers. A bluetooth one has its name only once PipeWire saw it.
 	let myOutputs: string[] = [];
 	const findMyOutputs = async (): Promise<boolean> => {
@@ -688,6 +687,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 	}
 
 	for (const effect of startEffects(state)) perform(effect);
+	warmGate();
 	downloads.fetch();
 	if (!fileMode && firstStart(paths.boot)) void welcomeOnceThere();
 
