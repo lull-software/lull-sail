@@ -1,7 +1,9 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import type { McpServer, WebServer } from '../core/config.ts';
+import { fileURLToPath } from 'node:url';
+import type { McpServer, ServerLaunch, WebServer } from '../core/config.ts';
+import { hasFolder } from '../core/given-folder.ts';
 import { readsByName, type ServerCheck, type ServerTool } from '../core/server-tools.ts';
 import { launchOf } from '../core/tools.ts';
 import { paths } from './paths.ts';
@@ -40,6 +42,16 @@ function claudeBinary(command: string): string {
 	return binary;
 }
 
+const MCP_RUN = fileURLToPath(new URL('../mcp-run.ts', import.meta.url));
+
+/** How Claude Code starts a server. One the user gave a folder starts through mcp-run.ts, which keeps it to that folder. */
+export function startOf(server: McpServer): ServerLaunch {
+	const launch = launchOf(server);
+	if (!('command' in launch) || !hasFolder(launch)) return launch;
+	const { command, args, env } = launch;
+	return { command: process.execPath, args: [MCP_RUN, command, ...args], env };
+}
+
 /** Starts the servers in a Claude Code of their own, which is asked nothing, and ends it again. */
 export async function checkServers(
 	servers: Record<string, McpServer>,
@@ -75,7 +87,7 @@ async function claudeStatus(
 	const dir = path.dirname(paths.socket);
 	fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
 	const file = path.join(dir, `check-${crypto.randomUUID()}.json`);
-	const mcpServers = Object.fromEntries(servers.map(([name, s]) => [name, launchOf(s)]));
+	const mcpServers = Object.fromEntries(servers.map(([name, s]) => [name, startOf(s)]));
 	// The keys of a server are in it, so only the user can read it, and it is gone after the check.
 	fs.writeFileSync(file, JSON.stringify({ mcpServers }), { mode: 0o600 });
 	fs.mkdirSync(paths.workspace, { recursive: true, mode: 0o700 });

@@ -13,15 +13,10 @@ import {
 	filesNote,
 	serversNote
 } from '../../core/prompts.ts';
-import {
-	APPROVE_TOOL,
-	LULL_SERVER,
-	allowedTools,
-	enabledServers,
-	launchOf
-} from '../../core/tools.ts';
+import { APPROVE_TOOL, LULL_SERVER, allowedTools, enabledServers } from '../../core/tools.ts';
 import { paths } from '../paths.ts';
 import { onPath, type Exit } from '../proc.ts';
+import { startOf } from '../servers.ts';
 import { startClaude, type ClaudeProcess } from './claude-process.ts';
 import {
 	ProviderError,
@@ -69,7 +64,7 @@ export function mcpConfig(tools: Config['tools'], socket: string) {
 			...(tools.recall ? { LULL_RECALL: '1' } : {})
 		}
 	};
-	const others = enabledServers(tools).map(([name, s]) => [name, launchOf(s)]);
+	const others = enabledServers(tools).map(([name, s]) => [name, startOf(s)]);
 	return { mcpServers: { [LULL_SERVER]: own, ...Object.fromEntries(others) } };
 }
 
