@@ -9,7 +9,7 @@ import {
 	type State
 } from '../src/core/machine.ts';
 import { ruleGate } from '../src/core/gate.ts';
-import { allowedTools, readsOutside } from '../src/core/tools.ts';
+import { allowedTools, sourceOf } from '../src/core/tools.ts';
 import { recallTool } from '../src/engine/recall.ts';
 import { claudeArgs, mcpConfig } from '../src/engine/providers/claude.ts';
 
@@ -120,7 +120,7 @@ describe('the recent_speech tool', () => {
 		};
 		expect(prompt(true)).toEqual({ env: '1', allowed: true, told: true });
 		expect(prompt(false)).toEqual({ env: undefined, allowed: false, told: false });
-		expect(readsOutside('mcp__lull__recent_speech')).toBe(true);
+		expect(sourceOf('mcp__lull__recent_speech')).toBe('lull');
 	});
 
 	it('tells Claude what was said, oldest first', async () => {

@@ -2,10 +2,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { parseConfig } from '../src/core/config.ts';
-import { allowedTools, readsOutside, runsUnasked } from '../src/core/tools.ts';
+import { DEFAULT_CONFIG, parseConfig } from '../src/core/config.ts';
+import { allowedTools, runsUnasked, sourceOf, unaskedTools } from '../src/core/tools.ts';
 import { fileTools, findFiles, networkMounts } from '../src/engine/files.ts';
 import { claudeArgs } from '../src/engine/providers/claude.ts';
+
+const own = unaskedTools(DEFAULT_CONFIG.tools);
 
 const home = fs.mkdtempSync(path.join(os.tmpdir(), 'lull-home-'));
 afterAll(() => fs.rmSync(home, { recursive: true, force: true }));
@@ -120,8 +122,8 @@ describe('the files Claude may read', () => {
 	});
 
 	it('always asks for a new file, and counts what a file says as text from outside', () => {
-		expect(runsUnasked(ALLOW, false)).toBe(false);
-		expect(readsOutside('mcp__lull__read_file')).toBe(true);
+		expect(runsUnasked(ALLOW, [], own)).toBe(false);
+		expect(sourceOf('mcp__lull__read_file')).toBe('lull');
 		const tools = parseConfig({ tools: { files: ['~/Notes/To-do.md'] } }).config.tools;
 		expect(allowedTools(tools)).toEqual(['mcp__lull__read_file']);
 		const options = { command: 'claude', model: 'sonnet', tools: [] };

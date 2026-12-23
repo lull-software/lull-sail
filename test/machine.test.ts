@@ -10,6 +10,8 @@ import {
 } from '../src/core/machine.ts';
 import { wakeWords } from '../src/core/phrases.ts';
 import type { GateVerdict } from '../src/core/types.ts';
+import { DEFAULT_CONFIG, parseConfig } from '../src/core/config.ts';
+import { unaskedTools } from '../src/core/tools.ts';
 
 const settings: MachineSettings = {
 	wake: wakeWords(['sail', 'mister AI']),
@@ -17,6 +19,7 @@ const settings: MachineSettings = {
 	speak: false,
 	talkOver: false,
 	recall: false,
+	unasked: unaskedTools(DEFAULT_CONFIG.tools),
 	wakeUp: true,
 	endSilenceMs: 1200,
 	openerWaitMs: 6000,
@@ -1019,6 +1022,21 @@ describe('a request without the name', () => {
 			[1300, tool]
 		]);
 		expect(named.effects).toContainEqual({ type: 'answered', id: 'q', allow: true, reason: '' });
+	});
+
+	it('turns off a lamp at once, but does not send a message without asking', () => {
+		const servers = {
+			hass: { command: 'x', unasked: ['turn_off'] },
+			slack: { command: 'x', unasked: ['post'] }
+		};
+		const unasked = unaskedTools(parseConfig({ tools: { servers } }).config.tools);
+		const state = { ...asked().state, settings: { ...settings, unasked } };
+		const kinds = (tool: string) =>
+			run([[1300, { type: 'ask', id: 'q', title: 'Do it', detail: '', tool }]], state).effects.map(
+				(e) => e.type
+			);
+		expect(kinds('mcp__hass__turn_off')).toEqual(['answered']);
+		expect(kinds('mcp__slack__post')).toContain('asked');
 	});
 
 	it('does not wait for more after a short order, while one with the name does', () => {

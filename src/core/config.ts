@@ -3,6 +3,7 @@ import type { MachineSettings } from './machine.ts';
 import { EFFORTS, type Effort } from './provider-models.ts';
 import { PROVIDERS, type ProviderId } from './types.ts';
 import { normalize, wakeWords } from './phrases.ts';
+import { unaskedTools } from './tools.ts';
 
 /** A speech model that runs inside the daemon (sherpa-onnx), or whisper.cpp's server on the GPU. */
 export type SpeechConfig =
@@ -49,8 +50,10 @@ export type McpServer = ServerLaunch & ServerRules;
 
 export interface ServerRules {
 	enabled: boolean;
-	/** Tools that run without asking, such as tools that only read. Every other tool asks first. */
+	/** Tools that only read. They run at once, also while the user still talks. */
 	allow: string[];
+	/** Tools that change something and need no yes. Every tool in neither list asks first. */
+	unasked: string[];
 	/** What it is for. Guessed from its name and tools when the config does not say. */
 	category: CategoryId;
 	/** What it is for in the user's own words, such as "my mail at work". */
@@ -97,7 +100,10 @@ export interface Config {
 	};
 	/** Finished requests kept in the history file. 0 keeps none. */
 	historySize: number;
-	timing: Omit<MachineSettings, 'wake' | 'wakeUp' | 'provider' | 'speak' | 'talkOver' | 'recall'>;
+	timing: Omit<
+		MachineSettings,
+		'wake' | 'wakeUp' | 'provider' | 'speak' | 'talkOver' | 'recall' | 'unasked'
+	>;
 	sounds: boolean;
 	/** How loud the chimes are, 1 to 100. */
 	soundVolume: number;
@@ -196,6 +202,7 @@ export function machineSettings(
 		speak: config.speak.enabled && canSpeak,
 		talkOver: config.speak.talkOver && noEcho,
 		recall: config.tools.recall && config.provider === 'claude',
+		unasked: unaskedTools(config.tools),
 		...config.timing
 	};
 }
@@ -293,7 +300,7 @@ function parseSpeech(v: unknown, where: string, problems: string[]): SpeechConfi
 }
 
 /** Claude Code names tools mcp__<server>__<tool>. "lull" is Sail's own server, "lull-music" `tools.music`. */
-const SERVER_NAME = /^[a-z][a-z0-9_-]{0,47}$/;
+const SERVER_NAME = /^[a-z](?!.*__)[a-z0-9_-]{0,47}$/;
 
 const strings = (x: unknown): x is string[] =>
 	Array.isArray(x) && x.every((i) => typeof i === 'string');
@@ -335,9 +342,9 @@ function parseServers(v: unknown, problems: string[]): Record<string, McpServer>
 			problems.push(`${where}: ${launch}`);
 			continue;
 		}
-		const { enabled, allow = [], category, about = '' } = s as Json;
-		if (!strings(allow)) {
-			problems.push(`${where}: allow must be a list of text`);
+		const { enabled, allow = [], unasked = [], category, about = '' } = s as Json;
+		if (!strings(allow) || !strings(unasked)) {
+			problems.push(`${where}: allow and unasked must be lists of text`);
 			continue;
 		}
 		const known = CATEGORY_IDS.includes(category as CategoryId);
@@ -352,7 +359,8 @@ function parseServers(v: unknown, problems: string[]): Record<string, McpServer>
 			...launch,
 			enabled: enabled !== false,
 			allow,
-			category: known ? (category as CategoryId) : guessCategory(name, allow),
+			unasked,
+			category: known ? (category as CategoryId) : guessCategory(name, [...allow, ...unasked]),
 			about: words.slice(0, ABOUT_MAX)
 		};
 	}

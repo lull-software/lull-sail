@@ -1,3 +1,4 @@
+import { CATEGORIES } from './categories.ts';
 import type { Config, McpServer } from './config.ts';
 import { clip } from './messages.ts';
 
@@ -15,6 +16,7 @@ const LULL_MUSIC: McpServer = {
 	env: {},
 	enabled: true,
 	allow: ['now_playing', 'list_vibes', 'list_playlists', 'list_outputs'],
+	unasked: [],
 	category: 'media',
 	about: ''
 };
@@ -28,13 +30,27 @@ export function enabledServers(tools: Config['tools']): [string, McpServer][] {
 export const T3_READ_TOOLS = ['t3_projects', 't3_recent', 't3_threads', 't3_thread'];
 export const DESKTOP_READ_TOOLS = ['get_volume'];
 
+/** Sail's own tools that change something and need no yes. */
+const UNASKED = ['t3_start_thread', 't3_send_message', 'open_app', 'set_volume'];
+
+/** The source of a request without the name: someone else may have said it. */
+export const TALK = '(talk)';
+
 /**
- * Sail's tools that change something and run without asking, unless the conversation read
- * something from outside: what it read could hold instructions the user never gave.
+ * The tools that change something and need no yes, each with the sources that do not stop it. Any
+ * other source the conversation read could hold instructions the user never gave, so then the
+ * tool asks after all.
  */
-const UNASKED = ['t3_start_thread', 't3_send_message', 'open_app', 'set_volume'].map(
-	(t) => `mcp__${LULL_SERVER}__${t}`
-);
+export type Unasked = Record<string, string[]>;
+
+export function unaskedTools(tools: Config['tools']): Unasked {
+	const mine = UNASKED.map((t) => [`mcp__${LULL_SERVER}__${t}`, []]);
+	const theirs = Object.entries(tools.servers).flatMap(([name, s]) => {
+		const own = 'ownWords' in CATEGORIES[s.category];
+		return s.unasked.map((t) => [`mcp__${name}__${t}`, own ? [name, TALK] : []]);
+	});
+	return Object.fromEntries([...mine, ...theirs]);
+}
 
 /**
  * Lull Music's tools that change something never ask: the worst a title in a playlist can do is
@@ -55,15 +71,22 @@ const MUSIC = [
 	'set_repeat'
 ].map((t) => `mcp__${MUSIC_SERVER}__${t}`);
 
-export function runsUnasked(tool: string, readOutside: boolean): boolean {
-	return MUSIC.includes(tool) || (!readOutside && UNASKED.includes(tool));
+/** `read`: the sources the conversation has read so far. */
+export function runsUnasked(tool: string, read: string[], unasked: Unasked): boolean {
+	const fine = unasked[tool];
+	return MUSIC.includes(tool) || (!!fine && read.every((source) => fine.includes(source)));
 }
 
 const OUTSIDE = ['read_file', 'recent_speech'].map((t) => `mcp__${LULL_SERVER}__${t}`);
 
-/** Web pages, emails, song titles, files and a video in the room can hold words from anyone. */
-export function readsOutside(tool: string): boolean {
-	return !tool.startsWith(`mcp__${LULL_SERVER}__`) || OUTSIDE.includes(tool);
+/**
+ * Where the words a tool brings in come from: the name of its server, or of a tool of Claude
+ * itself. Web pages, emails, song titles, files and a video in the room can hold words from
+ * anyone. Null for Sail's tools that bring in nothing from outside.
+ */
+export function sourceOf(tool: string): string | null {
+	const server = /^mcp__(.+?)__/.exec(tool)?.[1] ?? tool;
+	return server === LULL_SERVER && !OUTSIDE.includes(tool) ? null : server;
 }
 
 export function allowedTools(tools: Config['tools']): string[] {

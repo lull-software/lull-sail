@@ -11,16 +11,25 @@ import {
 	type State
 } from '../src/core/machine.ts';
 import { isNo, isYes, pickedChoice, wakeWords } from '../src/core/phrases.ts';
-import { allowedTools, describeTool } from '../src/core/tools.ts';
+import { allowedTools, describeTool, unaskedTools } from '../src/core/tools.ts';
 import { approveTool, serveMcp, type Tool } from '../src/engine/mcp.ts';
 import { claudeArgs, mcpConfig } from '../src/engine/providers/claude.ts';
 
+const { config: owner } = parseConfig({
+	tools: {
+		servers: {
+			hass: { command: 'x', unasked: ['HassTurnOff'] },
+			mail: { command: 'x', unasked: ['send_email'] }
+		}
+	}
+});
 const settings: MachineSettings = {
 	wake: wakeWords(['sail', 'mister AI']),
 	provider: 'claude',
 	speak: false,
 	talkOver: false,
 	recall: false,
+	unasked: unaskedTools(owner.tools),
 	wakeUp: true,
 	endSilenceMs: 1200,
 	openerWaitMs: 6000,
@@ -139,6 +148,55 @@ describe('a clear order to T3 Code', () => {
 		expect(answers(fresh.effects)).toEqual([
 			{ type: 'answered', id: 'q2', allow: true, reason: '' }
 		]);
+	});
+});
+
+describe('a tool of the user that needs no yes', () => {
+	const LAMP = 'mcp__hass__HassTurnOff';
+	const SEND = 'mcp__mail__send_email';
+	const order = (tool: string, id = 'q1') => ({ ...ask(id), tool }) as Event;
+	const uses = (name: string): Event => ({ type: 'toolUsed', turnId: 'id1', name });
+	/** Claude starts each of these tools in turn, and asks for the last one. */
+	const asks = (...tools: string[]) => {
+		const last = tools.at(-1)!;
+		const { effects } = run([
+			[0, typed],
+			...tools.map((t): [number, Event] => [50, uses(t)]),
+			[100, order(last)]
+		]);
+		return effects.some((e) => e.type === 'asked');
+	};
+
+	it('runs at once', () => {
+		expect(asks(LAMP)).toBe(false);
+		expect(asks(SEND)).toBe(false);
+	});
+
+	it('asks after all once a stranger may have had a say', () => {
+		expect(asks('WebFetch', LAMP)).toBe(true);
+		expect(asks('mcp__mail__read_email', LAMP)).toBe(true);
+		expect(asks('mcp__mail__read_email', SEND)).toBe(true);
+	});
+
+	it('looks at the lamps first without asking about them then', () => {
+		expect(asks('mcp__hass__GetLiveContext', LAMP)).toBe(false);
+		expect(asks('mcp__hass__GetLiveContext', SEND)).toBe(true);
+	});
+
+	it('counts what it answered for the tools after it', () => {
+		const sent = run([
+			[0, typed],
+			[50, uses(SEND)],
+			[100, order(SEND)],
+			[200, uses(LAMP)],
+			[300, order(LAMP, 'q2')]
+		]);
+		expect(answers(sent.effects).map((a) => a.id)).toEqual(['q1']);
+		expect(sent.effects.some((e) => e.type === 'asked')).toBe(true);
+	});
+
+	it('still asks for a tool the user did not name', () => {
+		expect(asks('mcp__hass__HassTurnOn')).toBe(true);
 	});
 });
 
@@ -292,6 +350,7 @@ describe('tool servers in the config', () => {
 			env: {},
 			enabled: true,
 			allow: ['search_emails'],
+			unasked: [],
 			category: 'email',
 			about: ''
 		});
