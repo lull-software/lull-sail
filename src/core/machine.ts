@@ -21,7 +21,7 @@ import {
 	spokenQuestion,
 	type Lang
 } from './spoken.ts';
-import { readsOutside, runsUnasked } from './tools.ts';
+import { runsUnasked, sourceOf, TALK, type Unasked } from './tools.ts';
 import type {
 	GateVerdict,
 	ProviderId,
@@ -52,6 +52,7 @@ export interface MachineSettings {
 	talkOver: boolean;
 	/** Keep what was said around Sail for two minutes, for a request such as "do this". */
 	recall: boolean;
+	unasked: Unasked;
 	/** Wake on "wake up, daddy's home" and the like, without the name. */
 	wakeUp: boolean;
 	/** Silence after the last speech before a captured request is sent. */
@@ -87,8 +88,8 @@ export interface Conversation {
 	sessionId: string | null;
 	lastAt: number;
 	turns: number;
-	/** A tool brought in outside text, so tools that change something ask again. */
-	readOutside: boolean;
+	/** Where its tools brought in words from. Tools that change something may then ask again. */
+	read: string[];
 }
 
 export interface Draft {
@@ -109,7 +110,7 @@ export interface Early {
 	turn: Turn;
 	reply: string;
 	sessionId: string | null;
-	readOutside: boolean;
+	read: string[];
 	/** Whole sentences of the reply handed to the voice to make ahead. */
 	prepared: number;
 	/** Tool questions and the end of the answer, applied once the user is done. */
@@ -138,7 +139,7 @@ export type Phase =
 			reading: Reading | null;
 			/** The provider's session as soon as it tells, so a turn cut short can be resumed. */
 			sessionId: string | null;
-			readOutside: boolean;
+			read: string[];
 			/** A short order without the name. What is said next may well be for someone else. */
 			noFollowUp?: boolean;
 	  }
@@ -303,8 +304,7 @@ export function step(state: State, event: Event, ctx: Ctx): Step {
 		case 'toolUsed': {
 			const { phase } = state;
 			if (phase.kind !== 'thinking' || phase.turn.id !== event.turnId) return same(state);
-			if (!readsOutside(event.name)) return same(state);
-			return same({ ...state, phase: { ...phase, readOutside: true } });
+			return same({ ...state, phase: { ...phase, read: started(phase.read, event.name, state) } });
 		}
 		case 'answer':
 			return answer(state, event.allow, event.allow ? '' : 'The user said no.', event.choice);
@@ -603,7 +603,7 @@ function sendEarly(state: State, draft: Draft, ctx: Ctx): { draft: Draft; effect
 		turn,
 		reply: '',
 		sessionId: null,
-		readOutside: draft.unnamed || (prior?.readOutside ?? false),
+		read: draft.unnamed ? withSource(prior?.read, TALK) : (prior?.read ?? []),
 		prepared: 0,
 		held: []
 	};
@@ -645,7 +645,7 @@ function early(state: State, event: Event, ctx: Ctx): Step | null {
 		case 'quick':
 			return commit(state, phase.draft, run, ctx, phase.draft.unnamed);
 		case 'toolUsed':
-			return keep({ readOutside: run.readOutside || readsOutside(event.name) });
+			return keep({ read: started(run.read, event.name, state) });
 		case 'replyDone':
 		case 'replyFailed':
 			return keep({ held: [...run.held, event] });
@@ -677,7 +677,7 @@ function commit(state: State, draft: Draft, run: Early, ctx: Ctx, noFollowUp = f
 			question: null,
 			reading: readingFor(state, turn),
 			sessionId: run.sessionId,
-			readOutside: run.readOutside,
+			read: run.read,
 			noFollowUp
 		},
 		lastTurn: turn
@@ -731,7 +731,9 @@ function dispatch(state: State, draft: Draft, ctx: Ctx): Step {
 				question: null,
 				reading: readingFor(state, turn),
 				sessionId: null,
-				readOutside: draft.unnamed || (continued(state, turn)?.readOutside ?? false)
+				read: draft.unnamed
+					? withSource(continued(state, turn)?.read, TALK)
+					: (continued(state, turn)?.read ?? [])
 			},
 			lastTurn: turn
 		},
@@ -797,7 +799,7 @@ function typed(state: State, event: Extract<Event, { type: 'typed' }>, ctx: Ctx)
 				question: null,
 				reading: readingFor(state, turn),
 				sessionId: null,
-				readOutside: continued(state, turn)?.readOutside ?? false
+				read: continued(state, turn)?.read ?? []
 			},
 			lastTurn: turn
 		},
@@ -843,14 +845,25 @@ function updateTurn(state: State, turnId: string, change: (t: Turn) => Turn): St
 	return same({ ...state, phase: { ...phase, turn }, lastTurn: turn });
 }
 
-function ask(state: State, event: Extract<Event, { type: 'ask' }>, ctx: Ctx): Step {
-	const { phase } = state;
+const withSource = (read: string[] = [], source: string | null): string[] =>
+	source === null || read.includes(source) ? read : [...read, source];
+
+/** A tool that needs no yes counts as read once it runs, or it would stop itself. */
+const started = (read: string[], tool: string, { settings }: State): string[] =>
+	tool in settings.unasked ? read : withSource(read, sourceOf(tool));
+
+function ask(before: State, event: Extract<Event, { type: 'ask' }>, ctx: Ctx): Step {
+	const { phase } = before;
 	const refuse = (reason: string): Step => ({
-		state,
+		state: before,
 		effects: [{ type: 'answered', id: event.id, allow: false, reason }]
 	});
 	if (phase.kind !== 'thinking') return refuse('Sail is not working on a request.');
-	if (event.tool && runsUnasked(event.tool, phase.readOutside)) {
+	const { unasked } = before.settings;
+	const read =
+		event.tool && event.tool in unasked ? withSource(phase.read, sourceOf(event.tool)) : phase.read;
+	const state: State = { ...before, phase: { ...phase, read } };
+	if (event.tool && runsUnasked(event.tool, phase.read, unasked)) {
 		return { state, effects: [{ type: 'answered', id: event.id, allow: true, reason: '' }] };
 	}
 	if (phase.question) {
@@ -868,7 +881,7 @@ function ask(state: State, event: Extract<Event, { type: 'ask' }>, ctx: Ctx): St
 	const aloud = phase.reading && !phase.reading.hushed ? ctx.newId() : null;
 	const reading = phase.reading && { ...phase.reading, talk: aloud, paused: false };
 	return {
-		state: { ...state, phase: { ...phase, question, reading } },
+		state: { ...state, phase: { ...phase, read, question, reading } },
 		effects: [
 			...(talk ? [{ type: 'hush', id: talk } as const] : []),
 			{ type: 'asked', question },
@@ -1021,9 +1034,12 @@ function remember(state: State, turn: Turn, sessionId: string | null, ctx: Ctx) 
 		sessionId: sessionId ?? continuing?.sessionId ?? null,
 		lastAt: ctx.now,
 		turns: (continuing?.turns ?? 0) + 1,
-		readOutside:
-			(state.phase.kind === 'thinking' && state.phase.readOutside) ||
-			(continuing?.readOutside ?? false)
+		read: [
+			...new Set([
+				...(continuing?.read ?? []),
+				...(state.phase.kind === 'thinking' ? state.phase.read : [])
+			])
+		]
 	};
 	return { ...state.conversations, [turn.route]: conversation };
 }

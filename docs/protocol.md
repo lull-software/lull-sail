@@ -47,7 +47,7 @@ Both sides send JSON objects, one per line, each line at most 256 KB. The types 
 
 Error codes: `bad_request`, `unknown_method`, `busy`, `invalid_config`, `too_long`, `failed`.
 
-`ask` is for Sail's own MCP server: Claude Code calls it before a tool that is not allowed outright. `tool`, optional, is the tool's full name, such as `mcp__lull__t3_start_thread`. Sail's own tools that change something, except `set_welcome` and `allow_file`, are allowed at once, without a question, while the conversation has used no tool that brings in outside text: any tool but Sail's own, and `read_file`. Lull Music's tools that change something are always allowed at once. It is refused at once when no request is running or another question waits. A question also ends with no when the request is cancelled or ends.
+`ask` is for Sail's own MCP server: Claude Code calls it before a tool that is not allowed outright. `tool`, optional, is the tool's full name, such as `mcp__lull__t3_start_thread`. Sail's own tools that change something, except `set_welcome` and `allow_file`, are allowed at once, without a question, while the conversation has used no tool that brings in outside text: any tool but Sail's own, and `read_file`. The same goes for the tools in a server's `unasked`. Lull Music's tools that change something are always allowed at once. It is refused at once when no request is running or another question waits. A question also ends with no when the request is cancelled or ends.
 
 `choices`, optional, is 2 to 6 texts to pick from. `answer` then needs `choice`, the number of the picked one counted from 1, and a yes without it changes nothing: the question keeps waiting. `ask` returns the same `choice`.
 

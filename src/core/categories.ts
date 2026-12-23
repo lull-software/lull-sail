@@ -5,6 +5,8 @@ interface Kind {
 	label: string;
 	/** Completes "for ..." in Claude's instructions. */
 	use: string;
+	/** Its tools talk about the user's own things, so what they answer holds no words from strangers. */
+	ownWords?: true;
 	/** Words in the names of a server or its tools that give this category away. */
 	words: string[];
 }
@@ -47,6 +49,7 @@ export const CATEGORIES = {
 	home: {
 		label: 'Smart home',
 		use: 'lights, heating and other devices in the house',
+		ownWords: true,
 		words:
 			'home homeassistant hass hue light lights lamp thermostat climate shelly zigbee mqtt'.split(
 				' '
@@ -55,6 +58,7 @@ export const CATEGORIES = {
 	media: {
 		label: 'Music and video',
 		use: 'music, films, series and videos',
+		ownWords: true,
 		words:
 			'music spotify tidal youtube plex jellyfin sonos playlist playlists song songs track tracks movie movies'.split(
 				' '

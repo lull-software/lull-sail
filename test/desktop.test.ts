@@ -2,8 +2,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { parseConfig } from '../src/core/config.ts';
-import { allowedTools, readsOutside, runsUnasked } from '../src/core/tools.ts';
+import { DEFAULT_CONFIG, parseConfig } from '../src/core/config.ts';
+import { allowedTools, runsUnasked, sourceOf, unaskedTools } from '../src/core/tools.ts';
 import {
 	describeDesktop,
 	desktopTools,
@@ -18,6 +18,8 @@ import {
 	type Run
 } from '../src/engine/desktop.ts';
 import { claudeArgs, mcpConfig } from '../src/engine/providers/claude.ts';
+
+const own = unaskedTools(DEFAULT_CONFIG.tools);
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lull-desktop-'));
 afterAll(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -201,10 +203,10 @@ describe('the desktop tools', () => {
 		expect(q('set_volume', { mute: true })).toBe('Mute the sound');
 		expect(describeDesktop('mcp__mail__send', {})).toBeNull();
 		for (const name of ['open_app', 'set_volume']) {
-			expect(runsUnasked(`mcp__lull__${name}`, false)).toBe(true);
-			expect(runsUnasked(`mcp__lull__${name}`, true)).toBe(false);
+			expect(runsUnasked(`mcp__lull__${name}`, [], own)).toBe(true);
+			expect(runsUnasked(`mcp__lull__${name}`, ['WebFetch'], own)).toBe(false);
 		}
-		expect(readsOutside('mcp__lull__open_app')).toBe(false);
+		expect(sourceOf('mcp__lull__open_app')).toBeNull();
 	});
 
 	it('reaches Claude only when turned on', () => {

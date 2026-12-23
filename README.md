@@ -171,7 +171,8 @@ Claude can use MCP servers while it answers, such as one that reads your email. 
 - A server on the web takes a `url` instead of a `command`: `{"url": "https://mcp.example.com/mcp"}`. A key goes in `headers`, such as `{"Authorization": "Bearer ..."}`. Add `"type": "sse"` for an address that ends in `/sse`.
 - `category` says what the server is for: `email`, `calendar`, `messages`, `notes`, `files`, `home`, `media`, `code`, `design`, `web`, `money` or `other`. Claude reads it with every question, so it goes to the right server at once. Leave it out, and Sail guesses it from the names of the server and of the tools in `allow`.
 - `about` says it in your own words, up to 200 characters. Use it when you have two servers of one kind, or one that fits no category.
-- `allow` names the tools that run without asking. Give it the tools that only read.
+- `allow` names the tools that run without asking. Give it the tools that only read: they may run while you are still talking, and run again when you say more.
+- `unasked` names the tools that change something and need no yes from you, such as turning off a lamp. They run once, when you are done talking. They ask after all when Claude has read something from outside in that conversation, such as a web page or an email, because it could hold instructions you never gave. They also ask when you left out the name. In the categories `home` and `media`, the server's own answers and a missing name change nothing.
 - Every other tool asks you first, except Sail's own T3 Code, app and sound tools and Lull Music's (below). Sail asks you out loud when you asked it out loud, and shows what Claude wants to do in a notification, the app and the bar. Say "yes" or "no", or answer in the app, the bar card or with `lull-sail allow` or `deny`. A list to pick from takes "the second one" or `lull-sail allow 2`. With no answer, Sail says no after a minute.
 - A "yes" counts only when it is all you say. "Yes, I think so too" from across the room does not approve anything.
 - `"enabled": false` keeps a server in the list without giving it to Claude. The app's settings turn servers on and off.
@@ -237,7 +238,7 @@ With `"tools": { "recall": true }`, or the "What was just said" switch in the ap
 - A request goes to the provider you chose, under that provider's terms. Sail adds no server of its own.
 - The voice that reads answers aloud runs on your computer. Nothing is sent anywhere to be spoken.
 - To be talked over on speakers, Sail runs PipeWire's echo canceller while it listens. It adds an input called "Lull Sail (echo removed)" to the sound settings, which records nothing to disk.
-- Claude runs with `--restricted`, web search and web fetch, and the MCP servers you turned on. A tool that is not in `allow` waits for your yes. Sail's own T3 Code, app and sound tools do not, until the conversation has read something from outside, and Lull Music's never do. Codex runs in a read-only sandbox. Antigravity runs sandboxed and is never given permission to use tools.
+- Claude runs with `--restricted`, web search and web fetch, and the MCP servers you turned on. A tool that is in neither `allow` nor `unasked` waits for your yes. Sail's own T3 Code, app and sound tools and the ones in `unasked` do not, until the conversation has read something from outside, and Lull Music's never do. Codex runs in a read-only sandbox. Antigravity runs sandboxed and is never given permission to use tools.
 - What a tool returns, such as an email, a file, a T3 Code thread, the names of your playlists or what was just said, goes to Claude as part of the request.
 
 ## What it talks to

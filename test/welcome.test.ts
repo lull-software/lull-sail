@@ -2,14 +2,14 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { parseConfig } from '../src/core/config.ts';
+import { DEFAULT_CONFIG, parseConfig } from '../src/core/config.ts';
 import {
 	INSTRUCTIONS,
 	instructionsFor,
 	isWelcomeRequest,
 	welcomeRequest
 } from '../src/core/prompts.ts';
-import { readsOutside, runsUnasked } from '../src/core/tools.ts';
+import { runsUnasked, sourceOf, unaskedTools } from '../src/core/tools.ts';
 import {
 	describeWelcome,
 	firstStart,
@@ -17,6 +17,8 @@ import {
 	userIsThere,
 	welcomeTool
 } from '../src/engine/welcome.ts';
+
+const own = unaskedTools(DEFAULT_CONFIG.tools);
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lull-welcome-'));
 afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -90,8 +92,8 @@ describe('set_welcome', () => {
 	});
 
 	it('always asks, with the whole list as Claude wrote it', () => {
-		expect(runsUnasked(NAME, false)).toBe(false);
-		expect(readsOutside(NAME)).toBe(false);
+		expect(runsUnasked(NAME, [], own)).toBe(false);
+		expect(sourceOf(NAME)).toBeNull();
 		expect(describeWelcome(NAME, { items: ITEMS })).toEqual({
 			title: 'Save this as your welcome',
 			detail: `1. ${ITEMS[0]}\n2. ${ITEMS[1]}`
