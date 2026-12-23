@@ -1,5 +1,5 @@
 import { callDaemon } from '../client.ts';
-import type { RecentSpeech } from '../core/machine.ts';
+import type { RecentSpeech } from '../core/machine/state.ts';
 import type { Tool } from './mcp.ts';
 
 export function recallTool(

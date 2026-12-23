@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import type { Sound } from '../core/machine.ts';
+import type { Sound } from '../core/machine/state.ts';
 import { notification } from '../core/messages.ts';
 import type { Question, TurnRecord } from '../core/types.ts';
 import { encodeWav } from './audio.ts';

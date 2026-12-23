@@ -1,6 +1,6 @@
 import type { Config } from './config.ts';
 import type { McpServer } from './servers/server.ts';
-import type { RecentSpeech } from './machine.ts';
+import type { RecentSpeech } from './machine/state.ts';
 import type { ProviderModel } from './provider-models.ts';
 import type { ServerCheck } from './servers/check.ts';
 import type { ProviderId, Question, RouteId, Turn, TurnRecord } from './types.ts';

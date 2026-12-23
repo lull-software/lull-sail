@@ -19,13 +19,12 @@ import {
 	recentSpeech,
 	room,
 	silenceBefore,
-	startEffects,
-	step,
 	workingOn,
 	type Effect,
 	type Event,
 	type RecentSpeech
-} from '../core/machine.ts';
+} from '../core/machine/state.ts';
+import { startEffects, step } from '../core/machine/machine.ts';
 import { after } from '../core/text.ts';
 import { displayName, findLaterWake, spokenNames } from '../core/wake-name.ts';
 import {

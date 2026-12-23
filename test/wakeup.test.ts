@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_CONFIG, machineSettings } from '../src/core/config.ts';
 import { ruleGate } from '../src/core/gate.ts';
-import { initialState, room, step, type Event, type State } from '../src/core/machine.ts';
+import { initialState, room, type Event, type State } from '../src/core/machine/state.ts';
+import { step } from '../src/core/machine/machine.ts';
 import { instructionsFor } from '../src/core/prompts.ts';
 
 const settings = machineSettings(DEFAULT_CONFIG, false);

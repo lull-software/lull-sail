@@ -3,11 +3,11 @@ import { DEFAULT_CONFIG, machineSettings } from '../src/core/config.ts';
 import {
 	initialState,
 	recentSpeech,
-	step,
 	type Effect,
 	type Event,
 	type State
-} from '../src/core/machine.ts';
+} from '../src/core/machine/state.ts';
+import { step } from '../src/core/machine/machine.ts';
 import { ruleGate } from '../src/core/gate.ts';
 import { allowedTools, sourceOf } from '../src/core/tools.ts';
 import { recallTool } from '../src/engine/recall.ts';
