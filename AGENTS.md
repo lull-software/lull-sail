@@ -38,7 +38,8 @@ bench/               gate benchmark, session builder, speech-to-text benchmark s
 test/                vitest: machine, gate, providers, notes, history, config
 docs/                architecture, protocol, benchmarks
 app/                 the Electron app: src/main holds the socket, src/renderer is Svelte 5 with the
-                     lull-brand tokens, scripts/fake-daemon.mjs serves made-up data for the demo and screenshots
+                     lull-brand tokens (lib/settings/ has one component per page of the settings),
+                     scripts/fake-daemon.mjs serves made-up data for the demo and screenshots
 omarchy/             the Omarchy bar widget (QML), with its own AGENTS.md; manifest.json at the root
 ```
 
