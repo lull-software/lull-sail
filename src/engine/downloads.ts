@@ -7,7 +7,8 @@ export interface Downloads {
 	current(): { id: ModelId; done: number; total: number } | null;
 	/** Fetches what is missing. A call during a run starts another run after it. */
 	fetch(): void;
-	stop(): void;
+	/** Resolves once nothing half-downloaded is left behind. */
+	stop(): Promise<void>;
 }
 
 export function createDownloads(opts: {
@@ -23,8 +24,10 @@ export function createDownloads(opts: {
 	let current: { id: ModelId; done: number; total: number; stop: AbortController } | null = null;
 	let running: Promise<void> | null = null;
 	let again = false;
+	let stopped = false;
 
 	function fetch() {
+		if (stopped) return;
 		if (current && !opts.missing().includes(current.id)) current.stop.abort();
 		if (running) {
 			again = true;
@@ -44,7 +47,7 @@ export function createDownloads(opts: {
 		const tried = new Set<ModelId>();
 		for (;;) {
 			const id = opts.missing().find((m) => !tried.has(m));
-			if (!id) return;
+			if (!id || stopped) return;
 			tried.add(id);
 			await fetchOne(id);
 			opts.changed();
@@ -83,9 +86,10 @@ export function createDownloads(opts: {
 	return {
 		current: () => current,
 		fetch,
-		stop() {
+		async stop() {
+			stopped = true;
 			current?.stop.abort();
-			current = null;
+			await running;
 		}
 	};
 }

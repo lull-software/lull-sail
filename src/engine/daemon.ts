@@ -759,12 +759,12 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 			clearTimeout(publishTimer);
 			clearTimeout(welcomeTimer);
 			input.stop();
-			downloads.stop();
+			const downloadsStopped = downloads.stop();
 			talking.stop();
 			for (const run of active.values()) run.abort();
 			for (const resolve of questions.values()) resolve({ allow: false, reason: 'Sail stopped.' });
 			questions.clear();
-			await Promise.allSettled([...running]);
+			await Promise.allSettled([...running, downloadsStopped]);
 			closeProviders();
 			listen.close();
 			request?.close();
