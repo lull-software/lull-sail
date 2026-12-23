@@ -6,7 +6,7 @@
 // A wrong action is worse than a miss: the provider still carries out what this passes on.
 import fs from 'node:fs';
 import path from 'node:path';
-import { wakeWords } from '../src/core/phrases.ts';
+import { wakeWords } from '../src/core/wake-name.ts';
 import { quickCommand } from '../src/core/orders/rules.ts';
 
 interface Item {

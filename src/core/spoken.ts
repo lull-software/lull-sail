@@ -1,4 +1,4 @@
-import { words } from './phrases.ts';
+import { words } from './text.ts';
 import type { Question, Turn } from './types.ts';
 
 // The voice reads every word it gets, so Markdown, links and code become plain sentences first.

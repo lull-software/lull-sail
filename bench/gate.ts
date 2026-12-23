@@ -8,15 +8,8 @@
 // counts as right when the phrase lists read it as the reply it expects.
 import fs from 'node:fs';
 import { MODEL_SCHEMA, modelMessages, parseModelReply, ruleGate } from '../src/core/gate.ts';
-import {
-	endsWithSendPhrase,
-	isCancel,
-	isCloser,
-	isNo,
-	isYes,
-	spokenNames,
-	wakeWords
-} from '../src/core/phrases.ts';
+import { endsWithSendPhrase, isCancel, isCloser, isNo, isYes } from '../src/core/phrases.ts';
+import { spokenNames, wakeWords } from '../src/core/wake-name.ts';
 import type { GateVerdict } from '../src/core/types.ts';
 
 interface Item {

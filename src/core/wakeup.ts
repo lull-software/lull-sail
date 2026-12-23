@@ -1,4 +1,5 @@
-import { normalize, type WakeWords } from './phrases.ts';
+import { normalize } from './text.ts';
+import type { WakeWords } from './wake-name.ts';
 import { BIAS, SCALE, WEIGHTS } from './wakeup-weights.ts';
 
 // People also wake an assistant without its name, as in "wake up, daddy's home". Small language

@@ -24,7 +24,7 @@ microphone (pw-record, 16 kHz mono)
 
 **Speech** (`src/engine/speech.ts`). sherpa-onnx runs Moonshine or Parakeet inside the daemon. Parakeet gets 0.1 s of silence on both sides of each clip, because it loses words at an edge the voice detector cut tight. whisper.cpp runs as `whisper-server` on a private socket next to the daemon's, started on the first request and stopped after ten idle minutes, so the GPU memory is only held while it is used.
 
-**Gate** (`src/core/gate.ts`, `src/core/phrases.ts`, `src/core/wakeup.ts`, `src/engine/gate-model.ts`). Five tiers, cheapest first, of which the last is off by default:
+**Gate** (`src/core/gate.ts`, `src/core/wake-name.ts`, `src/core/ideas.ts`, `src/core/wakeup.ts`, `src/engine/gate-model.ts`). Five tiers, cheapest first, of which the last is off by default:
 
 1. The wake word as the first word or after a greeting. "Sail" also matches what speech models write for it (sale, sell, syle), after a greeting or in front of a request. Two people who talk leave no silence before the name, so one utterance can hold talk and then a request. There the name counts after "hey", or at the start of a sentence in front of a request, and the request runs from there to the end. What was said before it is not sent. A request model hears the whole utterance again, so its transcript is cut at the name too.
 2. Idea openers at the start: "I got an idea", "note to self", "write down", "ik heb een idee".

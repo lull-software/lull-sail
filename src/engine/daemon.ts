@@ -26,7 +26,8 @@ import {
 	type Event,
 	type RecentSpeech
 } from '../core/machine.ts';
-import { after, displayName, findLaterWake, spokenNames } from '../core/phrases.ts';
+import { after } from '../core/text.ts';
+import { displayName, findLaterWake, spokenNames } from '../core/wake-name.ts';
 import {
 	afterQuick,
 	instructionsFor,

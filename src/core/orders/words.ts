@@ -1,4 +1,4 @@
-import type { WakeWords } from '../phrases.ts';
+import type { WakeWords } from '../wake-name.ts';
 import { readPercent } from './percent.ts';
 
 // The words an order may be made of, in English and Dutch.

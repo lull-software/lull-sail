@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { INTENTS, isForSail, modelText, type Intent } from '../src/core/intent.ts';
 import { orderIn, shortOrder, steersMusic } from '../src/core/orders/heard.ts';
 import { appIn } from '../src/core/orders/open-app.ts';
-import { wakeWords } from '../src/core/phrases.ts';
+import { wakeWords } from '../src/core/wake-name.ts';
 import { loadIntentModel, wordPieces, type IntentModel } from '../src/engine/intent.ts';
 
 const chances = (some: Partial<Record<Intent, number>>) => INTENTS.map((i) => some[i] ?? 0);

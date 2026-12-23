@@ -3,7 +3,7 @@ import net from 'node:net';
 import path from 'node:path';
 import { DEFAULT_CONFIG, parseConfig } from '../../src/core/config.ts';
 import { CLAUDE_MODELS } from '../../src/core/provider-models.ts';
-import { displayName } from '../../src/core/phrases.ts';
+import { displayName } from '../../src/core/wake-name.ts';
 import { welcomeRequest } from '../../src/core/prompts.ts';
 import { mergePatch } from '../../src/engine/config-file.ts';
 

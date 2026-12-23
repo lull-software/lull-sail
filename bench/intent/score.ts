@@ -8,7 +8,7 @@ import path from 'node:path';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
 import { INTENTS, isForSail } from '../../src/core/intent.ts';
 import { shortOrder, steersMusic } from '../../src/core/orders/heard.ts';
-import { wakeWords } from '../../src/core/phrases.ts';
+import { wakeWords } from '../../src/core/wake-name.ts';
 import { loadIntentModel } from '../../src/engine/intent.ts';
 
 const [folder, evenings] = process.argv.slice(2);

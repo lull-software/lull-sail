@@ -8,7 +8,7 @@ import {
 	type MachineSettings,
 	type State
 } from '../src/core/machine.ts';
-import { wakeWords } from '../src/core/phrases.ts';
+import { wakeWords } from '../src/core/wake-name.ts';
 import type { GateVerdict } from '../src/core/types.ts';
 import { DEFAULT_CONFIG, parseConfig } from '../src/core/config.ts';
 import { unaskedTools } from '../src/core/tools.ts';

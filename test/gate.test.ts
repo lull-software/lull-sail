@@ -3,15 +3,13 @@ import { modelMessages, NONE, parseModelReply, ruleGate } from '../src/core/gate
 import {
 	isBackchannel,
 	isEcho,
-	displayName,
 	endsWithSendPhrase,
 	isCancel,
 	isCloser,
 	isNo,
-	isYes,
-	spokenNames,
-	wakeWords
+	isYes
 } from '../src/core/phrases.ts';
+import { displayName, spokenNames, wakeWords } from '../src/core/wake-name.ts';
 import { INSTRUCTIONS, instructionsFor } from '../src/core/prompts.ts';
 
 const sail = wakeWords(['sail']);

@@ -7,11 +7,10 @@ import {
 	isNo,
 	isYes,
 	pickedChoice,
-	endsWithSendPhrase,
-	normalize,
-	words,
-	type WakeWords
+	endsWithSendPhrase
 } from './phrases.ts';
+import { normalize, words } from './text.ts';
+import type { WakeWords } from './wake-name.ts';
 import {
 	isNotForSail,
 	languageOf,
