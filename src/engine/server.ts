@@ -27,7 +27,7 @@ class BadRequest extends Error {
 }
 
 /** True when something answers on the socket: another daemon is running. */
-export function socketAlive(socketPath: string): Promise<boolean> {
+function socketAlive(socketPath: string): Promise<boolean> {
 	return new Promise((resolve) => {
 		const c = net.connect(socketPath);
 		c.once('connect', () => {

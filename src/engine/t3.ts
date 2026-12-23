@@ -71,7 +71,7 @@ export const readProjects: ReadProjects = async () =>
 		folder: String(r.workspace_root)
 	}));
 
-export const readActiveProjects: ReadActiveProjects = async (since) =>
+const readActiveProjects: ReadActiveProjects = async (since) =>
 	(
 		await query(
 			'select project_id from orchestration_v2_projection_threads ' +
@@ -184,7 +184,7 @@ export function createThreadList(
 }
 
 /** The daemon's `threads`, so a question shares the list that Home keeps. */
-export async function daemonThreads(): Promise<T3Thread[]> {
+async function daemonThreads(): Promise<T3Thread[]> {
 	const client = await connect();
 	try {
 		return await client.call('threads');

@@ -30,7 +30,7 @@ const HALLUCINATIONS = new Set([
 	'laughter'
 ]);
 
-export function cleanTranscript(text: string): string {
+function cleanTranscript(text: string): string {
 	const t = text
 		.replace(/\[[^\]]*\]|\([^)]*\)|[♪♫]/g, ' ')
 		.replace(/\s+/g, ' ')
@@ -46,7 +46,7 @@ export function speechModelId(cfg: SpeechConfig): ModelId {
 	return cfg.engine === 'whisper.cpp' ? cfg.model : cfg.engine;
 }
 
-export function speechLabel(cfg: SpeechConfig): string {
+function speechLabel(cfg: SpeechConfig): string {
 	return cfg.engine === 'whisper.cpp'
 		? `whisper.cpp ${cfg.model.replace('whisper-', '')}`
 		: cfg.engine;

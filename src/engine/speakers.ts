@@ -130,7 +130,7 @@ export async function findOutputs(picked: string[]): Promise<Outputs> {
 	return dump ? readOutputs(dump, picked) : { targets: [null], heard: ['default'] };
 }
 
-export function readOutputs(dump: unknown, picked: string[]): Outputs {
+function readOutputs(dump: unknown, picked: string[]): Outputs {
 	const sinks = readSinks(dump);
 	const here = picked.filter((name) => sinks.some((s) => s.name === name));
 	const playing = here.length

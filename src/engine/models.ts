@@ -197,11 +197,7 @@ export const MODELS = {
 
 export type ModelId = keyof typeof MODELS;
 
-export function isModelId(id: string): id is ModelId {
-	return Object.hasOwn(MODELS, id);
-}
-
-export function modelDir(id: ModelId): string {
+function modelDir(id: ModelId): string {
 	return path.join(paths.models, id);
 }
 

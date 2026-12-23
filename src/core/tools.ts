@@ -26,7 +26,7 @@ export function enabledServers(tools: Config['tools']): [string, McpServer][] {
 
 /** Sail's T3 Code tools that only read. The others ask first. */
 export const T3_READ_TOOLS = ['t3_projects', 't3_recent', 't3_threads', 't3_thread'];
-export const DESKTOP_READ_TOOLS = ['get_volume'];
+const DESKTOP_READ_TOOLS = ['get_volume'];
 
 /** Sail's own tools that change something and need no yes. */
 const UNASKED = ['t3_start_thread', 't3_send_message', 'open_app', 'set_volume'];

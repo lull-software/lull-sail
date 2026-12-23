@@ -32,7 +32,7 @@ export type VoiceId = (typeof VOICES)[number];
 export const VOICE_MODEL = 'supertonic-3';
 /** Sail's own model, which tells what is for it (bench/intent). */
 export const INTENT_MODEL = 'intent-1';
-export const SPEED_RANGE = { min: 0.85, max: 1.3 } as const;
+const SPEED_RANGE = { min: 0.85, max: 1.3 } as const;
 
 export interface Config {
 	/** Names the assistant answers to. After a greeting, "Sail" also matches sale, sell, ... */
