@@ -40,6 +40,13 @@ read -r -d '' states <<EOF || true
         "detail": "title: Dentist\\nstart: Friday 10:00\\nlength: 30 minutes" }, "turn": {
       "route": "ask", "provider": "claude", "request": "Put the dentist on Friday at ten in my calendar",
       "status": "thinking", "reply": "", "startedAt": $now } } },
+  { "name": "picking", "status": { "phase": "thinking", "route": "ask", "provider": "claude",
+      "question": { "id": "q2", "title": "Read one of these files",
+        "detail": "From now on, when you ask for it and for your welcome.",
+        "choices": [ "~/Notes/todo.md", "~/Work/Client projects/2026/Website/todo website.md", "~/todo.md",
+          "~/Notes/Archive/todo 2025.md", "~/Work/todo.md", "~/Notes/Home/todo garden.md" ] }, "turn": {
+      "route": "ask", "provider": "claude", "request": "What is on my todo list?",
+      "status": "thinking", "reply": "", "startedAt": $now } } },
   { "name": "talking", "status": { "phase": "talking", "route": "ask", "provider": "claude", "turn": {
       "route": "ask", "provider": "claude", "request": "What is the capital of Australia?", "status": "done",
       "reply": "Canberra. It was built as a compromise between Sydney and Melbourne.", "startedAt": $now } } },

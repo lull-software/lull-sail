@@ -163,13 +163,28 @@ export async function serve(daemon: Daemon, socketPath: string, log: (line: stri
 					);
 				}
 				const tool = typeof p.tool === 'string' && p.tool.length <= 200 ? p.tool : undefined;
-				return daemon.ask(title, detail, tool);
+				const choices = p.choices as string[] | undefined;
+				if (
+					choices !== undefined &&
+					!(
+						Array.isArray(choices) &&
+						choices.length <= 6 &&
+						choices.length > 1 &&
+						choices.every((c) => typeof c === 'string' && c && c.length <= 1000)
+					)
+				) {
+					throw new BadRequest('bad_request', 'choices must be 2 to 6 texts.');
+				}
+				return daemon.ask({ title, detail, tool, choices });
 			}
 			case 'answer':
 				if (typeof p.allow !== 'boolean') {
 					throw new BadRequest('bad_request', 'allow must be true or false.');
 				}
-				return daemon.answer(p.allow);
+				if (p.choice !== undefined && !Number.isInteger(p.choice)) {
+					throw new BadRequest('bad_request', 'choice must be a whole number.');
+				}
+				return daemon.answer(p.allow, p.choice as number | undefined);
 			case 'previewVoice':
 				return daemon.previewVoice();
 			case 'previewSound':

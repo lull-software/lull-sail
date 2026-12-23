@@ -8,7 +8,7 @@
   "state.capturingIdea": "Taking down your idea",
   "state.thinking": "Asking %1",
   "state.followup": "Anything else?",
-  "state.asking": "Waiting for your yes or no",
+  "state.asking": "Waiting for your answer",
   "state.talking": "Reading the answer aloud",
   "hint.off": "Click to look for it again. Right-click for how to start it.",
   "hint.muted": "Click to listen again.",
@@ -28,6 +28,7 @@
   "turn.cancelled": "Cancelled",
   "question.label": "%1 wants to",
   "question.hint": "Say \"yes\" or \"no\". With no answer, Sail says no after a minute.",
+  "question.hintChoices": "Say \"the first one\" or \"no\". With no answer, Sail says no after a minute.",
   "failure.limit": "%1 hit its usage limit.",
   "failure.not_signed_in": "Sign in to %1 first.",
   "failure.not_installed": "%1 is not installed.",
@@ -39,5 +40,6 @@
   "action.cancel": "Cancel",
   "action.stop": "Stop",
   "action.allow": "Allow",
-  "action.deny": "Don't"
+  "action.deny": "Don't",
+  "action.none": "None of these"
 }

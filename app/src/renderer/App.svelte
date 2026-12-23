@@ -70,10 +70,12 @@
 		if (!status) return { title: 'Connecting', sub: '' };
 		if (question) {
 			return {
-				title: 'Say yes or no',
+				title: question.choices ? 'Which one?' : 'Say yes or no',
 				sub: status.muted
 					? 'The microphone is closed, so answer below.'
-					: `${provider} asks before it changes something.`
+					: question.choices
+						? 'Say "the first one", or pick it below.'
+						: `${provider} asks before it changes something.`
 			};
 		}
 		if (status.muted)

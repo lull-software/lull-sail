@@ -14,6 +14,7 @@ Column {
   readonly property var lull: widget.lull
   readonly property var turn: lull ? lull.turn : null
   readonly property var question: lull ? lull.question : null
+  readonly property var choices: question ? question.choices : []
   readonly property color quiet: Qt.darker(Commons.Color.popups.text, 1.3)
 
   spacing: Style.space(10)
@@ -82,24 +83,50 @@ Column {
       visible: text !== ""
       text: content.question ? content.question.detail : ""
     }
-    Row {
+    // A Button cuts off a long label, and the end of a path is the file's name.
+    Repeater {
+      model: content.choices
+
+      PlainText {
+        required property string modelData
+        required property int index
+
+        text: (index + 1) + ". " + modelData
+        wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+      }
+    }
+    Flow {
+      width: parent.width
       spacing: Style.space(6)
 
+      Repeater {
+        model: content.choices.length
+
+        Button {
+          required property int index
+
+          text: String(index + 1)
+          foreground: Commons.Color.popups.text
+          bordered: true
+          onClicked: content.widget.answer(true, index + 1)
+        }
+      }
       Button {
+        visible: content.choices.length === 0
         text: strings.t("action.allow")
         foreground: Commons.Color.popups.text
         bordered: true
         onClicked: content.widget.answer(true)
       }
       Button {
-        text: strings.t("action.deny")
+        text: strings.t(content.choices.length ? "action.none" : "action.deny")
         foreground: Commons.Color.popups.text
         bordered: true
         onClicked: content.widget.answer(false)
       }
     }
     PlainText {
-      text: strings.t("question.hint")
+      text: strings.t(content.choices.length ? "question.hintChoices" : "question.hint")
       font.pixelSize: Style.font.caption
       color: content.quiet
     }

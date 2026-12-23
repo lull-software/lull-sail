@@ -8,7 +8,7 @@
   "state.capturingIdea": "Noteert je idee",
   "state.thinking": "Vraagt het aan %1",
   "state.followup": "Nog iets?",
-  "state.asking": "Wacht op je ja of nee",
+  "state.asking": "Wacht op je antwoord",
   "state.talking": "Leest het antwoord voor",
   "hint.off": "Klik om opnieuw te zoeken. Rechtsklik voor hoe je het start.",
   "hint.muted": "Klik om weer te luisteren.",
@@ -28,6 +28,7 @@
   "turn.cancelled": "Geannuleerd",
   "question.label": "%1 wil",
   "question.hint": "Zeg \"yes\" of \"no\". Zonder antwoord zegt Sail na een minuut nee.",
+  "question.hintChoices": "Zeg \"the first one\" of \"no\". Zonder antwoord zegt Sail na een minuut nee.",
   "failure.limit": "%1 heeft de gebruikslimiet bereikt.",
   "failure.not_signed_in": "Log eerst in bij %1.",
   "failure.not_installed": "%1 is niet geïnstalleerd.",
@@ -39,5 +40,6 @@
   "action.cancel": "Annuleren",
   "action.stop": "Stoppen",
   "action.allow": "Toestaan",
-  "action.deny": "Niet doen"
+  "action.deny": "Niet doen",
+  "action.none": "Geen van deze"
 }

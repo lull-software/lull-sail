@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { connect, DaemonError, type Client } from '../../../src/client.ts';
 import type { ServerEvent, Status } from '../../../src/core/protocol.ts';
-import { findFile, shortPath } from '../../../src/engine/files.ts';
+import { findFiles, shortPath } from '../../../src/engine/files.ts';
 import { paths } from '../../../src/engine/paths.ts';
 import { childEnv, onPath } from '../../../src/engine/proc.ts';
 import { WINDOW_METHODS, type Connection } from '../api.ts';
@@ -194,7 +194,7 @@ ipcMain.handle('lull:choose-file', async () => {
 		filters: [{ name: 'Markdown and text', extensions: ['md', 'markdown', 'txt'] }]
 	});
 	if (canceled || !filePaths[0]) return null;
-	const file = findFile(filePaths[0]);
+	const [file] = findFiles(filePaths[0]);
 	if (!file) throw new Error('Sail reads only Markdown and text files.');
 	return shortPath(file, app.getPath('home'));
 });

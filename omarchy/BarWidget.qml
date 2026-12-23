@@ -8,7 +8,8 @@ import "Logic.js" as Logic
 
 // Lull Sail in the bar: whether it listens, a click to mute, and the last answer on a right
 // click. It follows the daemon over its socket (docs/protocol.md). It never hears audio itself,
-// and it sends only fixed requests: subscribe, toggle, cancel, and yes or no to a question.
+// and it sends only fixed requests: subscribe, toggle, cancel, and yes, no or a choice's number to a
+// question.
 
 BarWidget {
   id: root
@@ -46,9 +47,9 @@ BarWidget {
     socket.flush()
   }
 
-  function answer(allow) {
+  function answer(allow, choice) {
     if (!socket.connected) return
-    socket.write(Logic.answerRequest(nextId++, allow))
+    socket.write(Logic.answerRequest(nextId++, allow, choice))
     socket.flush()
   }
 

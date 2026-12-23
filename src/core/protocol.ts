@@ -117,10 +117,11 @@ export interface Methods {
 	reload: { params: void; result: ConfigInfo };
 	/** Asks the user before a tool changes something. Answers once the user did, or after a minute. */
 	ask: {
-		params: { title: string; detail: string; tool?: string };
-		result: { allow: boolean; reason: string };
+		params: { title: string; detail: string; tool?: string; choices?: string[] };
+		/** `choice` is the one the user picked, counted from 1. */
+		result: { allow: boolean; reason: string; choice?: number };
 	};
-	answer: { params: { allow: boolean }; result: Status };
+	answer: { params: { allow: boolean; choice?: number }; result: Status };
 	/** Says a sample sentence in the configured voice. `cancel` stops it. */
 	previewVoice: { params: void; result: Status };
 	/** Plays the listening chime at `soundVolume`. Silent while `sounds` is off. */

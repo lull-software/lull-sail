@@ -7,7 +7,7 @@ import { parseArgs } from 'node:util';
 import { connect, DaemonError, type Client } from './client.ts';
 import { VOICE_MODEL, type Config } from './core/config.ts';
 import type { ServerEvent, Status } from './core/protocol.ts';
-import type { Tool } from './engine/mcp.ts';
+import type { Described, Tool } from './engine/mcp.ts';
 import { MUSIC_SERVER, enabledServers } from './core/tools.ts';
 import type { RouteId, TurnRecord } from './core/types.ts';
 import { readConfig } from './engine/config-file.ts';
@@ -25,7 +25,8 @@ Usage:
   lull-sail status [--json]   What it is doing now
   lull-sail watch             Follow what it does, live
   lull-sail mute | unmute | toggle | cancel
-  lull-sail allow | deny      Answer the question Sail asks before a tool changes something
+  lull-sail allow | deny      Answer the question Sail asks before a tool changes something.
+                              "allow 2" picks the second of the files it lists
   lull-sail say [--idea] <text>
                               Ask something by typing; --idea saves it as a note
   lull-sail welcome           Say now what Sail says when the computer starts
@@ -76,6 +77,7 @@ async function withClient<T>(fn: (c: Client) => Promise<T>): Promise<T> {
 }
 
 function describe(s: Status): string {
+	if (s.question?.choices) return `Asks: ${s.question.title}\n${listed(s.question.choices)}`;
 	if (s.question) return `Asks: ${s.question.title}. Answer with: lull-sail allow | deny`;
 	if (s.muted) return 'Muted';
 	switch (s.phase) {
@@ -556,12 +558,21 @@ async function simple(method: 'mute' | 'unmute' | 'toggle' | 'cancel') {
 	await withClient(async (c) => out(describe(await c.call(method))));
 }
 
+const listed = (choices: string[]) =>
+	[
+		...choices.map((c, i) => `  ${i + 1}. ${c}`),
+		'Answer with: lull-sail allow <number> | deny'
+	].join('\n');
+
 async function answerCommand(allow: boolean) {
 	await withClient(async (c) => {
 		const s = await c.call('status');
 		if (!s.question) return fail('Sail is not asking anything.');
-		await c.call('answer', { allow });
-		out(`${allow ? 'Allowed' : 'Denied'}: ${s.question.title}`);
+		const { title, choices } = s.question;
+		const choice = allow && choices ? Number(rest[0]) : undefined;
+		if (choices && allow && !choices[choice! - 1]) return fail(`${title}\n${listed(choices)}`);
+		await c.call('answer', { allow, choice });
+		out(`${allow ? 'Allowed' : 'Denied'}: ${choice ? choices![choice - 1] : title}`);
 	});
 }
 
@@ -572,7 +583,7 @@ async function mcpCommand() {
 	type Describe = (
 		name: string,
 		input: Record<string, unknown>
-	) => Promise<{ title: string; detail: string } | null> | { title: string; detail: string } | null;
+	) => Promise<Described | null> | Described | null;
 	const { describeWelcome, welcomeTool } = await import('./engine/welcome.ts');
 	const { fileTools } = await import('./engine/files.ts');
 	const files = fileTools();

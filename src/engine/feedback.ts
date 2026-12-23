@@ -113,7 +113,13 @@ export function createFeedback(
 		},
 		ask(question: Question) {
 			if (!settings().notifications || !notifier) return;
-			const body = [question.detail, 'Say yes or no, or answer in the app.'].filter(Boolean);
+			const body = [
+				(question.choices ?? []).map((c, i) => `${i + 1}. ${c}`).join('\n'),
+				question.detail,
+				question.choices
+					? 'Say "the first one" or no, or pick in the app.'
+					: 'Say yes or no, or answer in the app.'
+			].filter(Boolean);
 			run(notifier, [
 				'--app-name=Lull Sail',
 				'--urgency=normal',
