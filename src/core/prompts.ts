@@ -104,8 +104,22 @@ export const DESKTOP_NOTE =
 
 export const MUSIC_NOTE =
 	" The user's music plays in Lull Music: use the lull-music tools to play, pause and skip it and " +
-	'to say what plays. Its own set_volume is for the music alone. When it is not running, open ' +
-	'Lull Music with open_app if you have that tool, then try again.';
+	'to say what plays. Its own set_volume is for the music alone. From where it stands now, "a ' +
+	'bit" louder or quieter is 8 points, louder or quieter is 15 and "a lot" is 30. When they say ' +
+	'that was not enough, change it by twice as much again. set_output moves the music to other ' +
+	'speakers. When the music is not running, open Lull Music with open_app if you have that ' +
+	'tool, then try again.';
+
+/** `mine`: the outputs the user picked for Sail's voice, by the names list_outputs gives. */
+export function outputsNote(mine: string[]): string {
+	return (
+		(mine.length
+			? ` The user's own speakers are ${mine.map((n) => `"${n}"`).join(' and ')}.`
+			: '') +
+		' When you cannot tell which output the user means for the music, do not pick one: name the ' +
+		'ones there are in a few plain words and ask.'
+	);
+}
 
 export const RECALL_NOTE =
 	' The request may point at something said just before it and not to you: "do this", "write ' +
