@@ -40,6 +40,7 @@ import {
 	type Problem,
 	type ServerEvent,
 	type Speaker,
+	type Speaking,
 	type Stats,
 	type Status,
 	type T3Thread
@@ -58,6 +59,7 @@ import { createInput, removesEcho, type AudioInput } from './input.ts';
 import { loadIntentModel, type IntentModel } from './intent.ts';
 import { isInstalled, modelFile, type ModelId } from './models.ts';
 import { ideasDir } from './database.ts';
+import { createVoiceCheck } from './my-voice.ts';
 import { createNotes } from './notes.ts';
 import { createOrders } from './orders.ts';
 import { paths } from './paths.ts';
@@ -74,6 +76,7 @@ import {
 	speechModelId,
 	type SpeechEngine
 } from './speech.ts';
+import { SPEAKER_MODEL } from './speaker-model.ts';
 import { VERSION } from './version.ts';
 import { createVoice, findPlayer, TAIL_MS, type VoiceOutput } from './voice.ts';
 import { firstStart, userIsThere } from './welcome.ts';
@@ -105,6 +108,8 @@ export interface Daemon {
 	answer(allow: boolean, choice?: number): Status;
 	previewVoice(): Status;
 	previewSound(): Status;
+	teachVoice(who: Speaking): Promise<Status>;
+	forgetVoice(): Promise<Status>;
 	speakers(): Promise<Speaker[]>;
 	models(): Promise<ProviderModel[]>;
 	threads(): Promise<T3Thread[]>;
@@ -275,6 +280,11 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 		log
 	});
 	const clock: Clock = input.audioClock ? audioClock() : wallClock();
+	const voices = createVoiceCheck({
+		settings: () => config.myVoice,
+		setProblem: (message) => setProblem('myVoice', message),
+		changed: publishSoon
+	});
 	const hearing = createHearing({
 		clock,
 		config: () => config,
@@ -283,6 +293,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 		engine: () => listen,
 		intent: () => intent,
 		gateModel: () => gateModel,
+		voices,
 		talking: () => talking.busy,
 		stats,
 		setProblem,
@@ -502,6 +513,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 			name: displayName(config.wakeWords),
 			...shown(state),
 			speaking: !state.muted && listener.speaking,
+			myVoice: voices.status(),
 			problems: [...problems.values()],
 			engines: {
 				listen: listen.label,
@@ -536,19 +548,28 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 
 	const missingModels = (): ModelId[] => {
 		const ids: ModelId[] = [speechModelId(config.listen)];
+		if (config.myVoice.only) ids.push(SPEAKER_MODEL);
 		if (usesIntent(config)) ids.push(INTENT_MODEL);
 		if (config.speak.enabled && voice && canPlay()) ids.push(VOICE_MODEL);
 		return ids.filter((id) => !isInstalled(id));
 	};
 	const problemKey = (id: ModelId) =>
-		id === VOICE_MODEL ? 'voice' : id === INTENT_MODEL ? 'intent' : 'download';
+		id === VOICE_MODEL
+			? 'voice'
+			: id === INTENT_MODEL
+				? 'intent'
+				: id === SPEAKER_MODEL
+					? 'speaker'
+					: 'download';
 	/** What a model is, and what Sail does without it. */
 	const about = (id: ModelId): [name: string, without: string] =>
 		id === VOICE_MODEL
 			? [`${id} voice`, 'shows answers without reading them']
 			: id === INTENT_MODEL
 				? [`${id} model`, 'hears requests only with its name']
-				: [`${id} speech model`, `listens with ${listen.label}`];
+				: id === SPEAKER_MODEL
+					? [`${id} model`, 'cannot tell your voice from others, so it ignores everyone']
+					: [`${id} speech model`, `listens with ${listen.label}`];
 
 	const downloads = createDownloads({
 		missing: missingModels,
@@ -566,6 +587,9 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 		} else if (id === INTENT_MODEL) {
 			loadIntent();
 			log('Sail hears requests without its name.');
+		} else if (id === SPEAKER_MODEL) {
+			voices.refresh();
+			log('Sail can tell your voice from others.');
 		} else if (speechModelId(config.listen) === id) {
 			await useListen(config.listen);
 		}
@@ -602,7 +626,9 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 		if (isInstalled(wanted)) setProblem('download', null);
 		if (!next.speak.enabled) setProblem('voice', null);
 		if (!usesIntent(next)) setProblem('intent', null);
+		if (!next.myVoice.only) setProblem('speaker', null);
 		loadIntent();
+		voices.refresh();
 		checkPlayer();
 		downloads.fetch();
 		if (changed((c) => [c.request, c.wakeWords])) {
@@ -642,6 +668,13 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 		config,
 		problems: loaded.problems
 	});
+
+	async function configure(patch: Record<string, unknown>): Promise<ConfigInfo> {
+		const written = writeConfig(patch, configFile);
+		loaded = { ...readConfig(configFile) };
+		await applyConfig(written.config, loaded.problems);
+		return configInfo();
+	}
 
 	// ---- the end of a file replay ----
 
@@ -691,6 +724,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 	return {
 		status,
 		dispatch(type) {
+			if (type !== 'unmute') voices.stopLesson('Stopped. Nothing was saved.');
 			apply({ type });
 			return status();
 		},
@@ -717,6 +751,18 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 			feedback.play('wake');
 			return status();
 		},
+		async teachVoice(who) {
+			if (state.muted) throw new Error('Sail is muted. Unmute it first.');
+			if (state.phase.kind !== 'listening') throw new Error('Sail is busy. Try again in a moment.');
+			await voices.teach(who);
+			if (who === 'me') await configure({ myVoice: { only: true } });
+			return status();
+		},
+		async forgetVoice() {
+			voices.forget();
+			await configure({ myVoice: { only: false } });
+			return status();
+		},
 		speakers: () => speakers(config.speakers),
 		models: () => providers[config.provider].models(),
 		threads: () =>
@@ -738,12 +784,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 		history: (limit) => history.list(limit),
 		clearHistory: () => history.clear(),
 		config: configInfo,
-		async configure(patch) {
-			const written = writeConfig(patch, configFile);
-			loaded = { ...readConfig(configFile) };
-			await applyConfig(written.config, loaded.problems);
-			return configInfo();
-		},
+		configure,
 		async reload() {
 			loaded = readConfig(configFile);
 			await applyConfig(loaded.config, loaded.problems);
@@ -761,6 +802,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 			input.stop();
 			const downloadsStopped = downloads.stop();
 			talking.stop();
+			voices.stopLesson('Sail stopped.');
 			for (const run of active.values()) run.abort();
 			for (const resolve of questions.values()) resolve({ allow: false, reason: 'Sail stopped.' });
 			questions.clear();

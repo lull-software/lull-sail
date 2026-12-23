@@ -11,6 +11,8 @@ import { paths } from './paths.ts';
 
 const SHERPA = 'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models';
 const SHERPA_TTS = 'https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models';
+const SHERPA_SPEAKER =
+	'https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models';
 const GGML = 'https://huggingface.co/ggerganov/whisper.cpp/resolve/main';
 
 interface ModelFile {
@@ -154,6 +156,18 @@ export const MODELS = {
 			{
 				name: 'vocab.txt',
 				sha256: '07eced375cec144d27c900241f3e339478dec958f92fddbc551f295c992038a3'
+			}
+		]
+	},
+	'campplus-1': {
+		id: 'campplus-1',
+		label: '3D-Speaker CAM++, tells your voice from others (28 MB)',
+		url: `${SHERPA_SPEAKER}/3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx`,
+		archive: false,
+		files: [
+			{
+				name: 'campplus.onnx',
+				sha256: '53cab20ba8f2eb2f6e2d89ecc18e88ef3222169b61b4419cbc13666744a4574b'
 			}
 		]
 	},

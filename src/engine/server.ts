@@ -198,6 +198,15 @@ export async function serve(daemon: Daemon, socketPath: string, log: (line: stri
 				return daemon.previewVoice();
 			case 'previewSound':
 				return daemon.previewSound();
+			case 'teachVoice': {
+				const who = p.who ?? 'me';
+				if (who !== 'me' && who !== 'other') {
+					throw new BadRequest('bad_request', 'who must be me or other.');
+				}
+				return daemon.teachVoice(who);
+			}
+			case 'forgetVoice':
+				return daemon.forgetVoice();
 			case 'speakers':
 				return daemon.speakers();
 			case 'models':

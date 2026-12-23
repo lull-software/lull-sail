@@ -12,6 +12,16 @@ declare module 'sherpa-onnx-node' {
 		createStream(): OfflineStream;
 		decodeAsync(stream: OfflineStream): Promise<{ text: string }>;
 	}
+	export interface OnlineStream {
+		acceptWaveform(wave: Wave): void;
+		inputFinished(): void;
+	}
+	export class SpeakerEmbeddingExtractor {
+		constructor(config: object);
+		createStream(): OnlineStream;
+		isReady(stream: OnlineStream): boolean;
+		compute(stream: OnlineStream, enableExternalBuffer?: boolean): Float32Array;
+	}
 	export interface SpeechSegment {
 		samples: Float32Array;
 		start: number;
@@ -43,11 +53,12 @@ declare module 'sherpa-onnx-node' {
 		readonly numSpeakers: number;
 		generateAsync(request: TtsRequest): Promise<Wave>;
 	}
-	export function readWave(file: string): Wave;
+	export function readWave(file: string, enableExternalBuffer?: boolean): Wave;
 	export function writeWave(file: string, wave: Wave): void;
 	const sherpa: {
 		OfflineRecognizer: typeof OfflineRecognizer;
 		OfflineTts: typeof OfflineTts;
+		SpeakerEmbeddingExtractor: typeof SpeakerEmbeddingExtractor;
 		Vad: typeof Vad;
 		readWave: typeof readWave;
 		writeWave: typeof writeWave;

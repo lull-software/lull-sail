@@ -33,6 +33,7 @@ export const VOICE_MODEL = 'supertonic-3';
 /** Sail's own model, which tells what is for it (bench/intent). */
 export const INTENT_MODEL = 'intent-1';
 const SPEED_RANGE = { min: 0.85, max: 1.3 } as const;
+const MATCH_RANGE = { min: 0.3, max: 0.9 } as const;
 
 export interface Config {
 	/** Names the assistant answers to. After a greeting, "Sail" also matches sale, sell, ... */
@@ -88,6 +89,12 @@ export interface Config {
 		threads: number;
 		/** Talking over the voice pauses it. Only on headphones, or with the echo cancelled. */
 		talkOver: boolean;
+	};
+	/** Answer only the user, once `lull-sail my-voice teach` taught Sail their voice. */
+	myVoice: {
+		only: boolean;
+		/** How much speech must sound like the user, up to 1. Higher keeps more people out. */
+		match: number;
 	};
 	/** A PipeWire source name, or null for the default microphone. */
 	microphone: string | null;
@@ -153,6 +160,7 @@ export const DEFAULT_CONFIG: Config = {
 	soundVolume: 50,
 	notifications: true,
 	speak: { enabled: true, voice: 'F1', speed: 1, threads: 2, talkOver: true },
+	myVoice: { only: false, match: 0.6 },
 	microphone: null,
 	speakers: [],
 	startMuted: false,
@@ -217,6 +225,13 @@ export function parseConfig(raw: unknown): { config: Config; problems: string[] 
 	if (!(merged.soundVolume >= 1 && merged.soundVolume <= 100)) {
 		problems.push(`soundVolume: ${merged.soundVolume} is not between 1 and 100`);
 		merged.soundVolume = DEFAULT_CONFIG.soundVolume;
+	}
+	const { match } = merged.myVoice;
+	if (!(match >= MATCH_RANGE.min && match <= MATCH_RANGE.max)) {
+		problems.push(
+			`myVoice.match: ${match} is not between ${MATCH_RANGE.min} and ${MATCH_RANGE.max}`
+		);
+		merged.myVoice.match = DEFAULT_CONFIG.myVoice.match;
 	}
 	merged.speak.threads = Math.max(1, Math.floor(merged.speak.threads) || 1);
 	if (!merged.speakers.every((s) => typeof s === 'string' && s.trim())) {

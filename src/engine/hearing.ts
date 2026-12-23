@@ -13,6 +13,7 @@ import type { IntentModel } from './intent.ts';
 import { createListener, type Listener } from './listener.ts';
 import { modelFile } from './models.ts';
 import { musicPlays } from './music.ts';
+import type { VoiceCheck } from './my-voice.ts';
 import type { SpeechEngine } from './speech.ts';
 
 // From sound to the state machine: the listener cuts out speech, the listening model writes it
@@ -50,6 +51,7 @@ export function createHearing(opts: {
 	engine(): SpeechEngine;
 	intent(): IntentModel | null;
 	gateModel(): GateModel | null;
+	voices: VoiceCheck;
 	/** Sail reads something aloud right now. */
 	talking(): boolean;
 	stats: Stats;
@@ -57,7 +59,7 @@ export function createHearing(opts: {
 	changed(): void;
 	log(line: string): void;
 }): Hearing {
-	const { clock, state, stats } = opts;
+	const { clock, state, stats, voices } = opts;
 	// Audio of recent utterances, kept in memory only until the state machine releases it.
 	const audio = new Map<number, { samples: Float32Array; at: number; called: boolean }>();
 	let lastId = 0;
@@ -121,7 +123,8 @@ export function createHearing(opts: {
 
 	/** Carries a short order out in the pause after it, before it is sure that the user stopped. */
 	async function heardSoFar(samples: Float32Array, at: number, during: number, mine: Pause) {
-		if (mine.wentOn || during !== round) return;
+		if (mine.wentOn || during !== round || voices.learning) return;
+		if (!(await voices.isUser(samples))) return;
 		mine.text = await transcribe(samples);
 		if (mine.wentOn || !mine.text || !awaitsRequest()) return;
 		if (!shortOrder(mine.text, state().settings.wake, opts.intent()?.judge)) return;
@@ -137,7 +140,13 @@ export function createHearing(opts: {
 		if (during !== round) return;
 		stats.utterances++;
 		stats.speechSeconds += samples.length / SAMPLE_RATE;
+		if (voices.learning) return voices.learn(samples);
 		if (paused?.acted && !paused.wentOn) return;
+		if (!(await voices.isUser(samples))) {
+			if (during !== round || state().muted) return;
+			const utterance = { id: ++lastId, text: '', at };
+			return opts.apply({ type: 'heard', utterance, verdict: null, stranger: true });
+		}
 		const all = (!paused?.wentOn && paused?.text) || (await transcribe(samples));
 		const text = paused?.acted ? after(paused.text, all) : all;
 		if (paused?.acted && !text) return;

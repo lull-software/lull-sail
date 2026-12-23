@@ -56,6 +56,7 @@ export interface Status {
 	/** The turn in progress, or else the last one. */
 	turn: Turn | null;
 	question: Question | null;
+	myVoice: MyVoice;
 	problems: Problem[];
 	/** voice: the model and voice that read answers aloud, or null when answers are not read. */
 	engines: { listen: string; request: string | null; gate: string | null; voice: string | null };
@@ -63,6 +64,20 @@ export interface Status {
 	download: { model: string; done: number; total: number } | null;
 	stats: Stats;
 }
+
+/** Whether Sail answers only the user. No sound, no words and no voiceprint, only numbers. */
+export interface MyVoice {
+	only: boolean;
+	/** Sail knows the user's voice, and one it must never take for it. */
+	taught: boolean;
+	other: boolean;
+	/** The user is reading sentences out. */
+	teaching: { who: Speaking; done: number; total: number } | null;
+	/** The last speech Sail compared: `score` is up to 1, and `match` says Sail took it for the user. */
+	last: { score: number; match: boolean; at: number } | null;
+}
+
+export type Speaking = 'me' | 'other';
 
 /** An output device: a PipeWire sink. */
 export interface Speaker {
@@ -131,6 +146,13 @@ export interface Methods {
 	previewVoice: { params: void; result: Status };
 	/** Plays the listening chime at `soundVolume`. Silent while `sounds` is off. */
 	previewSound: { params: void; result: Status };
+	/**
+	 * Learns a voice from the next sentences it hears, and answers once it has enough. `status` tells
+	 * how far it is, and `cancel` stops it. After `me`, Sail answers only that voice.
+	 */
+	teachVoice: { params: { who?: Speaking } | void; result: Status };
+	/** Deletes what Sail learned and turns `myVoice.only` off. */
+	forgetVoice: { params: void; result: Status };
 	/** The output devices connected now and the picked ones that are not, by description. */
 	speakers: { params: void; result: Speaker[] };
 	/** The models the provider in use offers, for `providers.<provider>.model`. */
