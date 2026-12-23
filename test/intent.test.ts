@@ -2,16 +2,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import {
-	INTENTS,
-	isForSail,
-	modelText,
-	orderIn,
-	shortOrder,
-	steersMusic,
-	type Intent
-} from '../src/core/intent.ts';
-import { appIn } from '../src/core/open-app.ts';
+import { INTENTS, isForSail, modelText, type Intent } from '../src/core/intent.ts';
+import { orderIn, shortOrder, steersMusic } from '../src/core/orders/heard.ts';
+import { appIn } from '../src/core/orders/open-app.ts';
 import { wakeWords } from '../src/core/phrases.ts';
 import { loadIntentModel, wordPieces, type IntentModel } from '../src/engine/intent.ts';
 

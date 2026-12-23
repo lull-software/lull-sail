@@ -1,6 +1,6 @@
-import { normalize } from './phrases.ts';
+import { normalize } from '../phrases.ts';
 
-// Which installed app a sentence names, once the intent model said that it opens one.
+// Which installed app a sentence names, once the model said that it opens one.
 
 const plain = (name: string) => normalize(name.replace(/[-_.]/g, ' '));
 

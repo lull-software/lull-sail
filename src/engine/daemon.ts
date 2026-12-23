@@ -13,7 +13,8 @@ import {
 	type WebServer
 } from '../core/config.ts';
 import { NONE, ruleGate } from '../core/gate.ts';
-import { isForSail, shortOrder, steersMusic } from '../core/intent.ts';
+import { isForSail } from '../core/intent.ts';
+import { shortOrder, steersMusic } from '../core/orders/heard.ts';
 import {
 	initialState,
 	recentSpeech,
@@ -34,7 +35,7 @@ import {
 	outputsNote,
 	welcomeRequest
 } from '../core/prompts.ts';
-import { namesMusic } from '../core/quick.ts';
+import { namesMusic } from '../core/orders/song.ts';
 import type { ProviderModel } from '../core/provider-models.ts';
 import type { ServerCheck } from '../core/server-tools.ts';
 import { languageOf, VOICE_SAMPLE } from '../core/spoken.ts';

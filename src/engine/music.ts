@@ -1,6 +1,7 @@
 import { connect } from 'node:net';
 import path from 'node:path';
-import { quickPlan, type QuickCommand } from '../core/quick.ts';
+import { quickPlan } from '../core/orders/plan.ts';
+import type { QuickCommand } from '../core/orders/command.ts';
 
 // Sail's direct line to Lull Music, for the orders it carries out itself. Lull Music answers here
 // for its own MCP server, `lull-music-mcp`: one call per connection, a line of JSON each way. If it
