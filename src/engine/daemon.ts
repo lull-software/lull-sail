@@ -3,16 +3,19 @@ import fs from 'node:fs';
 import {
 	DEFAULT_CONFIG,
 	hearsDutch,
+	INTENT_MODEL,
 	machineSettings,
 	VOICE_MODEL,
 	type Config,
 	type SpeechConfig
 } from '../core/config.ts';
 import { NONE, ruleGate } from '../core/gate.ts';
+import { isForSail } from '../core/intent.ts';
 import {
 	initialState,
 	recentSpeech,
 	room,
+	silenceBefore,
 	startEffects,
 	step,
 	workingOn,
@@ -21,7 +24,13 @@ import {
 	type RecentSpeech
 } from '../core/machine.ts';
 import { displayName, findLaterWake, spokenNames } from '../core/phrases.ts';
-import { afterQuick, instructionsFor, outputsNote, welcomeRequest } from '../core/prompts.ts';
+import {
+	afterQuick,
+	instructionsFor,
+	maybeNotForSail,
+	outputsNote,
+	welcomeRequest
+} from '../core/prompts.ts';
 import { quickCommand } from '../core/quick.ts';
 import type { ProviderModel } from '../core/provider-models.ts';
 import { VOICE_SAMPLE } from '../core/spoken.ts';
@@ -57,6 +66,7 @@ import { readConfig, writeConfig } from './config-file.ts';
 import { createFeedback } from './feedback.ts';
 import { createGateModel, type GateModel } from './gate-model.ts';
 import { createHistory } from './history.ts';
+import { loadIntentModel, type IntentModel } from './intent.ts';
 import { createListener } from './listener.ts';
 import { runQuick } from './music.ts';
 import { installModel, isInstalled, modelFile, type ModelId } from './models.ts';
@@ -167,6 +177,17 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 			dutch: hearsDutch(listening)
 		});
 	let gateModel: GateModel | null = newGateModel();
+	let intent: IntentModel | null = null;
+	const loadIntent = () => {
+		const wanted = config.withoutName && isInstalled(INTENT_MODEL);
+		if (!wanted) intent = null;
+		else
+			intent ??= loadIntentModel(
+				modelFile(INTENT_MODEL, 'weights.bin'),
+				modelFile(INTENT_MODEL, 'vocab.txt')
+			);
+	};
+	loadIntent();
 	let providers = options.provider ? only(options.provider) : createProviders(config);
 	const notes = createNotes(ideasDir);
 	const history = createHistory(paths.history, () => config.historySize);
@@ -389,7 +410,8 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 		} catch (e) {
 			setProblem('listen', `Transcription failed: ${(e as Error).message}`);
 		}
-		const verdict = text ? await gate(text, at) : null;
+		const start = at - (samples.length / SAMPLE_RATE) * 1000;
+		const verdict = text ? await gate(text, at, start) : null;
 		if (verdict && verdict.route !== 'none') stats.gated++;
 		if (state.muted || heardDuring !== hearing) return;
 		const id = ++utteranceSeq;
@@ -403,7 +425,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 	 * The gate runs while idle, after a reply to catch a switch to the other route, and while
 	 * Sail talks with talking over on, to hear its name.
 	 */
-	async function gate(text: string, at: number): Promise<GateVerdict | null> {
+	async function gate(text: string, at: number, start: number): Promise<GateVerdict | null> {
 		const phase = state.phase.kind;
 		const talking = phase === 'talking' || (phase === 'thinking' && talk !== null);
 		if (phase !== 'listening' && phase !== 'followup' && !(talking && state.settings.talkOver)) {
@@ -411,6 +433,12 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 		}
 		const model = phase === 'listening' ? gateModel : null;
 		const rule = ruleGate(text, state.settings.wake, model !== null, room(state, at));
+		if (phase === 'listening' && (rule === 'model' || rule.route === 'none')) {
+			const chances = intent?.judge(text);
+			if (chances && isForSail(chances, silenceBefore(state, start))) {
+				return { route: 'ask', complete: true, by: 'intent' };
+			}
+		}
 		if (rule !== 'model') return rule;
 		stats.modelCalls++;
 		try {
@@ -447,9 +475,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 				return clock.clear(effect.timer);
 			case 'run': {
 				if (state.settings.speak && !effect.turn.typed) voice?.warm();
-				const run = runTurn(effect.turn, effect.utteranceIds, effect.resume).catch((e) =>
-					log(`turn: ${String(e)}`)
-				);
+				const run = runTurn(effect).catch((e) => log(`turn: ${String(e)}`));
 				running.add(run);
 				void run.finally(() => running.delete(run));
 				return;
@@ -592,7 +618,8 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 		return true;
 	}
 
-	async function runTurn(turn: Turn, utteranceIds: number[], resume: string | null) {
+	async function runTurn(effect: Extract<Effect, { type: 'run' }>) {
+		const { turn, utteranceIds, resume } = effect;
 		let text = turn.request ?? turn.heard;
 		if (!turn.typed) {
 			const parts: Float32Array[] = [];
@@ -628,7 +655,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 		const told = done.filter((d) => d.conversationId === turn.conversationId);
 		const run = providers[turn.provider].run(
 			{
-				prompt: afterQuick(told, text),
+				prompt: afterQuick(told, effect.unnamed ? maybeNotForSail(text) : text),
 				instructions: instructions(turn.route),
 				resume,
 				cwd: paths.workspace,
@@ -724,7 +751,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 			engines: {
 				listen: listen.label,
 				request: request?.label ?? null,
-				gate: gateModel?.label ?? null,
+				gate: [intent && INTENT_MODEL, gateModel?.label].filter(Boolean).join(', ') || null,
 				voice: state.settings.speak ? (voice?.label ?? null) : null
 			},
 			download: download && { model: download.id, done: download.done, total: download.total },
@@ -754,10 +781,19 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 
 	const missingModels = (): ModelId[] => {
 		const ids: ModelId[] = [speechModelId(config.listen)];
+		if (config.withoutName) ids.push(INTENT_MODEL);
 		if (config.speak.enabled && voice && canPlay()) ids.push(VOICE_MODEL);
 		return ids.filter((id) => !isInstalled(id));
 	};
-	const problemKey = (id: ModelId) => (id === VOICE_MODEL ? 'voice' : 'download');
+	const problemKey = (id: ModelId) =>
+		id === VOICE_MODEL ? 'voice' : id === INTENT_MODEL ? 'intent' : 'download';
+	/** What a model is, and what Sail does without it. */
+	const about = (id: ModelId): [name: string, without: string] =>
+		id === VOICE_MODEL
+			? [`${id} voice`, 'shows answers without reading them']
+			: id === INTENT_MODEL
+				? [`${id} model`, 'hears requests only with its name']
+				: [`${id} speech model`, `listens with ${listen.label}`];
 
 	let fetching: Promise<void> | null = null;
 	let fetchAgain = false;
@@ -788,11 +824,8 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 			const mine = { id, done: 0, total: 0, stop: new AbortController() };
 			download = mine;
 			setProblem(problemKey(id), null);
-			log(
-				id === VOICE_MODEL
-					? `Downloading the ${id} voice. Answers are shown meanwhile.`
-					: `Downloading the ${id} speech model. ${listen.label} listens meanwhile.`
-			);
+			const [name, without] = about(id);
+			log(`Downloading the ${name}. Meanwhile Sail ${without}.`);
 			publishSoon();
 			const onProgress = (done: number, total: number) => {
 				const step = Math.floor(done / 1e6) !== Math.floor(mine.done / 1e6);
@@ -801,10 +834,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 				if (step) publishSoon();
 			};
 			const failed = (what: string, e: Error) => {
-				const message =
-					id === VOICE_MODEL
-						? `The ${id} voice did not ${what} (${e.message}). Sail shows answers without reading them and tries again when it restarts.`
-						: `The ${id} speech model did not ${what} (${e.message}). Sail listens with ${listen.label} and tries again when it restarts.`;
+				const message = `The ${name} did not ${what} (${e.message}). Sail ${without} and tries again when it restarts.`;
 				log(message);
 				setProblem(problemKey(id), message);
 			};
@@ -826,6 +856,9 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 		if (id === VOICE_MODEL) {
 			log(`Answers are read aloud with ${voice?.label}.`);
 			apply({ type: 'settings', settings: machineSettings(config, canSpeak(), noEcho) });
+		} else if (id === INTENT_MODEL) {
+			loadIntent();
+			log('Sail hears requests without its name.');
 		} else if (speechModelId(config.listen) === id) {
 			await useListen(config.listen);
 		}
@@ -861,6 +894,8 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 		config = next;
 		if (isInstalled(wanted)) setProblem('download', null);
 		if (!next.speak.enabled) setProblem('voice', null);
+		if (!next.withoutName) setProblem('intent', null);
+		loadIntent();
 		checkPlayer();
 		fetchModels();
 		if (changed((c) => [c.request, c.wakeWords])) {

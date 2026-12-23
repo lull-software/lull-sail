@@ -341,8 +341,9 @@ try {
 		problems: [
 			{ code: 'mic', message: 'pw-record stopped (1): no microphone found' },
 			{
-				code: 'gate',
-				message: 'The local model at http://127.0.0.1:11434 did not answer (fetch failed).'
+				code: 'intent',
+				message:
+					'The intent-1 model did not download (fetch failed). Sail hears requests only with its name and tries again when it restarts.'
 			}
 		]
 	});
@@ -510,7 +511,7 @@ try {
 	// The lit gear goes back to the tab Settings was opened from.
 	await page.getByRole('heading', { name: 'History' }).waitFor();
 	await tab('Home');
-	await text('Say "Hey mister AI"');
+	await text('"Hey mister AI"');
 	await shot('listening-name');
 	fake.set({ phase: 'talking', route: null });
 	await text('Trying the voice');

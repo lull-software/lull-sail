@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { connect, DaemonError, type Client } from './client.ts';
-import { VOICE_MODEL, type Config } from './core/config.ts';
+import { INTENT_MODEL, VOICE_MODEL, type Config } from './core/config.ts';
 import type { ServerEvent, Status } from './core/protocol.ts';
 import type { Described, Tool } from './engine/mcp.ts';
 import { MUSIC_SERVER, enabledServers } from './core/tools.ts';
@@ -290,6 +290,7 @@ async function historyCommand() {
 function wantedModels(config: Config): ModelId[] {
 	const ids: ModelId[] = ['silero-vad', speechModelId(config.listen)];
 	if (config.request) ids.push(speechModelId(config.request));
+	if (config.withoutName) ids.push(INTENT_MODEL);
 	if (config.speak.enabled) ids.push(VOICE_MODEL);
 	return [...new Set(ids)];
 }
@@ -407,7 +408,7 @@ async function doctorCommand() {
 				`whisper-server not found (${config.request.server}). Install whisper.cpp or set request.server.`
 			);
 	}
-	if (!config.gate.model) ok('Local model off: only "hey Sail" and idea phrases trigger');
+	if (!config.gate.model) out('      No second local model (gate.model)');
 	else if (config.gate.api === 'ollama') {
 		const has = await ollamaHas(config);
 		if (has) ok(`Local model ${config.gate.model} in Ollama`);

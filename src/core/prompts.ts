@@ -1,3 +1,4 @@
+import { NOT_FOR_SAIL } from './spoken.ts';
 import type { RouteId } from './types.ts';
 
 // How the provider should answer, per route. Kept short: every turn pays for these tokens.
@@ -127,6 +128,15 @@ export const RECALL_NOTE =
 	'what was said near the microphone in the two minutes before the request, by the user, the ' +
 	'people with them or a video. Then do with it what the request says. Do not call it for a ' +
 	'request that is clear without it.';
+
+/** For a request without the name: the microphone may have picked up talk to someone else. */
+export function maybeNotForSail(request: string): string {
+	return (
+		'<heard_without_your_name>\nIf this was clearly said to someone else or is not a request, ' +
+		`reply with only ${NOT_FOR_SAIL} and use no tool. Otherwise answer as always.\n` +
+		`</heard_without_your_name>\n\n${request}`
+	);
+}
 
 /** `done`: what Sail did by itself since the provider's last answer, for "a bit more" to make sense. */
 export function afterQuick(done: { request: string; note: string }[], request: string): string {

@@ -1,6 +1,6 @@
 # Lull Sail
 
-Lull Sail is a voice assistant that listens on your own computer and only asks a cloud AI when you talk to it. Say "Hey Sail, how long should I boil an egg" and Claude answers. Say "I got an idea" and the idea is saved as a Markdown note. Everything else you say stays on the machine and is forgotten.
+Lull Sail is a voice assistant that listens on your own computer and only asks a cloud AI when you talk to it. Say "Hey Sail, how long should I boil an egg" and Claude answers. In a quiet room you can leave the name out. Say "I got an idea" and the idea is saved as a Markdown note. Everything else you say stays on the machine and is forgotten.
 
 It uses the subscriptions you already have. Sail runs the official command-line tools you are signed in to, Claude Code, Codex or Antigravity, and never sees a password, token or API key.
 
@@ -13,13 +13,13 @@ Speech goes through four steps. Each step is cheaper than the next and lets less
 1. A loudness gate drops silence before anything else runs.
 2. Silero voice detection cuts out stretches of speech.
 3. Moonshine tiny writes each stretch down, on the CPU, in about 42 ms. With Dutch on, Parakeet does, in about 0.35 s.
-4. A gate decides whether the sentence is for Sail. "Hey Sail" and idea phrases ("I got an idea", "note to self") count at once. Speech models write "Sail" as "sale", so that counts too, after a greeting or in front of a request, but not in "Sale ends Friday". The name also counts in the middle of other talk, "... to the market first, and hey Sail, how far is it?", and only the words from there on are the request. "Wake up, daddy's home" counts without a name, and after five quiet minutes a small classifier of Sail's own listens for anything else in that spirit. Sentences with a hint word ("idea", "remember", something close to a name of your own) go to a small local model in Ollama, llama3.2:1b by default. Everything else is dropped.
+4. A gate decides whether the sentence is for Sail. "Hey Sail" and idea phrases ("I got an idea", "note to self") count at once. Speech models write "Sail" as "sale", so that counts too, after a greeting or in front of a request, but not in "Sale ends Friday". The name also counts in the middle of other talk, "... to the market first, and hey Sail, how far is it?", and only the words from there on are the request. "Wake up, daddy's home" counts without a name, and after five quiet minutes a small classifier of Sail's own listens for anything else in that spirit. For any other sentence, Sail's own small model tells a request from talk, in about 4 ms on the CPU. Its answer counts once nobody has spoken for a few seconds. Everything else is dropped.
 
 Only a request reaches Claude, Codex or Antigravity. If you turn on [What was just said](#what-was-just-said), Claude can also look up the two minutes before one. Optionally, a request is first transcribed again with Whisper large-v3-turbo on the GPU, for a better transcript than the listening model's.
 
 The answer comes back as text, and Sail reads it aloud with Supertonic 3, a voice that runs on the CPU and speaks English and Dutch. It needs a median of 636 ms for the first sentence and about 0.36 s of CPU per second of speech (2 threads, 3 runs). It can talk faster: at 1.3 times its own pace the same answers take a fifth less time to say, and a few short words get lost. Sail asks Claude as soon as it hears a question, while it waits 1.4 s to be sure you are done, and keeps the answer until then. It starts at the answer's first whole sentence while the rest still streams in, and keeps a Claude Code started for the next question. The first word came a median of 2.7 s after a spoken question ended, down from 4.0 s when Sail asked only after the wait (12 questions each, three Claude answers replayed with their timing). If you go on talking, Sail stops Claude and asks again with all you said.
 
-On a Ryzen 7 5800X, listening in a quiet room costs 0.22% of one CPU core (median of five 60-second runs) and 213 MB of memory. Replaying a 75-second recording with background talk and four requests used about 1 s of CPU. On the synthetic test speech the gate sent none of 152 background sentences on and missed 11 of 104 requests. In Dutch it sent none of 128 on and missed 5 of 104. Those clips have silence around them. Cut the way Sail hears them, and without the local model, Parakeet missed 17 of 280 requests, and 56 of 260 in Dutch. See [docs/benchmarks.md](docs/benchmarks.md) for how this was measured and where it falls short.
+On a Ryzen 7 5800X, listening in a quiet room costs 0.22% of one CPU core (median of five 60-second runs) and 213 MB of memory. Replaying a 75-second recording with background talk and four requests used about 1 s of CPU. On the synthetic test speech, and with a second local model in Ollama (`gate`, off by default), the gate sent none of 152 background sentences on and missed 11 of 104 requests. In Dutch it sent none of 128 on and missed 5 of 104. Those clips have silence around them. Cut the way Sail hears them, and without the local model, Parakeet missed 17 of 280 requests, and 56 of 260 in Dutch. See [docs/benchmarks.md](docs/benchmarks.md) for how this was measured and where it falls short.
 
 ## What you can say
 
@@ -28,7 +28,8 @@ On a Ryzen 7 5800X, listening in a quiet room costs 0.22% of one CPU core (media
 - **"Hey Sail, write an email to Sam that I'm running late"** writes a draft: an email, a message or a prompt for a coding agent. Sail says only the sentence before it, and the app shows the draft in a box with a Copy button. "Make it shorter" right after changes it.
 - **"Stop"** while Sail reads cuts it short, as do "hou op", a click on the bar icon and the app's Stop button. A question you type gets no spoken answer.
 - **Talking over Sail** makes it go quiet. "Mhm", "okay" or a cough lets it go on from the sentence it stopped in. Anything else is your next request, in the same conversation, and an answer still coming in is cut short. With follow-ups off, that takes the name. On speakers this needs PipeWire's echo canceller, so Sail does not hear itself. Without it, only "stop" counts there.
-- **A name of your own.** Type any name in Settings, such as "mister AI" or "Jarvis". "Heyyy mister AI" and "Mr. A.I." both count. When the speech model gets the name a little wrong, as "Mr. Aye" or "Javis", the local model decides. A word you often say for other reasons makes a poor name.
+- **A name of your own.** Type any name in Settings, such as "mister AI" or "Jarvis". "Heyyy mister AI" and "Mr. A.I." both count. When the speech model gets the name a little wrong, as "Mr. Aye" or "Javis", the local model in Ollama decides, if you turned it on. A word you often say for other reasons makes a poor name.
+- **No name at all**, in English, when nobody has spoken for a few seconds: "what's the weather tomorrow?". Sail's own small model decides whether you mean Sail. When it is in doubt it does nothing, so say the name then. In the middle of a conversation it always takes the name. When Claude hears that a sentence was not for it after all, Sail drops it without a sound. Settings has a switch for it, under Listening.
 - **"Wake up, daddy's home"** wakes Sail without its name, and it answers in kind. When nobody has spoken for five minutes, as when you walk in, "I'm back", "rise and shine" or "are you there?" is enough. People on a call say those to each other, so they do not count in the middle of talk. Settings has a switch for it, under Listening.
 - **"Hey Sail, do this"** or **"write that down"** works right after you talked about something, once you turn on [What was just said](#what-was-just-said).
 - **"Hey Sail, set up my welcome"** chooses what Sail tells you when your computer starts. See [The welcome](#the-welcome).
@@ -64,12 +65,12 @@ git clone https://github.com/lull-software/lull-sail
 cd lull-sail
 npm install
 npm link                  # puts lull-sail on your PATH
-lull-sail setup      # downloads the speech models and the voice (150 MB), checks their SHA-256
-lull-sail doctor     # checks the microphone, Ollama and the provider CLI
+lull-sail setup      # downloads the speech models, the intent model and the voice (172 MB), checks their SHA-256
+lull-sail doctor     # checks the microphone, the models and the provider CLI
 lull-sail daemon     # starts listening
 ```
 
-For the local model, install [Ollama](https://ollama.com) and run `ollama pull llama3.2:1b`. Without it, only "Hey Sail" and the idea phrases trigger.
+A second local model can judge sentences with a hint word ("idea", "remember", or something close to a name of your own), also while people talk. It is off by default, because it takes up to 1.5 GB of memory. To use it, install [Ollama](https://ollama.com), run `ollama pull llama3.2:1b` and set `"gate": { "model": "llama3.2:1b" }`.
 
 To start it with your session, run `lull-sail service install`. It writes a systemd user service with your Node and your PATH, so the provider CLIs are found as they are in your terminal. Run it again after you move the repository or upgrade Node.
 
@@ -126,9 +127,10 @@ Settings live in `~/.config/lull-sail/config.json`. The file holds only what you
 | `providers.codex`         | the CLI's own                      | Its `model` and `effort`. `null` leaves them to the CLI. `providers.antigravity` has the same                                                |
 | `wakeWords`               | `["sail"]`                         | Names it answers to. A name can be more than one word, like `"mister AI"`                                                                    |
 | `wakeUp`                  | `true`                             | "Wake up, daddy's home" and the like wake it without a name                                                                                  |
+| `withoutName`             | `true`                             | Hears requests in English without the name, after a few quiet seconds                                                                        |
 | `listen`                  | Moonshine tiny, 1 thread           | The model that transcribes everything. `parakeet-v3` also hears Dutch, on 2 threads                                                          |
 | `request`                 | `null`                             | A second, better model for requests only. `null` reuses the listening transcript                                                             |
-| `gate`                    | Ollama, `llama3.2:1b`              | The local model. `"model": null` turns it off                                                                                                |
+| `gate`                    | off                                | A second local model, in Ollama. `"model": "llama3.2:1b"` turns it on                                                                        |
 | `historySize`             | `500`                              | Requests kept in the history. `0` keeps none                                                                                                 |
 | `speak`                   | on, voice `F1`, speed 1, 2 threads | Reads answers to spoken requests aloud. Voices `F1` to `F5` and `M1` to `M5`. Speed 0.85 to 1.3. `talkOver: false` keeps talking when you do |
 | `timing.followUpMs`       | `8000`                             | How long after an answer you can go on without the name. `0` turns follow-ups off                                                            |
@@ -224,6 +226,7 @@ With `"tools": { "recall": true }`, or the "What was just said" switch in the ap
 
 - Audio never touches the disk. It stays in memory until the gate has decided, and is dropped right after.
 - Background speech is never logged, saved or sent anywhere, with one exception that is off until you turn it on. With `tools.recall`, the words of the last two minutes stay in memory, and those Claude looks up for a request go to Anthropic. Claude Code also keeps them in its own session file on your disk, as it does with every request.
+- Without the name, Sail can take talk for a request. Then that one sentence goes to your provider. In 49 hours of other people's dinner parties it happened 18 times ([how it was measured](docs/benchmarks.md#without-the-name)). A sentence that your provider says was not for Sail is not kept in Sail's history. To send only what you say after the name, turn `withoutName` off.
 - Only requests are kept, in `~/.local/state/lull-sail/history.jsonl`, readable by you only.
 - A request goes to the provider you chose, under that provider's terms. Sail adds no server of its own.
 - The voice that reads answers aloud runs on your computer. Nothing is sent anywhere to be spoken.
@@ -237,7 +240,7 @@ With `"tools": { "recall": true }`, or the "What was just said" switch in the ap
 | ------------------------------------------------------- | -------------------------------------------------------------------------- |
 | The provider CLI you chose, and through it the provider | Only for a request                                                         |
 | wttr.in                                                 | When your welcome holds the weather. Claude looks up the town there        |
-| Ollama on `127.0.0.1:11434`                             | For sentences with a hint word                                             |
+| Ollama on `127.0.0.1:11434`                             | For sentences with a hint word, if you turned `gate` on                    |
 | github.com and huggingface.co                           | `lull-sail setup`, to download models                                      |
 | github.com                                              | When a model you chose is missing, such as Parakeet for Dutch or the voice |
 

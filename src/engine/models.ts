@@ -141,6 +141,22 @@ export const MODELS = {
 			}
 		]
 	},
+	'intent-1': {
+		id: 'intent-1',
+		label: "Sail's own model for requests without the name, English (22 MB download)",
+		url: 'https://github.com/lull-software/lull-sail/releases/download/intent-1/intent-1.tar.bz2',
+		archive: true,
+		files: [
+			{
+				name: 'weights.bin',
+				sha256: 'b9fc67fccfbc661a3f7411561487da7e21c4474e18b44c7843ae2ddbb724369e'
+			},
+			{
+				name: 'vocab.txt',
+				sha256: '07eced375cec144d27c900241f3e339478dec958f92fddbc551f295c992038a3'
+			}
+		]
+	},
 	'whisper-large-v3-turbo': {
 		id: 'whisper-large-v3-turbo',
 		label: 'Whisper large-v3-turbo for whisper.cpp, many languages (574 MB)',

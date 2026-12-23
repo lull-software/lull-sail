@@ -195,7 +195,7 @@ export function sampleStatus(now = Date.now()) {
 		engines: {
 			listen: 'moonshine-tiny-en',
 			request: null,
-			gate: 'llama3.2:1b',
+			gate: 'intent-1',
 			voice: 'supertonic-3 F1'
 		},
 		download: null,

@@ -7,7 +7,7 @@ microphone (pw-record, 16 kHz mono)
   → loudness gate             drops frames near the room's noise floor
   → Silero VAD                cuts out stretches of speech
   → listening model           Moonshine tiny on the CPU, every stretch
-  → gate                      wake word → idea phrases → local model (only with a hint word)
+  → gate                      wake word → idea phrases → intent model, after a silence
   → state machine             listening · capturing · thinking · talking · follow-up
   → request model (optional)  Whisper on the GPU, only for the request
   → quick orders              "turn it up" goes straight to Lull Music, everything else on
@@ -24,14 +24,19 @@ microphone (pw-record, 16 kHz mono)
 
 **Speech** (`src/engine/speech.ts`). sherpa-onnx runs Moonshine or Parakeet inside the daemon. Parakeet gets 0.1 s of silence on both sides of each clip, because it loses words at an edge the voice detector cut tight. whisper.cpp runs as `whisper-server` on a private socket next to the daemon's, started on the first request and stopped after ten idle minutes, so the GPU memory is only held while it is used.
 
-**Gate** (`src/core/gate.ts`, `src/core/phrases.ts`, `src/core/wakeup.ts`, `src/engine/gate-model.ts`). Four tiers, cheapest first:
+**Gate** (`src/core/gate.ts`, `src/core/phrases.ts`, `src/core/wakeup.ts`, `src/engine/gate-model.ts`). Five tiers, cheapest first, of which the last is off by default:
 
 1. The wake word as the first word or after a greeting. "Sail" also matches what speech models write for it (sale, sell, syle), after a greeting or in front of a request. Two people who talk leave no silence before the name, so one utterance can hold talk and then a request. There the name counts after "hey", or at the start of a sentence in front of a request, and the request runs from there to the end. What was said before it is not sent. A request model hears the whole utterance again, so its transcript is cut at the name too.
 2. Idea openers at the start: "I got an idea", "note to self", "write down", "ik heb een idee".
 3. A call without the name, such as "wake up, daddy's home". A sentence counts at any time when it consists only of known parts and holds a wake part with an arrival, a "are you there" or a "we have work to do". The two halves may be up to 4 s apart, because the voice detector cuts at a pause. When nobody has spoken for five minutes, one such part is enough, and a linear classifier judges what has other words in it: 32,768 weights over words, word pairs, triples and letter groups, 12 µs a sentence. It is too often wrong for the middle of talk. `bench/wakeup/train.py` makes the weights.
-4. A local model, only for sentences with a hint word (idea, remember, note), or a word near the start that is close to a name you typed ("Javis"). It answers with JSON constrained by a schema: route and whether the request is complete.
+4. The intent model, for a sentence without the name (`withoutName`). It gives the chance that the sentence is for Sail. After ten quiet seconds 97% is enough, after three it takes 99%, and sooner than that the name is needed: "how is grape seed oil different from olive oil?" is the same sentence to a friend and to Sail. See below.
+5. A local model in Ollama (`gate`), only for sentences with a hint word (idea, remember, note), or a word near the start that is close to a name you typed ("Javis"). It answers with JSON constrained by a schema: route and whether the request is complete.
 
 The prompt is tuned for precision: a missed request can be repeated, a false trigger spends the user's subscription and surprises them.
+
+**Intent model** (`src/core/intent.ts`, `src/engine/intent.ts`, `bench/intent/`). A BERT of 22.7 million weights (all-MiniLM-L6-v2), trained to put an English sentence under one of eleven labels: talk to someone else, a request for the provider, or one of nine short orders. Sail runs it with an engine of its own: `intent.c`, 183 lines, compiled to 7 KB of WebAssembly with SIMD. It holds the weights in 8 bits, reads at most 40 word pieces and takes about 4 ms and 35 MB. ONNX Runtime needed 300 MB for the same speed. `bench/intent/data.py` gathers the training sentences and `train.py` trains it on a GPU. Dutch, French, German and Spanish count as talk, so other languages need the name.
+
+A request heard without the name carries a note that tells the provider so. When the provider answers with only ✗, it was not for Sail: the machine goes back to listening, without a chime, a history entry or an event. Tools that change something ask first in such a turn.
 
 **State machine** (`src/core/machine.ts`). A pure reducer: `step(state, event) → {state, effects}`. Events are speech starting, an utterance heard (with the gate's verdict), timers, provider replies, and commands. Effects are opening the microphone, chimes, timers, running a turn, aborting it, recording it and releasing audio. All timing rules live here and are tested without audio or processes:
 
