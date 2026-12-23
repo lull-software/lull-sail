@@ -442,6 +442,10 @@ async function doctorCommand() {
 		out(`      ${other}: ${onPath(c) ? 'installed' : 'not installed'}`);
 	}
 	for (const [name, server] of enabledServers(config.tools)) {
+		if ('url' in server) {
+			ok(`MCP server ${name} (${server.url})`);
+			continue;
+		}
 		const found = onPath(server.command);
 		if (found) ok(`MCP server ${name} (${found})`);
 		else if (name === MUSIC_SERVER)

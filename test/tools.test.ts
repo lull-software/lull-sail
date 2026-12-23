@@ -342,6 +342,30 @@ describe('tool servers in the config', () => {
 		expect(claudeArgs(options, request)).not.toContain('--mcp-config');
 	});
 
+	it('reaches a server on the web by its address, with its key in a header', () => {
+		const headers = { Authorization: 'Bearer k' };
+		const { config, problems } = parseConfig({
+			tools: {
+				servers: {
+					notion: { url: 'https://mcp.notion.com/mcp', headers, category: 'notes' },
+					old: { type: 'sse', url: 'http://homeassistant.local:8123/mcp_server/sse' },
+					file: { url: 'file:///etc/passwd' },
+					socket: { type: 'ws', url: 'https://example.com' },
+					key: { url: 'https://example.com', headers: { 'X-Key': 5 } }
+				}
+			}
+		});
+		expect(problems).toHaveLength(3);
+		const { mcpServers } = mcpConfig(config.tools, '/run/x.sock');
+		expect(mcpServers.notion).toEqual({
+			type: 'http',
+			url: 'https://mcp.notion.com/mcp',
+			headers
+		});
+		expect(mcpServers.old).toMatchObject({ type: 'sse', headers: {} });
+		expect(Object.keys(mcpServers)).toEqual(['lull', 'notion', 'old']);
+	});
+
 	it('describes a tool call in words the user can check', () => {
 		expect(describeTool('mcp__thunderbird-mail__send_email', { to: 'a@b.c', body: 'Hi' })).toEqual({
 			title: 'Use send_email from thunderbird-mail',
