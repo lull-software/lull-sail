@@ -74,6 +74,7 @@ import {
 	speechModelId,
 	type SpeechEngine
 } from './speech.ts';
+import { VERSION } from './version.ts';
 import { createVoice, findPlayer, TAIL_MS, type VoiceOutput } from './voice.ts';
 import { firstStart, userIsThere } from './welcome.ts';
 
@@ -83,10 +84,6 @@ import { firstStart, userIsThere } from './welcome.ts';
 
 const FRAME_MS = (FRAME / SAMPLE_RATE) * 1000;
 const WELCOME_CHECK_MS = 2000;
-
-export const VERSION: string = JSON.parse(
-	fs.readFileSync(new URL('../../package.json', import.meta.url), 'utf8')
-).version;
 
 export interface DaemonOptions {
 	input: AudioInput;

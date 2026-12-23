@@ -29,7 +29,7 @@ src/engine/          the daemon: daemon.ts wires the parts together. Audio in (i
                      listener (loudness gate + VAD), speech engines, reading aloud (talking.ts), gate model client,
                      providers, notes, history, sounds and notifications, the socket server, the welcome, Sail's MCP server and its tools
 src/engine/providers claude.ts, codex.ts, antigravity.ts, fake.ts (tests and replays)
-src/cli.ts           the lull-sail command
+src/cli.ts           the lull-sail command: picks a command from src/cli/ and loads only that one
 src/mcp-run.ts       starts an MCP server that was given a folder, and keeps it to that folder
 src/client.ts        socket client for the CLI and the apps
 bench/               gate benchmark, session builder, speech-to-text benchmark scripts;
