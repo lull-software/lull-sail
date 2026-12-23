@@ -196,6 +196,11 @@ export function spokenAnswer(turn: Turn): string {
 
 const DONE_MARK = /^\s*[✓✔✅]\uFE0F?\s*/u;
 
+/** The provider's answer to a sentence that was not for Sail after all. */
+export const NOT_FOR_SAIL = '✗';
+
+export const isNotForSail = (reply: string): boolean => reply.trimStart().startsWith(NOT_FOR_SAIL);
+
 /** A reply to an order carried out, without its mark, or null for any other reply. */
 export function quietReply(reply: string): string | null {
 	const mark = DONE_MARK.exec(reply);

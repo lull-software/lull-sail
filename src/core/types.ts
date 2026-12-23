@@ -12,8 +12,8 @@ export interface Utterance {
 	at: number;
 }
 
-/** Which tier of the gate decided: the wake word, a fixed opener phrase, a call such as "wake up, daddy's home", the local model, or nothing matched. */
-export type GateSource = 'wake' | 'phrase' | 'wakeup' | 'model' | 'none';
+/** Which tier of the gate decided: the wake word, a fixed opener phrase, a call such as "wake up, daddy's home", the intent model for a sentence without the name, the local model, or nothing matched. */
+export type GateSource = 'wake' | 'phrase' | 'wakeup' | 'intent' | 'model' | 'none';
 
 /** What the room was like just before an utterance. */
 export interface Room {

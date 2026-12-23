@@ -26,6 +26,8 @@ export const VOICES = ['F1', 'F2', 'F3', 'F4', 'F5', 'M1', 'M2', 'M3', 'M4', 'M5
 export type VoiceId = (typeof VOICES)[number];
 
 export const VOICE_MODEL = 'supertonic-3';
+/** Sail's own model, which tells what is for it (bench/intent). */
+export const INTENT_MODEL = 'intent-1';
 export const SPEED_RANGE = { min: 0.85, max: 1.3 } as const;
 
 /** An MCP server Claude may use when it answers. Claude Code starts it for each request. */
@@ -43,6 +45,8 @@ export interface Config {
 	wakeWords: string[];
 	/** "Wake up, daddy's home" also wakes it. */
 	wakeUp: boolean;
+	/** Requests in English count without the name when nobody was talking just before. */
+	withoutName: boolean;
 	provider: ProviderId;
 	providers: {
 		claude: {
@@ -116,6 +120,7 @@ export interface Config {
 export const DEFAULT_CONFIG: Config = {
 	wakeWords: ['sail'],
 	wakeUp: true,
+	withoutName: true,
 	provider: 'claude',
 	providers: {
 		claude: {
@@ -133,7 +138,7 @@ export const DEFAULT_CONFIG: Config = {
 	gate: {
 		api: 'ollama',
 		url: 'http://127.0.0.1:11434',
-		model: 'llama3.2:1b',
+		model: null,
 		keepAlive: '30m'
 	},
 	historySize: 500,

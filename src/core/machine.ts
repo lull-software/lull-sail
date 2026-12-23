@@ -13,6 +13,7 @@ import {
 	type WakeWords
 } from './phrases.ts';
 import {
+	isNotForSail,
 	languageOf,
 	quietReply,
 	readable,
@@ -100,6 +101,8 @@ export interface Draft {
 	startedAt: number;
 	/** A question goes to the provider at the first pause. Its answer waits for the end silence. */
 	early: Early | null;
+	/** Heard without the name, so it may not be for Sail: tools that change something ask first. */
+	unnamed: boolean;
 }
 
 export interface Early {
@@ -196,7 +199,14 @@ export type Effect =
 	| { type: 'timer'; timer: TimerName; at: number }
 	| { type: 'clearTimer'; timer: TimerName }
 	/** Transcribe the utterances again with the accurate model (unless typed), then ask the provider. */
-	| { type: 'run'; turn: Turn; utteranceIds: number[]; resume: string | null }
+	| {
+			type: 'run';
+			turn: Turn;
+			utteranceIds: number[];
+			resume: string | null;
+			/** Heard without the name: the provider may say it was not for Sail. */
+			unnamed: boolean;
+	  }
 	| { type: 'abort'; turnId: string }
 	/** A turn ended (done, failed or cancelled): record it, save the note, notify. */
 	| { type: 'finished'; turn: Turn }
@@ -379,6 +389,11 @@ export function room(state: State, at: number): Room | null {
 	return { quiet: ago >= QUIET_MS, before: ago <= HALVES_MS ? lastHeard.call : '' };
 }
 
+/** How long nobody had spoken when someone started to at `start`. */
+export function silenceBefore(state: State, start: number): number {
+	return state.lastHeard ? start - state.lastHeard.at : Infinity;
+}
+
 function lastHeard(state: State, event: Extract<Event, { type: 'heard' }>): State['lastHeard'] {
 	const { text, at } = event.utterance;
 	if (!text.trim()) return state.lastHeard;
@@ -445,7 +460,8 @@ function heard(state: State, event: Extract<Event, { type: 'heard' }>, ctx: Ctx)
 	if (phase.kind === 'listening') {
 		if (!verdict || verdict.route === 'none') return { state, effects: release([u.id]) };
 		const complete = verdict.complete || pointsBack(state, u);
-		return startCapture(state, verdict.route, u, complete, null, ctx);
+		const unnamed = verdict.by === 'intent';
+		return startCapture(state, verdict.route, u, complete, null, ctx, unnamed);
 	}
 
 	if (phase.kind === 'capturing') {
@@ -542,7 +558,8 @@ function startCapture(
 	u: Utterance,
 	complete: boolean,
 	conversationId: string | null,
-	ctx: Ctx
+	ctx: Ctx,
+	unnamed = false
 ): Step {
 	const conversation = conversationFor(state, route, ctx, conversationId);
 	const draft: Draft = {
@@ -552,7 +569,8 @@ function startCapture(
 		utterances: [u],
 		hasContent: complete,
 		startedAt: ctx.now,
-		early: null
+		early: null,
+		unnamed
 	};
 	const sent = sendEarly(state, draft, ctx);
 	return {
@@ -576,13 +594,14 @@ function sendEarly(state: State, draft: Draft, ctx: Ctx): { draft: Draft; effect
 		turn,
 		utteranceIds: draft.utterances.map((u) => u.id),
 		// The run that was stopped heard the start already, and its Claude Code is up.
-		resume: draft.early?.sessionId ?? prior?.sessionId ?? null
+		resume: draft.early?.sessionId ?? prior?.sessionId ?? null,
+		unnamed: draft.unnamed
 	});
 	const run: Early = {
 		turn,
 		reply: '',
 		sessionId: null,
-		readOutside: prior?.readOutside ?? false,
+		readOutside: draft.unnamed || (prior?.readOutside ?? false),
 		prepared: 0,
 		held: []
 	};
@@ -709,14 +728,14 @@ function dispatch(state: State, draft: Draft, ctx: Ctx): Step {
 				question: null,
 				reading: readingFor(state, turn),
 				sessionId: null,
-				readOutside: continued(state, turn)?.readOutside ?? false
+				readOutside: draft.unnamed || (continued(state, turn)?.readOutside ?? false)
 			},
 			lastTurn: turn
 		},
 		effects: [
 			...dropEarly(draft, 'The user said more.'),
 			{ type: 'clearTimer', timer: 'capture' },
-			{ type: 'run', turn, utteranceIds: ids, resume },
+			{ type: 'run', turn, utteranceIds: ids, resume, unnamed: draft.unnamed },
 			...release(ids)
 		]
 	};
@@ -764,7 +783,8 @@ function typed(state: State, event: Extract<Event, { type: 'typed' }>, ctx: Ctx)
 		endedAt: null,
 		typed: !event.aloud
 	};
-	effects.push({ type: 'run', turn, utteranceIds: [], resume: resumeFor(state, turn) });
+	const resume = resumeFor(state, turn);
+	effects.push({ type: 'run', turn, utteranceIds: [], resume, unnamed: false });
 	return {
 		state: {
 			...state,
@@ -912,6 +932,13 @@ function replyDone(
 ): Step {
 	const { phase } = state;
 	if (phase.kind !== 'thinking' || phase.turn.id !== turnId) return same(state);
+	// Not a turn after all: what was said stays out of the history, like any other talk.
+	if (isNotForSail(text)) {
+		return {
+			state: { ...state, phase: { kind: 'listening' }, lastTurn: null },
+			effects: dropQuestion(phase, false, 'The request ended.')
+		};
+	}
 	const quiet = quietReply(text);
 	const turn = finish(phase.turn, 'done', ctx, { reply: quiet ?? text });
 	const conversations = remember(state, turn, sessionId ?? phase.sessionId, ctx);

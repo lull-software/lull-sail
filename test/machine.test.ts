@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
 	initialState,
+	silenceBefore,
 	step,
 	type Effect,
 	type Event,
@@ -976,5 +977,57 @@ describe('talking over Sail', () => {
 			first.state
 		);
 		expect(done.effects).toContainEqual({ type: 'sound', sound: 'done' });
+	});
+});
+
+describe('a request without the name', () => {
+	const unnamed: GateVerdict = { route: 'ask', complete: true, by: 'intent' };
+	const asked = () => {
+		const start = run([
+			[0, heard('what is the capital of peru', unnamed)],
+			[1200, { type: 'timeout', timer: 'capture' }]
+		]);
+		return { ...start, turnId: runEffect(start.effects)!.turn.id };
+	};
+
+	it('tells the provider so, and not for one with the name', () => {
+		expect(runEffect(asked().effects)!.unnamed).toBe(true);
+		const named = run([[0, heard('sail what is the capital of peru', ask)]]);
+		expect(runEffect(named.effects)!.unnamed).toBe(false);
+	});
+
+	it('leaves no trace when it was not for Sail', () => {
+		const { state, turnId } = asked();
+		const end = run([[2000, { type: 'replyDone', turnId, text: '✗', sessionId: 's' }]], state);
+		expect(end.state.phase.kind).toBe('listening');
+		expect(end.state.lastTurn).toBeNull();
+		expect(end.effects).toEqual([]);
+	});
+
+	it('asks before a tool changes something, while one with the name does not', () => {
+		const tool: Event = {
+			type: 'ask',
+			id: 'q',
+			title: 'Open Firefox',
+			detail: '',
+			tool: 'mcp__lull__open_app'
+		};
+		expect(run([[1300, tool]], asked().state).effects.map((e) => e.type)).toContain('asked');
+		const named = run([
+			[0, heard('sail open the browser', ask)],
+			[1200, { type: 'timeout', timer: 'capture' }],
+			[1300, tool]
+		]);
+		expect(named.effects).toContainEqual({ type: 'answered', id: 'q', allow: true, reason: '' });
+	});
+
+	it('knows how long it was quiet, also when nobody has spoken yet', () => {
+		const start = initialState(settings, false);
+		expect(silenceBefore(start, 5000)).toBe(Infinity);
+		const talk = { ...heard('pass the salt', none), utterance: { id: 1, text: 'pass', at: 4000 } };
+		const { state } = run([[4000, talk as Event]]);
+		expect(silenceBefore(state, 16_000)).toBe(12_000);
+		const noise = { ...heard('', none), utterance: { id: 2, text: ' ', at: 15_000 } };
+		expect(silenceBefore(run([[15_000, noise as Event]], state).state, 16_000)).toBe(12_000);
 	});
 });
