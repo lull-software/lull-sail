@@ -106,6 +106,35 @@ One run each. While people talk, only sentences such as "wake up, daddy's home" 
 
 What this does not show: Claude wrote the calls and the tests, so they share a style, and nobody has said them in a real room. A household that calls "I'm home!" to each other after a quiet while will get an answer from Sail.
 
+## Without the name
+
+`node bench/intent/score.ts <model folder> <folder of evenings.json>` asks the intent model, in Sail's own engine and with Sail's own limits, about sentences it never trained on:
+
+- `exam.json`: 160 requests and 200 sentences for someone else, written by other Claude models to be hard to tell apart.
+- The evenings: what twenty dinner parties of [CHiME-6](https://openslr.org/150/) said in 49.4 hours, typed out by hand, with the silence before each of the 87,613 lines. Nobody there talks to an assistant, so every line that counts as a request is a false start. The limits were chosen on ten of the parties. The other ten were only counted.
+
+| Nobody spoke for | Requests heard | Talk taken for one | False starts, parties used for the limits | False starts, the other parties |
+| ---------------- | -------------- | ------------------ | ----------------------------------------- | ------------------------------- |
+| 10 s or more     | 152 of 160     | 6 of 200           | 4 in 25.5 hours                           | 3 in 23.9 hours                 |
+| 3 to 10 s        | 145 of 160     | 2 of 200           | 4 in 25.5 hours                           | 7 in 23.9 hours                 |
+
+One run, and the engine gives the same answer every time. A decision takes a median of 3.6 ms on one core of a Ryzen 7 5800X, 99% within 6.1 ms (670 sentences). The model adds 35 MB to the daemon.
+
+The model was trained in three steps on one Radeon RX 9070-series card, about 12 minutes in all:
+
+```sh
+bench/intent/download.sh <data>
+python -I bench/intent/data.py <data> <out>
+python bench/intent/train.py <out> big --base BAAI/bge-base-en-v1.5 --rate 4e-5
+python bench/intent/train.py <out> small
+python bench/intent/train.py <out> final --rate 2e-4 --epochs 3 --teachers big,small --tatoeba <data>/tatoeba
+python bench/intent/pack.py <out>/final <out>/intent-1
+```
+
+Two trainings with the same data differed by 7 or 8 of 160 on the requests heard, so a smaller difference than that says nothing.
+
+What this does not show: about ten models were scored on the exam while this one was made, so its numbers may flatter a little. The exam and part of the training sentences were both written by Claude, so they share a style. The evenings are text typed by people, not what a speech model writes, and dinner guests do not watch television. Nobody has used it in a real room for a week.
+
 ## Quick orders
 
 `bench/quick/` holds three sets of sentences that other Claude models wrote without seeing the rules: orders about the music ("Zet de muziek een beetje luider"), and an equal number of sentences close to them that must not run one ("Turn it down, the TV I mean"). `node bench/quick.ts` judges them as text:

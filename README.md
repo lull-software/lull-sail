@@ -65,7 +65,7 @@ git clone https://github.com/lull-software/lull-sail
 cd lull-sail
 npm install
 npm link                  # puts lull-sail on your PATH
-lull-sail setup      # downloads the speech models, the intent model and the voice (@@SETUP@@ MB), checks their SHA-256
+lull-sail setup      # downloads the speech models, the intent model and the voice (172 MB), checks their SHA-256
 lull-sail doctor     # checks the microphone, the models and the provider CLI
 lull-sail daemon     # starts listening
 ```
@@ -226,7 +226,7 @@ With `"tools": { "recall": true }`, or the "What was just said" switch in the ap
 
 - Audio never touches the disk. It stays in memory until the gate has decided, and is dropped right after.
 - Background speech is never logged, saved or sent anywhere, with one exception that is off until you turn it on. With `tools.recall`, the words of the last two minutes stay in memory, and those Claude looks up for a request go to Anthropic. Claude Code also keeps them in its own session file on your disk, as it does with every request.
-- Without the name, Sail can take talk for a request. Then that one sentence goes to your provider. It happened 0 to 1 times in 24 hours of other people's dinner parties after ten quiet seconds, and more after three ([how it was measured](docs/benchmarks.md#without-the-name)). A sentence that your provider says was not for Sail is not kept in Sail's history. To send only what you say after the name, turn `withoutName` off.
+- Without the name, Sail can take talk for a request. Then that one sentence goes to your provider. In 49 hours of other people's dinner parties it happened 18 times ([how it was measured](docs/benchmarks.md#without-the-name)). A sentence that your provider says was not for Sail is not kept in Sail's history. To send only what you say after the name, turn `withoutName` off.
 - Only requests are kept, in `~/.local/state/lull-sail/history.jsonl`, readable by you only.
 - A request goes to the provider you chose, under that provider's terms. Sail adds no server of its own.
 - The voice that reads answers aloud runs on your computer. Nothing is sent anywhere to be spoken.
