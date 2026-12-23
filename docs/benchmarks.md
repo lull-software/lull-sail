@@ -162,6 +162,20 @@ An order here counts when Sail knows which one it is. An app also has to be inst
 
 What this does not show: Claude wrote the sentences and sorted them, so they are its idea of how people talk. They are text. A speech model that mishears "up" as "down" makes Sail do the wrong thing, as it would with a provider.
 
+### How soon an order happens
+
+`node bench/reaction.ts` runs the daemon live and says eight short orders in two of Sail's own voices. A stand-in microphone plays them in real time, and a stand-in Lull Music notes when an order arrives. The time runs from the last sound of the order. Parakeet v3 listens on two threads.
+
+|                                             | Median | Range          | Orders carried out |
+| ------------------------------------------- | ------ | -------------- | ------------------ |
+| "Hey Sail, ...", acting after 0.5 s silence | 800 ms | 671 to 1052 ms | 76 of 80           |
+| "Hey Sail, ...", acting in the pause        | 437 ms | 311 to 671 ms  | 80 of 80           |
+| Without the name, acting in the pause       | 420 ms | 284 to 620 ms  | 24 of 24           |
+
+Five rounds of the first two, side by side, and three of the last. About 0.2 s goes to noticing the pause and most of the rest to Parakeet. The intent model takes under 4 ms of it. Listening for pauses costs processor time while people talk, because some speech is written down twice: the session under [End to end](#end-to-end) takes 7.1 s instead of 6.5 s with Parakeet, model loading included (medians of 5 runs each, alternating).
+
+What this does not show: the voices are synthetic, and people breathe in the middle of an order. Sail then acts on the first half.
+
 ## Names
 
 `bench/corpus-names.json` holds 12 sentences for a user who added a name of their own. 8 are requests that call the assistant "mister AI" or "Jarvis" (6 English, 2 Dutch). 4 are background sentences with "mister" or "A.I." in them. `bench/stt/clips.py <S> bench/corpus-names.json` speaks the English ones with the four English voices and the Dutch ones with four Dutch voices, 48 clips in all. `node bench/gate.ts llama3.2:1b <stt-results.json> --corpus bench/corpus-names.json` judges each item with its name next to "lull".

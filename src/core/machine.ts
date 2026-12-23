@@ -139,6 +139,8 @@ export type Phase =
 			/** The provider's session as soon as it tells, so a turn cut short can be resumed. */
 			sessionId: string | null;
 			readOutside: boolean;
+			/** A short order without the name. What is said next may well be for someone else. */
+			noFollowUp?: boolean;
 	  }
 	| { kind: 'followup'; conversationId: string; route: RouteId; until: number }
 	/** After an answer, the follow-up opens once Sail is done. `conversation` is null for a sample. */
@@ -641,7 +643,7 @@ function early(state: State, event: Event, ctx: Ctx): Step | null {
 		case 'transcribed':
 			return keep({ turn: { ...run.turn, request: event.text, status: 'thinking' } });
 		case 'quick':
-			return commit(state, phase.draft, run, ctx);
+			return commit(state, phase.draft, run, ctx, phase.draft.unnamed);
 		case 'toolUsed':
 			return keep({ readOutside: run.readOutside || readsOutside(event.name) });
 		case 'replyDone':
@@ -665,7 +667,7 @@ function early(state: State, event: Event, ctx: Ctx): Step | null {
 	return null;
 }
 
-function commit(state: State, draft: Draft, run: Early, ctx: Ctx): Step {
+function commit(state: State, draft: Draft, run: Early, ctx: Ctx, noFollowUp = false): Step {
 	const { turn } = run;
 	let next: State = {
 		...state,
@@ -675,7 +677,8 @@ function commit(state: State, draft: Draft, run: Early, ctx: Ctx): Step {
 			question: null,
 			reading: readingFor(state, turn),
 			sessionId: run.sessionId,
-			readOutside: run.readOutside
+			readOutside: run.readOutside,
+			noFollowUp
 		},
 		lastTurn: turn
 	};
@@ -993,7 +996,9 @@ function replyDone(
 			};
 		}
 	}
-	const opened = openFollowUp(next, talked, ctx);
+	const opened = phase.noFollowUp
+		? same({ ...next, phase: { kind: 'listening' } })
+		: openFollowUp(next, talked, ctx);
 	const chimed = !turn.typed && ctx.now - turn.startedAt < CHIME_GAP_MS;
 	return {
 		state: opened.state,

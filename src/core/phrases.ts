@@ -163,6 +163,16 @@ export function findWake(text: string, wake: WakeWords): WakeHit | null {
 	return null;
 }
 
+/** What `text` says after `start`, or all of it when it does not start that way. */
+export function after(start: string, text: string): string {
+	const rest = text.trim().split(/\s+/);
+	for (const word of words(start)) {
+		while (rest.length && !normalize(rest[0]!)) rest.shift();
+		if (normalize(rest.shift() ?? '') !== word) return text;
+	}
+	return rest.join(' ');
+}
+
 /** "Hey" as people call someone. "Okay" and "hello" turn up inside talk. */
 const HAIL = /^(?:hey|hay|hé|hee|hoi|hoy)[,.!]*$/i;
 
