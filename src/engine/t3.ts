@@ -5,7 +5,7 @@ import { connect } from '../client.ts';
 import { clip } from '../core/messages.ts';
 import type { T3Thread } from '../core/protocol.ts';
 import { threadState, waitsForYou } from '../core/threads.ts';
-import { LULL_SERVER } from '../core/tools.ts';
+import { LULL_SERVER } from '../core/servers/server.ts';
 import type { Tool } from './mcp.ts';
 import { obj, str } from './providers/provider.ts';
 

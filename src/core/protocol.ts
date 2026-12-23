@@ -1,7 +1,8 @@
-import type { Config, McpServer } from './config.ts';
+import type { Config } from './config.ts';
+import type { McpServer } from './servers/server.ts';
 import type { RecentSpeech } from './machine.ts';
 import type { ProviderModel } from './provider-models.ts';
-import type { ServerCheck } from './server-tools.ts';
+import type { ServerCheck } from './servers/check.ts';
 import type { ProviderId, Question, RouteId, Turn, TurnRecord } from './types.ts';
 
 // The daemon's API: JSON objects, one per line, over a Unix socket only the user can open

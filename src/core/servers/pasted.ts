@@ -1,4 +1,5 @@
-import type { ServerLaunch } from './config.ts';
+import { isObject, type Json } from '../json.ts';
+import { isTaken, type ServerLaunch } from './server.ts';
 
 // Reads what the page of an MCP server tells people to copy: a link, a command, or a piece of
 // JSON for Claude, Cursor, VS Code and the like.
@@ -20,8 +21,6 @@ export interface PastedServer {
 	blanks: string[];
 }
 
-type Json = Record<string, unknown>;
-const isObject = (v: unknown): v is Json => !!v && typeof v === 'object' && !Array.isArray(v);
 const text = (v: unknown): v is string => typeof v === 'string';
 
 /** The servers in a text, or none when it holds nothing Sail can read. */
@@ -102,7 +101,10 @@ function fromCommand(source: string): PastedServer[] {
 	const rest = words.slice(3);
 	if (words[2] === 'add-json') {
 		const json = rest.findIndex((w) => w.startsWith('{'));
-		return fromJson(rest[json] ?? '').map((s) => ({ ...s, name: slug(rest[json - 1] ?? s.name) }));
+		return fromJson(rest[json] ?? '').map((s) => ({
+			...s,
+			name: serverName(rest[json - 1] ?? s.name)
+		}));
 	}
 	const headers: Record<string, string> = {};
 	const plain: string[] = [];
@@ -155,7 +157,7 @@ function found(name: string | null, s: Json): PastedServer[] {
 	const wanted = Object.fromEntries(handedOn.map((key) => [key, '']));
 	return [
 		{
-			name: slug(name ?? nameFrom(launch)),
+			name: serverName(name ?? nameFrom(launch)),
 			launch,
 			fields: fieldsOf(url ? s.headers : { ...wanted, ...env }),
 			blanks: [url ?? '', ...words].flatMap((w) => w.match(BLANK) ?? [])
@@ -187,16 +189,15 @@ export function toFields(launch: ServerLaunch): Field[] {
 
 // ---- names ----
 
-const slug = (name: string): string => {
+export const serverName = (name: string): string => {
 	const clean = name
 		.toLowerCase()
 		.replace(/[^a-z0-9]+/g, '-')
 		.replace(/^[^a-z]+|-+$/g, '')
 		.slice(0, 40)
 		.replace(/-+$/, '');
-	return !clean || clean === 'lull' || clean === 'lull-music' ? `my-${clean || 'tool'}` : clean;
+	return !clean || isTaken(clean) ? `my-${clean || 'tool'}` : clean;
 };
-export { slug as serverName };
 
 /** Words that say nothing about what the server is. */
 const DULL =

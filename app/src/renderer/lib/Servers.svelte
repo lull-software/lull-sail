@@ -1,7 +1,7 @@
 <script lang="ts">
-	import { CATEGORIES } from '../../../../src/core/categories.ts';
-	import type { McpServer } from '../../../../src/core/config.ts';
-	import type { ServerCheck } from '../../../../src/core/server-tools.ts';
+	import { CATEGORIES } from '../../../../src/core/servers/categories.ts';
+	import type { McpServer } from '../../../../src/core/servers/server.ts';
+	import type { ServerCheck } from '../../../../src/core/servers/check.ts';
 	import { lull } from './state.svelte.ts';
 	import ServerEditor from './ServerEditor.svelte';
 

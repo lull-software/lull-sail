@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { CATEGORIES, guessCategory, type CategoryId } from '../src/core/categories.ts';
-import { ABOUT_MAX, parseConfig } from '../src/core/config.ts';
+import { CATEGORIES, guessCategory, type CategoryId } from '../src/core/servers/categories.ts';
+import { ABOUT_MAX } from '../src/core/servers/server.ts';
+import { parseConfig } from '../src/core/config.ts';
 import { serversNote } from '../src/core/prompts.ts';
 
 const parse = (servers: Record<string, object>) => parseConfig({ tools: { servers } });

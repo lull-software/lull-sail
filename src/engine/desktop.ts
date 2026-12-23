@@ -7,7 +7,7 @@ import { appIn } from '../core/orders/open-app.ts';
 import { volumeStep } from '../core/orders/plan.ts';
 import type { QuickCommand } from '../core/orders/command.ts';
 import type { Lang } from '../core/spoken.ts';
-import { LULL_SERVER } from '../core/tools.ts';
+import { LULL_SERVER } from '../core/servers/server.ts';
 import type { Tool } from './mcp.ts';
 import { onPath } from './proc.ts';
 

@@ -1,9 +1,9 @@
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
-import { withoutFolder } from './core/given-folder.ts';
+import { withoutFolder } from './core/servers/folder.ts';
 
 // Runs an MCP server between Claude Code and itself: node mcp-run.ts <command> [<argument>...].
-// Everything passes unchanged, except Claude Code's offer of its own folder. See given-folder.ts.
+// Everything passes unchanged, except Claude Code's offer of its own folder. See core/servers/folder.ts.
 
 const [command = '', ...args] = process.argv.slice(2);
 const server = spawn(command, args, { stdio: ['pipe', 'inherit', 'inherit'] });

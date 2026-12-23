@@ -1,5 +1,5 @@
-import { CATEGORIES } from './categories.ts';
-import type { McpServer } from './config.ts';
+import { CATEGORIES } from './servers/categories.ts';
+import type { McpServer } from './servers/server.ts';
 import { NOT_FOR_SAIL } from './spoken.ts';
 import type { RouteId } from './types.ts';
 

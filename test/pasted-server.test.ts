@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readPasted, toFields, withFields } from '../src/core/pasted-server.ts';
+import { readPasted, toFields, withFields } from '../src/core/servers/pasted.ts';
 
 const one = (text: string) => {
 	const all = readPasted(text);

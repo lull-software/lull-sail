@@ -5,17 +5,16 @@
 		CATEGORY_IDS,
 		guessCategory,
 		type CategoryId
-	} from '../../../../src/core/categories.ts';
-	import { ABOUT_MAX, type McpServer } from '../../../../src/core/config.ts';
+	} from '../../../../src/core/servers/categories.ts';
+	import { ABOUT_MAX, launchOf, type McpServer } from '../../../../src/core/servers/server.ts';
 	import {
 		readPasted,
 		serverName,
 		toFields,
 		withFields,
 		type Field
-	} from '../../../../src/core/pasted-server.ts';
-	import type { ServerCheck, ServerTool } from '../../../../src/core/server-tools.ts';
-	import { launchOf } from '../../../../src/core/tools.ts';
+	} from '../../../../src/core/servers/pasted.ts';
+	import type { ServerCheck, ServerTool } from '../../../../src/core/servers/check.ts';
 	import { lull, reason } from './state.svelte.ts';
 
 	let {

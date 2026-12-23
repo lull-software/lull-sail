@@ -8,10 +8,9 @@ import {
 	usesIntent,
 	VOICE_MODEL,
 	type Config,
-	type McpServer,
-	type SpeechConfig,
-	type WebServer
+	type SpeechConfig
 } from '../core/config.ts';
+import type { McpServer, WebServer } from '../core/servers/server.ts';
 import { NONE, ruleGate } from '../core/gate.ts';
 import { isForSail } from '../core/intent.ts';
 import { shortOrder, steersMusic } from '../core/orders/heard.ts';
@@ -37,7 +36,7 @@ import {
 } from '../core/prompts.ts';
 import { namesMusic } from '../core/orders/song.ts';
 import type { ProviderModel } from '../core/provider-models.ts';
-import type { ServerCheck } from '../core/server-tools.ts';
+import type { ServerCheck } from '../core/servers/check.ts';
 import { languageOf, VOICE_SAMPLE } from '../core/spoken.ts';
 import {
 	PROTOCOL_VERSION,

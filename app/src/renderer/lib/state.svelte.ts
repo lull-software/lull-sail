@@ -1,7 +1,7 @@
-import type { McpServer } from '../../../../src/core/config.ts';
+import type { McpServer } from '../../../../src/core/servers/server.ts';
 import type { ConfigInfo, Speaker, Status, T3Thread } from '../../../../src/core/protocol.ts';
 import type { ProviderModel } from '../../../../src/core/provider-models.ts';
-import type { ServerCheck } from '../../../../src/core/server-tools.ts';
+import type { ServerCheck } from '../../../../src/core/servers/check.ts';
 import type { ProviderId, RouteId, TurnRecord } from '../../../../src/core/types.ts';
 import type { Connection, LullApi } from '../../api.ts';
 

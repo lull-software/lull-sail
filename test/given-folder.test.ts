@@ -3,7 +3,7 @@ import { once } from 'node:events';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { hasFolder, withoutFolder } from '../src/core/given-folder.ts';
+import { hasFolder, withoutFolder } from '../src/core/servers/folder.ts';
 
 const initialize = (capabilities: object) =>
 	JSON.stringify({ jsonrpc: '2.0', id: 0, method: 'initialize', params: { capabilities } });
