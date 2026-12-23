@@ -2,6 +2,8 @@
 
 ## 0.1.0 (unreleased)
 
+- No name needed: in English, "what's the weather tomorrow?" is enough when nobody has spoken for a few seconds. A small model of Sail's own decides, on the CPU, in about 4 ms and 35 MB of memory. In the middle of a conversation, the name is still needed. `withoutName: false`, or the switch in Settings under Listening, turns it off.
+- The local model in Ollama is off by default. `"gate": { "model": "llama3.2:1b" }` turns it on again.
 - "Wake up, daddy's home" wakes Sail without its name, and it answers in the same spirit. When nobody has spoken for five minutes, "I'm back" or "are you there?" is enough. `wakeUp: false`, or the switch in Settings under Listening, turns it off.
 - What was just said: with `tools.recall`, "Hey Sail, do this", "write that down" and "what did we just decide?" work right after you talked about something. Sail keeps the words of the last two minutes in memory, and Claude looks them up when a request points back at them. It is off until you turn it on, and works with Claude only.
 - Short requests count: "Hey Sail, play music", "Sail, next song" and "Sail, pause" are sent. Before, Sail waited seven seconds for more words and then dropped them.

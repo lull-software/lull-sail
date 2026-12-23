@@ -83,9 +83,13 @@
 		switch (status.phase) {
 			case 'listening': {
 				const hour = new Date().getHours();
+				const name = status.name || 'Sail';
+				const sub = lull.config?.config.withoutName
+					? `Just ask, or say "I got an idea". When people are talking, start with "Hey ${name}".`
+					: `Say "Hey ${name}" to ask something, or "I got an idea" to keep one.`;
 				return {
 					title: hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening',
-					sub: `Sail is listening. Say "Hey ${status.name || 'Sail'}" to ask something, or "I got an idea" to keep one.`
+					sub: `Sail is listening. ${sub}`
 				};
 			}
 			case 'capturing':

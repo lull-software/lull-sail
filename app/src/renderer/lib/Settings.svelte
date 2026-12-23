@@ -270,11 +270,25 @@
 					<label class="check">
 						<input
 							type="checkbox"
+							checked={config.withoutName}
+							onchange={(e) => lull.configure({ withoutName: e.currentTarget.checked })}
+						/>
+						<span>
+							Talk to it without the name
+							<span class="dim small block">
+								"What's the weather tomorrow?" is enough, in English, when nobody has spoken for a
+								few seconds. In the middle of a conversation, say the name first.
+							</span>
+						</span>
+					</label>
+					<label class="check">
+						<input
+							type="checkbox"
 							checked={config.wakeUp}
 							onchange={(e) => lull.configure({ wakeUp: e.currentTarget.checked })}
 						/>
 						<span>
-							Wake up without the name
+							Wake it with a greeting
 							<span class="dim small block">
 								"Wake up, daddy's home" works at any time. When nobody has spoken for five minutes,
 								"I'm back" or "are you there?" is enough.
