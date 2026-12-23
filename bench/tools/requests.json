@@ -1,0 +1,56 @@
+{
+	"thunderbird": [
+		"Did my sister write back to me?",
+		"Any private mail I should answer?",
+		"Look for the confirmation of my dentist in my own mail.",
+		"Did the garage send me the bill for my car?"
+	],
+	"office": [
+		"Did my boss write to me today?",
+		"What is new in my mail at work?",
+		"Did HR answer about my days off?",
+		"Find the message from the client about the contract."
+	],
+	"nextcloud": [
+		"What do I have tomorrow?",
+		"Am I free on Friday afternoon?",
+		"Put lunch with Emma on Thursday at noon.",
+		"When is my next appointment?"
+	],
+	"vault": [
+		"What did I write down about the holiday in Norway?",
+		"Add milk to my shopping list.",
+		"What is still on my to-do list?",
+		"Find my notes on sourdough."
+	],
+	"hass": [
+		"Turn off the lights in the kitchen.",
+		"How warm is it in the bedroom?",
+		"Set the living room to 20 degrees.",
+		"Is the garage door still open?"
+	],
+	"atlas": [
+		"How many inner tubes do we still have?",
+		"Which orders have to go out today?",
+		"Has Mister Peeters bought a helmet from us?",
+		"What was our best selling bike last month?"
+	],
+	"crew": [
+		"Who is coming to training tonight?",
+		"Tell the team I will be ten minutes late.",
+		"What did the guys say about the match on Sunday?",
+		"Did the coach post the line-up?"
+	],
+	"plex": [
+		"Put on the next episode of the series I was watching.",
+		"Do we have The Matrix at home?",
+		"Play a film for the kids.",
+		"What was I watching last night?"
+	],
+	"tracker": [
+		"Which bugs are still open?",
+		"Write down a bug: the login button does nothing on a phone.",
+		"What are we planning for the next version?",
+		"Mark the crash at start-up as fixed."
+	]
+}

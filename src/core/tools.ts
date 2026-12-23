@@ -14,7 +14,9 @@ const LULL_MUSIC: McpServer = {
 	args: [],
 	env: {},
 	enabled: true,
-	allow: ['now_playing', 'list_vibes', 'list_playlists', 'list_outputs']
+	allow: ['now_playing', 'list_vibes', 'list_playlists', 'list_outputs'],
+	category: 'media',
+	about: ''
 };
 
 export function enabledServers(tools: Config['tools']): [string, McpServer][] {

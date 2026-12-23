@@ -1,3 +1,5 @@
+import { CATEGORIES } from './categories.ts';
+import type { McpServer } from './config.ts';
 import { NOT_FOR_SAIL } from './spoken.ts';
 import type { RouteId } from './types.ts';
 
@@ -89,6 +91,23 @@ export function filesNote(files: string[]): string {
 		' When the user wants you to read another one, such as a task list, call allow_file, which ' +
 		'finds it and lets the user pick when more than one matches. Go on with the file it ' +
 		'returns. If they say no, ask which folder it is in.'
+	);
+}
+
+/** What the servers the user added are for. One with neither a category nor words is left out. */
+export function serversNote(servers: Record<string, McpServer>): string {
+	const lines = Object.entries(servers)
+		.filter(([, s]) => s.enabled && (s.category !== 'other' || s.about))
+		.map(([name, { category, about }]) => {
+			const { use } = CATEGORIES[category];
+			return `\n- ${name}: ${[use, about && `"${about}"`].filter(Boolean).join(', ')}`;
+		});
+	if (!lines.length) return '';
+	return (
+		' The user added tools of their own. This is what each server is for, with their own words ' +
+		`in quotes:${lines.join('')}\n` +
+		'When a request is about one of these, use the tools of that server right away, before you ask ' +
+		'the user anything and before you search the web.'
 	);
 }
 

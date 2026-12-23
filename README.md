@@ -150,7 +150,7 @@ Whisper on the GPU needs `whisper-server` from [whisper.cpp](https://github.com/
 
 ## Tools
 
-Claude can use MCP servers while it answers, such as one that reads your email. Add them under `tools.servers`, in the format Claude Code uses, plus two fields of Sail's own:
+Claude can use MCP servers while it answers, such as one that reads your email. Add them under `tools.servers`, in the format Claude Code uses, plus a few fields of Sail's own:
 
 ```json
 {
@@ -159,6 +159,8 @@ Claude can use MCP servers while it answers, such as one that reads your email. 
 			"mail": {
 				"command": "uv",
 				"args": ["run", "--script", "/path/to/mail-server.py"],
+				"category": "email",
+				"about": "my mail at work",
 				"allow": ["search_emails", "read_email"]
 			}
 		}
@@ -166,6 +168,8 @@ Claude can use MCP servers while it answers, such as one that reads your email. 
 }
 ```
 
+- `category` says what the server is for: `email`, `calendar`, `messages`, `notes`, `files`, `home`, `media`, `code`, `design`, `web`, `money` or `other`. Claude reads it with every question, so it goes to the right server at once. Leave it out, and Sail guesses it from the names of the server and of the tools in `allow`.
+- `about` says it in your own words, up to 200 characters. Use it when you have two servers of one kind, or one that fits no category.
 - `allow` names the tools that run without asking. Give it the tools that only read.
 - Every other tool asks you first, except Sail's own T3 Code, app and sound tools and Lull Music's (below). Sail asks you out loud when you asked it out loud, and shows what Claude wants to do in a notification, the app and the bar. Say "yes" or "no", or answer in the app, the bar card or with `lull-sail allow` or `deny`. A list to pick from takes "the second one" or `lull-sail allow 2`. With no answer, Sail says no after a minute.
 - A "yes" counts only when it is all you say. "Yes, I think so too" from across the room does not approve anything.

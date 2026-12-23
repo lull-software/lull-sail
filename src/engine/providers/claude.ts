@@ -10,7 +10,8 @@ import {
 	T3_NOTE,
 	TOOLS_NOTE,
 	WELCOME_NOTE,
-	filesNote
+	filesNote,
+	serversNote
 } from '../../core/prompts.ts';
 import { APPROVE_TOOL, LULL_SERVER, allowedTools, enabledServers } from '../../core/tools.ts';
 import { paths } from '../paths.ts';
@@ -42,6 +43,7 @@ export interface ClaudeOptions {
 export interface ClaudeMcp {
 	file: string;
 	allowed: string[];
+	servers: Config['tools']['servers'];
 	files: string[];
 	t3: boolean;
 	desktop: boolean;
@@ -77,8 +79,8 @@ export function writeMcpConfig(tools: Config['tools']): ClaudeMcp {
 	fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
 	fs.writeFileSync(file, JSON.stringify(mcpConfig(tools, paths.socket)), { mode: 0o600 });
 	fs.chmodSync(file, 0o600);
-	const { files, t3, desktop, music, recall } = tools;
-	return { file, allowed: allowedTools(tools), files, t3, desktop, music, recall };
+	const { servers, files, t3, desktop, music, recall } = tools;
+	return { file, allowed: allowedTools(tools), servers, files, t3, desktop, music, recall };
 }
 
 const LOST = /no conversation found/i;
@@ -115,6 +117,7 @@ export function claudeArgs(
 				TOOLS_NOTE +
 				WELCOME_NOTE +
 				filesNote(mcp.files) +
+				serversNote(mcp.servers) +
 				(mcp.t3 ? T3_NOTE : '') +
 				(mcp.desktop ? DESKTOP_NOTE : '') +
 				(mcp.music ? MUSIC_NOTE : '') +
