@@ -1,14 +1,12 @@
-import { CATEGORIES } from './categories.ts';
-import type { Config, McpServer, ServerLaunch } from './config.ts';
+import type { Config } from './config.ts';
 import { clip } from './messages.ts';
+import { CATEGORIES } from './servers/categories.ts';
+import { LULL_SERVER, MUSIC_SERVER, type McpServer } from './servers/server.ts';
 
 // Tools Claude may use while it answers. Sail's own MCP server, "lull", is Claude Code's
 // permission prompt: a call to a tool that is not allowed outright goes to the user first.
 
-export const LULL_SERVER = 'lull';
 export const APPROVE_TOOL = `mcp__${LULL_SERVER}__approve`;
-
-export const MUSIC_SERVER = 'lull-music';
 
 const LULL_MUSIC: McpServer = {
 	command: 'lull-music-mcp',
@@ -24,13 +22,6 @@ const LULL_MUSIC: McpServer = {
 export function enabledServers(tools: Config['tools']): [string, McpServer][] {
 	const servers = { ...(tools.music ? { [MUSIC_SERVER]: LULL_MUSIC } : {}), ...tools.servers };
 	return Object.entries(servers).filter(([, s]) => s.enabled);
-}
-
-/** A server without Sail's own fields, as Claude Code takes it. */
-export function launchOf(s: McpServer): ServerLaunch {
-	return 'url' in s
-		? { type: s.type, url: s.url, headers: s.headers }
-		: { command: s.command, args: s.args, env: s.env };
 }
 
 /** Sail's T3 Code tools that only read. The others ask first. */

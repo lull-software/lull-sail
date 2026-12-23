@@ -1,4 +1,4 @@
-import type { ServerLaunch } from './config.ts';
+import type { ServerLaunch } from './server.ts';
 
 // Claude Code offers every MCP server the folder it runs in, which MCP calls a root. A server
 // that works in folders, such as the official file server, then drops the folders the user gave

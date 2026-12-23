@@ -1,10 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { isObject, type Json } from '../core/json.ts';
 import { parseConfig, type Config } from '../core/config.ts';
 import { paths } from './paths.ts';
-
-type Json = Record<string, unknown>;
-const isObject = (v: unknown): v is Json => !!v && typeof v === 'object' && !Array.isArray(v);
 
 /** The config file holds only what the user changed; everything else comes from the defaults. */
 export function readConfig(file = paths.config): { raw: Json; config: Config; problems: string[] } {

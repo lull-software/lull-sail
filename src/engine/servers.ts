@@ -2,10 +2,14 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { McpServer, ServerLaunch, WebServer } from '../core/config.ts';
-import { hasFolder } from '../core/given-folder.ts';
-import { readsByName, type ServerCheck, type ServerTool } from '../core/server-tools.ts';
-import { launchOf } from '../core/tools.ts';
+import {
+	launchOf,
+	type McpServer,
+	type ServerLaunch,
+	type WebServer
+} from '../core/servers/server.ts';
+import { hasFolder } from '../core/servers/folder.ts';
+import { readsByName, type ServerCheck, type ServerTool } from '../core/servers/check.ts';
 import { paths } from './paths.ts';
 import { childEnv, jsonLines, onPath, spawnTracked } from './proc.ts';
 import { lastError, obj, str } from './providers/provider.ts';

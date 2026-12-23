@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { callDaemon } from '../client.ts';
 import { clip } from '../core/messages.ts';
-import { LULL_SERVER } from '../core/tools.ts';
+import { LULL_SERVER } from '../core/servers/server.ts';
 import type { Described, Tool } from './mcp.ts';
 import { expandHome } from './paths.ts';
 

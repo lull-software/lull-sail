@@ -1,9 +1,10 @@
-import { CATEGORY_IDS, guessCategory, type CategoryId } from './categories.ts';
+import { isObject, type Json } from './json.ts';
 import type { MachineSettings } from './machine.ts';
-import { EFFORTS, type Effort } from './provider-models.ts';
-import { PROVIDERS, type ProviderId } from './types.ts';
 import { normalize, wakeWords } from './phrases.ts';
+import { EFFORTS, type Effort } from './provider-models.ts';
+import { parseServers, type McpServer } from './servers/server.ts';
 import { unaskedTools } from './tools.ts';
+import { PROVIDERS, type ProviderId } from './types.ts';
 
 /** A speech model that runs inside the daemon (sherpa-onnx), or whisper.cpp's server on the GPU. */
 export type SpeechConfig =
@@ -31,37 +32,6 @@ export const VOICE_MODEL = 'supertonic-3';
 /** Sail's own model, which tells what is for it (bench/intent). */
 export const INTENT_MODEL = 'intent-1';
 export const SPEED_RANGE = { min: 0.85, max: 1.3 } as const;
-
-/** How Claude Code reaches an MCP server: a command it starts, or an address on the web. */
-export type ServerLaunch = LocalServer | WebServer;
-export interface LocalServer {
-	command: string;
-	args: string[];
-	env: Record<string, string>;
-}
-export interface WebServer {
-	type: 'http' | 'sse';
-	url: string;
-	headers: Record<string, string>;
-}
-
-/** An MCP server Claude may use when it answers. */
-export type McpServer = ServerLaunch & ServerRules;
-
-export interface ServerRules {
-	enabled: boolean;
-	/** Tools that only read. They run at once, also while the user still talks. */
-	allow: string[];
-	/** Tools that change something and need no yes. Every tool in neither list asks first. */
-	unasked: string[];
-	/** What it is for. Guessed from its name and tools when the config does not say. */
-	category: CategoryId;
-	/** What it is for in the user's own words, such as "my mail at work". */
-	about: string;
-}
-
-/** The longest `about` of an MCP server. Claude reads it with every question. */
-export const ABOUT_MAX = 200;
 
 export interface Config {
 	/** Names the assistant answers to. After a greeting, "Sail" also matches sale, sell, ... */
@@ -207,9 +177,6 @@ export function machineSettings(
 	};
 }
 
-type Json = Record<string, unknown>;
-const isObject = (v: unknown): v is Json => !!v && typeof v === 'object' && !Array.isArray(v);
-
 /** Lays the user's JSON over the defaults. Values of the wrong type are skipped and reported. */
 export function parseConfig(raw: unknown): { config: Config; problems: string[] } {
 	const problems: string[] = [];
@@ -297,74 +264,6 @@ function parseSpeech(v: unknown, where: string, problems: string[]): SpeechConfi
 		`${where}.engine: "${String(v.engine)}" is not one of ${[...SHERPA_ENGINES, 'whisper.cpp'].join(', ')}`
 	);
 	return null;
-}
-
-/** Claude Code names tools mcp__<server>__<tool>. "lull" is Sail's own server, "lull-music" `tools.music`. */
-export const SERVER_NAME = /^[a-z](?!.*__)[a-z0-9_-]{0,47}$/;
-
-const strings = (x: unknown): x is string[] =>
-	Array.isArray(x) && x.every((i) => typeof i === 'string');
-const texts = (x: unknown): x is Record<string, string> => isObject(x) && strings(Object.values(x));
-
-/** How to reach a server, or what is wrong with it. */
-function parseLaunch(s: unknown): ServerLaunch | string {
-	if (!isObject(s)) return 'needs a command or a url';
-	const { command, args = [], env = {}, type = 'http', url, headers = {} } = s;
-	if (url !== undefined) {
-		if (typeof url !== 'string' || !/^https?:\/\/[^\s/]/.test(url))
-			return 'url must start with https:// or http://';
-		if (type !== 'http' && type !== 'sse') return 'type must be http or sse';
-		if (!texts(headers)) return 'headers must hold text';
-		return { type, url, headers };
-	}
-	if (typeof command !== 'string' || !command.trim()) return 'needs a command or a url';
-	if (!strings(args)) return 'args must be a list of text';
-	if (!texts(env)) return 'env must hold text';
-	return { command, args, env };
-}
-
-function parseServers(v: unknown, problems: string[]): Record<string, McpServer> {
-	if (!isObject(v)) {
-		problems.push('tools.servers: expected an object');
-		return {};
-	}
-	const out: Record<string, McpServer> = {};
-	for (const [name, s] of Object.entries(v)) {
-		const where = `tools.servers.${name}`;
-		if (!SERVER_NAME.test(name) || name === 'lull' || name === 'lull-music') {
-			problems.push(
-				`${where}: use lower case letters, digits, - and _ ("lull" and "lull-music" are taken)`
-			);
-			continue;
-		}
-		const launch = parseLaunch(s);
-		if (typeof launch === 'string') {
-			problems.push(`${where}: ${launch}`);
-			continue;
-		}
-		const { enabled, allow = [], unasked = [], category, about = '' } = s as Json;
-		if (!strings(allow) || !strings(unasked)) {
-			problems.push(`${where}: allow and unasked must be lists of text`);
-			continue;
-		}
-		const known = CATEGORY_IDS.includes(category as CategoryId);
-		if (category !== undefined && !known) {
-			problems.push(`${where}.category: use one of ${CATEGORY_IDS.join(', ')}`);
-		}
-		const words = typeof about === 'string' ? about.replace(/\s+/g, ' ').trim() : '';
-		if (typeof about !== 'string' || words.length > ABOUT_MAX) {
-			problems.push(`${where}.about: use text of at most ${ABOUT_MAX} characters`);
-		}
-		out[name] = {
-			...launch,
-			enabled: enabled !== false,
-			allow,
-			unasked,
-			category: known ? (category as CategoryId) : guessCategory(name, [...allow, ...unasked]),
-			about: words.slice(0, ABOUT_MAX)
-		};
-	}
-	return out;
 }
 
 /** Settings replaced as a whole rather than merged key by key. */

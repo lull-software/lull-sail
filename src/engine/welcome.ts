@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { callDaemon } from '../client.ts';
 import { welcomeNote } from '../core/prompts.ts';
-import { LULL_SERVER } from '../core/tools.ts';
+import { LULL_SERVER } from '../core/servers/server.ts';
 import { runCommand, type Run } from './desktop.ts';
 import type { Tool } from './mcp.ts';
 

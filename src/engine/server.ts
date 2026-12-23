@@ -8,7 +8,8 @@ import {
 	type Response,
 	type ServerEvent
 } from '../core/protocol.ts';
-import { parseConfig, SERVER_NAME, type McpServer } from '../core/config.ts';
+import { parseConfig } from '../core/config.ts';
+import { SERVER_NAME, type McpServer } from '../core/servers/server.ts';
 import { ROUTES, type RouteId } from '../core/types.ts';
 import type { Daemon } from './daemon.ts';
 import { APP } from './paths.ts';

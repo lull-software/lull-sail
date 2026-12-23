@@ -1,7 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { Config, LocalServer } from '../../core/config.ts';
+import type { Config } from '../../core/config.ts';
+import { LULL_SERVER, type LocalServer } from '../../core/servers/server.ts';
 import { CLAUDE_MODELS, type Effort } from '../../core/provider-models.ts';
 import {
 	DESKTOP_NOTE,
@@ -13,7 +14,7 @@ import {
 	filesNote,
 	serversNote
 } from '../../core/prompts.ts';
-import { APPROVE_TOOL, LULL_SERVER, allowedTools, enabledServers } from '../../core/tools.ts';
+import { APPROVE_TOOL, allowedTools, enabledServers } from '../../core/tools.ts';
 import { paths } from '../paths.ts';
 import { onPath, type Exit } from '../proc.ts';
 import { startOf } from '../servers.ts';

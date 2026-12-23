@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { parseConfig } from '../src/core/config.ts';
-import { readsByName } from '../src/core/server-tools.ts';
+import { readsByName } from '../src/core/servers/check.ts';
 import { readConfig, writeConfig } from '../src/engine/config-file.ts';
 
 // A stand-in for Claude Code 2.1.357. It answers `mcp_status` as that one does for each kind of
