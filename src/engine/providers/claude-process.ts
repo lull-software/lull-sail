@@ -16,6 +16,9 @@ import { childEnv, jsonLines, spawnTracked } from '../proc.ts';
 /** An interrupted Claude that has not stopped by then is ended. */
 const INTERRUPT_MS = 2000;
 
+/** Claude Code answers nothing until every MCP server has started or failed. Its own limit is 30 s. */
+const SERVER_START_MS = 10_000;
+
 export interface ClaudeProcess {
 	readonly alive: boolean;
 	/** True from a question until its stream has ended, also after an abort. */
@@ -42,7 +45,7 @@ export function startClaude(
 ): ClaudeProcess {
 	const proc = spawnTracked(binary, args, {
 		cwd,
-		env: childEnv(),
+		env: childEnv({ MCP_TIMEOUT: String(SERVER_START_MS) }),
 		stdio: ['pipe', 'pipe', 'pipe']
 	});
 	const { stdin } = proc.child;
