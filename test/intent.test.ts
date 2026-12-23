@@ -2,7 +2,17 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { INTENTS, isForSail, modelText, orderIn, type Intent } from '../src/core/intent.ts';
+import {
+	INTENTS,
+	isForSail,
+	modelText,
+	orderIn,
+	shortOrder,
+	steersMusic,
+	type Intent
+} from '../src/core/intent.ts';
+import { appIn } from '../src/core/open-app.ts';
+import { wakeWords } from '../src/core/phrases.ts';
 import { loadIntentModel, wordPieces, type IntentModel } from '../src/engine/intent.ts';
 
 const chances = (some: Partial<Record<Intent, number>>) => INTENTS.map((i) => some[i] ?? 0);
@@ -24,6 +34,83 @@ describe('what the intent model decides', () => {
 		expect(orderIn(chances({ claude: 0.1, next: 0.9 }))).toBeNull();
 		expect(orderIn(chances({ claude: 1 }))).toBeNull();
 	});
+});
+
+describe('a short order the model hears', () => {
+	const order = (text: string, intent: Intent) =>
+		shortOrder(`Hey Sail, ${text}`, wakeWords(['sail']), () => chances({ [intent]: 1 }));
+
+	it.each<[string, Intent, object]>([
+		['my ears hurt, bring it down a touch', 'volume_down', { do: 'volume_down', amount: 'bit' }],
+		['this deserves way more', 'volume_up', { do: 'volume_up', amount: 'lot' }],
+		['this deserves more', 'volume_up', { do: 'volume_up', amount: 'normal' }],
+		["let's have it at about forty five", 'volume_set', { do: 'volume_set', percent: 45 }],
+		['somewhere around half would be nice', 'volume_set', { do: 'volume_set', percent: 50 }],
+		['give it three quarters', 'volume_set', { do: 'volume_set', percent: 75 }],
+		['not feeling this one, move along', 'next', { do: 'next' }],
+		['could you hush it if you can', 'pause', { do: 'pause' }]
+	])('%s', (text, intent, want) => expect(order(text, intent)).toMatchObject(want));
+
+	it.each<[string, Intent]>([
+		['a level somewhere in between', 'volume_set'],
+		['from thirty to sixty', 'volume_set'],
+		['hush it when the film starts', 'pause'],
+		['hush it in ten minutes', 'pause'],
+		['move along three songs', 'next'],
+		["what's the next one", 'next'],
+		['speak up a little', 'volume_up'],
+		['dat mag wel wat minder voor mij', 'volume_down']
+	])('leaves "%s" to the provider', (text, intent) => expect(order(text, intent)).toBeNull());
+
+	it('does not ask the model when the rules know it', () => {
+		const never = () => {
+			throw new Error('asked');
+		};
+		expect(shortOrder('Hey Sail, turn it up', wakeWords(['sail']), never)).toMatchObject({
+			do: 'volume_up'
+		});
+	});
+
+	it('steers the music between other talk only with two words or more, and when very sure', () => {
+		const down = chances({ other: 0.01, volume_down: 0.99 });
+		expect(steersMusic(down, 'turn that down')).toBe(true);
+		expect(steersMusic(down, 'Quieter.')).toBe(false);
+		expect(steersMusic(chances({ other: 0.04, volume_down: 0.96 }), 'turn that down')).toBe(false);
+		expect(steersMusic(chances({ song: 1 }), 'who sings this')).toBe(false);
+		expect(steersMusic(chances({ open_app: 1 }), 'open Steam')).toBe(false);
+		expect(steersMusic(chances({ claude: 1 }), 'how far is the moon')).toBe(false);
+	});
+});
+
+describe('the app a sentence names', () => {
+	const apps = [
+		'Zen Browser',
+		'Steam',
+		'Notion',
+		'Notion Calendar',
+		'Files',
+		'KeePassXC',
+		'Mail',
+		'Mail'
+	];
+	const named = (text: string) =>
+		appIn(
+			apps.map((name) => ({ name })),
+			text
+		)?.name ?? null;
+
+	it.each([
+		['Back to Steam, please.', 'Steam'],
+		['open up my Notion Calendar', 'Notion Calendar'],
+		['open Notion', 'Notion'],
+		['open the calendar app please', 'Notion Calendar'],
+		['launch zen', 'Zen Browser'],
+		['Open Kee Pass XC.', 'KeePassXC'],
+		['open Steam and Files', null],
+		['open Mail', null],
+		['open Photoshop', null],
+		['I need the browser', null]
+	])('%s: %s', (text, want) => expect(named(text)).toBe(want));
 });
 
 describe('the text the intent model reads', () => {

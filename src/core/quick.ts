@@ -216,15 +216,78 @@ const AFTER_A_QUESTION = new RegExp(`(?: (?:${PARTS.filler}))+$`);
 const DUTCH =
 	/(?:^| )(?:zet|doe|maak|speel|sla|muziek|nummer|liedje|lied|geluid|harder|luider|zachter|stiller|omhoog|omlaag|hoger|lager|volgende?|vorige?|pauze|pauzeer|hervat|verder|keihard|procent|wie|wat|welke?|graag)(?: |$)/;
 
-/** What to do at once, or null when the request is for the provider. */
-export function quickCommand(text: string, wake: WakeWords): QuickCommand | null {
+/** The clauses of what was said to Sail, without its name. */
+function spokenTo(text: string, wake: WakeWords): { clauses: string[]; called: boolean } {
 	const spelled = text.replace(/%/g, ' percent');
 	const said = findLaterWake(spelled, wake)?.said ?? spelled;
-	const called = findWake(said, wake) !== null;
 	const clauses = said
 		.split(/[.,;:!?]+/)
 		.map((c) => findWake(c, wake)?.rest.join(' ') ?? normalize(c))
 		.filter(Boolean);
+	return { clauses, called: findWake(said, wake) !== null };
+}
+
+/** What was said to Sail, for the intent model. */
+export const withoutTheName = (text: string, wake: WakeWords): string =>
+	join(spokenTo(text, wake).clauses);
+
+/** What the intent model's label does not say: a condition, a time, a count, or Sail's own voice. */
+const MORE = new RegExp(
+	'(?:^| )(?:when|if(?! (?:you|possible|thats|its))|until|till|unless|once(?! more)|later|tonight|tomorrow|every|do not|never|' +
+		'minutes|hours?|seconds|in a (?:minute|second|moment|bit|while)|by(?! accident)|speak|talk|say (?:it|that|this))(?: |$)|' +
+		'^(?:what|whats|which|who|whos|how|why) '
+);
+const COUNT = /(?:^| )(?:two|three|four|five|\d+)(?: |$)/;
+const LITTLE = /(?:^| )(?:bit|little|touch|tad|notch|slightly|smidge|hair)(?: |$)/;
+const LOT = /(?:^| )(?:lot|way|much|loads|crank|blast)(?: |$)/;
+
+/** The order the intent model heard, with the details its words hold. Null when they do not fit. */
+export function commandFor(
+	order: QuickCommand['do'],
+	text: string,
+	wake: WakeWords
+): QuickCommand | null {
+	const { clauses, called } = spokenTo(text, wake);
+	const whole = join(clauses);
+	const lang = languageOf(whole);
+	if (lang === 'nl') return null;
+	const rest = { lang, sure: called || ABOUT_MUSIC.test(whole) };
+	if (order === 'song') return { do: order, ...rest };
+	if (MORE.test(whole)) return null;
+	const percent = percentIn(whole);
+	if (order === 'volume_set') return percent === null ? null : { do: order, percent, ...rest };
+	if (percent !== null || COUNT.test(whole)) return null;
+	if (order === 'volume_up' || order === 'volume_down') {
+		const amount: Amount = LOT.test(whole) ? 'lot' : LITTLE.test(whole) ? 'bit' : 'normal';
+		return { do: order, amount, ...rest };
+	}
+	return { do: order, ...rest };
+}
+
+const LEVELS: [RegExp, number][] = [
+	[/(?:^| )(?:half|halfway)(?: |$)/, 50],
+	[/(?:^| )(?:a|one) quarter(?: |$)/, 25],
+	[/(?:^| )three quarters(?: |$)/, 75],
+	[/(?:^| )(?:max|maximum|full|all the way up)(?: |$)/, 100]
+];
+
+/** The one level in a sentence: "to 30", "at half", "all the way up". */
+function percentIn(n: string): number | null {
+	const words = n.split(' ');
+	const found: number[] = [];
+	for (let i = 0; i < words.length; i++) {
+		const number = readPercent(words.slice(i).join(' '));
+		if (!number) continue;
+		found.push(number.percent);
+		i += words.slice(i).join(' ').slice(0, number.length).split(' ').length - 1;
+	}
+	for (const [level, percent] of LEVELS) if (level.test(n)) found.push(percent);
+	return new Set(found).size === 1 ? found[0]! : null;
+}
+
+/** What to do at once, or null when the request is for the provider. */
+export function quickCommand(text: string, wake: WakeWords): QuickCommand | null {
+	const { clauses, called } = spokenTo(text, wake);
 	const whole = join(clauses);
 	if (!whole || whole.length > 160 || /(?:^| )laat maar(?: zitten)?$/.test(whole)) return null;
 	const command = read(whole, wake) ?? withoutReasons(clauses, wake);
@@ -354,8 +417,22 @@ function decide(n: string, wake: WakeWords): Command | null {
 	return null;
 }
 
-/** Points of Lull Music's volume, 0.6 dB each. The provider's instructions name the same steps. */
+/** Points of volume. The provider's instructions name the same steps. */
 const STEP: Record<Amount, number> = { bit: 8, normal: 15, lot: 30 };
+
+/** The volume an order asks for, from where it stands. Null when that changes nothing. */
+export function volumeStep(command: QuickCommand, volume: number): number | null {
+	if (Number.isNaN(volume)) return null;
+	if (command.do === 'volume_set') return command.percent;
+	if (command.do !== 'volume_up' && command.do !== 'volume_down') return null;
+	const step = command.do === 'volume_up' ? STEP[command.amount] : -STEP[command.amount];
+	const wanted = Math.max(0, Math.min(100, volume + step));
+	return wanted === volume ? null : wanted;
+}
+
+/** "Turn the music up" while no music plays is not about the computer's volume. */
+export const namesMusic = (text: string): boolean =>
+	new RegExp(`(?:^| )(?:music|muziek|${SONG})(?: |$)`).test(normalize(text));
 
 export interface QuickPlan {
 	/** Lull Music's tools to run, in order. None for a question about the song. */
@@ -414,13 +491,8 @@ export function quickPlan(command: QuickCommand, nowPlaying: string): QuickPlan 
 		case 'volume_up':
 		case 'volume_down': {
 			const volume = Number(/^Volume (\d+) %/m.exec(nowPlaying)?.[1] ?? NaN);
-			const step = command.do === 'volume_set' ? 0 : STEP[command.amount];
-			const wanted =
-				command.do === 'volume_set'
-					? command.percent
-					: volume + (command.do === 'volume_up' ? step : -step);
-			const percent = Math.max(0, Math.min(100, wanted));
-			if (Number.isNaN(percent) || (step && percent === volume)) return null;
+			const percent = volumeStep(command, volume);
+			if (percent === null) return null;
 			return {
 				calls: [['set_volume', { percent }]],
 				reply: nl ? `✓ Muziek op ${percent}%.` : `✓ Music at ${percent}%.`,

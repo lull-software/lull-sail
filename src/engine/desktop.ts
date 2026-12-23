@@ -3,6 +3,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { clip } from '../core/messages.ts';
+import { appIn } from '../core/open-app.ts';
+import { volumeStep, type QuickCommand } from '../core/quick.ts';
+import type { Lang } from '../core/spoken.ts';
 import { LULL_SERVER } from '../core/tools.ts';
 import type { Tool } from './mcp.ts';
 import { onPath } from './proc.ts';
@@ -104,6 +107,54 @@ const SINK = '@DEFAULT_AUDIO_SINK@';
 export function parseVolume(out: string): { level: number; muted: boolean } | null {
 	const m = /Volume:\s*([\d.]+)(\s*\[MUTED\])?/.exec(out);
 	return m ? { level: Math.round(Number(m[1]) * 100), muted: !!m[2] } : null;
+}
+
+/** Without a `reply` it went wrong halfway, and the provider hears so in `note`. */
+interface Done {
+	reply: string | null;
+	note: string;
+}
+
+/** Opens the app a sentence names. Null when it does not name exactly one. */
+export async function openNamed(
+	text: string,
+	lang: Lang,
+	start: () => boolean,
+	run: Run = runCommand,
+	apps: App[] = listApps()
+): Promise<Done | null> {
+	const app = appIn(apps, text);
+	if (!app || !start()) return null;
+	try {
+		await run(...launchCommand(app, onPath('uwsm') !== null));
+	} catch {
+		return { reply: null, note: `tried to open ${app.name}, but it did not start` };
+	}
+	return {
+		reply: lang === 'nl' ? `✓ ${app.name} geopend.` : `✓ Opened ${app.name}.`,
+		note: `opened ${app.name}`
+	};
+}
+
+/** Changes the volume of the default output, for "louder" while Lull Music plays nothing. */
+export async function quickVolume(
+	command: QuickCommand,
+	start: () => boolean,
+	run: Run = runCommand
+): Promise<Done | null> {
+	const now = parseVolume(await run('wpctl', ['get-volume', SINK]).catch(() => ''));
+	const to = now && volumeStep(command, now.level);
+	if (to === null || !start()) return null;
+	try {
+		await run('wpctl', ['set-volume', '-l', '1.0', SINK, (to / 100).toFixed(2)]);
+		await run('wpctl', ['set-mute', SINK, '0']);
+	} catch {
+		return { reply: null, note: `tried to set the volume to ${to}%, but it may not have worked` };
+	}
+	return {
+		reply: command.lang === 'nl' ? `✓ Volume op ${to}%.` : `✓ Volume at ${to}%.`,
+		note: `changed the volume of the computer from ${now!.level}% to ${to}%`
+	};
 }
 
 const OPEN_APP = `mcp__${LULL_SERVER}__open_app`;

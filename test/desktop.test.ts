@@ -11,7 +11,9 @@ import {
 	findApp,
 	launchCommand,
 	listApps,
+	openNamed,
 	parseVolume,
+	quickVolume,
 	type App,
 	type Run
 } from '../src/engine/desktop.ts';
@@ -108,6 +110,34 @@ describe('apps', () => {
 		expect(args).toEqual(
 			expect.arrayContaining(['--user', 'ExitType=cgroup', 'gio', 'launch', '/a/firefox.desktop'])
 		);
+	});
+});
+
+describe('what Sail does on the desktop itself', () => {
+	const yes = () => true;
+
+	it('opens the app a sentence names, and says so when it did not start', async () => {
+		const { run, calls } = fakeDesktop();
+		expect(await openNamed('open Spotify', 'en', yes, run, APPS)).toEqual({
+			reply: '✓ Opened Spotify.',
+			note: 'opened Spotify'
+		});
+		expect(calls).toHaveLength(1);
+		expect(await openNamed('open Photoshop', 'en', yes, run, APPS)).toBeNull();
+		expect(await openNamed('open Spotify', 'en', () => false, run, APPS)).toBeNull();
+		expect(calls).toHaveLength(1);
+		const broken: Run = () => Promise.reject(new Error('no'));
+		expect(await openNamed('open Spotify', 'en', yes, broken, APPS)).toMatchObject({ reply: null });
+	});
+
+	it('steps the volume from where it stands', async () => {
+		const { run, calls } = fakeDesktop();
+		const louder = { do: 'volume_up', amount: 'bit', lang: 'en', sure: true } as const;
+		expect(await quickVolume(louder, yes, run)).toMatchObject({ reply: '✓ Volume at 48%.' });
+		expect(calls).toContain('wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 0.48');
+		expect(await quickVolume({ do: 'pause', lang: 'en', sure: true }, yes, run)).toBeNull();
+		expect(await quickVolume(louder, () => false, run)).toBeNull();
+		expect(calls.filter((c) => c.includes('set-volume'))).toHaveLength(1);
 	});
 });
 
