@@ -106,6 +106,24 @@ One run each. While people talk, only sentences such as "wake up, daddy's home" 
 
 What this does not show: Claude wrote the calls and the tests, so they share a style, and nobody has said them in a real room. A household that calls "I'm home!" to each other after a quiet while will get an answer from Sail.
 
+## Quick orders
+
+`bench/quick/` holds three sets of sentences that other Claude models wrote without seeing the rules: orders about the music ("Zet de muziek een beetje luider"), and an equal number of sentences close to them that must not run one ("Turn it down, the TV I mean"). `node bench/quick.ts` judges them as text:
+
+| Set                        | Orders carried out | Wrong actions | When it was judged         |
+| -------------------------- | ------------------ | ------------- | -------------------------- |
+| `practice.json`, 240       | 120 of 120         | 0             | Used to write the rules    |
+| `first.json`, 240, unseen  | 60 of 120          | 0             | Before anyone read it      |
+| `first.json`, now          | 105 of 120         | 0             | After its misses were read |
+| `second.json`, 320, unseen | 135 of 160         | 1             | Before anyone read it      |
+| `second.json`, now         | 144 of 160         | 0             | After its misses were read |
+
+The rows marked unseen are the ones to trust. They were run once, with the rules of that moment. A missed order goes to the provider, which carries it out later. The wrong action was half a sentence, "Ik wou nog zeggen, dat volgende", which skipped a song. The rules take 0.13 to 0.15 ms a sentence on one core and add about 10 MB to the daemon (3 runs).
+
+`node bench/quick.ts <file> --show` lists the orders it finds in plain text, one sentence a line.
+
+What this does not show: Claude wrote the sentences and sorted them, so they are its idea of how people talk. They are text. A speech model that mishears "up" as "down" makes Sail do the wrong thing, as it would with a provider.
+
 ## Names
 
 `bench/corpus-names.json` holds 12 sentences for a user who added a name of their own. 8 are requests that call the assistant "mister AI" or "Jarvis" (6 English, 2 Dutch). 4 are background sentences with "mister" or "A.I." in them. `bench/stt/clips.py <S> bench/corpus-names.json` speaks the English ones with the four English voices and the Dutch ones with four Dutch voices, 48 clips in all. `node bench/gate.ts llama3.2:1b <stt-results.json> --corpus bench/corpus-names.json` judges each item with its name next to "lull".

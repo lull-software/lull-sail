@@ -943,4 +943,38 @@ describe('talking over Sail', () => {
 		const chat = run([[5000, heard('and how far is it from Sydney')]], talking.state);
 		expect(chat.state.phase.kind).toBe('talking');
 	});
+
+	it('ends a request that Sail carries out itself at once, with one chime', () => {
+		const first = run([[0, heard('Hey Sail, turn it up', ask)]]);
+		const { turn } = runEffect(first.effects)!;
+		const done = run(
+			[
+				[10, { type: 'quick', turnId: turn.id }],
+				[20, { type: 'replyDone', turnId: turn.id, text: '✓ Music at 50%.', sessionId: null }]
+			],
+			first.state
+		);
+		expect(done.effects.map((e) => e.type)).toEqual(['clearTimer', 'release', 'finished', 'timer']);
+		expect(done.state.lastTurn).toMatchObject({ reply: 'Music at 50%.', status: 'done' });
+		expect(done.state.phase.kind).toBe('followup');
+
+		const more = run([[900, heard('and play some jazz')]], done.state, 'more');
+		expect(runEffect(more.effects)!.turn.conversationId).toBe(turn.conversationId);
+	});
+
+	it('chimes when it carried out a request a while after the wake chime', () => {
+		const first = run([
+			[0, heard('Hey Sail', { route: 'ask', complete: false, by: 'wake' })],
+			[2000, heard('turn it up')]
+		]);
+		const { turn } = runEffect(first.effects)!;
+		const done = run(
+			[
+				[2010, { type: 'quick', turnId: turn.id }],
+				[2020, { type: 'replyDone', turnId: turn.id, text: '✓ Music at 50%.', sessionId: null }]
+			],
+			first.state
+		);
+		expect(done.effects).toContainEqual({ type: 'sound', sound: 'done' });
+	});
 });

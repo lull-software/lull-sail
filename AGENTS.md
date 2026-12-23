@@ -16,6 +16,7 @@ Lull Sail is a voice assistant daemon for Linux, written in TypeScript and run b
 6. The socket is the only API. A new method goes in `src/core/protocol.ts` and `docs/protocol.md` together, and clients must ignore fields they do not know.
 7. Never test on the user's live desktop with synthetic input. Replay a WAV with `--audio-file`, and point `XDG_*` and `LULL_SAIL_SOCKET` at a scratch folder.
 8. Every model download is pinned by SHA-256 in `src/engine/models.ts` and checked before it is moved into place.
+9. Sail runs the short music orders in `src/core/quick.ts` itself, without asking. A new phrase there must not add a wrong action in `node bench/quick.ts`.
 
 ## Repo map
 
@@ -27,7 +28,7 @@ src/engine/providers claude.ts, codex.ts, antigravity.ts, fake.ts (tests and rep
 src/cli.ts           the lull-sail command
 src/client.ts        socket client for the CLI and the apps
 bench/               gate benchmark, session builder, speech-to-text benchmark scripts;
-                     wakeup/ trains the classifier in src/core/wakeup-weights.ts
+                     quick/ holds the test sentences for src/core/quick.ts, wakeup/ trains the classifier in src/core/wakeup-weights.ts
 test/                vitest: machine, gate, providers, notes, history, config
 docs/                architecture, protocol, benchmarks
 app/                 the Electron app: src/main holds the socket, src/renderer is Svelte 5 with the

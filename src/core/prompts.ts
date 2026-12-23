@@ -128,6 +128,13 @@ export const RECALL_NOTE =
 	'people with them or a video. Then do with it what the request says. Do not call it for a ' +
 	'request that is clear without it.';
 
+/** `done`: what Sail did by itself since the provider's last answer, for "a bit more" to make sense. */
+export function afterQuick(done: { request: string; note: string }[], request: string): string {
+	if (!done.length) return request;
+	const lines = done.map((d) => `- "${d.request}": you ${d.note}`);
+	return `<already_done>\n${lines.join('\n')}\n</already_done>\n\n${request}`;
+}
+
 /** For CLIs without a system-prompt flag: the first turn carries the instructions. */
 export function firstTurnPrompt(instructions: string, request: string): string {
 	return `<instructions>\n${instructions}\n</instructions>\n\n<request>\n${request}\n</request>`;
