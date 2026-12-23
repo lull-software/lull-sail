@@ -68,7 +68,7 @@ export function mcpConfig(tools: Config['tools'], socket: string) {
 }
 
 /** A server without Sail's own fields, as Claude Code takes it. */
-function launchOf(s: McpServer): ServerLaunch {
+export function launchOf(s: McpServer): ServerLaunch {
 	return 'url' in s
 		? { type: s.type, url: s.url, headers: s.headers }
 		: { command: s.command, args: s.args, env: s.env };

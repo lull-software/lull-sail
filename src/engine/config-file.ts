@@ -24,11 +24,20 @@ export function readConfig(file = paths.config): { raw: Json; config: Config; pr
 	};
 }
 
-/** Lays a patch over the file's own settings: objects merge, anything else replaces. */
-export function mergePatch(base: Json, patch: Json): Json {
+/**
+ * Lays a patch over the file's own settings: objects merge, anything else replaces. An MCP server
+ * is replaced as a whole, or its old address would stay next to a new command. Null removes it.
+ */
+export function mergePatch(base: Json, patch: Json, at = ''): Json {
 	const out: Json = { ...base };
 	for (const [key, value] of Object.entries(patch)) {
-		out[key] = isObject(value) && isObject(base[key]) ? mergePatch(base[key], value) : value;
+		if (at === 'tools.servers') {
+			if (value === null) delete out[key];
+			else out[key] = value;
+			continue;
+		}
+		const old = isObject(base[key]) ? base[key] : {};
+		out[key] = isObject(value) ? mergePatch(old, value, at ? `${at}.${key}` : key) : value;
 	}
 	return out;
 }

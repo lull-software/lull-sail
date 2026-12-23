@@ -59,6 +59,9 @@ export interface Exit {
 	stderr: string;
 }
 
+/** What a program printed last can arrive after it stopped. A program it started may keep the output open. */
+const LAST_WORDS_MS = 200;
+
 /** Spawns a command and resolves when it exits, keeping the last 4 KB of stderr. */
 export function spawnTracked(command: string, args: string[], options: SpawnOptions) {
 	const child = spawn(command, args, { ...options, detached: true });
@@ -66,7 +69,14 @@ export function spawnTracked(command: string, args: string[], options: SpawnOpti
 	child.stderr?.on('data', (d: Buffer) => (stderr = (stderr + d.toString()).slice(-4096)));
 	const exited = new Promise<Exit>((resolve) => {
 		child.on('error', (e) => resolve({ code: null, signal: null, stderr: String(e.message) }));
-		child.on('exit', (code, signal) => resolve({ code, signal, stderr }));
+		child.on('exit', (code, signal) => {
+			const end = () => {
+				clearTimeout(timer);
+				resolve({ code, signal, stderr });
+			};
+			const timer = setTimeout(end, LAST_WORDS_MS);
+			child.on('close', end);
+		});
 	});
 	/** Stops the whole process group, so tools the CLI started stop too. */
 	const kill = () => {
