@@ -75,7 +75,7 @@ function isShortRequest(rest: string[]): boolean {
 	return rest.length === 2 && !HALFWAY.has(rest[1]!);
 }
 
-export const MODEL_SYSTEM = `You are the gate of a voice assistant named Sail. A microphone is always on, and you get one transcribed utterance at a time. Most speech is not for the assistant: conversations with other people, TV, videos, thinking out loud. Decide whether the speaker is talking to the assistant.
+const MODEL_SYSTEM = `You are the gate of a voice assistant named Sail. A microphone is always on, and you get one transcribed utterance at a time. Most speech is not for the assistant: conversations with other people, TV, videos, thinking out loud. Decide whether the speaker is talking to the assistant.
 
 Routes:
 - "ask": the speaker addresses the assistant, usually by its name ("Sail", "hey Sail"), with a question or a task.
@@ -97,7 +97,7 @@ export interface PromptOptions {
 const DUTCH_RULES = `
 - The speaker may also talk Dutch, and the same rules hold. Shops say "sale" in Dutch too, so "Sale tot zondag" is "none". Small talk such as "Hallo, hoe gaat het" is "none". Mentioning ideas in passing ("ik heb geen idee", "dat is een slecht idee", "ze had een idee") is "none". "Onthoud dat ...", "noteer ..." and "schrijf op ..." capture a note, so they are "idea".`;
 
-export function modelSystem({ names = [], dutch = false }: PromptOptions = {}): string {
+function modelSystem({ names = [], dutch = false }: PromptOptions = {}): string {
 	const other = names.filter((n) => normalize(n) !== 'sail').map((n) => `"${n}"`);
 	const also = other.length
 		? `\n- The user also calls the assistant ${other.join(' or ')}. The transcript may spell that name a little differently, and an utterance that opens with it is for the assistant.`

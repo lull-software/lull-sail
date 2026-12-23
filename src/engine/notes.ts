@@ -96,7 +96,7 @@ function stamp(ms: number): string {
 }
 
 /** ISO 8601 in local time with the offset, as people read it in the note. */
-export function localIso(ms: number): string {
+function localIso(ms: number): string {
 	const d = new Date(ms);
 	const off = -d.getTimezoneOffset();
 	const sign = off >= 0 ? '+' : '-';
