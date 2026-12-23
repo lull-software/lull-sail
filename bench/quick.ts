@@ -1,4 +1,4 @@
-// How well Sail tells a short order about the music from everything else (src/core/quick.ts).
+// How well Sail tells a short order about the music from everything else (src/core/orders/).
 //   node bench/quick.ts [<file>...] [--show]
 // A .json file is a test: sentences with what should happen (`do`, "claude" for the provider). For
 // the volume it can hold an `amount` or a `percent`. Without a file, the three in bench/quick run.
@@ -7,7 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { wakeWords } from '../src/core/phrases.ts';
-import { quickCommand } from '../src/core/quick.ts';
+import { quickCommand } from '../src/core/orders/rules.ts';
 
 interface Item {
 	text: string;

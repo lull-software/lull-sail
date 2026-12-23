@@ -16,12 +16,13 @@ Lull Sail is a voice assistant daemon for Linux, written in TypeScript and run b
 6. The socket is the only API. A new method goes in `src/core/protocol.ts` and `docs/protocol.md` together, and clients must ignore fields they do not know.
 7. Never test on the user's live desktop with synthetic input. Replay a WAV with `--audio-file`, and point `XDG_*` and `LULL_SAIL_SOCKET` at a scratch folder.
 8. Every model download is pinned by SHA-256 in `src/engine/models.ts` and checked before it is moved into place.
-9. Sail carries out the short orders that `shortOrder` in `src/core/intent.ts` finds itself, without asking and without a provider: the music, the volume and opening one installed app, and nothing else. A new phrase in `src/core/quick.ts` must not add a wrong action in `node bench/quick.ts`. Score a new intent model with `node bench/intent/score.ts`, and never train on its exam sentences.
+9. Sail carries out the short orders that `shortOrder` in `src/core/orders/heard.ts` finds itself, without asking and without a provider: the music, the volume and opening one installed app, and nothing else. A new phrase in `src/core/orders/` must not add a wrong action in `node bench/quick.ts`. Score a new intent model with `node bench/intent/score.ts`, and never train on its exam sentences.
 
 ## Repo map
 
 ```
 src/core/            pure logic: types, the state machine, phrases and the gate rules, config, prompts, protocol
+src/core/orders      short orders Sail carries out itself: the words, the rules, what the model hears, the plan
 src/engine/          the daemon: audio in, listener (loudness gate + VAD), speech engines, gate model client,
                      providers, notes, history, sounds and notifications, the socket server, the welcome, Sail's MCP server and its tools
 src/engine/providers claude.ts, codex.ts, antigravity.ts, fake.ts (tests and replays)
@@ -29,7 +30,7 @@ src/cli.ts           the lull-sail command
 src/mcp-run.ts       starts an MCP server that was given a folder, and keeps it to that folder
 src/client.ts        socket client for the CLI and the apps
 bench/               gate benchmark, session builder, speech-to-text benchmark scripts;
-                     quick/ holds the test sentences for src/core/quick.ts, wakeup/ trains the classifier in src/core/wakeup-weights.ts
+                     quick/ holds the test sentences for src/core/orders/, wakeup/ trains the classifier in src/core/wakeup-weights.ts
                      intent/ trains the intent model, builds its engine src/engine/intent.wasm, scores both
 test/                vitest: machine, gate, providers, notes, history, config
 docs/                architecture, protocol, benchmarks

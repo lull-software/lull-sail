@@ -6,7 +6,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
-import { INTENTS, isForSail, shortOrder, steersMusic } from '../../src/core/intent.ts';
+import { INTENTS, isForSail } from '../../src/core/intent.ts';
+import { shortOrder, steersMusic } from '../../src/core/orders/heard.ts';
 import { wakeWords } from '../../src/core/phrases.ts';
 import { loadIntentModel } from '../../src/engine/intent.ts';
 

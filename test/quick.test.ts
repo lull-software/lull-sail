@@ -5,7 +5,9 @@ import path from 'node:path';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { wakeWords } from '../src/core/phrases.ts';
 import { afterQuick } from '../src/core/prompts.ts';
-import { quickCommand, quickPlan, type QuickCommand } from '../src/core/quick.ts';
+import { quickCommand } from '../src/core/orders/rules.ts';
+import { quickPlan } from '../src/core/orders/plan.ts';
+import type { QuickCommand } from '../src/core/orders/command.ts';
 
 const wake = wakeWords(['sail']);
 const of = (text: string) => quickCommand(text, wake);
