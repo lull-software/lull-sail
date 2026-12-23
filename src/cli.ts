@@ -16,6 +16,10 @@ Usage:
   lull-sail history [-n 20] [--json]
   lull-sail speakers [<number>... | default]
                               The output devices; pick the ones Sail talks on, all at once
+  lull-sail my-voice [teach | on | off | forget]
+                              Answer only your voice. "teach" learns it from eight sentences,
+                              "teach --other" one that sounds like yours, "test" shows how well
+                              what it hears matches
   lull-sail setup             Download the speech models and the local model
   lull-sail doctor            Check that everything it needs is in place
   lull-sail service install   Start it with your session (systemd user service)
@@ -67,6 +71,9 @@ switch (command) {
 		break;
 	case 'speakers':
 		await (await import('./cli/speakers.ts')).speakersCommand(args);
+		break;
+	case 'my-voice':
+		await (await import('./cli/my-voice.ts')).myVoiceCommand(args);
 		break;
 	case 'setup':
 		await (await import('./cli/setup.ts')).setupCommand();

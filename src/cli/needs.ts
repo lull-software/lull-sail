@@ -1,5 +1,6 @@
 import { INTENT_MODEL, usesIntent, VOICE_MODEL, type Config } from '../core/config.ts';
 import type { ModelId } from '../engine/models.ts';
+import { SPEAKER_MODEL } from '../engine/speaker-model.ts';
 import { speechModelId } from '../engine/speech.ts';
 
 // What the config needs on this computer. `setup` gets it, `doctor` checks it.
@@ -8,6 +9,7 @@ export function wantedModels(config: Config): ModelId[] {
 	const ids: ModelId[] = ['silero-vad', speechModelId(config.listen)];
 	if (config.request) ids.push(speechModelId(config.request));
 	if (usesIntent(config)) ids.push(INTENT_MODEL);
+	if (config.myVoice.only) ids.push(SPEAKER_MODEL);
 	if (config.speak.enabled) ids.push(VOICE_MODEL);
 	return [...new Set(ids)];
 }
