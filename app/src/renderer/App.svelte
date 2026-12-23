@@ -4,6 +4,7 @@
 	import History from './lib/History.svelte';
 	import Logo from './lib/Logo.svelte';
 	import Orb, { type OrbState } from './lib/Orb.svelte';
+	import Question from './lib/Question.svelte';
 	import Settings from './lib/Settings.svelte';
 	import { lull, type Tab, type View } from './lib/state.svelte.ts';
 	import Threads from './lib/Threads.svelte';
@@ -201,22 +202,8 @@
 					{/if}
 				</div>
 
-				{#if online && question}
-					<section class="question" aria-labelledby="question-title">
-						<p class="small dim">{provider} wants to</p>
-						<h2 id="question-title">{question.title}</h2>
-						{#if question.detail}
-							<p class="detail">{question.detail}</p>
-						{/if}
-						<div class="answers">
-							<button class="primary" type="button" onclick={() => lull.answer(true)}>Allow</button>
-							<button class="ghost" type="button" onclick={() => lull.answer(false)}>Don't</button>
-						</div>
-						<p class="small dim">With no answer, Sail says no after a minute.</p>
-					</section>
-				{/if}
-
 				{#if online}
+					<Question />
 					<Welcome />
 				{/if}
 
@@ -347,35 +334,6 @@
 		background: var(--lull-surface);
 		color: var(--lull-silver);
 		font-weight: 500;
-	}
-
-	.question {
-		display: grid;
-		gap: 8px;
-		padding: 16px 18px;
-		border-radius: var(--lull-radius);
-		background: var(--lull-elevated);
-		box-shadow: inset 2px 0 0 var(--lull-silver);
-	}
-
-	.question h2 {
-		font-size: 18px;
-		font-weight: 500;
-		color: var(--lull-silver);
-	}
-
-	.detail {
-		color: var(--lull-mid);
-		white-space: pre-wrap;
-		overflow-wrap: anywhere;
-		max-height: 240px;
-		overflow: auto;
-	}
-
-	.answers {
-		display: flex;
-		gap: 8px;
-		margin-top: 6px;
 	}
 
 	@media (max-width: 820px) {
