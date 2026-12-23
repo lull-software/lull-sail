@@ -56,7 +56,13 @@ export function describeWelcome(
 ): { title: string; detail: string } | null {
 	if (name !== `mcp__${LULL_SERVER}__set_welcome`) return null;
 	if (input.enabled === false) return { title: 'Turn off your welcome', detail: '' };
-	return { title: 'Change your welcome', detail: (strings(input.items) ?? []).join('\n') };
+	const items = strings(input.items);
+	if (!items) return { title: 'Turn on your welcome', detail: '' };
+	if (!items.length) return { title: 'Empty your welcome', detail: '' };
+	return {
+		title: 'Save this as your welcome',
+		detail: items.map((item, i) => `${i + 1}. ${item}`).join('\n')
+	};
 }
 
 type Configure = (patch: Record<string, unknown>) => Promise<unknown>;
@@ -67,7 +73,8 @@ export function welcomeTool(
 	return {
 		name: 'set_welcome',
 		description:
-			'Saves what Sail tells the user when the computer starts. The user may be asked first.',
+			'Saves what Sail tells the user when the computer starts. The user sees the whole list and ' +
+			'approves it first.',
 		inputSchema: {
 			type: 'object',
 			properties: {

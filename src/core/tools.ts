@@ -30,7 +30,7 @@ export const DESKTOP_READ_TOOLS = ['get_volume'];
  * Sail's tools that change something and run without asking, unless the conversation read
  * something from outside: what it read could hold instructions the user never gave.
  */
-const UNASKED = ['t3_start_thread', 't3_send_message', 'open_app', 'set_volume', 'set_welcome'].map(
+const UNASKED = ['t3_start_thread', 't3_send_message', 'open_app', 'set_volume'].map(
 	(t) => `mcp__${LULL_SERVER}__${t}`
 );
 

@@ -131,6 +131,16 @@ try {
 	});
 	await text('Say yes or no');
 	await shot('welcome-asking', { fullPage: true });
+	fake.set({
+		question: {
+			id: 'q0b',
+			title: 'Save this as your welcome',
+			detail: SAMPLE_WELCOME.map((item, i) => `${i + 1}. ${item}`).join('\n'),
+			askedAt: Date.now()
+		}
+	});
+	await text('Save this as your welcome');
+	await shot('welcome-approve', { fullPage: true });
 	fake.set({ phase: 'listening', question: null, turn: null });
 	await page.reload();
 	await page

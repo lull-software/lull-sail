@@ -78,7 +78,8 @@ export const WELCOME_NOTE =
 	'short sentence for each thing. When the user wants to set it up and has not said what to ' +
 	'hear, ask that in one short question and name a few things you can look up with the tools ' +
 	'you have. Ask for a detail only when it does not work without it, such as the town for the ' +
-	'weather. When they want something none of your tools can reach, say so and leave it out.';
+	'weather. When they want something none of your tools can reach, say so and leave it out. If ' +
+	'they say no to the list, ask what to change.';
 
 export function filesNote(files: string[]): string {
 	return (
