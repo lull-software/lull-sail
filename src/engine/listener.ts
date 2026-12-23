@@ -1,5 +1,5 @@
 import sherpa from 'sherpa-onnx-node';
-import { FRAME, SAMPLE_RATE } from './audio.ts';
+import { concat, FRAME, SAMPLE_RATE } from './audio.ts';
 
 // The always-on part. A loudness gate in front of Silero VAD: frames well under the room's
 // noise floor never reach the model, so a quiet room costs almost nothing.
@@ -12,6 +12,12 @@ const HANGOVER = 25;
 const OPEN_DB = 9;
 /** Below this a frame is silence, whatever the floor says. */
 const ABSOLUTE_MIN_DB = -62;
+/** Silence after which the speech so far is passed on, in case that was all of it. */
+const PAUSE_S = 0.1;
+/** What is kept from before the VAD is sure of speech: it takes 250 ms, plus some of the room. */
+const LEAD_FRAMES = 14;
+/** Longer speech is no short order, so it is not passed on at a pause (5 s). */
+const MAX_AHEAD_FRAMES = 156;
 
 export interface ListenerStats {
 	frames: number;
@@ -32,28 +38,38 @@ export interface Listener {
 	stats(): ListenerStats;
 }
 
+type Vad = InstanceType<typeof sherpa.Vad>;
+
 export function createListener(opts: {
 	vadModel: string;
 	onSpeechStart: () => void;
 	onSegment: (samples: Float32Array) => void;
+	/** The speaker paused. `samples` holds the speech so far, and either of the other two follows. */
+	onPause?: (samples: Float32Array) => void;
+	onGoOn?: () => void;
 }): Listener {
-	const vad = new sherpa.Vad(
-		{
-			sileroVad: {
-				model: opts.vadModel,
-				threshold: 0.5,
-				minSpeechDuration: 0.25,
-				minSilenceDuration: 0.5,
-				maxSpeechDuration: 15,
-				windowSize: FRAME
+	const detector = (minSilenceDuration: number, minSpeechDuration: number) =>
+		new sherpa.Vad(
+			{
+				sileroVad: {
+					model: opts.vadModel,
+					threshold: 0.5,
+					minSpeechDuration,
+					minSilenceDuration,
+					maxSpeechDuration: 15,
+					windowSize: FRAME
+				},
+				sampleRate: SAMPLE_RATE,
+				numThreads: 1,
+				provider: 'cpu',
+				debug: 0
 			},
-			sampleRate: SAMPLE_RATE,
-			numThreads: 1,
-			provider: 'cpu',
-			debug: 0
-		},
-		30
-	);
+			30
+		);
+	const vad = detector(0.5, 0.25);
+	const pauses = opts.onPause ? detector(PAUSE_S, 0.1) : null;
+	let voiced = false;
+	let soFar: Float32Array[] = [];
 	const preRoll: Float32Array[] = [];
 	let floorDb = -50;
 	let extraDb = 0;
@@ -75,8 +91,22 @@ export function createListener(opts: {
 		vad.acceptWaveform(frame);
 		const now = vad.isDetected();
 		if (now && !speaking) opts.onSpeechStart();
+		const started = now && !speaking;
 		speaking = now;
+		if (pauses) listenForPause(pauses, frame, started);
 		drain();
+	};
+
+	const listenForPause = (pauses: Vad, frame: Float32Array, started: boolean) => {
+		if (soFar.length <= MAX_AHEAD_FRAMES) soFar.push(frame);
+		if (!speaking) soFar = soFar.slice(-LEAD_FRAMES);
+		pauses.acceptWaveform(frame);
+		while (!pauses.isEmpty()) pauses.pop();
+		const was = voiced;
+		voiced = pauses.isDetected();
+		if (!speaking || started || voiced === was) return;
+		if (voiced) opts.onGoOn?.();
+		else if (soFar.length <= MAX_AHEAD_FRAMES) opts.onPause?.(concat(soFar));
 	};
 
 	return {
@@ -107,6 +137,7 @@ export function createListener(opts: {
 		flush() {
 			vad.flush();
 			speaking = false;
+			soFar = [];
 			drain();
 		},
 		raise(db) {
@@ -114,6 +145,9 @@ export function createListener(opts: {
 		},
 		reset() {
 			vad.reset();
+			pauses?.reset();
+			voiced = false;
+			soFar = [];
 			preRoll.length = 0;
 			openFor = 0;
 			speaking = false;

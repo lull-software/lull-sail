@@ -1021,6 +1021,23 @@ describe('a request without the name', () => {
 		expect(named.effects).toContainEqual({ type: 'answered', id: 'q', allow: true, reason: '' });
 	});
 
+	it('does not wait for more after a short order, while one with the name does', () => {
+		const louder = (verdict: GateVerdict) => {
+			const start = run([[0, heard('turn it up', verdict)]]);
+			const turnId = runEffect(start.effects)!.turn.id;
+			const reply = { turnId, text: '✓ Music at 50%.', sessionId: null };
+			return run(
+				[
+					[10, { type: 'quick', turnId }],
+					[20, { type: 'replyDone', ...reply }]
+				],
+				start.state
+			).state.phase.kind;
+		};
+		expect(louder(unnamed)).toBe('listening');
+		expect(louder(ask)).toBe('followup');
+	});
+
 	it('knows how long it was quiet, also when nobody has spoken yet', () => {
 		const start = initialState(settings, false);
 		expect(silenceBefore(start, 5000)).toBe(Infinity);

@@ -24,7 +24,7 @@ import {
 	type Event,
 	type RecentSpeech
 } from '../core/machine.ts';
-import { displayName, findLaterWake, spokenNames } from '../core/phrases.ts';
+import { after, displayName, findLaterWake, spokenNames } from '../core/phrases.ts';
 import {
 	afterQuick,
 	instructionsFor,
@@ -106,6 +106,7 @@ const GAP = new Float32Array(SAMPLE_RATE / 4);
 /** While Sail talks through the echo canceller: what is left of its voice must not open the gate. */
 const ECHO_MARGIN_DB = 11;
 const WELCOME_CHECK_MS = 2000;
+const WITHOUT_NAME: GateVerdict = { route: 'ask', complete: true, by: 'intent' };
 
 export const VERSION: string = JSON.parse(
 	fs.readFileSync(new URL('../../package.json', import.meta.url), 'utf8')
@@ -327,15 +328,44 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 	const listeners = new Set<(event: ServerEvent) => void>();
 	const questions = new Map<string, (answer: Methods['ask']['result']) => void>();
 
+	/** What was heard up to a pause in the speech that is under way. */
+	interface Pause {
+		text: string;
+		/** The speaker went on, so there is more than `text`. */
+		wentOn: boolean;
+		/** Sail carried `text` out already. */
+		acted: boolean;
+	}
+	let pause: Pause | null = null;
+
 	const listener = createListener({
 		vadModel: modelFile('silero-vad', 'silero_vad.onnx'),
-		onSpeechStart: () => apply({ type: 'speechStart' }),
+		onSpeechStart: () => {
+			pause = null;
+			apply({ type: 'speechStart' });
+		},
 		onSegment: (samples) => {
 			const at = clock.now();
 			const heardDuring = hearing;
+			const paused = pause;
+			pause = null;
 			queue = queue
-				.then(() => heard(samples, at, heardDuring))
+				.then(() => heard(samples, at, heardDuring, paused))
 				.catch((e) => log(`speech: ${String(e)}`));
+		},
+		onPause: (samples) => {
+			// One order per breath: what follows one that was carried out comes with the whole.
+			if (!awaitsRequest() || pause?.acted) return;
+			const at = clock.now();
+			const heardDuring = hearing;
+			const mine: Pause = { text: '', wentOn: false, acted: false };
+			pause = mine;
+			queue = queue
+				.then(() => heardSoFar(samples, at, heardDuring, mine))
+				.catch((e) => log(`speech: ${String(e)}`));
+		},
+		onGoOn: () => {
+			if (pause) pause.wentOn = true;
 		}
 	});
 
@@ -401,21 +431,75 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 
 	// ---- heard speech ----
 
-	async function heard(samples: Float32Array, at: number, heardDuring: number) {
+	const awaitsRequest = () => {
+		const { phase } = state;
+		return (
+			phase.kind === 'listening' ||
+			phase.kind === 'followup' ||
+			(phase.kind === 'capturing' && !phase.draft.hasContent)
+		);
+	};
+
+	async function transcribe(samples: Float32Array): Promise<string> {
+		try {
+			const text = await listen.transcribe(samples);
+			if (problems.has('listen')) setProblem('listen', null);
+			return text;
+		} catch (e) {
+			setProblem('listen', `Transcription failed: ${(e as Error).message}`);
+			return '';
+		}
+	}
+
+	/** Carries a short order out in the pause after it, before it is sure that the user stopped. */
+	async function heardSoFar(samples: Float32Array, at: number, heardDuring: number, mine: Pause) {
+		if (mine.wentOn || heardDuring !== hearing) return;
+		mine.text = await transcribe(samples);
+		if (mine.wentOn || !mine.text || !awaitsRequest()) return;
+		if (!shortOrder(mine.text, state.settings.wake, intent?.judge)) return;
+		const start = at - (samples.length / SAMPLE_RATE) * 1000;
+		const verdict = await gate(mine.text, at, start);
+		if (mine.wentOn || heardDuring !== hearing || !awaitsRequest()) return;
+		if (state.phase.kind === 'listening' && !(verdict?.route === 'ask' && verdict.complete)) return;
+		mine.acted = true;
+		understood(samples, mine.text, at, verdict);
+	}
+
+	async function heard(
+		samples: Float32Array,
+		at: number,
+		heardDuring: number,
+		paused: Pause | null
+	) {
 		if (heardDuring !== hearing) return;
 		stats.utterances++;
 		stats.speechSeconds += samples.length / SAMPLE_RATE;
-		let text = '';
-		try {
-			text = await listen.transcribe(samples);
-			if (problems.has('listen')) setProblem('listen', null);
-		} catch (e) {
-			setProblem('listen', `Transcription failed: ${(e as Error).message}`);
-		}
+		if (paused?.acted && !paused.wentOn) return;
+		const all = (!paused?.wentOn && paused?.text) || (await transcribe(samples));
+		const text = paused?.acted ? after(paused.text, all) : all;
+		if (paused?.acted && !text) return;
 		const start = at - (samples.length / SAMPLE_RATE) * 1000;
-		const verdict = text ? await gate(text, at, start) : null;
+		let verdict = text ? await gate(text, at, start) : null;
+		// "Turn it up", which was for Sail, "and open Firefox": the same breath, so also for Sail.
+		if (
+			paused?.acted &&
+			verdict?.route === 'none' &&
+			intent &&
+			isForSail(intent.judge(all), Infinity)
+		) {
+			verdict = WITHOUT_NAME;
+		}
+		if (heardDuring === hearing) understood(samples, text, at, verdict);
+	}
+
+	function understood(
+		samples: Float32Array,
+		text: string,
+		at: number,
+		verdict: GateVerdict | null
+	) {
 		if (verdict && verdict.route !== 'none') stats.gated++;
-		if (state.muted || heardDuring !== hearing) return;
+		if (state.muted) return;
 		const id = ++utteranceSeq;
 		const stale = clock.now() - config.timing.maxCaptureMs - 60_000;
 		for (const [key, a] of audio) if (a.at < stale) audio.delete(key);
@@ -446,7 +530,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 				(isForSail(chances, silenceBefore(state, start)) ||
 					(config.tools.music && steersMusic(chances, text) && (await musicPlays())))
 			) {
-				return { route: 'ask', complete: true, by: 'intent' };
+				return WITHOUT_NAME;
 			}
 		}
 		if (rule !== 'model') return rule;
