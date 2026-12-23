@@ -1,15 +1,15 @@
 import { PassThrough } from 'node:stream';
 import { describe, expect, it } from 'vitest';
 import { parseConfig } from '../src/core/config.ts';
+import { QUESTION_MS } from '../src/core/machine/question.ts';
 import {
-	QUESTION_MS,
 	initialState,
-	step,
 	type Effect,
 	type Event,
 	type MachineSettings,
 	type State
-} from '../src/core/machine.ts';
+} from '../src/core/machine/state.ts';
+import { step } from '../src/core/machine/machine.ts';
 import { isNo, isYes, pickedChoice } from '../src/core/phrases.ts';
 import { wakeWords } from '../src/core/wake-name.ts';
 import { allowedTools, describeTool, unaskedTools } from '../src/core/tools.ts';
