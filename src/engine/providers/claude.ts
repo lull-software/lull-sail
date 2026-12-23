@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { Config, LocalServer, McpServer, ServerLaunch } from '../../core/config.ts';
+import type { Config, LocalServer } from '../../core/config.ts';
 import { CLAUDE_MODELS, type Effort } from '../../core/provider-models.ts';
 import {
 	DESKTOP_NOTE,
@@ -13,7 +13,13 @@ import {
 	filesNote,
 	serversNote
 } from '../../core/prompts.ts';
-import { APPROVE_TOOL, LULL_SERVER, allowedTools, enabledServers } from '../../core/tools.ts';
+import {
+	APPROVE_TOOL,
+	LULL_SERVER,
+	allowedTools,
+	enabledServers,
+	launchOf
+} from '../../core/tools.ts';
 import { paths } from '../paths.ts';
 import { onPath, type Exit } from '../proc.ts';
 import { startClaude, type ClaudeProcess } from './claude-process.ts';
@@ -65,13 +71,6 @@ export function mcpConfig(tools: Config['tools'], socket: string) {
 	};
 	const others = enabledServers(tools).map(([name, s]) => [name, launchOf(s)]);
 	return { mcpServers: { [LULL_SERVER]: own, ...Object.fromEntries(others) } };
-}
-
-/** A server without Sail's own fields, as Claude Code takes it. */
-export function launchOf(s: McpServer): ServerLaunch {
-	return 'url' in s
-		? { type: s.type, url: s.url, headers: s.headers }
-		: { command: s.command, args: s.args, env: s.env };
 }
 
 export function writeMcpConfig(tools: Config['tools']): ClaudeMcp {

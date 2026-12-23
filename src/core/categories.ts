@@ -83,7 +83,7 @@ export const CATEGORIES = {
 		words: 'browser chrome firefox playwright puppeteer web url tab tabs navigate'.split(' ')
 	},
 	money: {
-		label: 'Money and shopping',
+		label: 'Money and shops',
 		use: 'payments, orders and shopping',
 		words:
 			'stripe paypal shopify bank invoice invoices payment payments order orders shop budget'.split(

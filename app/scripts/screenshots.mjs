@@ -8,6 +8,7 @@ import { _electron } from 'playwright';
 import {
 	SAMPLE_SPEAKERS,
 	SAMPLE_WELCOME,
+	sampleCheck,
 	sampleHistory,
 	sampleStatus,
 	sampleTurn,
@@ -404,11 +405,110 @@ try {
 	assert.deepEqual(await items(), [...SAMPLE_WELCOME.slice(0, 2), `The open tasks in ${picked}`]);
 	await settings('Tools');
 	await text('All tasks.md');
+	const servers = async () =>
+		(await page.evaluate(() => window.lull.call('config'))).config.tools.servers;
 	await page.getByRole('checkbox', { name: /^mail/ }).uncheck();
 	await page.waitForFunction(async () => {
 		const { config } = await window.lull.call('config');
 		return !config.tools.servers.mail.enabled;
 	});
+	fake.setCheck('mail', { state: 'signIn' });
+	fake.setCheck('home-assistant', {
+		state: 'failed',
+		reason: 'Nothing answers at homeassistant.local:8123.'
+	});
+	await page.getByRole('checkbox', { name: /^mail/ }).check();
+	await text('Does not work now');
+	await text('Wants you to sign in');
+	await shot('settings-tools-broken', { fullPage: true });
+
+	// Adding a tool: a key to fill in, a program that stops, and a sign-in in the browser.
+	const button = (name) => page.getByRole('button', { name, exact: true });
+	const paste = page.getByLabel('Paste what the page of the tool says');
+	await button('Add a tool').click();
+	await shot('add-tool', { fullPage: true });
+	await paste.fill('{ "mcpServers": { "weather": {');
+	await text('Sail cannot read this');
+	await shot('add-tool-unreadable', { fullPage: true });
+	await paste.fill(
+		JSON.stringify(
+			{
+				mcpServers: {
+					weather: {
+						command: 'npx',
+						args: ['-y', 'weather-mcp'],
+						env: { WEATHER_API_KEY: '<your key>' }
+					}
+				}
+			},
+			null,
+			2
+		)
+	);
+	await page.getByLabel('WEATHER_API_KEY').waitFor();
+	await shot('add-tool-key', { fullPage: true });
+	fake.setCheck('weather', {
+		state: 'failed',
+		reason: 'It stopped right away: WEATHER_API_KEY is not set'
+	});
+	await button('Check it').click();
+	await text('It stopped right away');
+	await shot('add-tool-failed', { fullPage: true });
+
+	await paste.fill('https://mcp.notion.com/mcp');
+	fake.setCheck('notion', { state: 'wantsKey' });
+	await button('Check it').click();
+	await page.getByLabel('Key', { exact: true }).waitFor();
+	await shot('add-tool-wants-key', { fullPage: true });
+	await paste.fill('https://mcp.notion.com/mcp ');
+	fake.setCheck('notion', { state: 'signIn' });
+	await page.getByRole('button', { name: /^Check it/ }).click();
+	await text('It wants you to sign in');
+	await shot('add-tool-sign-in', { fullPage: true });
+	// A service that takes no sign-in takes a key.
+	await button('Use a key').click();
+	await page.getByLabel('Key', { exact: true }).waitFor();
+	// The same address was checked before, so nothing starts again.
+	await paste.fill('https://mcp.notion.com/mcp');
+	await text('It wants you to sign in');
+	await button('Sign in').click();
+	await text('Sign in in your browser');
+	await shot('add-tool-signing-in', { fullPage: true });
+	fake.finishSignIn();
+	await text('What is it for?');
+	assert.equal(await page.getByRole('radio', { checked: true }).innerText(), 'Notes and tasks');
+	await page.getByLabel('In your own words').fill('recipes and holiday plans');
+	await shot('add-tool-ready', { fullPage: true });
+	await page.getByText('Choose for each one').click();
+	await page.getByRole('checkbox', { name: 'create_page', exact: true }).check();
+	await text('It still asks when you leave out the name');
+	await shot('add-tool-each', { fullPage: true });
+	await button('Add').click();
+	await page.getByRole('checkbox', { name: /^notion/ }).waitFor();
+	const { notion } = await servers();
+	assert.deepEqual(notion, {
+		type: 'http',
+		url: 'https://mcp.notion.com/mcp',
+		headers: {},
+		enabled: true,
+		allow: ['search_pages', 'read_page'],
+		unasked: ['create_page'],
+		category: 'notes',
+		about: 'recipes and holiday plans'
+	});
+
+	await button('Change home-assistant').click();
+	fake.setCheck('home-assistant', sampleCheck('home-assistant'));
+	await text('Nothing answers at');
+	await button('Check it again').click();
+	await text('set_temperature');
+	await shot('change-tool', { fullPage: true });
+	await button('Remove').click();
+	await text('Remove home-assistant?');
+	await shot('change-tool-remove', { fullPage: true });
+	await button('Remove').click();
+	await page.getByRole('checkbox', { name: /^home-assistant/ }).waitFor({ state: 'detached' });
+	assert.deepEqual(Object.keys(await servers()), ['mail', 'notion']);
 	await settings('History');
 	await page.getByRole('button', { name: 'Clear history' }).click();
 	await text('This cannot be undone');

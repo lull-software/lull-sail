@@ -1,10 +1,11 @@
 import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
-import { DEFAULT_CONFIG } from '../../src/core/config.ts';
+import { DEFAULT_CONFIG, parseConfig } from '../../src/core/config.ts';
 import { CLAUDE_MODELS } from '../../src/core/provider-models.ts';
 import { displayName } from '../../src/core/phrases.ts';
 import { welcomeRequest } from '../../src/core/prompts.ts';
+import { mergePatch } from '../../src/engine/config-file.ts';
 
 // A stand-in for the daemon with made-up turns, for the screenshots and the demo. It speaks the
 // daemon's JSON lines (docs/protocol.md) and never listens to anything.
@@ -43,17 +44,49 @@ export const SAMPLE_SERVERS = {
 	mail: {
 		command: 'uv',
 		args: ['run', '--script', '/home/you/mail-mcp/server.py'],
-		env: {},
-		enabled: true,
-		allow: ['search_emails', 'read_email']
+		allow: ['search_emails', 'read_email'],
+		about: 'my mail at work'
 	},
-	calendar: {
-		command: 'npx',
-		args: ['calendar-mcp'],
-		env: {},
-		enabled: true,
-		allow: []
+	'home-assistant': {
+		url: 'http://homeassistant.local:8123/mcp',
+		headers: { Authorization: 'Bearer made-up' },
+		allow: ['get_live_state'],
+		unasked: ['turn_on', 'turn_off'],
+		category: 'home'
 	}
+};
+
+const tool = (name, reads) => ({ name, reads });
+/** What the made-up servers offer. Any other one answers as a server for pages does. */
+const SAMPLE_CHECKS = {
+	mail: {
+		state: 'ready',
+		tools: [
+			tool('search_emails', true),
+			tool('read_email', true),
+			tool('send_email', false),
+			tool('delete_email', false)
+		]
+	},
+	'home-assistant': {
+		state: 'ready',
+		tools: [
+			tool('get_live_state', true),
+			tool('turn_on', false),
+			tool('turn_off', false),
+			tool('set_temperature', false)
+		]
+	}
+};
+export const sampleCheck = (name) => structuredClone(SAMPLE_CHECKS[name]);
+const PAGES = {
+	state: 'ready',
+	tools: [
+		tool('search_pages', true),
+		tool('read_page', true),
+		tool('create_page', false),
+		tool('update_page', false)
+	]
 };
 
 export const SAMPLE_WELCOME = [
@@ -215,18 +248,13 @@ export function sampleStatus(now = Date.now()) {
 	};
 }
 
-const isObject = (v) => v && typeof v === 'object' && !Array.isArray(v);
-function merge(base, patch) {
-	const out = structuredClone(base);
-	for (const [k, v] of Object.entries(patch))
-		out[k] = isObject(v) && isObject(out[k]) ? merge(out[k], v) : v;
-	return out;
-}
+const merge = (base, patch) => parseConfig(mergePatch(base, patch)).config;
 
 /**
  * Serves the fake daemon on socketPath. The returned handle changes what it reports:
  * set() merges into the status, finish() records a turn, failNext() makes the next call of a
  * method fail, setSpeakers() changes the output devices (null: PipeWire cannot list them),
+ * setCheck() says what comes of starting an MCP server, finishSignIn() ends a sign-in in the browser,
  * answer holds the last answer to a question, close() stops it as if the daemon quit.
  */
 export async function startFakeDaemon(
@@ -244,8 +272,7 @@ export async function startFakeDaemon(
 
 	let current = structuredClone(status);
 	let turns = structuredClone(history);
-	let config = structuredClone({
-		...DEFAULT_CONFIG,
+	let config = merge(DEFAULT_CONFIG, {
 		welcome: { enabled: true, items: welcome },
 		tools: {
 			servers: SAMPLE_SERVERS,
@@ -257,6 +284,9 @@ export async function startFakeDaemon(
 		}
 	});
 	let speakers = structuredClone(SAMPLE_SPEAKERS);
+	const checks = structuredClone(SAMPLE_CHECKS);
+	/** The sign-in that waits for the browser. */
+	let signingIn = null;
 	const failures = new Map();
 	const subscribers = new Set();
 	const sockets = new Set();
@@ -331,6 +361,19 @@ export async function startFakeDaemon(
 				return config.provider === 'claude' ? CLAUDE_MODELS : OTHER_MODELS;
 			case 'threads':
 				return threads;
+			case 'checkServers': {
+				const all = params.servers ?? config.tools.servers;
+				const names = Object.keys(all).filter((name) => all[name].enabled);
+				return Object.fromEntries(names.map((name) => [name, checks[name] ?? PAGES]));
+			}
+			case 'signIn':
+				return new Promise((resolve, reject) => {
+					signingIn = { name: params.name, resolve, reject };
+				});
+			case 'signOut':
+				signingIn?.reject(new Error('The sign-in did not finish. Try it again.'));
+				signingIn = null;
+				return null;
 			case 'previewSound':
 				return current;
 			case 'previewVoice': {
@@ -400,21 +443,19 @@ export async function startFakeDaemon(
 				} catch {
 					continue;
 				}
-				const { id, method, params } = request;
-				try {
-					if (method === 'subscribe') subscribers.add(socket);
-					const result = handle(method === 'subscribe' ? 'status' : method, params ?? undefined);
-					socket.write(JSON.stringify({ id, result }) + '\n');
-				} catch (error) {
-					socket.write(
-						JSON.stringify({
-							id,
-							error: { code: error.code ?? 'failed', message: error.message }
-						}) + '\n'
-					);
-				}
+				void respond(request);
 			}
 		});
+		async function respond({ id, method, params }) {
+			const send = (message) => socket.write(JSON.stringify({ id, ...message }) + '\n');
+			try {
+				if (method === 'subscribe') subscribers.add(socket);
+				const name = method === 'subscribe' ? 'status' : method;
+				send({ result: await handle(name, params ?? undefined) });
+			} catch (error) {
+				send({ error: { code: error.code ?? 'failed', message: error.message } });
+			}
+		}
 		socket.on('error', () => {});
 		socket.on('close', () => {
 			sockets.delete(socket);
@@ -440,6 +481,12 @@ export async function startFakeDaemon(
 		set,
 		finish,
 		failNext: (method, code, message) => failures.set(method, { code, message }),
+		setCheck: (name, check) => (checks[name] = check),
+		finishSignIn(check = PAGES) {
+			checks[signingIn.name] = check;
+			signingIn.resolve(null);
+			signingIn = null;
+		},
 		setSpeakers: (list) => (speakers = structuredClone(list)),
 		close: () =>
 			new Promise((resolve) => {
