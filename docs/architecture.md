@@ -20,7 +20,7 @@ microphone (pw-record, 16 kHz mono)
 
 **Audio** (`src/engine/audio.ts`). `pw-record` writes raw PCM to the daemon, which cuts it into 32 ms frames. Muting kills the recorder, so the microphone is closed rather than ignored. `--audio-file` replays a WAV through the same path.
 
-**Listener** (`src/engine/listener.ts`). The loudness gate tracks the noise floor (down at once, up slowly while nobody talks) and opens 9 dB above it, with 256 ms of pre-roll so a word's start is not lost. Only open frames reach Silero VAD. In a quiet room most frames never reach a model.
+**Listener** (`src/engine/listener.ts`). The loudness gate tracks the noise floor (down at once, up slowly while nobody talks) and opens 9 dB above it, with 256 ms of pre-roll so a word's start is not lost. Only open frames reach Silero VAD. In a quiet room most frames never reach a model. A stretch of speech ends after 0.5 s of silence. A second VAD notices a pause of 0.1 s, and the speech so far, up to 5 s, is passed on then.
 
 **Speech** (`src/engine/speech.ts`). sherpa-onnx runs Moonshine or Parakeet inside the daemon. Parakeet gets 0.1 s of silence on both sides of each clip, because it loses words at an edge the voice detector cut tight. whisper.cpp runs as `whisper-server` on a private socket next to the daemon's, started on the first request and stopped after ten idle minutes, so the GPU memory is only held while it is used.
 
@@ -37,6 +37,8 @@ The prompt is tuned for precision: a missed request can be repeated, a false tri
 **Intent model** (`src/core/intent.ts`, `src/engine/intent.ts`, `bench/intent/`). A BERT of 22.7 million weights (all-MiniLM-L6-v2), trained to put an English sentence under one of eleven labels: talk to someone else, a request for the provider, or one of nine short orders. Sail runs it with an engine of its own: `intent.c`, 183 lines, compiled to 7 KB of WebAssembly with SIMD. It holds the weights in 8 bits, reads at most 40 word pieces and takes about 4 ms and 35 MB. ONNX Runtime needed 300 MB for the same speed. `bench/intent/data.py` gathers the training sentences and `train.py` trains it on a GPU. Dutch, French, German and Spanish count as talk, so other languages need the name.
 
 A request heard without the name carries a note that tells the provider so. When the provider answers with only ✗, it was not for Sail: the machine goes back to listening, without a chime, a history entry or an event. Tools that change something ask first in such a turn.
+
+**Acting in the pause** (`heardSoFar` in `src/engine/daemon.ts`). At a pause the daemon writes down the speech so far. When that is a short order for Sail and nobody has gone on by then, the order is carried out right there. When the stretch ends without more words, it is done, and any other sentence is already written down, which saves the listening model's time. When the user went on after an order, only the words after it are handled, as a follow-up: "turn it up ... and what is the capital of Peru?". An order cut in half by a breath can run the first half: "turn it up", and then "to 50". The provider then gets the second half with a note of what Sail did.
 
 **State machine** (`src/core/machine.ts`). A pure reducer: `step(state, event) → {state, effects}`. Events are speech starting, an utterance heard (with the gate's verdict), timers, provider replies, and commands. Effects are opening the microphone, chimes, timers, running a turn, aborting it, recording it and releasing audio. All timing rules live here and are tested without audio or processes:
 
