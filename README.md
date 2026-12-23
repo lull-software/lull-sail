@@ -85,11 +85,34 @@ lull-sail say --idea "a bar widget that shows the moon phase"
 lull-sail welcome         # say the welcome now
 lull-sail history
 lull-sail speakers        # the output devices; speakers 1 3 talks on two at once
+lull-sail my-voice teach  # answer only your voice
 ```
 
 Muting stops the recorder process, so the microphone is closed, not ignored.
 
 Sail talks and chimes on the system's default output, or on the devices you pick in the app's Settings, under Sound, or with `lull-sail speakers`. With more than one picked, each plays the same sound at the same time. A picked device that is switched off is skipped, and when none of them is connected Sail talks on the default output.
+
+## Only your voice
+
+Sail answers everyone it hears, until you teach it your voice:
+
+```sh
+lull-sail my-voice teach          # read eight sentences out loud
+lull-sail my-voice teach --other  # someone who sounds like you reads them too
+lull-sail my-voice test           # see how well what it hears matches
+lull-sail my-voice off            # answer everyone again; on, forget
+```
+
+From then on, Sail ignores all speech that is not yours: the name, a request, words after your request, a follow-up, "stop", and "yes" to a tool. It does not transcribe that speech either. Typing still works for whoever sits at your keyboard.
+
+- Teach it where you usually talk, into the microphone you usually use. After a change of microphone, teach it again.
+- Let a brother or sister read the sentences too, if they agree. Sail then also ignores all speech that sounds more like them than like you. In a test with 109 speakers, the most alike voice got through with 11.8% of its sentences without this, and with none of 872 with it. No siblings were in that test ([how it was measured](docs/benchmarks.md#only-the-users-voice)).
+- Sail misses short words most. In the same test, in a simulated room, it took 97.5% of whole sentences for the user, but 70% of one-second clips. When it misses your "yes", answer in the app or with `lull-sail allow`.
+- `myVoice.match` in the settings, 0.6, is how alike speech must be. Lower it to 0.5 when Sail misses you too often, and raise it when someone gets through.
+- **It is not a lock.** A good recording or a copy of your voice gets through. Someone who talks right after you, without a pause, can get words into your request.
+- Someone else's talk can still pause Sail's voice for a moment, or hold your request back until they stop, for a minute at most.
+- What Sail learned is a list of numbers in `~/.local/share/lull-sail/voiceprint.json`, readable by you only. It saves no sound and sends nothing anywhere.
+- When that file or the model is missing, Sail ignores everyone and says so in `lull-sail status`.
 
 ## The welcome
 
@@ -136,6 +159,7 @@ Settings live in `~/.config/lull-sail/config.json`. The file holds only what you
 | `timing.followUpMs`       | `8000`                             | How long after an answer you can go on without the name. `0` turns follow-ups off                                                            |
 | `sounds`, `notifications` | `true`                             | Chimes and desktop notifications                                                                                                             |
 | `soundVolume`             | `50`                               | How loud the chimes are, 1 to 100                                                                                                            |
+| `myVoice`                 | off, `match` 0.6                   | `only: true` answers only your voice. See [Only your voice](#only-your-voice)                                                                |
 | `microphone`              | `null`                             | A PipeWire source name, or the default microphone                                                                                            |
 | `speakers`                | `[]`                               | PipeWire output names to talk and chime on, all at once. Empty plays on the default output                                                   |
 | `welcome`                 | on, nothing in it                  | What Sail tells you when the computer starts, up to 12 `items`. `"enabled": false` turns it off. See [The welcome](#the-welcome)             |

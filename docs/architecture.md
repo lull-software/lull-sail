@@ -6,6 +6,7 @@ Lull Sail is one daemon and any number of clients.
 microphone (pw-record, 16 kHz mono)
   → loudness gate             drops frames near the room's noise floor
   → Silero VAD                cuts out stretches of speech
+  → your voice (optional)     CAM++ drops speech that is not the user's
   → listening model           Moonshine tiny on the CPU, every stretch
   → gate                      wake word → idea phrases → intent model, after a silence
   → state machine             listening · capturing · thinking · talking · follow-up
@@ -21,6 +22,8 @@ microphone (pw-record, 16 kHz mono)
 **Audio** (`src/engine/audio.ts`). `pw-record` writes raw PCM to the daemon, which cuts it into 32 ms frames. Muting kills the recorder, so the microphone is closed rather than ignored. `--audio-file` replays a WAV through the same path.
 
 **Listener** (`src/engine/listener.ts`). The loudness gate tracks the noise floor (down at once, up slowly while nobody talks) and opens 9 dB above it, with 256 ms of pre-roll so a word's start is not lost. Only open frames reach Silero VAD. In a quiet room most frames never reach a model. A stretch of speech ends after 0.5 s of silence. A second VAD notices a pause of 0.1 s, and the speech so far, up to 5 s, is passed on then.
+
+**Your voice** (`src/engine/my-voice.ts`, `src/engine/speaker-model.ts`, `src/core/voiceprint.ts`). With `myVoice.only`, a speaker model turns every stretch of speech into one vector for each two seconds, before it is transcribed. The average must be `myVoice.match` alike to the user's voiceprint, and each part at most 0.12 less, because someone who talks right after the user ends up in the same stretch. When Sail also learned a second voice, no part may be more like that one. Speech that fails reaches the state machine as a sound without words, marked `stranger`: it wakes nothing and answers nothing, but it does count as talk in the room, so a sentence without the name does not seem to follow a silence. Without a voiceprint or a model, everything fails. The voiceprint is the average of eight sentences, and a lesson in which one of them does not match the rest is thrown away. Sail does not detect recordings.
 
 **Speech** (`src/engine/speech.ts`). sherpa-onnx runs Moonshine or Parakeet inside the daemon. Parakeet gets 0.1 s of silence on both sides of each clip, because it loses words at an edge the voice detector cut tight. whisper.cpp runs as `whisper-server` on a private socket next to the daemon's, started on the first request and stopped after ten idle minutes, so the GPU memory is only held while it is used.
 
