@@ -31,11 +31,23 @@ export const VOICE_MODEL = 'supertonic-3';
 export const INTENT_MODEL = 'intent-1';
 export const SPEED_RANGE = { min: 0.85, max: 1.3 } as const;
 
-/** An MCP server Claude may use when it answers. Claude Code starts it for each request. */
-export interface McpServer {
+/** How Claude Code reaches an MCP server: a command it starts, or an address on the web. */
+export type ServerLaunch = LocalServer | WebServer;
+export interface LocalServer {
 	command: string;
 	args: string[];
 	env: Record<string, string>;
+}
+export interface WebServer {
+	type: 'http' | 'sse';
+	url: string;
+	headers: Record<string, string>;
+}
+
+/** An MCP server Claude may use when it answers. */
+export type McpServer = ServerLaunch & ServerRules;
+
+export interface ServerRules {
 	enabled: boolean;
 	/** Tools that run without asking, such as tools that only read. Every other tool asks first. */
 	allow: string[];
@@ -283,13 +295,32 @@ function parseSpeech(v: unknown, where: string, problems: string[]): SpeechConfi
 /** Claude Code names tools mcp__<server>__<tool>. "lull" is Sail's own server, "lull-music" `tools.music`. */
 const SERVER_NAME = /^[a-z][a-z0-9_-]{0,47}$/;
 
+const strings = (x: unknown): x is string[] =>
+	Array.isArray(x) && x.every((i) => typeof i === 'string');
+const texts = (x: unknown): x is Record<string, string> => isObject(x) && strings(Object.values(x));
+
+/** How to reach a server, or what is wrong with it. */
+function parseLaunch(s: unknown): ServerLaunch | string {
+	if (!isObject(s)) return 'needs a command or a url';
+	const { command, args = [], env = {}, type = 'http', url, headers = {} } = s;
+	if (url !== undefined) {
+		if (typeof url !== 'string' || !/^https?:\/\/[^\s/]/.test(url))
+			return 'url must start with https:// or http://';
+		if (type !== 'http' && type !== 'sse') return 'type must be http or sse';
+		if (!texts(headers)) return 'headers must hold text';
+		return { type, url, headers };
+	}
+	if (typeof command !== 'string' || !command.trim()) return 'needs a command or a url';
+	if (!strings(args)) return 'args must be a list of text';
+	if (!texts(env)) return 'env must hold text';
+	return { command, args, env };
+}
+
 function parseServers(v: unknown, problems: string[]): Record<string, McpServer> {
 	if (!isObject(v)) {
 		problems.push('tools.servers: expected an object');
 		return {};
 	}
-	const strings = (x: unknown): x is string[] =>
-		Array.isArray(x) && x.every((i) => typeof i === 'string');
 	const out: Record<string, McpServer> = {};
 	for (const [name, s] of Object.entries(v)) {
 		const where = `tools.servers.${name}`;
@@ -299,39 +330,30 @@ function parseServers(v: unknown, problems: string[]): Record<string, McpServer>
 			);
 			continue;
 		}
-		if (!isObject(s) || typeof s.command !== 'string' || !s.command.trim()) {
-			problems.push(`${where}: needs a command`);
+		const launch = parseLaunch(s);
+		if (typeof launch === 'string') {
+			problems.push(`${where}: ${launch}`);
 			continue;
 		}
-		const env = isObject(s.env) ? s.env : {};
-		if (!Object.values(env).every((x) => typeof x === 'string')) {
-			problems.push(`${where}.env: every value must be text`);
+		const { enabled, allow = [], category, about = '' } = s as Json;
+		if (!strings(allow)) {
+			problems.push(`${where}: allow must be a list of text`);
 			continue;
 		}
-		if (
-			(s.args !== undefined && !strings(s.args)) ||
-			(s.allow !== undefined && !strings(s.allow))
-		) {
-			problems.push(`${where}: args and allow must be lists of text`);
-			continue;
-		}
-		const allow = s.allow ?? [];
-		const known = CATEGORY_IDS.includes(s.category as CategoryId);
-		if (s.category !== undefined && !known) {
+		const known = CATEGORY_IDS.includes(category as CategoryId);
+		if (category !== undefined && !known) {
 			problems.push(`${where}.category: use one of ${CATEGORY_IDS.join(', ')}`);
 		}
-		const about = typeof s.about === 'string' ? s.about.replace(/\s+/g, ' ').trim() : '';
-		if ((s.about !== undefined && typeof s.about !== 'string') || about.length > ABOUT_MAX) {
+		const words = typeof about === 'string' ? about.replace(/\s+/g, ' ').trim() : '';
+		if (typeof about !== 'string' || words.length > ABOUT_MAX) {
 			problems.push(`${where}.about: use text of at most ${ABOUT_MAX} characters`);
 		}
 		out[name] = {
-			command: s.command,
-			args: s.args ?? [],
-			env: env as Record<string, string>,
-			enabled: s.enabled !== false,
+			...launch,
+			enabled: enabled !== false,
 			allow,
-			category: known ? (s.category as CategoryId) : guessCategory(name, allow),
-			about: about.slice(0, ABOUT_MAX)
+			category: known ? (category as CategoryId) : guessCategory(name, allow),
+			about: words.slice(0, ABOUT_MAX)
 		};
 	}
 	return out;

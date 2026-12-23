@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { Config } from '../../core/config.ts';
+import type { Config, LocalServer, McpServer, ServerLaunch } from '../../core/config.ts';
 import { CLAUDE_MODELS, type Effort } from '../../core/provider-models.ts';
 import {
 	DESKTOP_NOTE,
@@ -53,25 +53,25 @@ export interface ClaudeMcp {
 
 export function mcpConfig(tools: Config['tools'], socket: string) {
 	const cli = fileURLToPath(new URL('../../cli.ts', import.meta.url));
-	const mcpServers: Record<
-		string,
-		{ command: string; args: string[]; env: Record<string, string> }
-	> = {
-		[LULL_SERVER]: {
-			command: process.execPath,
-			args: [cli, 'mcp'],
-			env: {
-				LULL_SAIL_SOCKET: socket,
-				...(tools.t3 ? { LULL_T3: '1' } : {}),
-				...(tools.desktop ? { LULL_DESKTOP: '1' } : {}),
-				...(tools.recall ? { LULL_RECALL: '1' } : {})
-			}
+	const own: LocalServer = {
+		command: process.execPath,
+		args: [cli, 'mcp'],
+		env: {
+			LULL_SAIL_SOCKET: socket,
+			...(tools.t3 ? { LULL_T3: '1' } : {}),
+			...(tools.desktop ? { LULL_DESKTOP: '1' } : {}),
+			...(tools.recall ? { LULL_RECALL: '1' } : {})
 		}
 	};
-	for (const [name, s] of enabledServers(tools)) {
-		mcpServers[name] = { command: s.command, args: s.args, env: s.env };
-	}
-	return { mcpServers };
+	const others = enabledServers(tools).map(([name, s]) => [name, launchOf(s)]);
+	return { mcpServers: { [LULL_SERVER]: own, ...Object.fromEntries(others) } };
+}
+
+/** A server without Sail's own fields, as Claude Code takes it. */
+function launchOf(s: McpServer): ServerLaunch {
+	return 'url' in s
+		? { type: s.type, url: s.url, headers: s.headers }
+		: { command: s.command, args: s.args, env: s.env };
 }
 
 export function writeMcpConfig(tools: Config['tools']): ClaudeMcp {

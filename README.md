@@ -168,6 +168,7 @@ Claude can use MCP servers while it answers, such as one that reads your email. 
 }
 ```
 
+- A server on the web takes a `url` instead of a `command`: `{"url": "https://mcp.example.com/mcp"}`. A key goes in `headers`, such as `{"Authorization": "Bearer ..."}`. Add `"type": "sse"` for an address that ends in `/sse`.
 - `category` says what the server is for: `email`, `calendar`, `messages`, `notes`, `files`, `home`, `media`, `code`, `design`, `web`, `money` or `other`. Claude reads it with every question, so it goes to the right server at once. Leave it out, and Sail guesses it from the names of the server and of the tools in `allow`.
 - `about` says it in your own words, up to 200 characters. Use it when you have two servers of one kind, or one that fits no category.
 - `allow` names the tools that run without asking. Give it the tools that only read.
@@ -245,6 +246,7 @@ With `"tools": { "recall": true }`, or the "What was just said" switch in the ap
 | ------------------------------------------------------- | -------------------------------------------------------------------------- |
 | The provider CLI you chose, and through it the provider | Only for a request                                                         |
 | wttr.in                                                 | When your welcome holds the weather. Claude looks up the town there        |
+| The addresses in `tools.servers`                        | When Claude Code starts, and when Claude uses a tool of theirs             |
 | Ollama on `127.0.0.1:11434`                             | For sentences with a hint word, if you turned `gate` on                    |
 | github.com and huggingface.co                           | `lull-sail setup`, to download models                                      |
 | github.com                                              | When a model you chose is missing, such as Parakeet for Dutch or the voice |
