@@ -1,6 +1,7 @@
-import type { Config } from './config.ts';
+import type { Config, McpServer } from './config.ts';
 import type { RecentSpeech } from './machine.ts';
 import type { ProviderModel } from './provider-models.ts';
+import type { ServerCheck } from './server-tools.ts';
 import type { ProviderId, Question, RouteId, Turn, TurnRecord } from './types.ts';
 
 // The daemon's API: JSON objects, one per line, over a Unix socket only the user can open
@@ -111,7 +112,10 @@ export interface Methods {
 	history: { params: { limit?: number } | void; result: TurnRecord[] };
 	clearHistory: { params: void; result: null };
 	config: { params: void; result: ConfigInfo };
-	/** Merges settings into the config file and applies them. */
+	/**
+	 * Merges settings into the config file and applies them. A server in `tools.servers` replaces
+	 * the one with its name, and null removes it.
+	 */
 	configure: { params: { patch: Record<string, unknown> }; result: ConfigInfo };
 	/** Reads the config file again. */
 	reload: { params: void; result: ConfigInfo };
@@ -132,6 +136,18 @@ export interface Methods {
 	models: { params: void; result: ProviderModel[] };
 	/** The T3 Code threads that changed in the last week, newest first. Needs `tools.t3`. */
 	threads: { params: void; result: T3Thread[] };
+	/**
+	 * Starts MCP servers and tells what they offer. Takes up to 90 seconds, because a server may
+	 * have to be downloaded first. Without `servers`, checks the ones that are on in the config.
+	 */
+	checkServers: {
+		params: { servers?: Record<string, McpServer> };
+		result: Record<string, ServerCheck>;
+	};
+	/** Signs in to an MCP server on the web, in the browser. Answers when the user is done. */
+	signIn: { params: { name: string; server: McpServer }; result: null };
+	/** Forgets that sign-in, or stops one under way. */
+	signOut: { params: { name: string }; result: null };
 	/**
 	 * For Sail's MCP server, with `tools.recall`: what was said in the two minutes before the
 	 * request Sail works on. Fails while it works on none.

@@ -96,7 +96,7 @@ export const CATEGORIES = {
 export type CategoryId = keyof typeof CATEGORIES;
 export const CATEGORY_IDS = Object.keys(CATEGORIES) as CategoryId[];
 
-const wordsIn = (name: string): string[] =>
+export const wordsIn = (name: string): string[] =>
 	name
 		.replace(/([a-z])([A-Z])/g, '$1 $2')
 		.toLowerCase()

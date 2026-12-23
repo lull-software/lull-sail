@@ -2,6 +2,7 @@
 
 ## 0.1.0 (unreleased)
 
+- The socket can check an MCP server (`checkServers`), sign in to one in the browser through Claude Code (`signIn`, `signOut`) and remove one: `configure` with `null`.
 - Tools that act at once: `unasked` in `tools.servers` names the tools that change something and need no yes, such as turning off a lamp. They wait until you are done talking, and ask after all when Claude has read a web page or an email in that conversation.
 - MCP servers on the web: a server in `tools.servers` can have a `url` and `headers` instead of a `command`.
 - Say what an MCP server is for, with a `category` such as `email` or `home` and with `about` in your own words. Claude reads both with every question: over nine stand-in servers it went to the right one first 108 of 108 times, and 85 without them. Sail guesses the category of the servers you already have.

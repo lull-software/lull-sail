@@ -8,7 +8,9 @@ import {
 	usesIntent,
 	VOICE_MODEL,
 	type Config,
-	type SpeechConfig
+	type McpServer,
+	type SpeechConfig,
+	type WebServer
 } from '../core/config.ts';
 import { NONE, ruleGate } from '../core/gate.ts';
 import { isForSail, shortOrder, steersMusic } from '../core/intent.ts';
@@ -34,6 +36,7 @@ import {
 } from '../core/prompts.ts';
 import { namesMusic } from '../core/quick.ts';
 import type { ProviderModel } from '../core/provider-models.ts';
+import type { ServerCheck } from '../core/server-tools.ts';
 import { languageOf, VOICE_SAMPLE } from '../core/spoken.ts';
 import {
 	PROTOCOL_VERSION,
@@ -76,6 +79,7 @@ import { ideasDir } from './database.ts';
 import { createNotes } from './notes.ts';
 import { paths } from './paths.ts';
 import { createProviders, ProviderError, type Provider } from './providers/index.ts';
+import { checkServers, signIn, signOut } from './servers.ts';
 import { createSpeakerList, echoOutput } from './speakers.ts';
 import { createThreadList } from './t3.ts';
 import type { ProviderRun } from './providers/provider.ts';
@@ -137,6 +141,10 @@ export interface Daemon {
 	speakers(): Promise<Speaker[]>;
 	models(): Promise<ProviderModel[]>;
 	threads(): Promise<T3Thread[]>;
+	/** Without `servers`, the ones that are on in the config. */
+	checkServers(servers?: Record<string, McpServer>): Promise<Record<string, ServerCheck>>;
+	signIn(name: string, server: WebServer): Promise<void>;
+	signOut(name: string): Promise<void>;
 	recent(): RecentSpeech[] | null;
 	history(limit?: number): TurnRecord[];
 	clearHistory(): void;
@@ -675,6 +683,10 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 	const closeProviders = () => {
 		for (const p of new Set(Object.values(providers))) p.close?.();
 	};
+	const restartProviders = () => {
+		closeProviders();
+		providers = createProviders(config);
+	};
 
 	const thinkingAbout = (turnId: string) => workingOn(state)?.id === turnId;
 
@@ -1015,10 +1027,16 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 			warmGate();
 		}
 		if (!options.provider && changed((c) => [c.provider, c.providers, c.tools])) {
-			closeProviders();
-			providers = createProviders(next);
+			restartProviders();
 		}
 		readyProvider();
+		// Claude Code keeps the sign-in to a server until it is told to forget it.
+		for (const [name, old] of Object.entries(before.tools.servers)) {
+			const now = next.tools.servers[name];
+			if ('url' in old && !(now && 'url' in now && now.url === old.url)) {
+				void signOut(name, next.providers.claude.command);
+			}
+		}
 		if (changed((c) => [c.speakers, c.tools.music])) refreshMyOutputs();
 		setProblem('config', nextProblems.length ? nextProblems.join('; ') : null);
 		apply({ type: 'settings', settings: machineSettings(next, canSpeak(), noEcho) });
@@ -1116,6 +1134,17 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 			config.tools.t3
 				? threads()
 				: Promise.reject(new Error('T3 Code is off. Turn it on in Settings, under Tools.')),
+		checkServers: (servers = config.tools.servers) =>
+			checkServers(
+				Object.fromEntries(Object.entries(servers).filter(([, s]) => s.enabled)),
+				config.providers.claude.command
+			),
+		async signIn(name, server) {
+			await signIn(name, server, config.providers.claude.command);
+			// The Claude Code that waits for the next question started without the sign-in.
+			if (config.tools.servers[name] && !options.provider) restartProviders();
+		},
+		signOut: (name) => signOut(name, config.providers.claude.command),
 		recent: () => recentSpeech(state),
 		history: (limit) => history.list(limit),
 		clearHistory: () => history.clear(),

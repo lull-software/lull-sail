@@ -300,7 +300,7 @@ function parseSpeech(v: unknown, where: string, problems: string[]): SpeechConfi
 }
 
 /** Claude Code names tools mcp__<server>__<tool>. "lull" is Sail's own server, "lull-music" `tools.music`. */
-const SERVER_NAME = /^[a-z](?!.*__)[a-z0-9_-]{0,47}$/;
+export const SERVER_NAME = /^[a-z](?!.*__)[a-z0-9_-]{0,47}$/;
 
 const strings = (x: unknown): x is string[] =>
 	Array.isArray(x) && x.every((i) => typeof i === 'string');

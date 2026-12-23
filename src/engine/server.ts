@@ -8,6 +8,7 @@ import {
 	type Response,
 	type ServerEvent
 } from '../core/protocol.ts';
+import { parseConfig, SERVER_NAME, type McpServer } from '../core/config.ts';
 import { ROUTES, type RouteId } from '../core/types.ts';
 import type { Daemon } from './daemon.ts';
 import { APP } from './paths.ts';
@@ -105,6 +106,13 @@ export async function serve(daemon: Daemon, socketPath: string, log: (line: stri
 		return { turnId };
 	};
 
+	/** MCP servers from a client, checked as the config file is. */
+	const servers = (value: unknown): Record<string, McpServer> => {
+		const { config, problems } = parseConfig({ tools: { servers: value } });
+		if (problems.length) throw new BadRequest('bad_request', problems.join('; '));
+		return config.tools.servers;
+	};
+
 	async function call(method: Method, params: unknown): Promise<unknown> {
 		const p = (params && typeof params === 'object' ? params : {}) as Record<string, unknown>;
 		switch (method) {
@@ -195,6 +203,23 @@ export async function serve(daemon: Daemon, socketPath: string, log: (line: stri
 				return daemon.models();
 			case 'threads':
 				return daemon.threads();
+			case 'checkServers':
+				return daemon.checkServers(p.servers === undefined ? undefined : servers(p.servers));
+			case 'signIn': {
+				const name = typeof p.name === 'string' ? p.name : '';
+				const server = servers({ [name]: p.server })[name]!;
+				if (!('url' in server)) {
+					throw new BadRequest('bad_request', 'Only a server with a url has a sign-in.');
+				}
+				await daemon.signIn(name, server);
+				return null;
+			}
+			case 'signOut':
+				if (typeof p.name !== 'string' || !SERVER_NAME.test(p.name)) {
+					throw new BadRequest('bad_request', 'name must be the name of a server.');
+				}
+				await daemon.signOut(p.name);
+				return null;
 			case 'recent': {
 				const said = daemon.recent();
 				if (!said) throw new BadRequest('bad_request', 'Sail is not working on a request.');

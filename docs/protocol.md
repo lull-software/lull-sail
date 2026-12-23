@@ -43,6 +43,9 @@ Both sides send JSON objects, one per line, each line at most 256 KB. The types 
 | `speakers`                 |                                                      | `Speaker[]`, the output devices. Fails without PipeWire                   |
 | `models`                   |                                                      | `ProviderModel[]`, the models of the provider in use                      |
 | `threads`                  |                                                      | `T3Thread[]`, the T3 Code threads of the last week. Needs `tools.t3`      |
+| `checkServers`             | `{"servers": {...}}`                                 | `{"<name>": ServerCheck}`. Starts MCP servers and tells what they offer   |
+| `signIn`                   | `{"name", "server"}`                                 | `null`, once the user signed in to the server in the browser              |
+| `signOut`                  | `{"name"}`                                           | `null`. Forgets that sign-in, or stops one under way                      |
 | `recent`                   |                                                      | `RecentSpeech[]`, the talk before a request. Needs `tools.recall`         |
 
 Error codes: `bad_request`, `unknown_method`, `busy`, `invalid_config`, `too_long`, `failed`.
@@ -56,6 +59,15 @@ Sail starts reading an answer aloud while it still streams in, and the phase is 
 A `Speaker` is `{"name", "description", "default", "connected"}`. `name` is what `speakers` in the config holds, `default` marks the system's default output now, and a picked device that is not there, such as a speaker that is switched off, comes with `"connected": false`. The list is sorted by `description`.
 
 A `ProviderModel` is `{"id", "name", "about", "efforts"}`. `id` and one of `efforts` go in the config as `providers.<provider>.model` and `.effort`. Claude's list is fixed. Codex and Antigravity are asked for theirs, and `models` fails when that CLI does.
+
+`configure` replaces a server in `tools.servers` as a whole, and `null` removes it. The servers the patch does not name stay.
+
+`checkServers` takes servers in the format of `tools.servers`, or checks the ones that are on when `servers` is missing. It answers within 90 seconds, because `npx` and `uvx` download a server the first time. A `ServerCheck` is one of these:
+
+- `{"state": "ready", "tools": [{"name", "reads"}]}`. `reads` is true for a tool that only looks things up: the server says so, or its name does when the server says nothing.
+- `{"state": "signIn"}`: call `signIn` first. Claude Code opens the browser and keeps the token. Sail never sees it.
+- `{"state": "wantsKey"}`: the server wants a key in `headers`.
+- `{"state": "failed", "reason"}`, with a reason to show the user.
 
 A `T3Thread` is `{"id", "title", "project", "status", "waitingForInput", "settled", "snoozed", "updatedAt", "link"}`, newest first. `status` is T3 Code's own word, such as `running`, `completed` or `failed`. `settled` means the user marked it done, `updatedAt` is in ms and `link` opens the thread in T3 Code. The daemon asks `t3` for the threads of each project that changed in the last week, 8 projects at a time, and keeps the answer for a minute.
 
