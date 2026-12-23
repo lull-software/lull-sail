@@ -244,6 +244,18 @@ async function download(
 	await pipeline(body, fs.createWriteStream(to), { signal });
 }
 
+/** Settles once `tar` is gone, so the folder can be removed after it. */
+function unpack(archive: string, to: string, signal?: AbortSignal): Promise<void> {
+	return new Promise((resolve, reject) => {
+		const tar = spawn('tar', ['-xjf', archive, '-C', to], { stdio: 'ignore', signal });
+		let error: Error | null = null;
+		tar.on('error', (e) => (error = e));
+		tar.on('close', (code) =>
+			code === 0 && !error ? resolve() : reject(error ?? new Error(`tar exited ${code}`))
+		);
+	});
+}
+
 /** Downloads a model, checks every file's SHA-256 and only then moves it into place. */
 export async function installModel(
 	id: ModelId,
@@ -258,17 +270,12 @@ export async function installModel(
 		const fetched = path.join(staging, path.basename(entry.url));
 		await download(entry.url, fetched, onProgress, signal);
 		if (entry.archive) {
-			await new Promise<void>((resolve, reject) => {
-				const tar = spawn('tar', ['-xjf', fetched, '-C', staging], { stdio: 'ignore' });
-				tar.on('error', reject);
-				tar.on('exit', (code) =>
-					code === 0 ? resolve() : reject(new Error(`tar exited ${code}`))
-				);
-			});
+			await unpack(fetched, staging, signal);
 		}
 		const target = modelDir(id);
 		fs.mkdirSync(target, { recursive: true });
 		for (const f of entry.files) {
+			signal?.throwIfAborted();
 			const found = entry.archive ? findFile(staging, f.name) : fetched;
 			if (!found) throw new Error(`${f.name} is missing from ${entry.url}`);
 			const actual = await sha256(found);
