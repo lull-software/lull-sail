@@ -263,6 +263,19 @@ lull-sail daemon --audio-file session.wav --fake-provider --exit-when-done --no-
 
 Answer time through the Claude adapter, one run each: 2.1 s for a new question, 1.3 s for a follow-up.
 
+## Picking the right server
+
+`node bench/tools.ts 3` gives Claude (Sonnet) nine stand-in MCP servers and 36 requests, four per server, each in a new conversation. It counts how often the first tool Claude calls belongs to the right server, and stops there. Three of the servers have a name and tools that say little, such as `atlas` with `query` and `get_record`. Two are for email.
+
+| What Claude knows                  | Right server first | Question to first tool, median |
+| ---------------------------------- | ------------------ | ------------------------------ |
+| The names and tools of the servers | 85 of 108          | 0.7 s                          |
+| Also their `category` and `about`  | 108 of 108         | 0.7 s                          |
+
+Without the two fields, "add milk to my shopping list" went to the calendar and "did my boss write to me today?" to the private mail. Three rounds, one after the other.
+
+What this does not show: the servers, their words and the requests come from the same hand, so the words fit the requests well. Servers with clear names gain less.
+
 ## From question to first word
 
 `bench/answer.ts` asks Claude five short questions the way the daemon does, with the MCP servers from the config: of a Claude Code started for the question, of one that started four seconds earlier, and then a follow-up of that one. It saves each answer's events with their times. `bench/first-word.ts` runs the daemon live with three stand-ins: a microphone that plays "Hey Sail, what is the capital of Australia" from the end-to-end recording, a Claude that replays the saved answers with their timing, and a player that notes when the first sound arrives and plays nothing. Parakeet v3 (two threads, or `--threads`), Silero VAD, the local gate model and the voice are real. The tables below were measured with one thread.

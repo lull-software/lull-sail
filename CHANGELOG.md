@@ -2,7 +2,7 @@
 
 ## 0.1.0 (unreleased)
 
-- Say what an MCP server is for, with a `category` such as `email` or `home` and with `about` in your own words. Claude reads both with every question and goes to the right server at once. Sail guesses the category of the servers you already have.
+- Say what an MCP server is for, with a `category` such as `email` or `home` and with `about` in your own words. Claude reads both with every question: over nine stand-in servers it went to the right one first 108 of 108 times, and 85 without them. Sail guesses the category of the servers you already have.
 - An MCP server that hangs holds Claude up for at most 10 seconds. It was 30.
 - Short orders happen sooner: a median of 0.44 s after your last word instead of 0.8 s. Sail acts in the pause after the order and no longer waits half a second to be sure you are done.
 - Quick orders in your own words: in English, "my ears hurt, bring it down a touch" turns the music down at once, without Claude. The same goes for opening an app ("get Steam up") and, while no music plays in Lull Music, for the volume of the computer. Both need `tools.desktop`. While music plays, an order that steers it needs no name.
