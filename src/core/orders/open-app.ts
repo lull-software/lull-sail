@@ -1,4 +1,4 @@
-import { normalize } from '../phrases.ts';
+import { normalize } from '../text.ts';
 
 // Which installed app a sentence names, once the model said that it opens one.
 

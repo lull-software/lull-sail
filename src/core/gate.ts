@@ -1,12 +1,6 @@
-import {
-	findIdeaOpener,
-	findLaterWake,
-	findWake,
-	hasHint,
-	normalize,
-	words,
-	type WakeWords
-} from './phrases.ts';
+import { findIdeaOpener } from './ideas.ts';
+import { findLaterWake, findWake, hasHint, type WakeWords } from './wake-name.ts';
+import { normalize, words } from './text.ts';
 import { ROUTES, type GateVerdict, type Room, type RouteId } from './types.ts';
 import { isWakeUp } from './wakeup.ts';
 

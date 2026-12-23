@@ -11,7 +11,7 @@ import { parseArgs } from 'node:util';
 import sherpa from 'sherpa-onnx-node';
 import { VOICES, type SpeechConfig } from '../src/core/config.ts';
 import { ruleGate } from '../src/core/gate.ts';
-import { wakeWords } from '../src/core/phrases.ts';
+import { wakeWords } from '../src/core/wake-name.ts';
 import { FRAME, SAMPLE_RATE, encodeWav } from '../src/engine/audio.ts';
 import { createListener } from '../src/engine/listener.ts';
 import { modelFile } from '../src/engine/models.ts';

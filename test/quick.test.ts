@@ -3,7 +3,7 @@ import { createServer } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
-import { wakeWords } from '../src/core/phrases.ts';
+import { wakeWords } from '../src/core/wake-name.ts';
 import { afterQuick } from '../src/core/prompts.ts';
 import { quickCommand } from '../src/core/orders/rules.ts';
 import { quickPlan } from '../src/core/orders/plan.ts';

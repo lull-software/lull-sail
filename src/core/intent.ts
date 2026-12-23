@@ -1,4 +1,4 @@
-import { normalize } from './phrases.ts';
+import { normalize } from './text.ts';
 
 // What Sail's own small model says about a sentence: is it for Sail, and if so, is it a short
 // order Sail can carry out itself. src/engine/intent.ts runs it.

@@ -1,6 +1,7 @@
 import { isObject, type Json } from './json.ts';
 import type { MachineSettings } from './machine.ts';
-import { normalize, wakeWords } from './phrases.ts';
+import { normalize } from './text.ts';
+import { wakeWords } from './wake-name.ts';
 import { EFFORTS, type Effort } from './provider-models.ts';
 import { parseServers, type McpServer } from './servers/server.ts';
 import { unaskedTools } from './tools.ts';

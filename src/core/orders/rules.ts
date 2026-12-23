@@ -1,4 +1,4 @@
-import type { WakeWords } from '../phrases.ts';
+import type { WakeWords } from '../wake-name.ts';
 import { languageOf } from '../spoken.ts';
 import { join, spokenTo, type Amount, type Command, type QuickCommand } from './command.ts';
 import { ABOUT_MUSIC, songQuestion } from './song.ts';

@@ -10,7 +10,8 @@ import {
 	type MachineSettings,
 	type State
 } from '../src/core/machine.ts';
-import { isNo, isYes, pickedChoice, wakeWords } from '../src/core/phrases.ts';
+import { isNo, isYes, pickedChoice } from '../src/core/phrases.ts';
+import { wakeWords } from '../src/core/wake-name.ts';
 import { allowedTools, describeTool, unaskedTools } from '../src/core/tools.ts';
 import { approveTool, serveMcp, type Tool } from '../src/engine/mcp.ts';
 import { claudeArgs, mcpConfig } from '../src/engine/providers/claude.ts';

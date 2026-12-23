@@ -14,7 +14,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { parseConfig } from '../src/core/config.ts';
-import { spokenNames } from '../src/core/phrases.ts';
+import { spokenNames } from '../src/core/wake-name.ts';
 import { instructionsFor } from '../src/core/prompts.ts';
 import { plainSpeech, sentences } from '../src/core/spoken.ts';
 import { allowedTools } from '../src/core/tools.ts';

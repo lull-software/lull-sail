@@ -1,4 +1,5 @@
-import { findLaterWake, findWake, normalize, type WakeWords } from '../phrases.ts';
+import { findLaterWake, findWake, type WakeWords } from '../wake-name.ts';
+import { normalize } from '../text.ts';
 import type { Lang } from '../spoken.ts';
 
 // Short orders that Sail carries out itself instead of asking the provider: the volume, the music,

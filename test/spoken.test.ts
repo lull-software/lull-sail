@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { isHush, isNo, isYes, pickedChoice, wakeWords } from '../src/core/phrases.ts';
+import { isHush, isNo, isYes, pickedChoice } from '../src/core/phrases.ts';
+import { wakeWords } from '../src/core/wake-name.ts';
 import {
 	languageOf,
 	plainSpeech,

@@ -1,5 +1,6 @@
 import { INTENTS } from '../intent.ts';
-import { normalize, type WakeWords } from '../phrases.ts';
+import { normalize } from '../text.ts';
+import type { WakeWords } from '../wake-name.ts';
 import { languageOf } from '../spoken.ts';
 import { join, spokenTo, withoutTheName, type Amount, type QuickCommand } from './command.ts';
 import { percentIn } from './percent.ts';

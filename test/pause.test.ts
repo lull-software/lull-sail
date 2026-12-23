@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { after } from '../src/core/phrases.ts';
+import { after } from '../src/core/text.ts';
 
 describe('what was said after an order that is already carried out', () => {
 	it.each([

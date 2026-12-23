@@ -1,4 +1,4 @@
-import { normalize } from '../phrases.ts';
+import { normalize } from '../text.ts';
 import type { Command } from './command.ts';
 import { PARTS } from './words.ts';
 
