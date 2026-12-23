@@ -1,3 +1,4 @@
+import { CATEGORY_IDS, guessCategory, type CategoryId } from './categories.ts';
 import type { MachineSettings } from './machine.ts';
 import { EFFORTS, type Effort } from './provider-models.ts';
 import { PROVIDERS, type ProviderId } from './types.ts';
@@ -38,7 +39,14 @@ export interface McpServer {
 	enabled: boolean;
 	/** Tools that run without asking, such as tools that only read. Every other tool asks first. */
 	allow: string[];
+	/** What it is for. Guessed from its name and tools when the config does not say. */
+	category: CategoryId;
+	/** What it is for in the user's own words, such as "my mail at work". */
+	about: string;
 }
+
+/** The longest `about` of an MCP server. Claude reads it with every question. */
+export const ABOUT_MAX = 200;
 
 export interface Config {
 	/** Names the assistant answers to. After a greeting, "Sail" also matches sale, sell, ... */
@@ -104,7 +112,7 @@ export interface Config {
 		items: string[];
 	};
 	tools: {
-		/** MCP servers by name, in Claude Code's format plus `enabled` and `allow`. */
+		/** MCP servers by name, in Claude Code's format plus Sail's own fields. */
 		servers: Record<string, McpServer>;
 		/** Markdown and text files Claude may read. A path in the home folder starts with ~/. */
 		files: string[];
@@ -307,12 +315,23 @@ function parseServers(v: unknown, problems: string[]): Record<string, McpServer>
 			problems.push(`${where}: args and allow must be lists of text`);
 			continue;
 		}
+		const allow = s.allow ?? [];
+		const known = CATEGORY_IDS.includes(s.category as CategoryId);
+		if (s.category !== undefined && !known) {
+			problems.push(`${where}.category: use one of ${CATEGORY_IDS.join(', ')}`);
+		}
+		const about = typeof s.about === 'string' ? s.about.replace(/\s+/g, ' ').trim() : '';
+		if ((s.about !== undefined && typeof s.about !== 'string') || about.length > ABOUT_MAX) {
+			problems.push(`${where}.about: use text of at most ${ABOUT_MAX} characters`);
+		}
 		out[name] = {
 			command: s.command,
 			args: s.args ?? [],
 			env: env as Record<string, string>,
 			enabled: s.enabled !== false,
-			allow: s.allow ?? []
+			allow,
+			category: known ? (s.category as CategoryId) : guessCategory(name, allow),
+			about: about.slice(0, ABOUT_MAX)
 		};
 	}
 	return out;

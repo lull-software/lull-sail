@@ -1,0 +1,82 @@
+{
+	"thunderbird": {
+		"category": "email",
+		"about": "my private mail",
+		"tools": {
+			"search_emails": "Search emails.",
+			"read_email": "Read one email.",
+			"send_email": "Send an email."
+		}
+	},
+	"office": {
+		"category": "email",
+		"about": "my mail at work",
+		"tools": {
+			"search_messages": "Search messages.",
+			"get_message": "Get a message by id.",
+			"send_message": "Send a message."
+		}
+	},
+	"nextcloud": {
+		"category": "calendar",
+		"about": "",
+		"tools": {
+			"list_entries": "List entries between two dates.",
+			"add_entry": "Add an entry.",
+			"remove_entry": "Remove an entry."
+		}
+	},
+	"vault": {
+		"category": "notes",
+		"about": "",
+		"tools": {
+			"search": "Search by text.",
+			"read": "Read an item by path.",
+			"append": "Add text to an item."
+		}
+	},
+	"hass": {
+		"category": "home",
+		"about": "",
+		"tools": {
+			"HassTurnOn": "Turns on/opens a device or entity.",
+			"HassTurnOff": "Turns off/closes a device or entity.",
+			"HassClimateSetTemperature": "Sets the target temperature.",
+			"GetLiveContext": "Provides real-time information about the current state."
+		}
+	},
+	"atlas": {
+		"category": "other",
+		"about": "the stock, orders and customers of my bike shop",
+		"tools": {
+			"query": "Runs a query and returns rows.",
+			"get_record": "Returns one record."
+		}
+	},
+	"crew": {
+		"category": "messages",
+		"about": "the group chat of my football team",
+		"tools": {
+			"history": "Returns the latest items.",
+			"post": "Posts an item."
+		}
+	},
+	"plex": {
+		"category": "media",
+		"about": "",
+		"tools": {
+			"search": "Search the library.",
+			"play": "Start an item on a player.",
+			"on_deck": "List what is on deck."
+		}
+	},
+	"tracker": {
+		"category": "code",
+		"about": "the bugs and plans of our app",
+		"tools": {
+			"list": "List items by state.",
+			"create": "Create an item.",
+			"update": "Update an item."
+		}
+	}
+}

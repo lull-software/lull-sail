@@ -236,6 +236,7 @@ describe('T3 Code tools', () => {
 		const args = claudeArgs(options, request, {
 			file: 'f',
 			allowed: allowedTools(on),
+			servers: {},
 			files: [],
 			t3: true,
 			desktop: false,

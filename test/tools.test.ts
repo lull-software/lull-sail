@@ -291,7 +291,9 @@ describe('tool servers in the config', () => {
 			args: ['run', 'server.py'],
 			env: {},
 			enabled: true,
-			allow: ['search_emails']
+			allow: ['search_emails'],
+			category: 'email',
+			about: ''
 		});
 		expect(config.tools.servers.off?.enabled).toBe(false);
 		expect(Object.keys(config.tools.servers)).toEqual(['mail', 'off']);
@@ -321,6 +323,7 @@ describe('tool servers in the config', () => {
 		const args = claudeArgs(options, request, {
 			file: '/run/x/claude-mcp.json',
 			allowed: ['mcp__mail__search_emails'],
+			servers: {},
 			files: [],
 			t3: false,
 			desktop: false,
