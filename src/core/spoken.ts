@@ -1,5 +1,5 @@
 import { words } from './phrases.ts';
-import type { Turn } from './types.ts';
+import type { Question, Turn } from './types.ts';
 
 // The voice reads every word it gets, so Markdown, links and code become plain sentences first.
 
@@ -142,6 +142,19 @@ export function speakable(sentence: string, lang: Lang): string {
 			if (!fraction || /^0+$/.test(fraction)) return read;
 			return `${read} ${POINT[lang]} ${fraction.length > 2 ? spaced(fraction) : fraction}`;
 		});
+}
+
+/**
+ * What Sail says when it asks something. It holds no word that answers it, so Sail does not
+ * answer itself when the microphone hears it. The screen has the details.
+ */
+export function spokenQuestion({ title, choices }: Question): string {
+	if (choices)
+		return `Which one do you mean? There are ${choices.length} on your screen. Say its number.`;
+	const plain = title
+		.replace(/(?:~|\/)\S?.*\/([^/]+?)\.(?:md|markdown|txt)$/i, '$1')
+		.replaceAll(/[_-]/g, ' ');
+	return `May I ${plain[0]!.toLowerCase()}${plain.slice(1)}?`;
 }
 
 /** Sentences, split where a stop is followed by a space, so "12.5" stays whole. */

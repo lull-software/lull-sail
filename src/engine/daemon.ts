@@ -634,8 +634,11 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 			name: displayName(config.wakeWords),
 			muted: state.muted,
 			speaking: !state.muted && listener.speaking,
-			// An answer read aloud while it still streams in is talking too.
-			phase: phase.kind === 'thinking' && phase.reading?.talk ? 'talking' : phase.kind,
+			// An answer read aloud while it still streams in is talking too. A question is not: it waits.
+			phase:
+				phase.kind === 'thinking' && phase.reading?.talk && !phase.question
+					? 'talking'
+					: phase.kind,
 			route:
 				phase.kind === 'capturing'
 					? phase.draft.route

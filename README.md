@@ -165,7 +165,7 @@ Claude can use MCP servers while it answers, such as one that reads your email. 
 ```
 
 - `allow` names the tools that run without asking. Give it the tools that only read.
-- Every other tool asks you first, except Sail's own T3 Code, app and sound tools and Lull Music's (below). Sail plays the listening chime and shows what Claude wants to do in a notification, the app and the bar. Say "yes" or "no", or answer in the app, the bar card or with `lull-sail allow` or `deny`. A list to pick from takes "the second one" or `lull-sail allow 2`. With no answer, Sail says no after a minute.
+- Every other tool asks you first, except Sail's own T3 Code, app and sound tools and Lull Music's (below). Sail asks you out loud when you asked it out loud, and shows what Claude wants to do in a notification, the app and the bar. Say "yes" or "no", or answer in the app, the bar card or with `lull-sail allow` or `deny`. A list to pick from takes "the second one" or `lull-sail allow 2`. With no answer, Sail says no after a minute.
 - A "yes" counts only when it is all you say. "Yes, I think so too" from across the room does not approve anything.
 - `"enabled": false` keeps a server in the list without giving it to Claude. The app's settings turn servers on and off.
 - Only Claude can use tools so far. Sail's own small MCP server, `lull-sail mcp`, asks these questions, changes your welcome and looks up what was just said. One runs next to each Claude Code and takes about 55 MB.
