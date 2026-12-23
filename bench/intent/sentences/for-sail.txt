@@ -1,0 +1,1688 @@
+What's the weather going to do this afternoon, do I need an umbrella?
+Put on something calm, I'm trying to focus.
+How many grams are in a cup of flour?
+Next song, I'm sick of this one.
+Is there anything in my inbox from the landlord?
+Volume to thirty percent.
+I need a note that says buy a birthday card for Emma before Friday.
+When does the sun set today?
+Uh, what was I supposed to do at three, is there something on my calendar?
+Open Firefox and go to my bank's website.
+Who directed Blade Runner, the first one?
+Turn the music down a little, I've got a call coming in.
+Write an email to Peter saying I'll be fifteen minutes late, keep it friendly.
+So I've got this Python script that keeps crashing, start a task to figure out why.
+How far is it from Brussels to Lisbon by car?
+Bit louder.
+There's a PDF in my downloads folder about the lease, what does it say about the notice period?
+Any new mail since lunch?
+Remind me in twenty minutes to take the bread out of the oven.
+What does ubiquitous mean?
+I'd like to hear some old Radiohead, maybe OK Computer.
+Okay, pause the music for a second.
+What time is it in Tokyo right now?
+Look up whether the pharmacy on Main Street is open on Sundays.
+Did Anna reply to my email about the budget yet?
+Make the volume a bit lower, no, a bit more, yeah, sixty or something.
+Give me the headlines, but keep it short.
+What's on for tomorrow, anything before ten?
+Could you pull up that spreadsheet with the holiday costs?
+Two hundred and fifty divided by eleven, roughly.
+Play some jazz while I cook.
+Hmm, how do you get red wine out of a white shirt?
+Skip this.
+I want a new branch in the website project and the footer links fixed.
+Move my dentist appointment to next Wednesday, same time.
+Which movie was that quote from, the one about the tears in the rain?
+Shuffle my liked songs.
+Read me the last email from my accountant.
+What's the difference between a virus and a bacterium?
+Set a timer for the pasta, nine minutes.
+Close everything except the browser.
+How do I exit vim, seriously, I always forget?
+Tell me what's playing right now.
+Somebody mentioned a storm this weekend, is that true for here?
+Take a note, the garage code is written on the back of the manual.
+Mute it.
+Find that photo from the beach, I think it's in the summer folder.
+I can't remember the name of the actor in Drive, who was it?
+Reply to Julia and say Thursday works for me.
+What's the exchange rate for dollars to euros today?
+Put the same song on repeat.
+Are there any meetings I could skip this week, just look and tell me?
+Explain quantum entanglement like I'm ten.
+Search my mail for the hotel booking in Porto.
+Launch Spotify, please.
+Is it going to freeze tonight, I left the plants out?
+Read out the first paragraph of that file on my desktop called draft two.
+What year did the Berlin Wall come down?
+Bring the volume up just a touch.
+I'm bored of this playlist, find me something with a bit more energy.
+Convert seventy two Fahrenheit to Celsius.
+Get a coding agent going on the login bug in the mobile app.
+Do I have anything on Saturday evening or can I say yes to dinner?
+How long do I boil an egg if I want it soft?
+That's too loud, bring it down.
+Draft a reply to the recruiter, polite, but the answer's no.
+What's the tallest building in Europe?
+I'm looking for a file called invoice something, it's from October I think.
+Go back to the previous track.
+What are the opening hours of the library tomorrow?
+Write that down as an idea for the podcast, episode about sleep.
+Can cats eat tuna every day or is that bad for them?
+Start the lo-fi playlist again.
+How do you spell necessary, one c or two?
+Did I get a shipping confirmation for the headphones?
+Turn on do not disturb until noon.
+What was the score in the Arsenal match last night?
+Add a meeting with Tom on Tuesday at two, half an hour should do.
+Uh, open the terminal.
+Which countries border Switzerland?
+Give me a recipe that uses leeks and potatoes, nothing fancy.
+I'd love some rain sounds to fall asleep to.
+What did Sofie say in her last message, just the gist?
+Run the tests in the api project and tell me which ones fail.
+Does ibuprofen go together with paracetamol?
+Stop the music.
+How old is Tom Hanks these days?
+Make a new note called groceries, with eggs, rice, tomatoes and dish soap.
+When's the next public holiday in Belgium?
+What's my first appointment on Monday?
+Play that song that goes, uh, hello darkness my old friend.
+Put my computer to sleep in half an hour.
+How much is a hundred pounds in kilos?
+Forward the contract from Lena to my lawyer with a short thank you on top.
+I wonder what the population of Iceland is.
+Resume the music.
+Have a look at the error in my terminal and tell me what I did wrong.
+Is that restaurant on the harbour still in business, could you check online?
+Everything a bit quieter, please.
+Summarise the thread with the insurance company, it's way too long to read.
+What's a good synonym for important?
+Open my notes from yesterday.
+I need directions to the central station by bike.
+When was the last time I emailed Marcus?
+Turn the volume all the way up, this one's a banger.
+What does HTTP four hundred and three mean again?
+Let's have some music, surprise me.
+Read my notes about the trip back to me.
+Is there a train to Ghent around eight?
+Fifteen percent tip on eighty four euros, how much is that?
+Why is the sky blue?
+Send an email to the whole team that the demo moved to Friday, and make sure you show it to me first.
+Who sings this?
+Pull up the calendar for next week.
+Okay so I need a function that takes a list of dates and gives back only the weekends, in TypeScript.
+How many calories are in an avocado?
+Switch the sound to my headphones.
+Any chance of snow over Christmas?
+Cancel the reminder about the laundry, I already did it.
+What's that word for when you're happy about somebody else's bad luck?
+Show me the biggest files in my downloads.
+Play the new album by Billie Eilish from the start.
+What time's my flight on Thursday, it should be in my email somewhere.
+Start a timer, twelve minutes.
+Translate good luck with the exam into Spanish.
+I keep getting a segfault in the parser, go and have a look at what's wrong with it.
+Turn it down.
+How do I get a stain out of a wool carpet?
+What have I got left to do today?
+Which planet has the most moons?
+Hey, what's the date today?
+Look for flights to Rome in the second week of May, just to get an idea.
+Put my focus music on, not too loud.
+Write a birthday message for my grandma, warm but not cheesy.
+Did anyone invite me to anything next week?
+Open the settings and take me to the bluetooth page.
+What's the meaning of life, go on, give me your best answer.
+Skip ahead a minute, this intro takes forever.
+From my notes, what was the name of that wine we liked?
+How does a heat pump work?
+Volume down, down, a bit more, okay, stop there.
+Clear my afternoon, move whatever's there to tomorrow.
+Is my document saved, the one I was just working on?
+What's eighteen times twenty four?
+I feel like something acoustic, no vocals.
+Did the package from the bike shop get sent yet, check my mail?
+Which is healthier, brown rice or white rice?
+Make the readme shorter and open a pull request for it.
+Remind me to call the vet when they open tomorrow morning.
+Play whatever I was listening to this morning.
+Tell me a joke, a short one.
+Search the web for a used cargo bike under a thousand euros near Antwerp.
+How do you say where is the bathroom in Japanese?
+Unmute it.
+What did the last version of my cover letter look like, read me the opening?
+Is the stock market open today?
+I'm heading out in ten minutes, how's the weather?
+Um, could you, uh, find the email with the tickets for Saturday?
+No, not that version, the live one from Glastonbury.
+Who was the prime minister before the current one?
+Close Slack, it's distracting me.
+There should be a text file on my desktop with the router settings, read me what it says.
+What's the capital of Mongolia?
+Give me a five minute warning before my next meeting.
+The music's too quiet, I can barely hear it.
+Seven hundred kilometres in miles, please.
+How do I undo the last commit without losing my changes?
+Write a quick note to self, the shed key is with the neighbours.
+Anything urgent in my mail this morning?
+I want to know how long it takes for concrete to dry.
+Stop playing after this song.
+Please check if the bakery in the station is open right now.
+Do I need a visa for Vietnam with a Belgian passport?
+Take this down, meeting with Karin went well, she wants a proposal by the fifteenth, budget around eight thousand.
+Bit of classical, something with piano.
+When was the Eiffel Tower built?
+Email the plumber and ask if he can come on Monday instead of Tuesday.
+Isn't there a way to batch rename files in Linux, how does that go?
+What's the most recent thing in my downloads folder?
+Half the volume, please.
+How's my schedule looking on Wednesday?
+Find me the lyrics to Wonderwall.
+Kill the browser, it's frozen.
+Name three good books about the Roman Empire.
+What was that song before this one?
+I'd like you to refactor the date helper so it doesn't need the library anymore.
+Is broccoli safe for dogs?
+Put lunch with Nadia in my calendar, Friday at half past twelve.
+Who won the Oscar for best picture in two thousand and twenty?
+Read that again, but slower.
+What's nineteen euros in Swiss francs?
+Play my workout mix, and make it loud.
+How do you pronounce the capital of Iceland?
+Delete the appointment with the gym on Thursday, I'm not going.
+Look through my notes for anything about the kitchen renovation.
+Tell me something interesting, I'm waiting for the kettle.
+What's the battery at?
+Did the bank send me anything this week?
+Set the volume to ten, the baby's asleep.
+How long is the flight from Amsterdam to New York?
+I forgot, what's the keyboard shortcut to take a screenshot?
+Open that article about batteries I had up earlier.
+What's a hexadecimal number, in one sentence?
+Draft a complaint to the airline about my lost suitcase, firm but not rude.
+Play the soundtrack from Interstellar.
+Which day of the week was the fourth of July nineteen ninety six?
+Wait, go back, play that one again.
+In the budget file, what did I put down for insurance?
+What are the symptoms of low iron?
+Snooze that reminder for an hour.
+Get rid of all the unused imports in the project I've got open.
+Is Pluto a planet or not these days?
+Something slower, this is stressing me out.
+When am I seeing the physio again?
+How many people live in Antwerp?
+Write back to the school that Finn's sick today and won't be coming in.
+Uh, what's the word, the thing that measures air pressure, what's it called?
+Bump the volume up five percent.
+Check my spam folder for a mail from the city council.
+What's a good temperature for roasting vegetables?
+I need the phone number of the town hall.
+Turn off shuffle.
+What does this error mean, cannot read properties of undefined?
+Give me a summary of the document called quarterly review.
+Does the supermarket close early on Sundays?
+Make a playlist with songs that sound like this one.
+How do I get rid of fruit flies?
+Has the build finished yet?
+What's the plot of Dune, without spoilers?
+I have to be in Leuven by nine, when should I leave?
+Thirty minutes on the timer, for the laundry.
+Put the text I just copied into a new note.
+What's tomorrow's high, is it shorts weather?
+Send Mike the address of the venue, he asked for it in his last mail.
+How much caffeine is in a cup of green tea?
+Quiet for now, I'll tell you when I want music again.
+Which one's bigger, Australia or Brazil?
+Open up VS Code with the shop project.
+Did I already answer Hannah about the weekend?
+Play some Fleetwood Mac, Dreams, that one.
+What's the formula for the area of a circle?
+I lost a file, I saved it this morning and now I can't find it, it had tax in the name.
+Next Friday, am I free after four?
+Teach me how to say cheers in Hungarian.
+It's a bit loud, take it down to about twenty.
+What's the best way to learn touch typing?
+Tell the agent to also update the tests while it's at it.
+Search for reviews of that vacuum cleaner, the cordless one from Dyson.
+How do I turn off notifications for just one app?
+Read the newest message in my inbox.
+What's the time?
+Pause that.
+How many days until Christmas?
+Turn this up, I love this part.
+What's the news on the train strike, is it still on tomorrow?
+Fix the typo on the homepage, it says welcom without the e.
+If I sleep now, how many hours do I get before seven?
+Who painted The Night Watch?
+Write a short thank you email to the people from the interview.
+I need some background noise, like a coffee shop.
+Do I have the slides from the last presentation somewhere on this computer?
+What's the quickest way to peel garlic?
+Rename that note to wedding ideas.
+Ask me ten quiz questions about geography.
+When does my subscription renew, I think they mailed me about it?
+Lower the volume whenever I'm talking to you.
+Is it true that you only use ten percent of your brain?
+Launch the calculator.
+What's the pollen count today?
+Skip two songs.
+Tell me about the history of the Suez Canal, briefly.
+Can you see what's eating all my memory?
+Make that event an hour longer.
+Which wine goes with salmon?
+So, um, I'm working on this talk about bees, find me three surprising facts.
+How do I write a cron job that runs every weekday at six?
+Did Dad send the photos yet, have a look in my mail?
+Something by Daft Punk, whatever, just start it.
+What's the population of the whole world right now?
+Put a reminder on the twentieth to pay the car tax.
+Open the last file I was editing.
+How's the traffic to the airport?
+I don't get recursion, explain it with an example.
+Turn the brightness down, my eyes hurt.
+What did I write down about the paint colours?
+Mail this summary to myself.
+How tall is Mount Kilimanjaro?
+Play that again from the beginning.
+Is there a direct bus from here to the hospital?
+Check whether port three thousand is in use and by what.
+Say it in Dutch.
+Which emails from today still need an answer?
+What's a polite way to turn down a wedding invitation?
+Bring up the weather for Barcelona next week.
+How long can you keep cooked rice in the fridge?
+Add olive oil to my shopping list.
+What's this song called, and who's it by?
+Take the brackets out of the title and save it again.
+I'm in the mood for some nineties hip hop.
+Has my meeting with the notary been confirmed, look in my mail and my calendar?
+Who invented the zipper?
+What time do the shops open on New Year's Day?
+Turn the playlist off and set an alarm for a quarter to seven.
+How do I center a div, I'm ashamed to ask?
+Before I forget, note that the meter reading was four one eight two.
+Actually, scratch that, make the meeting at eleven, not ten.
+My screen's too bright, fix that please.
+Okay, what have we got in the calendar for the rest of the month?
+Where was the first Olympic Games held?
+You know that song from the end of Fight Club, put that on.
+I think I got an email from the tax office, what do they want?
+Are eggs dairy?
+Just play anything, I don't care, it's too quiet in here.
+Would a two metre sofa fit through an eighty centimetre door, how do I work that out?
+Thanks, now do the same for the other file.
+While I'm in the shower, get a task running that upgrades the packages in the web app.
+Whose birthday's coming up, is there one in my calendar this month?
+Yesterday I saved a recipe for lentil soup in my notes, read me the ingredients.
+Why does my git push get rejected, it says non fast forward?
+Let me hear the latest from Phoebe Bridgers.
+Right, volume at forty and then the chill playlist.
+Do me a quick conversion, six foot two in centimetres.
+Hey, which of my meetings today are online?
+Since when is there daylight saving time in Europe?
+If it's not raining at five, I'd like to go for a run, will it be dry?
+Nope, wrong song, I meant the one by Nina Simone.
+Please write an email to the gym, I want to cancel my membership from the first of next month.
+Are there any concerts in Antwerp this weekend?
+You can stop the timer now.
+Somewhere in my documents there's a scan of my passport, find it.
+Under my notes for work, add that the server password has to be changed by Monday.
+Could I freeze this soup if there's cream in it?
+Hang on, turn the music off, someone's at the door.
+With what I have in my calendar, when's a good moment for a two hour block of deep work?
+Please don't play anything with ads, just the local files.
+To what temperature should chicken be cooked on the inside?
+Give it a bit more bass if you can, otherwise just turn it up.
+I've been staring at this query for an hour, look at the users table and tell me why it's so slow.
+Where can I get a passport photo taken near the station?
+Was there an earthquake in Turkey today?
+Got anything from the delivery company in my inbox?
+One more time, that song.
+Shut down the computer when the download's finished.
+Between a Roomba and a Roborock, which one do people like better?
+Hold the music, I need to think.
+Does my calendar say where the meeting with Van Damme is?
+My sister's email address, what is it, I know I've mailed her before.
+Compare the two versions of my CV and tell me what changed.
+Quick question, how many ounces in a pound?
+Will I make it to the dentist by four if I leave after my last meeting?
+Every weekday at nine, tell me what's on my calendar.
+Am I allowed to park on a blue zone without a disc?
+Stick on the Hamilton soundtrack, from the top.
+Alright, new note, title it things to ask the contractor.
+Tomorrow morning, what's the first thing I've got to do?
+Have the results of the election come in yet?
+Don't send it yet, change the last line to see you soon.
+What's in the folder called old stuff, is it safe to delete?
+Drop the volume while I'm on the phone.
+Is the word data singular or plural?
+Next one.
+Find out what a new battery for a ThinkPad costs.
+Oh, and tell Claude to use the new design tokens in that task.
+Mails from this week with an attachment, list them.
+Roughly how long would it take me to walk ten kilometres?
+Which of my notes mention the camping trip?
+Sorry, I meant Tuesday, not Thursday, put it on Tuesday.
+There's a function called parse amount in the billing code, what does it do?
+This playlist is depressing, switch to something cheerful.
+Are avocados a fruit?
+In my inbox there's a mail with a code, what's the code?
+I'd say it's about time for some Christmas music.
+What was the exact time of that call yesterday, check the calendar?
+Hmm, not in the mood for this, change it.
+Do you know when the next full moon is?
+Tell me how the offside rule works, I pretend to know every time.
+Get me the forecast for the coast on Sunday.
+How do I convert a HEIC photo to a JPEG on Linux?
+So apparently there's a new season of Severance, when does it come out?
+Book an hour in my calendar tomorrow for the tax stuff.
+My ears hurt, softer.
+What do I owe the electricity company, the bill's in my mail?
+Anything by Bach, but not the organ stuff.
+What was the last thing I asked you to look up?
+Help me name a variable, it holds the number of retries that are left.
+At what time does the sun come up tomorrow?
+Any tips for removing wallpaper?
+I'm going to read you a paragraph and I want you to tell me if it's clear.
+Put Bohemian Rhapsody on, and turn it way up.
+When did I last change that config file?
+Fast forward to the chorus.
+Do my calendars overlap anywhere next week?
+Which programming language should I pick for a small command line tool?
+There's this Italian dish with eggplant and cheese, what's it called?
+Answer that email from Bram with, sounds good, see you there.
+Ooh, save this song to my library.
+How many litres of paint do I need for a wall of twelve square metres?
+Without opening it, who's that new email from?
+Is Mercury in retrograde or whatever, my friend keeps asking?
+Uh, never mind the timer, cancel it.
+Open YouTube and look for a video about replacing a bike chain.
+Let's do twenty five minutes of focus, start a timer and play something without words.
+How is the word queue spelled?
+What's the shortest way to say this in an email, I'm on holiday until the third and I won't read my mail?
+Check the logs from last night, did the backup run?
+Which Beatles album came out first?
+Somehow my microphone's muted, can you turn it back on?
+I want the calendar on my second screen.
+Two plus two times six, what is that, sixteen or fourteen?
+Yeah, send it, the email's fine like that.
+Anyone famous born on the twelfth of June?
+Could you give me a synonym for however that isn't but?
+The one after this, what's in the queue?
+I'm curious how whales sleep.
+Open the folder with the holiday pictures from Croatia.
+Remember that the wifi code for guests is on the fridge, put it in a note.
+What's the refund policy in that mail from the ticket shop?
+Maybe a bit of techno, around a hundred and thirty beats per minute.
+How far away is the moon?
+Go to the next chapter of the audiobook.
+Am I free on the third of February?
+Bigger font in the terminal, how do I do that?
+Give me an idea for dinner, I've got chickpeas, spinach and half a jar of pesto.
+Swap the order of those two paragraphs in my draft.
+Is it bank holiday Monday next week or the week after?
+Which key is this song in?
+Turn my wifi off and on again.
+What's the plural of octopus, honestly?
+Write a commit message for what I've got staged.
+Hey, um, that email I was writing to the landlord, where did that go?
+I'd like a random number between one and fifty.
+Low volume, piano music, thanks.
+Ten more minutes on that timer.
+What's the phone number in that email from the garage?
+How do I tell someone their code is bad without being rude about it?
+Pull the latest changes and start the dev server.
+What does BRB stand for?
+Is my next meeting in person?
+Loop this album until I say stop.
+Tell me when it's five o'clock.
+How big is a football pitch in square metres?
+I can't sleep, put on some white noise.
+Find the email where they gave me the discount code.
+Who's playing in the Champions League tonight?
+Look, I just want the radio, Studio Brussel, nothing else.
+Would you check if there's an update for the video editor?
+Sunday's forecast, please, we're planning a barbecue.
+What would I need for a basic first aid kit?
+One of my notes has the measurements of the living room, dig that up.
+Even quieter, the kids are in bed.
+Why won't my printer connect, can you look at the settings?
+From tomorrow on, wake me at half past six.
+I've got a headache, turn everything off.
+Who wrote The Hobbit, Tolkien or Lewis?
+This is the third time that song's come up, take it off the playlist.
+How do you make cold brew at home?
+Make the music stop.
+Where did I leave off in that report, open it at the last edit?
+Do we know when the new Zelda is coming out?
+Seven people, three pizzas, eight slices each, how many slices does everyone get?
+Dear Mr Janssens, thank you for your offer, write the rest of that email for me, we accept.
+Got it, now read me the next one.
+What kind of music is this?
+My afternoon looks horrible, what can be moved?
+Is it warmer in Lisbon or in Athens right now?
+Create a folder called receipts and put the PDFs from this month in it.
+Does anything in my calendar clash with a trip from the tenth to the fourteenth?
+Let me have a listen to the top song in Italy.
+Correct the spelling in this note.
+I heard something about a recall on baby formula, what's that about?
+How many teaspoons go in a tablespoon?
+Volume, seventy.
+Stop talking, just show it on the screen.
+Are the clocks changing this weekend?
+I'm a bit lost in this repo, where does the app actually start?
+Tell me the time in New York and in Sydney.
+Pop something on for a dinner party, nothing weird.
+What's the postcode of Mechelen?
+Write a function that removes duplicates from an array, no libraries.
+Which bin goes out this week, I've got it in my calendar?
+Turn that song off, it's giving me flashbacks.
+What do bees do in winter?
+Let Joris know by email that I'm running late, ten minutes tops.
+Would you say this email sounds too angry?
+Is the museum free on the first Sunday of the month?
+How's the air quality outside?
+There was an email about the parents' evening, when was that again?
+Find me a good explanation of how mortgages work.
+Give me the short answer, is it legal to collect rainwater here?
+Put my playlist in order of when I added the songs.
+I think the song was from two thousand and six, a guy with a high voice, about being beautiful, what is it?
+Just the drums and bass stuff, not the vocals playlist.
+Screenshot this window and save it on my desktop.
+Will there be wind tomorrow, I want to fly the drone?
+I need to be up at five, so set the alarm for that and one more ten minutes later.
+Which email address did I use to sign up for the library?
+What are people saying about the new iPhone?
+Take whatever's in my clipboard and translate it to French.
+Are there any unread messages from my boss?
+That was a great song, what else have they made?
+Set everything back to normal volume.
+How do you clean a cast iron pan?
+Wasn't there supposed to be a delivery today, look in my mail?
+Do the washing instructions with the triangle mean bleach or no bleach?
+Have a go at making that button component accessible, and don't touch anything else.
+Who's the CEO of Nvidia?
+What's the next event I've got with my mum in it?
+Kick off the build and tell me when it's done.
+Honestly, that answer was too long, give it to me in one line.
+I've got a job interview tomorrow, ask me some practice questions.
+Is there a word for the smell of rain?
+Turn it up a bit, I'm in the kitchen.
+Can you play the same thing but the acoustic version?
+Look at the screenshot on my desktop and tell me what the error says.
+How do vaccines work?
+The meeting's been moved to three thirty, change that in my calendar.
+Add a line to my journal, slept badly, good run, finished the slides.
+What's five foot nine in metres?
+In what year did Belgium become independent?
+Did it say anything in the email about parking?
+Bring back the song from two tracks ago.
+Close this window.
+Are bananas actually berries?
+Cheapest way to get to Paris on Friday, train or bus?
+Next week looks busy, what's the worst day?
+Start recording a voice memo.
+Roll a dice for me.
+I keep forgetting this, what's the command to see which process uses a port?
+Pick a movie for tonight, something funny, under two hours.
+Send the draft to Lotte, but fix the date first, it should be the eighteenth.
+How do I tie a tie, step by step?
+Alarm at seven, please.
+Any good podcasts about the Cold War?
+Where's the nearest petrol station that's open now?
+When you're done with that, commit it and push.
+Did anything happen in the world while I was asleep?
+Too fast, read it slower.
+What does the contract say about working from home?
+Play the news.
+Is there an easier word for ameliorate?
+I'd love a summary of that forty page report, the important bits only.
+Which temperature should I wash wool at?
+Hey, you've got the volume at like a hundred, bring it down.
+How long would it take to drive to Berlin if I left now?
+Turn off the alarm for tomorrow, I've got the day off.
+Go back ten seconds.
+Who else is invited to that meeting?
+What are the ingredients in a negroni?
+Open my email.
+Write down these numbers, twelve, forty, seventeen and a half.
+Has Nora said yes to the invite?
+Why does bread go stale?
+Move that file to the Dropbox folder.
+Some Billie Holiday would be nice right about now.
+When exactly is Easter next year?
+What's my IP address?
+Put a sticky note on the screen that says call mum.
+If I invest a hundred euros a month at five percent, what do I have after twenty years?
+How far along is that coding task?
+I need the Wikipedia page of Marie Curie, just read me the intro.
+That email to the council, make it a bit more formal.
+Is tap water safe to drink in Morocco?
+What's a decent name for a black cat?
+Louder please, I can't hear it over the extractor fan.
+Something's making noise on this computer, which app is it?
+Four o'clock, football practice, every Wednesday, put that in the calendar.
+Have I paid the invoice from the architect, is there a confirmation anywhere?
+Which day did I say I'd call the insurance?
+Get the weather up on the screen.
+What's the opposite of nocturnal?
+Look for my flight number, KLM, should be in an email from last week.
+Okay, stop, that's enough for now.
+Tell me what this function does in plain English.
+Kill the music, please.
+Would it be cheaper to rent a van for a day or for a weekend?
+My notes from the call with the bank, what was the interest rate they offered?
+How does the voting system in America work?
+Play music from the film we were talking about, La La Land.
+Is Emma's birthday the ninth or the nineteenth, it's in my calendar?
+Give me a two sentence bio for my website, I'm a photographer from Ghent.
+Convert that CSV into a nice table.
+What's the maximum luggage weight on Ryanair?
+Open a private window.
+What do the reviews say about that hotel in Porto?
+Remind me when I'm done working to put the bins out.
+Turn on dark mode.
+Who's got the most Grand Slams, men's tennis?
+Start over, I want to write a different email.
+How about some funk?
+Is there anything on my to do list I can finish in ten minutes?
+What time did that email come in?
+Volume off.
+Which is heavier, gold or lead?
+Do I have an email from Booking dot com with the check in times?
+The font on this page is tiny, zoom in.
+Erase the last line of the note.
+How do I say I'm allergic to nuts in Thai?
+Tell me about the restaurant that just opened on the square, is it any good?
+I'm looking for that song with the whistling at the start, was it by Peter Bjorn and John?
+What's a fair price for a second hand Canon R6?
+Um, what's on the agenda for my meeting at two, is it in the invite?
+Give me a list of verbs that mean to look.
+How does compound interest work, quickly?
+I spilled coffee on my keyboard, what do I do first?
+Clean up my desktop, put all the screenshots in one folder.
+Is that new Italian place taking reservations online?
+We're out of coffee, put it on the list.
+What's the longest river in Africa?
+Back to the first song.
+I don't want to miss the match, remind me at a quarter to nine.
+Anything from HR in my mail this morning?
+How many people died on the Titanic?
+Let's try the radio version instead of the album version.
+Those photos from Sunday, are they already on this computer?
+What's the syntax for a left join again?
+Tell me a bedtime story about a dragon who's afraid of the dark.
+Turn it to fifty.
+Should I water a cactus in winter?
+Sort my downloads by date and tell me what came in yesterday.
+What does my week look like after Wednesday?
+I've been listening to the same three songs all week, recommend me something new.
+Nobody answered my email about the venue, write a friendly nudge.
+What's a good beginner exercise for the lower back?
+Which files did I change today?
+Silence, please, no music for the next hour.
+How do I share my screen in Zoom on Linux?
+Quickly, what's the emergency number in Spain?
+Write a haiku about Mondays.
+Does it look like rain on Saturday morning?
+Put this in my calendar, eleventh of January, parent teacher meeting, seven in the evening.
+What's the melting point of aluminium?
+The second email, what did they want exactly?
+So I need to send a quote, one day of filming, four hundred and fifty euros, draft that for me.
+Is my microphone working?
+Tell me which pull requests are still waiting for me.
+What rhymes with orange?
+Bring me up to speed on the election, I haven't followed it at all.
+Another one like this, please.
+How old do you have to be to rent a car in Italy?
+Can I still return those shoes, look at the order date in my mail?
+Set a timer for the washing machine, one hour ten.
+When's my train, I think I put it in my calendar?
+Do you have the recipe for those cinnamon rolls I saved last week?
+Play something the kids will like.
+What's the best order to visit Rome, Florence and Venice?
+Stop reading the article out loud.
+There's a typo in the note, it's Kristof with a K.
+Show me my photos from last December.
+Who's the guy that plays the dad in Succession?
+Is there a difference between baking soda and baking powder?
+I'd appreciate it if you turned the music down.
+How many weeks are left in the year?
+Look up the number for the vet and put it in my notes.
+Let the music keep playing, but softer.
+What's the status of my order from Coolblue, they send updates by mail?
+Explain this regex to me.
+Which bus goes from the Rooseveltplaats to Merksem?
+Tell the tax guy I'll send him the papers tomorrow, by email please.
+Tomorrow at ten, haircut, put it in.
+Why do cats purr?
+Is this the original or a cover?
+Wind down music, please, I'm going to bed soon.
+Take me to my GitHub notifications.
+What was the name of the hotel in my booking for March?
+Hmm, make that thirty people instead of twenty in the email.
+How do I reheat pizza without making it soggy?
+My laptop's super slow, what's using the processor?
+Next week Monday, not this Monday, that's when the appointment should be.
+Read me something from the news about space.
+What's the square root of a hundred and forty four?
+I promised Eva a list of books, make one with five good thrillers.
+Put the lyrics up on the screen.
+Did the landlord ever answer about the boiler?
+Which vitamins are in carrots?
+Set the music to stop in thirty minutes.
+Check in on that agent, is it stuck?
+Okay, new idea for the app, people can share a link with their friends, write that down.
+How much does it cost to send a parcel of five kilos to Germany?
+What's the difference between their and they're, I always mix them up?
+Open the camera, I want to see if my hair's okay.
+How come I can see the moon during the day?
+Not the album, the single.
+Is it too late to plant tulips?
+Turn the reminder for the gym into a weekly one.
+What am I doing on New Year's Eve according to my calendar?
+Could we get some light jazz in here, low?
+Tell me in three sentences what this article says.
+What's the name of the big square in Brussels?
+Keep it at this volume.
+Who scored for Belgium last night?
+I'm writing a speech for my brother's wedding, give me a strong opening line.
+Archive all the newsletters from this week.
+When do I need to leave to catch the ten past six from Berchem?
+What's the point of a load balancer?
+Louder on the left speaker, or is that not possible?
+Are there side effects if I take antihistamines every day?
+Get a task started in the photo app, the upload button doesn't do anything on Safari.
+How many episodes does the last season of The Bear have?
+Do a web search for how to fix a dripping tap.
+In which drawer, uh, no, in which folder did I save the floor plan?
+Give me something to say at a funeral, short and kind.
+What's playing at the cinema tonight?
+The invite for the barbecue, add Lien and Pieter to it.
+Weather in Oslo, next weekend.
+Change the song, quick, my parents are here.
+How do I make my SSH key work with GitHub?
+Put it on the living room speaker.
+Would you mind reading that last sentence again?
+Is the pharmacy still open at this hour?
+When did I last have a dentist appointment, go back through my calendar?
+Who was Ada Lovelace?
+Play me a song about the rain.
+Write my out of office message, I'm back on the sixth of January.
+How long does it take to charge an electric car at home?
+Look at line forty in that file, why would that return null?
+What are good questions to ask when viewing a house?
+Set it a tiny bit lower.
+Which of the meetings on Thursday is the longest?
+I'd like to learn a bit of Portuguese, start with the basics.
+There's a song stuck in my head, it goes, I've been to the desert on a horse with no name.
+What's the cancellation policy for my hotel, it's in the confirmation mail?
+Undo that last change in the document.
+How do people in Belgium recycle batteries, where do they go?
+Count down from ten.
+Which side of the road do they drive on in Malta?
+Tell me who's coming to the party, the replies are in my inbox.
+Turn the subtitles on in this video.
+Pretend you're an interviewer and ask me about my weaknesses.
+What's a normal resting heart rate?
+Stop the timer, the food's done.
+I can't find the mute button, mute the whole computer for me.
+How would you explain blockchain to my grandmother?
+Any birthdays this week?
+Open the map and show me where Durbuy is.
+Turn off the music and tell me the weather for tonight.
+What's the deadline on that grant application, I saved the PDF somewhere?
+Give me a better title for this blog post.
+How many bones are in a human hand?
+Take that last email and put the dates in my calendar.
+I need to concentrate, brown noise please.
+What on earth is a tariff?
+Play my morning playlist and tell me what's in the calendar.
+Did the server go down last night, check my alerts mail?
+Which dinosaur had the long neck?
+Remove the milk from the list, I've got some.
+Is there a shortcut to move a window to the other workspace?
+What's a cheaper alternative to saffron?
+Email myself the link to this page.
+Hey, how do I get chewing gum out of hair?
+Let me know as soon as Wouter mails me back.
+Describe the photo I just downloaded.
+What's the longest I can leave a sourdough in the fridge?
+Can you turn the volume down to about fifteen?
+Can you check my email for anything from the school?
+Can you play that song from the Guardians of the Galaxy opening scene?
+Can you make this email sound a bit less desperate?
+Can you open the project from last week, the one with the map?
+Can you tell me how many people live in Finland?
+Can I get a list of everything that's due this week?
+Can you figure out why my website loads so slowly on a phone?
+Can you put a two hour block in tomorrow for studying?
+Can you read me the news, but skip the sport?
+Can you find that note where I wrote down the plumber's prices?
+Can you start another coding task, this one's for the settings page, the toggle looks broken in dark mode?
+Can a dog eat watermelon?
+Can you pause this and tell me who's singing?
+Can you search for a good sushi place that delivers after ten?
+Can you add my flight to the calendar, the details are in the mail from Brussels Airlines?
+Can you set an alarm for eight, and another one for eight fifteen just in case?
+Could you go a bit slower and repeat the ingredients?
+Could you open a new document and type what I say?
+Could you look into cheap hotels in Copenhagen for the first weekend of March?
+Could you skip to the last song on the album?
+Could you send Ruben the notes from this afternoon?
+Did it rain here last night?
+Did my calendar invite to Stefanie go out?
+Did you save that note or do I need to say it again?
+Did Real Madrid win yesterday?
+Have I got time for a walk before my next call?
+Have a look at my inbox and throw out the obvious junk.
+Have they announced the lineup for Rock Werchter yet?
+Have you finished that task with the navigation bar?
+You didn't catch that right, it's Verhoeven, with a V, fix it in the note.
+You're playing on the wrong speakers, use the ones in the office.
+You can delete that draft, I called her instead.
+You know what, forget the timer, just remind me at six.
+We're having guests at seven, put on something nice for in the background.
+We need a name for our quiz team, give me ten silly ones.
+We watched the first Knives Out yesterday, in what order do the others go?
+Hey, so I'm trying to remember this movie, there's a guy who wakes up on the same day over and over, what's it called?
+Okay, I have this idea, um, write it down before I lose it, a lamp that slowly gets brighter when my first meeting gets closer.
+I've got four eggs, some old bread, a bit of cheese and an onion, what can I make with that in twenty minutes?
+Right, so the client wants the logo bigger, put that in my notes, and also remind me on Thursday to send them the invoice.
+I was reading this article about sleep yesterday and closed the tab by accident, could you find it in my browser history?
+There was this email, I don't know, two weeks ago maybe, from a guy called Stijn about a camera, what was his price?
+Play something, I don't know, something you'd hear in a Wes Anderson movie, a bit French, a bit cheerful.
+Look, the login page works, but when I refresh I'm logged out again, start a task and let it find out why.
+Uh, the meeting with, what's her name, Katrien, was that this week or next week?
+If my last meeting ends at four and it's an hour's drive, can I still make the parents' evening at half past five?
+I'm going to Lisbon for three days in April, give me a rough plan, no museums, lots of food.
+Say I put in ninety hours at fifty five euros and add twenty one percent VAT, what's the total?
+So this is a weird one, but how long would it take to fall to the centre of the earth?
+Oh, I almost forgot, email Kim that we're bringing dessert, and add tiramisu ingredients to my shopping list.
+My mother wants to know how you get candle wax out of a tablecloth, any ideas?
+Not sure if I already asked this, but when's the deadline for my tax return?
+The build failed again, read the log and give me just the actual error, not the whole thing.
+Whatever this song is, never play it again.
+For the lasagne, do I cook the sheets first or not?
+On second thought, put the old playlist back on.
+As loud as it goes, please.
+All my meetings on Friday, tell everyone I'm sick and cancel them.
+Another reminder, five o'clock, call the garage.
+Same volume as before, please.
+Just the weather, no news today.
+Yes, go ahead and add it to the calendar.
+No, I said Leipzig, not Leuven, how far is it?
+Yep, that's the file, now open it.
+Nah, too long, make the email three sentences.
+Okay, so what else is in my inbox?
+Cool, and how do I get there by train?
+Great, now commit that with a clear message.
+Hmm, and what if I use butter instead of oil?
+Sure, but which one is cheaper?
+And the day after tomorrow, will it be sunny then?
+Or maybe play the piano version, if there is one.
+But why does the moon look bigger near the horizon?
+Then remind me again tomorrow, same time.
+Also, get me the phone number of that place.
+With sugar, how many calories is a glass of orange juice?
+Without looking at my calendar I'd say I'm free, but check it anyway.
+Yesterday's meeting notes, where are they?
+This afternoon I need to be at the hospital, how long's the drive right now?
+Tonight I'd like to see a shooting star, is the sky going to be clear?
+Every time I open this app it crashes, look at the crash log for me.
+Somebody sent me a calendar invite for a webinar, decline it.
+Everything in the folder called drafts, how much space does it take?
+Nothing with lyrics, I'm reading.
+Half past eight tomorrow, breakfast with Sam, in my calendar please.
+Eleven percent of four thousand two hundred, please.
+Twenty push ups, count them out loud for me.
+Six across, a river in France, five letters.
+Kitchen timer, eight minutes, go.
+Music off, lights are going out, goodnight.
+Good morning, how's my day looking?
+Goodnight, turn everything off and set the alarm for seven.
+Please, no more country music.
+Sorry, stop, that's not what I asked, I wanted the train times and not the bus.
+Wait, stop reading, go back to the part about the deposit.
+Wow, okay, that's loud, turn it down.
+Damn, I closed the wrong tab, bring it back.
+Ugh, this mix again, find something else.
+Ah, I love this one, who is it?
+Oops, wrong contact, I meant Sara from work and not my cousin.
+See if there's a cheaper train on Saturday.
+Suggest a present for a nine year old who likes dinosaurs, around thirty euros.
+Teach me one new word today.
+Settle something for us, is a tomato a fruit or a vegetable?
+Guess how old this song is, or no, just look it up.
+Keep the timer running, but turn the music off.
+Try the search again with the word invoice in Dutch.
+Dictate this into my document, the sea was grey that morning and nobody on the boat was talking.
+Double the recipe for me, it said two hundred grams of rice and one onion.
+Spell onomatopoeia for me.
+Check the spelling of accommodate in my last email.
+List the steps to change a tyre, one at a time, and wait until I say next.
+Print the boarding pass from my email.
+Replace the word very everywhere in this text with something better.
+Unsubscribe me from whatever this shop keeps sending me.
+Mark that email as unread, I'll deal with it tonight.
+Maximise the browser window.
+Quit all the apps I'm not using.
+Continue the audiobook where I stopped last night.
+Speed up the podcast a little, one and a half times.
+Jump to the part of the podcast where they talk about Japan.
+Empty the trash on this computer.
+Describe what an API is to somebody who's never written code.
+Recommend a board game for two people.
+Whose album is this?
+Where's Bhutan exactly?
+Where was I in that podcast about ancient Egypt?
+Why did the volume just jump up, put it back.
+Why is my fan so loud, is something running?
+Why do we have leap years?
+When's Mother's Day this year?
+When you hear back from the hotel, by mail I mean, let me know right away.
+Will the shops be open on Boxing Day?
+Will you stop the music when the alarm goes off?
+Was it Edison or Tesla who came up with alternating current?
+Were there any emails I missed while I was on holiday?
+Has the price of that lens dropped since last month?
+Had enough of this album, what else is new this week?
+Should I tip in Japan?
+Shouldn't there be a meeting right now, I thought it was at eleven?
+May I hear some Mozart, please?
+Isn't it Wim's birthday today, look it up in my calendar?
+Aren't there any emails with the word urgent in them?
+Am I using too much storage on this disk?
+I can hear the bass through the floor, take the volume down before the neighbours ring.
+The kids want the song from Moana, the one on the boat.
+She emailed me her new address last month, my aunt I mean, what is it?
+Put on some Nina Simone while I do the invoices.
+Turn it down to a whisper, I'm about to phone my mum.
+Open the photo editor and load the last picture I took.
+Set a timer for forty minutes, the roast's going in.
+Add rubber gloves and bleach to the shopping list.
+Play the B side of that last single.
+Search for a walking route around the lake that's under two hours.
+Email Fatima the minutes from this morning.
+Skip the ads if you can.
+Mute the browser tab that's making that racket.
+Show me the forecast hour by hour for tomorrow.
+Write a note, passport photos have to be under six months old.
+Close all the tabs except the one with the recipe.
+Take me back to the document I had up before this.
+Shuffle everything by Khruangbin.
+Bring the sound down a few notches, the neighbour's just knocked.
+Start the stopwatch now.
+Read me the subject lines of everything unread.
+Put the kettle on my list of things to replace.
+Find me a biryani recipe that serves eight.
+Lock the screen, I'm going for lunch.
+Cancel my four o'clock and let Deborah know.
+Crank this up to eighty.
+Translate the last paragraph into German for me.
+Tell me the cricket score.
+Restart the router page, it's stuck loading.
+Pull up last month's bank statement from my documents.
+Put the podcast on at normal speed again.
+Remind me on Sunday night to iron my uniform.
+Delete the third item on that list.
+Play something Brazilian, but slow.
+Launch the video call app and join my next meeting.
+Look up the train times to Bruges for this evening.
+Give me a rundown of my day.
+Turn off every alarm I've got set.
+Drop the volume to twelve and leave it there.
+Send that spreadsheet over to Hiroshi, copy me in.
+Go back to the song with the trumpet solo.
+Rename the folder to taxes twenty twenty six.
+Save this conversation as a note.
+Check the football fixtures for the weekend.
+Open a blank document and call it chapter one.
+Get me the lyrics for the second verse.
+Stop repeating this track.
+Put a hold in my diary for the twenty second, all day.
+Make the text on screen larger, I haven't got my glasses.
+Pause the audiobook, somebody's at the door.
+Convert this recipe to metric, please.
+Count how many emails I got from the airline this month.
+Log this, blood pressure one twenty eight over eighty two.
+Swap to the upbeat playlist, I'm hoovering.
+Zoom in on the map around Sheffield.
+Set the sound to forty five and play my discover list.
+Make a checklist for packing, ten days, hot weather.
+Find the invoice from the tiler and open it.
+Hide the notifications while I present.
+Scroll down to the comments and read me the top one.
+Play it from two minutes in.
+Tell me when the washing's been going for an hour.
+Ring the bell sound when ten minutes are up.
+Take a screenshot and attach it to the reply.
+Change my status to away.
+Put rain sounds on low in the bedroom.
+Clear my notifications.
+Sort the emails by sender.
+Google the nearest dry cleaner that's open late.
+Turn the captions on, please.
+Play a bit of Dolly Parton for me, darling.
+Bookmark this page.
+Move my two thirty with the bank to the morning.
+Connect to the bluetooth speaker in the kitchen.
+Look for a file with the word mortgage in it.
+Text to speech, read this page to me.
+Undo the last three changes.
+Stop recording.
+Restart the album, I missed the opening.
+Get me a taxi number for around here.
+Pick a random number between one and six for me.
+Open the calculator and leave it on top.
+Put the live camera of the beach up on my screen.
+Take that song out of my likes.
+Write up what I just said as a proper paragraph.
+Go to the BBC website.
+Dim the screen a bit.
+Let me hear the news in French.
+Play the next episode.
+Add fifteen minutes to the timer, it's still raw in the middle.
+Copy the address from that email.
+Set the volume to about thirty percent.
+Add oat milk and two onions to my shopping list.
+Play the song I had on before the news.
+Open my downloads folder.
+Stop the music.
+Remind me at quarter to eight to take the chicken out.
+Write down that the plumber wants cash.
+Next track, please.
+Show me photos from last Christmas.
+Delete the reminder about the dentist.
+Read out the ingredients one at a time.
+Turn the brightness all the way up.
+Search for a gluten free lasagne that uses courgettes.
+Close the browser.
+Put my pasta timer back to nine minutes.
+Email the school that Leo's off sick today.
+Play some lullabies, quietly.
+Take a note, the boiler code is F twenty two.
+Unmute it now.
+Clear the shopping list, I've been.
+Find the warranty for the dishwasher in my email.
+Call up the bin collection dates for our street.
+Switch the audio to my headphones.
+Log out of everything on this computer.
+Louder, please.
+Put Moana on the big screen.
+Schedule a haircut for Oscar on Friday after four.
+Start a playlist with only songs from this week.
+Print the permission slip.
+Go to the next step in the recipe.
+Make the fan quieter, or just turn the sound up.
+Cancel all my timers.
+Pick a film for tonight, something under ninety minutes.
+Repeat that.
+Look up how to get wax out of a tablecloth.
+How long do I boil an egg if I want it runny?
+What's the oven temperature for sausage rolls in a fan oven?
+Is it going to rain before three?
+What's twelve percent of eight hundred and forty?
+When was penicillin discovered?
+Do I have anything on this Saturday?
+Who wrote the Moomin books?
+How many grams are in a cup of flour?
+Why does bread go stale faster in the fridge?
+What does al dente actually mean?
+How far is it from here to Whitby?
+Can you freeze cooked rice?
+What's on my to-do list for today?
+Did I get a reply from the nursery?
+What time does the sun set today?
+How do I get blackcurrant out of a white shirt?
+Which vitamins are in a sweet potato?
+What's the difference between baking soda and baking powder?
+Is honey safe for a ten month old?
+How was the first microwave invented?
+Who's got a birthday this week, check my calendar.
+How many days until the school holidays?
+What's a good substitute for buttermilk?
+Can you find me the number for the emergency vet?
+What's the capital of Slovenia?
+Are there any unread emails from the landlord?
+What song is this?
+Where's the nearest open pharmacy?
+How do you say good night in Portuguese?
+Why do onions make you cry?
+What did I write in my note about the paint colour?
+How hot is it in Seville right now?
+Does aspirin thin your blood?
+How much is a hundred and twenty euros in pounds?
+Is the supermarket open on Boxing Day?
+What year did the Titanic sink?
+What's in the file called holiday plan?
+How long is left on the timer?
+Was it Mozart or Beethoven who went deaf?
+What should I cook with half a cabbage and some bacon?
+Go through my emails from this week, pick out anything from the school, and put every date they mention in my calendar.
+Write a polite message to our neighbour about the hedge, friendly but clear that it needs cutting before spring.
+Make me a meal plan for five days, two vegetarian, nothing with mushrooms, and turn it into a shopping list.
+Look through my photos folder and tell me how many are duplicates, but don't delete anything yet.
+Compare the three energy quotes in my documents and tell me which one's cheapest over two years.
+I need an email to the landlord saying the bathroom fan's been dead for two weeks and asking when somebody's coming.
+Work out what we spent on groceries last month from the bank export and put it in a small table.
+Plan a birthday party for a six year old, twelve kids, two hours, dinosaurs, and write me a list of what to buy.
+Find three family hotels near Bruges with a pool, under a hundred and fifty a night, and save the links in a note.
+Take the recipe that's open and rewrite it for ten people, and round the amounts so I can actually measure them.
+Summarise the letter from the council that I scanned this morning and tell me if there's a deadline in it.
+Draft a text to the babysitter with the bedtime routine, bath at six thirty, two books, light stays on.
+Read my last ten notes and group the ones that are about the kitchen renovation.
+Check the weather for the whole weekend and tell me which day's better for a barbecue.
+Explain fractions to me like I'm nine, um, because I've got to help with homework in ten minutes.
+Set up a new note with three headings, plumber, electrician and tiles, and put today's date at the top.
+Find the email with the wifi password for the holiday cottage and read me the password slowly.
+Put on something calm for the kids' bath, half an hour, and then fade it out.
+I want to know which of my subscriptions renew this month, look in my email and add up what it comes to.
+Turn this voice memo into a neat list of jobs for the garden and sort them by month.
+Write a bedtime story about a hedgehog who's afraid of the dark, about five minutes long, and read it out.
+Look up whether the recall on that pushchair covers the twenty twenty four model and give me the source.
+Work out how many rolls of wallpaper I need for a room four metres by three and a half, two forty high.
+Make a chore chart for three kids, a week long, fair, and leave Sundays empty.
+Tidy up my desktop, put the screenshots in one folder and the pdfs in another, and tell me what you moved.
+Open the terminal and go to the billing project.
+Share the agenda with everyone in the ten o'clock.
+Turn off the camera.
+Move my one to one with Greta to Thursday.
+Run the tests again and tell me what fails.
+Mark all of those as read.
+Reply to Joanna, yes, that works, thanks.
+Decline the invite for the all hands.
+Put this meeting link in my notes.
+Start a coding task, the login button doesn't respond on mobile.
+Archive everything from the newsletter people.
+Bring up the contract with the printing company.
+Lower the music, I've got a call in one minute.
+Create a branch called fix header and check it out.
+Set me as busy until noon.
+Find the deck from the Oslo workshop.
+Scroll to the bottom of the log.
+Block out an hour for lunch every day next week.
+Send the draft to print.
+Play some white noise, no rain, just noise.
+Check for updates and install them tonight.
+Forward this to accounts with the word urgent in the subject.
+Quit Slack.
+Kill the process that's eating all the memory.
+Dictate, dear Mr Halvorsen, thank you for your patience.
+Hold on, stop reading.
+Make a new spreadsheet with a column for each month.
+Go full screen.
+Bump the stand up to half past.
+Save this version and call it final final two.
+Turn on do not disturb until I say so.
+Search my mail for the word reimbursement.
+Paste that into the ticket.
+Switch to the other desktop.
+Undo that commit, it's got the wrong message.
+What's the status code for too many requests?
+Which of my meetings today can I skip?
+When's my next call?
+How do I freeze the top row in a spreadsheet?
+What did Lorenzo say about the budget in his last email?
+Is the build green?
+Why would a request time out only behind a proxy?
+How many hours is nine fifteen to five forty, minus half an hour for lunch?
+Who's in the two o'clock with me?
+What's a statutory declaration?
+Can you see any typos in this paragraph?
+What's the time in Manila?
+Does this function ever return null?
+How do I ask for a deadline extension without sounding desperate?
+What's the shortcut for a screen recording?
+Did anything come in from HR while I was away from the desk?
+What's a normal notice period in Germany?
+How do you spell liaison?
+Is there a free slot tomorrow morning longer than an hour?
+What's the exchange rate for Swiss francs today?
+Why is my laptop fan so loud?
+What's the difference between gross margin and markup?
+Who emailed me yesterday after six?
+What does idempotent mean, in one sentence?
+Have I got the slides from Monday saved anywhere?
+What's seventeen fifty times thirty eight hours?
+Which port does Postgres use by default?
+Are there any open pull requests waiting on me?
+How long would it take to upload forty gigs at twenty megabits?
+What are the public holidays in Belgium next year?
+Where did I save the signed lease?
+Is Teams down for everybody?
+What was the action list from last week's retro?
+Can I claim the train on expenses, what does the policy file say?
+How do I tell a client no, nicely?
+Has the invoice for October been paid?
+Why's the sound coming out of the monitor?
+Who's the head of the European Central Bank?
+How do I turn a png into a pdf?
+What day of the week is the fourteenth of March?
+Go through the failing build, find out what broke it, and open a pull request with the smallest fix you can.
+Write a reference for a former colleague, warm but honest, half a page, she was great with customers and always late.
+Take the notes from this morning's call and turn them into five bullet points I can paste to the team.
+Pull the numbers out of the quarterly pdf, put them in a sheet and tell me where we went over.
+Start a task in the website repo to swap the old logo for the new one everywhere, and show me when it's done.
+Draft an email to the whole team about the office closing at two on the twenty fourth, keep it light.
+Look at my calendar for the next two weeks and find three slots where I could do a ninety minute interview.
+Check every link on our landing page and list the ones that don't work.
+Write me a cover letter for the museum job, use my CV from the documents folder, and don't make it sound like a robot.
+Research how other small studios price their retainers and give me a one page summary with sources.
+Refactor the date helper so it handles time zones, write tests for it, and leave the public names alone.
+Go over my presentation text and cut it to about seven minutes without losing the bit about the pilot.
+Make a table of all the candidates who wrote to me this month, name, date, and which role they want.
+Prepare a short agenda for my meeting with the accountant, and put the three open questions from my notes in it.
+Translate the user manual's first chapter to Dutch and keep the headings the same.
+Compare last year's rent with the new lease and work out what it costs us extra per desk.
+Read the error I just copied and explain, uh, step by step, what I should try first.
+Summarise the thread with the supplier, who promised what and when, because I've got to ring them at four.
+Make a script that renames all these photos by date, and do a dry run first so I can see what happens.
+Set up a reminder for every first Monday of the month to send the invoices, starting in January.
+Find the three oldest unanswered emails in my inbox and draft a short apology for each.
+Write release notes from the last twenty commits, plain language, nothing about refactors.
+Work out if I can afford a second hand van on these figures, five years, six percent, and be blunt.
+Clean up this transcript, take out the ums, and mark every place where someone gives a number.
+Look up the rules for hiring a freelancer from outside the EU and tell me what paperwork I need.
+Launch Discord.
+Could you turn the game music off but leave the sounds?
+Look up the best build for a level twenty ranger.
+Record the next thirty seconds of my screen.
+Close everything except the game.
+Drop the volume while I'm in voice chat.
+Set an alarm for ten past six, football training.
+Find my chemistry notes about acids.
+Play that song from the skate video.
+Quiz me on the French verbs in my notes.
+Mute my microphone.
+Put the match on the second monitor.
+Give me the league table.
+Take a clip of the last minute.
+Open my maths homework from Tuesday.
+Stop the timer, I beat my record.
+Add swimming on Wednesday at half four.
+Turn on subtitles in Spanish, I'm practising.
+Skip the intro.
+Lower the screen resolution, it's lagging like mad.
+Restart the game client.
+Bookmark the video at this point, I'll finish it on the bus.
+Make a playlist for running, a hundred and seventy beats a minute.
+Put my essay into double spacing.
+Sort my games by how long I've played them.
+Read me the rules for the offside trap.
+Save the game notes under dungeon three.
+Pause that and go back ten seconds.
+Add to the shared note, bring the speaker.
+Check if the servers are up yet.
+Type this, sorry I missed practice, I had a fever.
+Get me the bus times into town.
+Show my screen time for this week.
+Shut down in an hour.
+Make the font in this essay less ugly.
+What's the powerhouse of the cell again?
+How many points do we need to stay up?
+What does the word soliloquy mean?
+Who won the Ballon d'Or in two thousand and seven?
+Is there a cheat for infinite lives in this one?
+What's the square root of a hundred and ninety six?
+When's the next bank holiday?
+How do I fix high ping on wifi?
+What's the fastest land animal over a long distance?
+Why is the sky blue but sunsets are red?
+Which moons does Jupiter have, just the big ones?
+Do I have practice tonight?
+How do you beat the fire boss in the second castle?
+What's the past tense of the verb to swim?
+Has my package with the controller shipped?
+Can you explain photosynthesis like I'm five?
+How long is the Champions League final if it goes to extra time?
+What's a good warm up before a sprint?
+What time does the shop drop the new skins?
+Is Mars colder than Antarctica?
+Did we get homework for history, check the school site?
+What's the plot of Macbeth, but quick?
+Who's the voice actor for the dragon?
+How do you make a paper plane that flies far?
+What are the symptoms of a sprained ankle?
+How many players are there on a handball team?
+Can I run this game on my graphics card?
+What was the score when we played them in September?
+Where do you get iron early in the game?
+What's the chemical symbol for tungsten?
+How far did I run yesterday according to my notes?
+Is there any lore about the empty village?
+What's a reasonable bedtime for a fourteen year old?
+Can you check if I've got anything overdue at the library?
+How do I cite a website in an essay?
+What does GG stand for?
+What's the best way to learn a poem by heart?
+How do they decide who gets the wild card?
+What's the difference between a crocodile and an alligator?
+How many calories does an hour of basketball burn?
+Make flashcards out of my biology notes, twenty of them, question on one side and a short answer on the other.
+Help me plan my revision, three subjects, two weeks, and I can't do anything on Wednesdays because of football.
+Find out which of my games support split screen and make a list for when my cousin comes.
+Go through my essay and point out where the argument doesn't make sense, but don't rewrite it for me.
+Write a little script that backs up my save files every night to the other drive.
+Look up three beginner drum lessons on YouTube, under fifteen minutes, and put them in a note.
+Build me a simple page that shows our team's fixtures, with the next match at the top.
+Explain the plot of the second season without spoiling the last two episodes.
+Compare these two graphics cards, price, noise and power, and say which one you'd get for eighty percent of the money.
+Write a speech for the captain's armband thing, thirty seconds, funny, nothing about last season.
+Translate the chat from the Polish guild and tell me what they want from us.
+Make a budget for a gaming pc for under nine hundred euros, and use the old monitor I've already got.
+Take what I'm about to say and turn it into an introduction for my talk on volcanoes.
+Work out my average grade from the list in my notes, and what I'd need on the last test for a seven.
+Sum up the patch notes, only the bits that change my class, I play healer.
+Set a repeating reminder on school days at seven twenty that says inhaler, keys, lunch.
+Find a legal way to watch the Scotland game tonight and give me the kick off in our time.
+Write a message to the parents' group about lifts for Saturday, who's driving and who still needs a seat.
+Search the wiki for how trading works and give me the short version with the best prices.
+Turn my notes on the French Revolution into a timeline, just the ten dates I really need.
+Make a tournament bracket for nine players, random order, and work out who gets a bye.
+Check my grammar in this Spanish paragraph and tell me why each mistake is wrong.
+Find out how the scoring works in padel and explain it to me before we leave at five.
+Put together a packing list for the ski trip, and check the weather up there first so I know how many layers.
+Write a short story starting with the sentence I say next, and make it creepy but not gory.
+Slower, please, and start the paragraph again.
+Remind me to take the blue tablet at nine.
+Volume up a touch.
+Bring up the boarding pass.
+Put on the radio play from last night.
+Er, put the crossword on the screen, would you?
+Write down my blood sugar, six point four.
+Search for a hotel with a lift near the old town.
+Add tomato feed to the garden list.
+Play me something from nineteen sixty eight.
+Cancel the physio on Tuesday.
+Show me the weather radar.
+Call this note seed swap.
+Make a list of everyone I still owe a thank you card.
+Go back one page.
+Read the email from the hospital aloud.
+Check me in for the flight tomorrow.
+Stop talking, thanks, that's enough.
+Translate this menu, I think it's Greek.
+Open the family tree file.
+Take me through the breathing exercise again.
+Save the walking route to my phone.
+Turn the reading voice into a woman's voice.
+Look for cheap flights to Faro in the last week of February.
+Change my reminder from every day to every other day.
+Put the brass band music back on.
+Print the crossword, big letters.
+Delete the note about the greenhouse.
+Send Margaret a birthday message from both of us.
+Start the ten minute stretch video.
+Tell me when it's half past, I've got something on the stove.
+Set my status to on leave until the sixth.
+Move the photos from the camera to the holiday folder.
+Bit lower.
+Quick, write this registration down, seven K L M four two.
+What are the side effects of ibuprofen?
+How long does a passport renewal take at the moment?
+When should I prune roses?
+Do I need a visa for Turkey?
+What time does my train get in?
+How do you get to the airport from the central station?
+What did the surgery say in that email?
+Is ninety five over sixty low for blood pressure?
+How many steps is five kilometres, roughly?
+Which plants survive in a north facing garden?
+What's the tipping custom in Japan?
+Who was prime minister before Harold Wilson?
+What's the forecast for Funchal on Sunday?
+Why do my hands go white in the cold?
+How much weight can I take in hand luggage with that airline?
+What was that film with the lighthouse and the two brothers?
+When's my next eye test?
+Can you tell me if this mole advice is from a proper medical site?
+How do I stop slugs without poison?
+What's the Italian for I'm allergic to nuts?
+Is there a pharmacy near our hotel in Split?
+How old would somebody born in nineteen thirty nine be now?
+What's the time difference with Auckland?
+Have I taken any notes about the cruise?
+Where was the Battle of Naseby?
+What's a good exercise for a stiff neck?
+Does travel insurance normally cover a missed connection?
+How deep do you plant tulip bulbs?
+What's the population of Iceland?
+Is the museum open on Mondays?
+How do I say thank you in Vietnamese, slowly?
+What did people eat in the Middle Ages?
+What's my hotel address in Lisbon, it's in an email somewhere?
+How many litres in a gallon?
+Can I take knitting needles on a plane?
+Why does my knee click?
+Who invented the zip?
+What does the letter say about the parking permit?
+Is it safe to eat rhubarb leaves?
+How long should I ice a swollen knee?
+Plan three days in Porto for two people who don't walk very fast, with a nice lunch every day and no museums.
+Find the booking for the ferry in my email, tell me when we have to be there and put it in the calendar.
+Write a letter to the hospital asking for my appointment to be moved, because my daughter can only drive me on Fridays.
+Read me the leaflet about the new tablets, just the part about what not to take with them.
+Make a planting calendar for our vegetable patch, March to October, and remember it's quite shady after lunch.
+Compare travel insurance for somebody over seventy with a pacemaker, three offers, and say what each one leaves out.
+Look up how to look after an orchid, um, and write it on one card I can stick on the fridge.
+Take everything I say in the next five minutes and write it up as a memory of my mother's kitchen.
+Work out our fuel for the trip, eleven hundred kilometres, six litres a hundred, at one seventy a litre.
+Go through my reminders and take out anything for tablets I've stopped, the names are in the note from the doctor.
+Write a short eulogy from these notes, warm, two minutes, and mention the allotment and his terrible jokes.
+Look for a direct train from Lyon to Turin on the ninth, and if there isn't one give me the shortest change.
+Turn my travel diary into a page I can send to my sister, and correct the spelling but not my way of talking.
+Track my walks in a table, today was two point three miles, and tell me the total for December.
+Find out when the glasshouses at Kew are open in January and whether you've got to book.
+Explain the difference between a stent and a bypass to me, no pictures, and in words I can repeat to my wife.
+Make a packing list for a week in Madeira, hand luggage only, and put my medicines right at the top.
+Remind me every evening at eight to ring my brother, but only until his operation on the nineteenth.
+Find a recipe for marmalade with less sugar, and scale it to two kilos of oranges because that's what I bought.
+Read the terms for the cottage and tell me if we get the deposit back when we cancel ten days before.
+Put all the addresses from my Christmas card note into a sheet, one column for the street and one for the postcode.
+Set up something that tells me every morning if there's going to be frost, so I can cover the lemon tree.
+Look at the photo of the plant I saved this morning, tell me what it is and whether cats can be near it.
+Write to the airline about the lost suitcase, the reference is in the pdf, and be polite but, you know, firm.
+Give me a gentle ten minute routine for my back, one exercise at a time, and wait until I say next.
+Pull up the wiring diagram for the light switch.
+Sit the volume at twenty.
+Find the torque settings for a two thousand eighteen Golf.
+Add wood glue and sixty grit paper to the hardware list.
+Hey, uh, set a timer for the epoxy, five minutes.
+Drop that song from the queue.
+Open my budget and jump to December.
+Kill the sound, I'm on with the bank.
+Log six hours for the Henderson job.
+Back up my pictures to the external drive.
+Search for a used trailer within fifty miles.
+Come on, play the damn song.
+Make the window smaller and put it on the left.
+Cancel the oil change reminder, I did it yesterday.
+Tell me when an hour's gone by.
+Play some outlaw country.
+Scan my inbox for anything from the insurance.
+Send the plumber's quote to my wife.
+Start dictation.
+Turn off the reminder about the filter.
+Put the measurements in a note, ninety one by two oh four.
+Pause the video, my hands are full of grout.
+Look up the part number on this faucet.
+Move the vet to next Monday.
+Get me the manual for the pressure washer.
+Close out of this and show me my checking account page.
+Go to the part of the video where he cuts the tile.
+Sleep the computer.
+Resume the podcast, the one about the shipwreck.
+Save the paint color as sage kitchen.
+Give me a random name for a gecko.
+Mute notifications from the family chat till morning.
+Bring back the tab I just closed.
+Rename this one to deck plans.
+Order the tasks by due date.
+How many amps can fourteen gauge wire carry?
+What's the going rate for a two thousand twelve Tacoma?
+How often should you change brake fluid?
+Is chocolate worse for dogs than raisins?
+What's four and seven eighths plus two and a quarter?
+Did my tax refund email show up?
+How do you get a stripped screw out?
+What does it mean when the check engine light blinks?
+How long do box turtles live?
+Who makes the best cordless impact driver under two hundred bucks?
+What's my balance on the note I keep about the loan from Dad?
+Why does my cat knead the blanket?
+What's the R value of six inch fiberglass?
+Can you paint over wallpaper, or is that a bad idea?
+When do the clocks change?
+How much concrete do I need for six fence posts?
+Where's the shutoff on a tankless water heater, usually?
+What temperature kills bed bugs?
+Is there a storm warning for our county?
+How do interest only mortgages work?
+What's the name of the knot you use to tie down a load?
+Are those spreadsheet totals right, or did I mess up a formula?
+Who do I call about a downed power line?
+What's a decent chew toy for a puppy that's teething?
+How do I read a tape measure in sixteenths?
+What was that mechanic called, it's in my notes from August?
+Do I have the receipt for the lawn mower?
+Is it cheaper to lease or buy, just in general?
+What's the freezing point of diesel?
+How do I tell if a wall is load bearing?
+What's a fair price for snow removal, one driveway?
+Can rabbits eat celery?
+How tall can a fence be without a permit?
+What's the unemployment rate right now?
+Which way does a ceiling fan turn in winter?
+Any word from the adoption agency in my inbox?
+What does a co-signer actually sign up for?
+How do you winterize a hose bib?
+What was the stock market doing this morning?
+Has anybody written to me about the couch I'm selling?
+Figure out how many boards I need for a twelve by sixteen deck, five and a half inch boards, and add ten percent waste.
+Look for three licensed electricians near me, check their reviews, and make a note with their phone numbers.
+Write a listing for the pickup, honest about the rust, and suggest a price I can come down from.
+Go through my bank export from last year and pull out anything that looks like a home repair.
+Make a feeding schedule for the puppy, four meals, and move it to three when he's twelve weeks.
+Read me the steps for bleeding the brakes, one by one, and wait for me to say okay.
+Compare a heat pump and a gas furnace for a drafty old house, installation and yearly cost, short answer first.
+Draft a text to the tenant about the leak, say I'll be there at eight with the plumber, keep it friendly.
+Find the vet's email about Biscuit's shots, get the date of the next one and set a reminder a week before.
+Put together a cut list for a bookcase, five shelves, thirty six wide, out of three quarter ply.
+Write a letter disputing the parking ticket, the meter was broken, and the photo's in my downloads.
+Work out what I'd save if I paid an extra two hundred a month on the car loan, months and interest.
+Look up what the city says about keeping chickens, how many, how far from the fence, that kind of thing.
+Make me a maintenance calendar for the house, gutters, filters, water heater, spread it over the year.
+Search my emails for the contractor's first quote and the final bill, and list everything that changed.
+Explain what a home equity line is, and, um, the worst thing that can happen if I use it for the roof.
+Set up a folder for the claim, and copy in every photo I took on the day of the flood.
+Tell me how to get skunk smell off a dog, what I need from the store, and do it quick because he's on the porch.
+Turn this rambling into a proper work order, customer's name is Ortiz, the garage door sticks halfway.
+Check whether that recall applies to my truck, the VIN's in my car note, and tell me who I've got to call.
+Make a sheet for the yard sale with the item, the asking price and the lowest I'd take.
+Find a video on fixing a running toilet that isn't twenty minutes long, and skip me past the talking.
+Estimate what it costs to run a space heater eight hours a day for a month at seventeen cents a kilowatt hour.
+Write out questions to ask at the shelter, we've got a toddler and an old cat, and put the important ones first.
+Do a monthly budget for me and my girlfriend, two incomes, I'll read you the numbers, and leave three hundred for savings.
+Play that one again, I love that one.
+Sing it, or, no, just show me the words.
+Something slower, we're eating.
+Heart this song.
+Make it louder in the chorus, if you can do that.
+Queue up the new Rosalía after this.
+Book club notes, new entry, finished chapter nine.
+Turn it off, turn it off, my mother's calling.
+Give me a bass drone in D, I want to practise over it.
+Set the metronome to seventy two.
+Find the photo of us in front of the mosque in Edirne.
+Write this down before I lose it, the bridge should drop to half time.
+Skip forward to the guitar bit.
+Order my playlists by name.
+Read me tonight's cinema listings.
+Text version, please, no voice.
+Put some jazz on, not the lift kind.
+Close the lyrics window.
+Call the new playlist rainy tram.
+Remove the duplicates from my wedding playlist.
+Set a two hour timer for the dough.
+Speak up a bit, I'm frying.
+Turn that notification sound into something nicer.
+Open my drawing app with a new canvas.
+Search for tango classes for beginners on a Monday.
+Next. Next. No, back, that one.
+Add a line to the poem file, the river keeps its own hours.
+Play the original, not the cover.
+Send Yusuf the address of the restaurant.
+Fade the music out over the next minute.
+Show the calendar for Ramadan.
+Lights out in the movie app, I mean, uh, dark mode, please.
+Repeat this song until I tell you to stop.
+Drop a pin on that bakery.
+Save the chord progression, F, A minor, B flat, C.
+Who sang the original of this?
+What key is this song in?
+How was the Taj Mahal built without cranes?
+What's a good wine with mushroom risotto?
+Has that band got any dates in Belgium next year?
+When did Frida Kahlo paint the two Fridas?
+Do I have the recipe for my grandma's dumplings somewhere, um, maybe in the scans?
+How do I keep hollandaise from splitting?
+What's the average price of a cello, a decent one, for an adult beginner?
+Why is a flat white called a flat white?
+What's on at the theatre this Friday, anything under thirty euros?
+How long is Hamilton, with the interval?
+Which Miyazaki film came first, Totoro or Kiki?
+What did the critics say about the new Dune?
+Is there a difference between kimchi and sauerkraut, apart from the spice?
+What's the poem that starts with do not go gentle?
+How many people fit in the Royal Albert Hall?
+Could you tell me who designed the Sagrada Familia?
+What's my shift on Sunday, it's in the calendar under work?
+How do you dance a basic salsa step, the count I mean?
+What are the lyrics after hello darkness my old friend?
+Which herbs go with lamb?
+Did Yewande answer about the exhibition?
+What's a nice toast for a fiftieth, two lines?
+When does Diwali fall next year?
+What's the story behind the song Fast Car?
+How do you pronounce bouillabaisse?
+How much caffeine is in a double espresso?
+Who directed that Korean film with the basement?
+What was the first thing Chanel ever sold?
+Can you still get tickets for the Vermeer?
+What was that recipe I saved, the one with the aubergine and the honey?
+How old was Amy Winehouse when Back to Black came out?
+Is Parmesan vegetarian?
+What's trending in music in Nigeria right now?
+What does the tarot card with the tower mean?
+How do I curl my hair without heat?
+How many beats does a dotted minim get?
+What are three good questions for a first date?
+Is it rude to leave a rice bowl with chopsticks standing in it?
+Build a playlist for a dinner with eight people, nothing I'll be embarrassed about, two hours, and start quiet.
+Take my notes on the novel and tell me which characters disappear halfway without a reason.
+Write the programme text for our choir concert, one hundred words, the pieces are in the document called spring set.
+Convert my aunt's recipe from cups to grams, and warn me if anything looks off, because she never writes down the salt.
+Research where I can study sound engineering part time in the evenings, and make a table with the prices.
+Find ten names for a small bakery that aren't puns, and check which web addresses are free.
+Write an email to the gallery asking if they'd look at my series, attach nothing yet, and let me read it first.
+Look at my diary and tell me how many evenings I've had at home this month, be honest.
+Explain how a synthesizer makes sound, start from one oscillator, and use words a painter would get.
+Turn these voice notes into song lyrics, keep my words, and just make verse two match the rhythm of verse one.
+Put together a menu for Friday night, my in laws, one of them's vegan and the other doesn't eat garlic.
+Check which streaming service has the old Poirot episodes, and add the cheapest one to my list of things to try.
+Write a thank you message to the caterer in Italian, mention the lemon thing, and put the English under it.
+Summarise this interview with the director in five sentences and pull out the quote about her mother.
+Search for a second hand sewing machine near Ghent for less than a hundred, and tell me what to check when I go and see it.
+Make a seating plan for sixty two guests, tables of eight, and keep the names marked in red away from each other.
+Go through my photos from the festival, pick the twenty sharpest and copy them to a folder called poster.
+Work out how much paella rice I need for thirty people and how long it takes if I've only got two pans.
+Draft a post about our open studio day, friendly, not too many exclamation marks, and schedule nothing.
+Collect the reviews of that new ramen place, good and bad, and say whether you'd risk it with a nut allergy.
+Teach me ten words of Turkish for meeting my girlfriend's family, say them slowly, and test me at the end.
+Find out what the dress code smart casual means for a memorial service, and give me two outfits from normal clothes.
+Print out the score for the clarinet part, and if there's a version without page turns use that.
+Keep a running list of words I look up tonight while I read, with a short meaning for each.
+Look up what the museum pays guest speakers, um, and draft a reply that asks for travel costs too.
+Okay, new note, ideas for the shop window.
+Back to the first tab.
+I want to hear the rest of that article.
+Never mind, cancel that.
+Half the volume.
+Please make that window go away.
+Get the news up.
+Can you turn yourself down a little?
+Put it in the calendar, Tuesday the ninth, chimney sweep.
+Wake me at five, I know, I know, but do it.
+Copy that whole message and save it.
+You can stop now, I've heard enough.
+Start over from the second question.
+Hey, quiet, no more talking until I ask.
+Would you mind reading that a bit faster?
+Show me the last thing I dictated.
+Take that down, it's two words, ever green.
+Go on, read me the next one.
+Play it on the speakers downstairs.
+Just give me the short answer.
+Remember that I park on level four.
+Hush the alarm, I'm awake.
+Can you spell that out for me?
+Put a line through the first two jobs, they're done.
+Let's do the breathing timer, four minutes.
+Bring back that list, please.
+Move this window to the other monitor.
+Say that again but in Dutch.
+Make a backup now.
+I'd like the rain sounds again, not the thunder one.
+Turn the page.
+Pick up where we left off.
+Leave the music on but skip anything with vocals.
+Delete all of that, I was talking rubbish.
+Put this on hold and check my messages.
+What was I working on before lunch?
+Am I free on the sixteenth?
+How many weeks are there until the first of April?
+What's that word for when you can't stop yawning in company?
+Is it true that you can see the Great Wall from space?
+Do we have any stamps left, or did I put them on the list?
+What do bees do in winter?
+Tell me honestly, is my English okay in this letter?
+Why is my internet so slow tonight, can you check something?
+Who's the president of Brazil at the moment?
+What's the Dutch word for butterfly?
+How does a heat pump work, very simply?
+Could you check what time the pharmacy closes?
+Did the bank send me anything today?
+What's a synonym for reliable?
+How do you get candle wax off a wooden floor?
+What was the name of that Norwegian thriller I wrote down in spring?
+Is seventy one a prime number?
+What do I need to bring to the notary, there was a mail about it?
+How far away is the moon?
+When did I last back up this laptop?
+Which countries border Austria?
+What's the plan for tomorrow, meetings and so on?
+How do I write a complaint that actually gets read?
+Can cats see colours?
+What did the weather do this day last year?
+Where can I recycle old paint in this town?
+Why do we say break a leg?
+What's the average rainfall in Bergen?
+How do I pronounce the name Siobhan?
+What's five factorial?
+Is there still time to order something that arrives before Friday?
+Are there trains tonight or is the strike still on?
+What are the opening words of Pride and Prejudice?
+Do octopuses really have three hearts?
+How much sleep does a teenager need?
+What have I got in the note called gifts?
+When is high tide at Ostend tomorrow?
+What's my username for the tax site, I think I noted it?
+Does putting a spoon in the champagne do anything?
+I'm thinking of learning Welsh, so make me a plan for the first month, fifteen minutes a day, and start easy.
+We're out of the good coffee, so find where I ordered it last time and tell me what it costs now.
+So, um, there's a mail from the notary, read it, tell me what he wants, and draft an answer in simple French.
+I can't sleep, tell me something long and boring about the history of concrete.
+Look at today's to-dos and take off everything that can wait until after the holidays, then read me what's left.
+Remember what I said about the book, the lighthouse idea, write a first page for it, quiet and a bit sad.
+My back hurts from this chair, find three office chairs for tall people and put the prices next to each other.
+Explain to me why my code prints the list twice, it's the file that's open, and don't fix it, just give me a hint.
+I've got forty minutes, make me a workout with no jumping, because of the neighbours, and count me through it.
+Listen to my talk, I'll say the whole thing, and afterwards tell me how long it was and where I repeated myself.
+Find out how I register a small business in Portugal, step by step, and which steps cost money.
+Set a timer for twenty five minutes, then a break of five, and do that four times while I write.
+Sort out the photos of the kids by year and make a small folder for grandma with the best ten of each.
+Pretend you're the interviewer and ask me five hard questions for a nursing job, one at a time.
+I need a birthday poem for a friend who hates poems, eight lines, and put something about his boat in it.
+Look, this spreadsheet's a mess, make the dates all the same style and mark the rows with no amount in red.
+Write to the neighbours' group that the water's off from nine to twelve on Thursday, in English and in Dutch.
+Read me my speech back, slowly, and stop every time a sentence is longer than one breath.
+Find that article about sleep I had open last week, and give me the three things it said to change.
+Work out when I have to leave to be at the station for ten past nine, it's a twenty minute bike ride, and it's icy.
+Take the three quotes for the roof, put them in one table, and write a no thank you to the two dearest.
+Give me a lesson about negotiation, use the salary talk I've got on Friday, and play my boss, a grumpy one.
+Go and find a present for a man who has everything, he likes birds, up to fifty euros, five ideas.
+Check what I promised people in my sent mail this week, make a list, and put a date behind each one.
+Read up on how to move a piano up one flight of stairs, and write me an honest list of reasons not to try it.

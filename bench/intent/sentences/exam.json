@@ -1,0 +1,962 @@
+[
+	{ "text": "Drop me some ammo, I'm out.", "to": "other", "kind": "call" },
+	{
+		"text": "Compare the price of the train and the plane to Vienna for the second weekend of February.",
+		"to": "sail",
+		"kind": "task"
+	},
+	{ "text": "Wake me up if I fall asleep on the couch, okay?", "to": "other", "kind": "request" },
+	{ "text": "when is easter next year", "to": "sail", "kind": "question" },
+	{
+		"text": "Update the readme so it mentions the new install command, then open a pull request.",
+		"to": "sail",
+		"kind": "task"
+	},
+	{ "text": "How do I get red wine out of a cotton shirt?", "to": "sail", "kind": "question" },
+	{ "text": "I really should get up and stretch.", "to": "other", "kind": "self" },
+	{ "text": "How many calories are in an avocado?", "to": "sail", "kind": "question" },
+	{ "text": "Is a fever of 38.5 dangerous for a two year old?", "to": "sail", "kind": "question" },
+	{ "text": "Summarize my unread mail from today.", "to": "sail", "kind": "task" },
+	{
+		"text": "Come up with a birthday message for my grandmother, she's turning ninety, something warm, not cheesy.",
+		"to": "sail",
+		"kind": "task"
+	},
+	{ "text": "Open Firefox in a private window.", "to": "sail", "kind": "command" },
+	{ "text": "Play something calm without vocals.", "to": "sail", "kind": "command" },
+	{ "text": "Last time I played that game I was up until four.", "to": "other", "kind": "talk" },
+	{
+		"text": "Make a list of what you need from IKEA and text it to me.",
+		"to": "other",
+		"kind": "request"
+	},
+	{
+		"text": "The neighbors are drilling again, I swear they do it on purpose.",
+		"to": "other",
+		"kind": "talk"
+	},
+	{ "text": "Put this song on repeat.", "to": "sail", "kind": "command" },
+	{
+		"text": "Which came first, the Peloponnesian War or the Persian Wars?",
+		"to": "sail",
+		"kind": "question"
+	},
+	{ "text": "Breathe, it's just an exam.", "to": "other", "kind": "self" },
+	{ "text": "Set the volume to thirty percent.", "to": "sail", "kind": "command" },
+	{ "text": "Thanks for dinner, that was really nice.", "to": "other", "kind": "talk" },
+	{
+		"text": "We could do Sunday, but then your parents have to drive back in the dark.",
+		"to": "other",
+		"kind": "talk"
+	},
+	{ "text": "Turn the bass down, and the volume to about half.", "to": "sail", "kind": "command" },
+	{
+		"text": "Get me the Zoom link for the ten thirty and open it.",
+		"to": "sail",
+		"kind": "command"
+	},
+	{
+		"text": "Write down everything I say for the next minute and clean it up afterwards.",
+		"to": "sail",
+		"kind": "task"
+	},
+	{ "text": "All right, I'll let you go, say hi to the kids.", "to": "other", "kind": "call" },
+	{ "text": "Go back to the previous song.", "to": "sail", "kind": "command" },
+	{ "text": "Switch the sound to my headphones.", "to": "sail", "kind": "command" },
+	{ "text": "i'm so tired i slept maybe four hours", "to": "other", "kind": "talk" },
+	{
+		"text": "Make a study plan for my statistics exam, I have nine days and six chapters, and put it in my calendar.",
+		"to": "sail",
+		"kind": "task"
+	},
+	{ "text": "The doctor says it's nothing, just a cold.", "to": "other", "kind": "talk" },
+	{
+		"text": "I don't think the weather's going to hold, I'd bring a jacket if I were you.",
+		"to": "other",
+		"kind": "talk"
+	},
+	{ "text": "What is the half-life of caffeine?", "to": "sail", "kind": "question" },
+	{ "text": "Play white noise until I tell you to stop.", "to": "sail", "kind": "command" },
+	{
+		"text": "Put on some jazz for dinner, but nothing with a long saxophone solo.",
+		"to": "sail",
+		"kind": "command"
+	},
+	{ "text": "Start OBS and hit record.", "to": "sail", "kind": "command" },
+	{
+		"text": "Give me a ten question quiz on the French Revolution, one question at a time, and keep score.",
+		"to": "sail",
+		"kind": "task"
+	},
+	{
+		"text": "Can you turn down your game, I can hear it through the wall?",
+		"to": "other",
+		"kind": "request"
+	},
+	{ "text": "At what temperature do you wash wool?", "to": "sail", "kind": "question" },
+	{ "text": "Bring up my calendar for next week.", "to": "sail", "kind": "command" },
+	{ "text": "Pass me the screwdriver, no, the small one.", "to": "other", "kind": "request" },
+	{
+		"text": "Write your name at the top of the page, like we practiced.",
+		"to": "other",
+		"kind": "request"
+	},
+	{
+		"text": "I had the weirdest dream, we were living in a lighthouse.",
+		"to": "other",
+		"kind": "talk"
+	},
+	{
+		"text": "How long do I boil an egg if I want the yolk soft?",
+		"to": "sail",
+		"kind": "question"
+	},
+	{
+		"text": "Have Claude look at the open pull request and list anything that could break.",
+		"to": "sail",
+		"kind": "task"
+	},
+	{
+		"text": "How do you undo the last commit in git without losing the changes?",
+		"to": "sail",
+		"kind": "question"
+	},
+	{ "text": "Two on the left, two on the left, push now.", "to": "other", "kind": "call" },
+	{
+		"text": "Write a poem about a cat who hates Mondays, and make it rhyme.",
+		"to": "sail",
+		"kind": "task"
+	},
+	{
+		"text": "Sorry I was short with you this morning, work's been a lot.",
+		"to": "other",
+		"kind": "talk"
+	},
+	{
+		"text": "Would you mind using headphones, I've got a client on in ten minutes?",
+		"to": "other",
+		"kind": "request"
+	},
+	{ "text": "Put your shoes on, we're leaving in five minutes.", "to": "other", "kind": "request" },
+	{
+		"text": "What's the name of the song that's playing right now?",
+		"to": "sail",
+		"kind": "question"
+	},
+	{
+		"text": "The way I understood it, your team wants the logo bigger on mobile, is that right?",
+		"to": "other",
+		"kind": "call"
+	},
+	{ "text": "Can you open Steam for me?", "to": "sail", "kind": "command" },
+	{
+		"text": "Can you search your coat pockets, maybe the keys are in there?",
+		"to": "other",
+		"kind": "request"
+	},
+	{ "text": "shuffle my liked songs", "to": "sail", "kind": "command" },
+	{ "text": "Yeah, no, I think that's a good idea, actually.", "to": "other", "kind": "talk" },
+	{
+		"text": "Save me a slice, I'll eat when this meeting is over.",
+		"to": "other",
+		"kind": "request"
+	},
+	{ "text": "What's a good substitute for buttermilk?", "to": "sail", "kind": "question" },
+	{
+		"text": "Take my notes from this morning and turn them into a list of action points.",
+		"to": "sail",
+		"kind": "task"
+	},
+	{ "text": "You were right about that restaurant.", "to": "other", "kind": "talk" },
+	{
+		"text": "Write an email to the landlord saying the heating has been off since Saturday and ask when someone can come.",
+		"to": "sail",
+		"kind": "task"
+	},
+	{ "text": "Yes, finally, green.", "to": "other", "kind": "self" },
+	{ "text": "Something by Nina Simone, please, at a low volume.", "to": "sail", "kind": "command" },
+	{ "text": "And then the guy goes, that's not my dog.", "to": "other", "kind": "talk" },
+	{ "text": "So uh, when was the last time Marcus emailed me?", "to": "sail", "kind": "question" },
+	{ "text": "Good morning, did you sleep okay?", "to": "other", "kind": "talk" },
+	{ "text": "Next track, please.", "to": "sail", "kind": "command" },
+	{ "text": "Which port does Postgres use by default?", "to": "sail", "kind": "question" },
+	{
+		"text": "Have you seen my charger, the white one with the tape on it?",
+		"to": "other",
+		"kind": "request"
+	},
+	{ "text": "Don't save, don't save, oh, it saved.", "to": "other", "kind": "self" },
+	{
+		"text": "Remind your dad that his jacket is still at our place.",
+		"to": "other",
+		"kind": "request"
+	},
+	{ "text": "Happy birthday, old man, come here.", "to": "other", "kind": "talk" },
+	{
+		"text": "What's the best build for a frost mage in the current patch?",
+		"to": "sail",
+		"kind": "question"
+	},
+	{
+		"text": "Generate a packing list for four days of camping with a toddler.",
+		"to": "sail",
+		"kind": "task"
+	},
+	{ "text": "How much do I owe you for the pizza?", "to": "other", "kind": "request" },
+	{ "text": "How many grams is a cup of flour?", "to": "sail", "kind": "question" },
+	{
+		"text": "Explain the story of Elden Ring to me in five sentences.",
+		"to": "sail",
+		"kind": "task"
+	},
+	{ "text": "Who's a good kitty, you are, yes you are.", "to": "other", "kind": "talk" },
+	{
+		"text": "Thanks for making the time today, I know it's a busy week for you.",
+		"to": "other",
+		"kind": "call"
+	},
+	{
+		"text": "In CSS, how do I center something vertically inside a grid cell?",
+		"to": "sail",
+		"kind": "question"
+	},
+	{
+		"text": "Who's the actor that plays the father in Succession?",
+		"to": "sail",
+		"kind": "question"
+	},
+	{
+		"text": "Mom, can you read me the number on the back of your card?",
+		"to": "other",
+		"kind": "request"
+	},
+	{ "text": "How many weeks are left until the first of June?", "to": "sail", "kind": "question" },
+	{ "text": "Volume up, like, a lot.", "to": "sail", "kind": "command" },
+	{
+		"text": "Could you call the plumber tomorrow, I'm in the office all day?",
+		"to": "other",
+		"kind": "request"
+	},
+	{ "text": "Ha, that's exactly what your dad would say.", "to": "other", "kind": "talk" },
+	{ "text": "Delete the reminder about the parking permit.", "to": "sail", "kind": "command" },
+	{
+		"text": "Yesterday I finished the migration, today I'm on the search bug, no blockers.",
+		"to": "other",
+		"kind": "call"
+	},
+	{ "text": "I'm not mad about the plant, I'm just sad.", "to": "other", "kind": "talk" },
+	{ "text": "What time are you getting home tonight?", "to": "other", "kind": "request" },
+	{
+		"text": "We're out of coffee, and I'm not going out in this rain.",
+		"to": "other",
+		"kind": "talk"
+	},
+	{
+		"text": "I opened the mail from the city and it's another fine.",
+		"to": "other",
+		"kind": "talk"
+	},
+	{
+		"text": "I'll send you a proposal tonight with two options and a timeline.",
+		"to": "other",
+		"kind": "call"
+	},
+	{
+		"text": "I told him we'd be there around eight, but you know how he is.",
+		"to": "other",
+		"kind": "talk"
+	},
+	{
+		"text": "Can you take a look at my pull request when you're back from lunch?",
+		"to": "other",
+		"kind": "request"
+	},
+	{ "text": "Can you stop tapping on the table like that?", "to": "other", "kind": "request" },
+	{ "text": "Nope, nope, wrong window.", "to": "other", "kind": "self" },
+	{ "text": "I'm losing you, your video froze.", "to": "other", "kind": "call" },
+	{
+		"text": "You always say that and then we end up staying until two.",
+		"to": "other",
+		"kind": "talk"
+	},
+	{
+		"text": "Write a short payment reminder for the bakery, friendly but clear, the invoice is three weeks late.",
+		"to": "sail",
+		"kind": "task"
+	},
+	{ "text": "Can you open the window, it's stuffy in here?", "to": "other", "kind": "request" },
+	{
+		"text": "Check the release notes of the newest Godot version and tell me what changed for 2D.",
+		"to": "sail",
+		"kind": "task"
+	},
+	{
+		"text": "i kind of miss living with roommates not the dishes though",
+		"to": "other",
+		"kind": "talk"
+	},
+	{ "text": "How was school today?", "to": "other", "kind": "request" },
+	{ "text": "Lock the screen.", "to": "sail", "kind": "command" },
+	{
+		"text": "Does Python have a built-in way to flatten a list?",
+		"to": "sail",
+		"kind": "question"
+	},
+	{ "text": "Seven percent battery, oh no.", "to": "other", "kind": "self" },
+	{ "text": "Sorry, you were on mute, can you say that again?", "to": "other", "kind": "call" },
+	{
+		"text": "Let me just mute myself, there's a lawnmower outside.",
+		"to": "other",
+		"kind": "call"
+	},
+	{
+		"text": "Would it be possible to move our call to next Wednesday, same time?",
+		"to": "other",
+		"kind": "call"
+	},
+	{
+		"text": "Do you want to add anything to the grocery order before I pay?",
+		"to": "other",
+		"kind": "request"
+	},
+	{ "text": "Where did you put the scissors?", "to": "other", "kind": "request" },
+	{ "text": "What's Newton's second law again?", "to": "sail", "kind": "question" },
+	{ "text": "How do you say receipt in Portuguese?", "to": "sail", "kind": "question" },
+	{ "text": "She said yes, can you believe it?", "to": "other", "kind": "talk" },
+	{ "text": "Open your mouth, here comes the airplane.", "to": "other", "kind": "request" },
+	{
+		"text": "Well, it's not the end of the world, we'll go next year.",
+		"to": "other",
+		"kind": "talk"
+	},
+	{
+		"text": "Go over the last ten commits and draft a changelog from them.",
+		"to": "sail",
+		"kind": "task"
+	},
+	{
+		"text": "Is there a keyboard shortcut to move a window to the other workspace?",
+		"to": "sail",
+		"kind": "question"
+	},
+	{ "text": "What's the capital of Burkina Faso?", "to": "sail", "kind": "question" },
+	{ "text": "Great, then I'll talk to you on Monday, bye bye.", "to": "other", "kind": "call" },
+	{ "text": "Do you want pasta or rice tonight?", "to": "other", "kind": "request" },
+	{ "text": "What are the symptoms of low iron?", "to": "sail", "kind": "question" },
+	{
+		"text": "Give me the short version, what did your boss actually say?",
+		"to": "other",
+		"kind": "request"
+	},
+	{
+		"text": "Can you scroll up a little on your side, I want to see the header again?",
+		"to": "other",
+		"kind": "call"
+	},
+	{ "text": "Did you book the table for Saturday or should I?", "to": "other", "kind": "request" },
+	{ "text": "Brainstorm ten names for a podcast about old bridges.", "to": "sail", "kind": "task" },
+	{ "text": "What time is it in Toronto right now?", "to": "sail", "kind": "question" },
+	{ "text": "Ow, stupid table.", "to": "other", "kind": "self" },
+	{ "text": "How old is Keanu Reeves?", "to": "sail", "kind": "question" },
+	{ "text": "ah it was a missing comma of course it was", "to": "other", "kind": "self" },
+	{
+		"text": "Start the dishwasher before you go to bed, please.",
+		"to": "other",
+		"kind": "request"
+	},
+	{ "text": "Wait, why are there two of them.", "to": "other", "kind": "self" },
+	{
+		"text": "I'm such an idiot, it was plugged into the other one.",
+		"to": "other",
+		"kind": "self"
+	},
+	{ "text": "Put on my focus playlist.", "to": "sail", "kind": "command" },
+	{
+		"text": "Figure out why the build got so slow since last week and write what you find in a note.",
+		"to": "sail",
+		"kind": "task"
+	},
+	{ "text": "Can you feed the cat while I'm in Leeds?", "to": "other", "kind": "request" },
+	{
+		"text": "Find three quiet guest houses near Lake Bled under a hundred euros a night and list the pros and cons.",
+		"to": "sail",
+		"kind": "task"
+	},
+	{
+		"text": "What was the name of that guy we met at your cousin's wedding?",
+		"to": "other",
+		"kind": "request"
+	},
+	{
+		"text": "Play with your blocks for a minute, daddy has to finish this.",
+		"to": "other",
+		"kind": "request"
+	},
+	{ "text": "Babe, what's the code for the garage again?", "to": "other", "kind": "request" },
+	{ "text": "Read that last email again, but slower.", "to": "sail", "kind": "command" },
+	{
+		"text": "Who's tanking this one, because I'm not doing it again.",
+		"to": "other",
+		"kind": "call"
+	},
+	{ "text": "Is it going to rain before six?", "to": "sail", "kind": "question" },
+	{ "text": "Ask your teacher if you can hand it in on Monday.", "to": "other", "kind": "request" },
+	{
+		"text": "Start a coding task in the web shop repo to fix the failing checkout test.",
+		"to": "sail",
+		"kind": "task"
+	},
+	{ "text": "How much time is left on my timer?", "to": "sail", "kind": "question" },
+	{ "text": "Skip the onions in mine, you know I hate them.", "to": "other", "kind": "request" },
+	{
+		"text": "My brother's calendar is insane, he has a meeting every half hour.",
+		"to": "other",
+		"kind": "talk"
+	},
+	{ "text": "Bye, have fun, don't forget your keys.", "to": "other", "kind": "talk" },
+	{
+		"text": "Look up which coworking spaces in Utrecht have day passes and what they cost.",
+		"to": "sail",
+		"kind": "task"
+	},
+	{
+		"text": "Are you free Thursday night to watch the match here?",
+		"to": "other",
+		"kind": "request"
+	},
+	{ "text": "What does error 429 mean?", "to": "sail", "kind": "question" },
+	{ "text": "What's eighteen percent of 2,350?", "to": "sail", "kind": "question" },
+	{ "text": "Invite Kev, he's online, we need a fourth.", "to": "other", "kind": "call" },
+	{ "text": "Ugh, another update.", "to": "other", "kind": "self" },
+	{
+		"text": "Sweetie, turn that down, please, your brother's sleeping.",
+		"to": "other",
+		"kind": "request"
+	},
+	{
+		"text": "He asked for a raise and they gave him a fruit basket.",
+		"to": "other",
+		"kind": "talk"
+	},
+	{
+		"text": "Play that Khruangbin song with the long intro, I think it's on their first album.",
+		"to": "sail",
+		"kind": "command"
+	},
+	{ "text": "Mute the speakers.", "to": "sail", "kind": "command" },
+	{
+		"text": "Did I already send this, I think I already sent this.",
+		"to": "other",
+		"kind": "self"
+	},
+	{
+		"text": "What was the deadline in that email from the university?",
+		"to": "sail",
+		"kind": "question"
+	},
+	{ "text": "Can everybody see my screen?", "to": "other", "kind": "call" },
+	{
+		"text": "Go through my calendar for next week and tell me where a two hour block would fit.",
+		"to": "sail",
+		"kind": "task"
+	},
+	{ "text": "They played our song at the supermarket today.", "to": "other", "kind": "talk" },
+	{ "text": "Hi grandma, yes, it's me, no, I'm eating well.", "to": "other", "kind": "call" },
+	{ "text": "Turn the music down a bit.", "to": "sail", "kind": "command" },
+	{
+		"text": "Could you move your car, the delivery guy can't get through?",
+		"to": "other",
+		"kind": "request"
+	},
+	{
+		"text": "So according to the author the market corrects itself in the long run, sure it does.",
+		"to": "other",
+		"kind": "self"
+	},
+	{
+		"text": "No, I don't want to switch my energy provider, thank you, goodbye.",
+		"to": "other",
+		"kind": "call"
+	},
+	{ "text": "How much memory is my computer using right now?", "to": "sail", "kind": "question" },
+	{ "text": "Cancel the timer.", "to": "sail", "kind": "command" },
+	{ "text": "Okay, where was I.", "to": "other", "kind": "self" },
+	{ "text": "What's my IP address?", "to": "sail", "kind": "question" },
+	{ "text": "Never play this song again.", "to": "sail", "kind": "command" },
+	{ "text": "close discord", "to": "sail", "kind": "command" },
+	{
+		"text": "I'd like to dispute a charge on my account from the ninth of November.",
+		"to": "other",
+		"kind": "call"
+	},
+	{ "text": "Love you too, see you tonight.", "to": "other", "kind": "talk" },
+	{ "text": "Show me your drawing, what is that, a dragon?", "to": "other", "kind": "request" },
+	{
+		"text": "Could you send me that file before the standup, Tom?",
+		"to": "other",
+		"kind": "request"
+	},
+	{ "text": "Hello, hello, can you hear me now?", "to": "other", "kind": "call" },
+	{ "text": "Rain sounds, not too loud.", "to": "sail", "kind": "command" },
+	{ "text": "Tell your sister dinner is ready.", "to": "other", "kind": "request" },
+	{ "text": "Honestly, if I were you I'd just take the job.", "to": "other", "kind": "talk" },
+	{ "text": "I can't believe they're raising our rent again.", "to": "other", "kind": "talk" },
+	{ "text": "She's been teething all week, so nobody's sleeping.", "to": "other", "kind": "talk" },
+	{
+		"text": "Can you write a bash script that renames all the photos in a folder by date?",
+		"to": "sail",
+		"kind": "task"
+	},
+	{
+		"text": "What's your mother's address again, I want to send her a card?",
+		"to": "other",
+		"kind": "request"
+	},
+	{
+		"text": "What's the standard size of a business card in millimeters?",
+		"to": "sail",
+		"kind": "question"
+	},
+	{ "text": "Set a timer for twelve minutes.", "to": "sail", "kind": "command" },
+	{
+		"text": "The music was so loud at that place, we could barely talk.",
+		"to": "other",
+		"kind": "talk"
+	},
+	{
+		"text": "Can you go down and check the mailbox, I'm expecting a package?",
+		"to": "other",
+		"kind": "request"
+	},
+	{ "text": "Can you pick up some oat milk on your way home?", "to": "other", "kind": "request" },
+	{ "text": "I've been meaning to tell you, Leah's pregnant.", "to": "other", "kind": "talk" },
+	{
+		"text": "I need a regex that matches Belgian phone numbers, put it on my clipboard.",
+		"to": "sail",
+		"kind": "task"
+	},
+	{ "text": "Who finished my peanut butter?", "to": "other", "kind": "request" },
+	{ "text": "Wow, that is ugly.", "to": "other", "kind": "self" },
+	{ "text": "How much is four hundred dollars in euros?", "to": "sail", "kind": "question" },
+	{
+		"text": "Look up the opening hours of the recycling center and save them in a note.",
+		"to": "sail",
+		"kind": "task"
+	},
+	{ "text": "It's your turn, I did the trash last week.", "to": "other", "kind": "talk" },
+	{
+		"text": "Which day of the week was the fourth of March 1998?",
+		"to": "sail",
+		"kind": "question"
+	},
+	{
+		"text": "Write a cover letter for the internship at the museum, keep it under one page.",
+		"to": "sail",
+		"kind": "task"
+	},
+	{ "text": "What time does the sun go down today?", "to": "sail", "kind": "question" },
+	{
+		"text": "Every time I set a reminder I just swipe it away, that's my problem.",
+		"to": "other",
+		"kind": "talk"
+	},
+	{
+		"text": "Pause the music for a second, someone's at the door.",
+		"to": "sail",
+		"kind": "command"
+	},
+	{ "text": "Who won the Formula One race on Sunday?", "to": "sail", "kind": "question" },
+	{
+		"text": "Did I get any new mail from the insurance company?",
+		"to": "sail",
+		"kind": "question"
+	},
+	{
+		"text": "Bro, your mic is picking up everything, use push to talk.",
+		"to": "other",
+		"kind": "call"
+	},
+	{
+		"text": "Send a polite no to the recruiter who mailed this morning, but let me read it first.",
+		"to": "sail",
+		"kind": "task"
+	},
+	{ "text": "Why is this null, it was fine a second ago.", "to": "other", "kind": "self" },
+	{ "text": "Open the terminal.", "to": "sail", "kind": "command" },
+	{ "text": "Two hundred for that, no thank you.", "to": "other", "kind": "self" },
+	{ "text": "Turn off the light when you come up.", "to": "other", "kind": "request" },
+	{ "text": "Could you run to the pharmacy before it closes?", "to": "other", "kind": "request" },
+	{ "text": "He's one shot, he's one shot, behind the truck.", "to": "other", "kind": "call" },
+	{ "text": "Start a new note and call it garden ideas.", "to": "sail", "kind": "command" },
+	{ "text": "Set the volume back to where it was before.", "to": "sail", "kind": "command" },
+	{ "text": "Move my three o'clock to Friday morning.", "to": "sail", "kind": "command" },
+	{
+		"text": "Would you skip every song with swearing in it, my daughter's here.",
+		"to": "sail",
+		"kind": "command"
+	},
+	{ "text": "Can you explain what a monad is like I'm twelve?", "to": "sail", "kind": "question" },
+	{ "text": "Nobody told me it was a costume party.", "to": "other", "kind": "talk" },
+	{ "text": "How far is the moon from the earth?", "to": "sail", "kind": "question" },
+	{
+		"text": "What can I cook with chickpeas, spinach and half a lemon?",
+		"to": "sail",
+		"kind": "question"
+	},
+	{
+		"text": "Can you hold him for a second while I answer this?",
+		"to": "other",
+		"kind": "request"
+	},
+	{ "text": "Hmm, that should've worked.", "to": "other", "kind": "self" },
+	{ "text": "Okay, laundry, then dishes, then I can sit down.", "to": "other", "kind": "self" },
+	{ "text": "Check if he needs a new diaper.", "to": "other", "kind": "request" },
+	{ "text": "Is ibuprofen okay to take on an empty stomach?", "to": "sail", "kind": "question" },
+	{
+		"text": "Did you email your professor back about the extension?",
+		"to": "other",
+		"kind": "request"
+	},
+	{ "text": "The wifi's been awful since they changed the router.", "to": "other", "kind": "talk" },
+	{ "text": "Would you proofread my essay if I cook tonight?", "to": "other", "kind": "request" },
+	{ "text": "what does idempotent mean", "to": "sail", "kind": "question" },
+	{
+		"text": "Translate this into German, we are looking forward to your visit.",
+		"to": "sail",
+		"kind": "task"
+	},
+	{ "text": "How long is the flight from Brussels to Lisbon?", "to": "sail", "kind": "question" },
+	{ "text": "gg nice one, one more round", "to": "other", "kind": "call" },
+	{
+		"text": "Fade the music out in twenty minutes, I'm going to sleep.",
+		"to": "sail",
+		"kind": "command"
+	},
+	{ "text": "Sorry guys, that was my doorbell, go ahead.", "to": "other", "kind": "call" },
+	{
+		"text": "Let's see, if I move this up here then the padding is wrong.",
+		"to": "other",
+		"kind": "self"
+	},
+	{ "text": "Take your plate to the kitchen when you're done.", "to": "other", "kind": "request" },
+	{
+		"text": "He took three steps yesterday and then just sat down and laughed.",
+		"to": "other",
+		"kind": "talk"
+	},
+	{ "text": "Why do cats knead blankets?", "to": "sail", "kind": "question" },
+	{ "text": "What's the square root of 1,764?", "to": "sail", "kind": "question" },
+	{ "text": "Someone res me, I'm by the fountain.", "to": "other", "kind": "call" },
+	{
+		"text": "Find your other sock, it's probably under the couch.",
+		"to": "other",
+		"kind": "request"
+	},
+	{ "text": "So we're not going, then, fine by me.", "to": "other", "kind": "talk" },
+	{ "text": "Hm, the left one's better, no, the right one.", "to": "other", "kind": "self" },
+	{
+		"text": "Read me what it says on the bottle, I haven't got my glasses.",
+		"to": "other",
+		"kind": "request"
+	},
+	{
+		"text": "Queue up the new Fontaines D.C. album after this one.",
+		"to": "sail",
+		"kind": "command"
+	},
+	{ "text": "Could you play the Bluey soundtrack?", "to": "sail", "kind": "command" },
+	{
+		"text": "Create a new branch and add dark mode to the settings page.",
+		"to": "sail",
+		"kind": "task"
+	},
+	{ "text": "I think we're all here, so let's get started.", "to": "other", "kind": "call" },
+	{
+		"text": "Write a Discord announcement for the raid on Friday, nine o'clock, everyone brings potions.",
+		"to": "sail",
+		"kind": "task"
+	},
+	{ "text": "Archive all the newsletters from this week.", "to": "sail", "kind": "command" },
+	{ "text": "Who wrote The Master and Margarita?", "to": "sail", "kind": "question" },
+	{ "text": "That's not what I said, I said I'd think about it.", "to": "other", "kind": "talk" },
+	{ "text": "Okay, stop the music.", "to": "sail", "kind": "command" },
+	{
+		"text": "Could you play something else on your guitar, I've heard that riff forty times.",
+		"to": "other",
+		"kind": "request"
+	},
+	{
+		"text": "Stop playing with the remote and give it to mommy.",
+		"to": "other",
+		"kind": "request"
+	},
+	{
+		"text": "Proofread the paragraph on my clipboard and tell me what sounds off.",
+		"to": "sail",
+		"kind": "task"
+	},
+	{
+		"text": "Set an alarm on your phone, I'm not waking you up again.",
+		"to": "other",
+		"kind": "request"
+	},
+	{
+		"text": "Set up a new Svelte project called recipe box and get the dev server running.",
+		"to": "sail",
+		"kind": "task"
+	},
+	{
+		"text": "Let's circle back to the budget once Miriam has joined.",
+		"to": "other",
+		"kind": "call"
+	},
+	{ "text": "Save this song to my running playlist.", "to": "sail", "kind": "command" },
+	{ "text": "Oh, don't worry about it, it was an old mug anyway.", "to": "other", "kind": "talk" },
+	{ "text": "write unit tests for the date parser", "to": "sail", "kind": "task" },
+	{
+		"text": "I want to hear the new episode of that history podcast I follow.",
+		"to": "sail",
+		"kind": "command"
+	},
+	{
+		"text": "So on the next slide you see the numbers for the third quarter.",
+		"to": "other",
+		"kind": "call"
+	},
+	{ "text": "We never should have bought that couch.", "to": "other", "kind": "talk" },
+	{
+		"text": "Cannot resolve module, line sixteen, line sixteen, where's line sixteen.",
+		"to": "other",
+		"kind": "self"
+	},
+	{ "text": "When's your exam, was it Tuesday?", "to": "other", "kind": "request" },
+	{ "text": "Set the table, will you, dinner's almost ready.", "to": "other", "kind": "request" },
+	{
+		"text": "Yeah, hi, I'm calling about an appointment for my son.",
+		"to": "other",
+		"kind": "call"
+	},
+	{ "text": "play some drum and bass", "to": "sail", "kind": "command" },
+	{ "text": "Launch VS Code with the invoice project.", "to": "sail", "kind": "command" },
+	{ "text": "Can you print this for me at work tomorrow?", "to": "other", "kind": "request" },
+	{ "text": "No, the cat is fine, she just ate too fast.", "to": "other", "kind": "talk" },
+	{
+		"text": "You're breaking up, I'm going to call you back on the landline.",
+		"to": "other",
+		"kind": "call"
+	},
+	{ "text": "Carry the two, that's, uh, one hundred and eighteen.", "to": "other", "kind": "self" },
+	{ "text": "When did the Berlin Wall come down?", "to": "sail", "kind": "question" },
+	{ "text": "What was I going to do in here.", "to": "other", "kind": "self" },
+	{ "text": "You look nice, is that new?", "to": "other", "kind": "talk" },
+	{
+		"text": "Figure four shows the distribution of household income by region.",
+		"to": "other",
+		"kind": "self"
+	},
+	{
+		"text": "If you're okay with the quote, I can start on the first of the month.",
+		"to": "other",
+		"kind": "call"
+	},
+	{
+		"text": "Put together a workout for tomorrow, no equipment, twenty-five minutes, easy on the knees.",
+		"to": "sail",
+		"kind": "task"
+	},
+	{
+		"text": "Look it up on your phone, my hands are covered in dough.",
+		"to": "other",
+		"kind": "request"
+	},
+	{ "text": "close the door behind you the cat gets out", "to": "other", "kind": "request" },
+	{
+		"text": "I was going to write him an email, but then I figured I'd see him anyway.",
+		"to": "other",
+		"kind": "talk"
+	},
+	{ "text": "I'll take him to daycare, you've got the early call.", "to": "other", "kind": "talk" },
+	{ "text": "Oh, you have got to be kidding me.", "to": "other", "kind": "self" },
+	{ "text": "Skip ahead thirty seconds.", "to": "sail", "kind": "command" },
+	{
+		"text": "Find me a recipe for lentil soup that takes less than half an hour and read me the ingredients.",
+		"to": "sail",
+		"kind": "task"
+	},
+	{ "text": "Accept all, no, reject, where's reject, there it is.", "to": "other", "kind": "self" },
+	{
+		"text": "Search the web for reviews of the Kinesis Advantage and tell me what people complain about.",
+		"to": "sail",
+		"kind": "task"
+	},
+	{
+		"text": "Research how freelancers price website maintenance and give me a summary with sources.",
+		"to": "sail",
+		"kind": "task"
+	},
+	{ "text": "What did the doctor say about your knee?", "to": "other", "kind": "request" },
+	{ "text": "My mom says the trains were packed this morning.", "to": "other", "kind": "talk" },
+	{
+		"text": "It was so good, the one with the burnt butter and the sage.",
+		"to": "other",
+		"kind": "talk"
+	},
+	{ "text": "Can you turn the stove down before it boils over?", "to": "other", "kind": "request" },
+	{
+		"text": "Delete that picture of me right now, Jonas, I'm serious.",
+		"to": "other",
+		"kind": "request"
+	},
+	{
+		"text": "We watched two episodes and I fell asleep in both of them.",
+		"to": "other",
+		"kind": "talk"
+	},
+	{
+		"text": "Somebody used my pan again and just left it in the sink.",
+		"to": "other",
+		"kind": "talk"
+	},
+	{ "text": "How many unread emails do I have?", "to": "sail", "kind": "question" },
+	{
+		"text": "From our side the homepage is done, we're just waiting for your copy.",
+		"to": "other",
+		"kind": "call"
+	},
+	{ "text": "Uh oh, did you fall down, come here, let me kiss it.", "to": "other", "kind": "talk" },
+	{ "text": "Um, play the playlist I had on yesterday evening.", "to": "sail", "kind": "command" },
+	{
+		"text": "I have to study, but I can join you guys later for one drink.",
+		"to": "other",
+		"kind": "talk"
+	},
+	{
+		"text": "Can you play the wheels on the bus again, the version from before?",
+		"to": "sail",
+		"kind": "command"
+	},
+	{ "text": "can you help me carry this desk to the other room", "to": "other", "kind": "request" },
+	{
+		"text": "What's another word for nevertheless, something less formal?",
+		"to": "sail",
+		"kind": "question"
+	},
+	{ "text": "Twenty-eight passed, one failed, which one are you.", "to": "other", "kind": "self" },
+	{ "text": "Forty-two, forty-three, no wait, I lost count.", "to": "other", "kind": "self" },
+	{ "text": "Turn on do not disturb until lunch.", "to": "sail", "kind": "command" },
+	{
+		"text": "Do I need to charge VAT if my client is in Switzerland?",
+		"to": "sail",
+		"kind": "question"
+	},
+	{ "text": "No no, you sit, I'll get it.", "to": "other", "kind": "talk" },
+	{
+		"text": "Work out what I'd pay per month on a loan of 220,000 over twenty-five years at 3.1 percent, and show me the steps.",
+		"to": "sail",
+		"kind": "task"
+	},
+	{ "text": "Come on, come on, load already.", "to": "other", "kind": "self" },
+	{ "text": "What's the weather like tomorrow in Ghent?", "to": "sail", "kind": "question" },
+	{ "text": "You know what, let's just order something.", "to": "other", "kind": "talk" },
+	{
+		"text": "What's the difference between a left join and an inner join?",
+		"to": "sail",
+		"kind": "question"
+	},
+	{
+		"text": "My order number is seven seven three, dash, zero four one.",
+		"to": "other",
+		"kind": "call"
+	},
+	{
+		"text": "Search my mail for the order confirmation of the vacuum cleaner and tell me how long the warranty is.",
+		"to": "sail",
+		"kind": "task"
+	},
+	{ "text": "Can cats eat tuna from a can?", "to": "sail", "kind": "question" },
+	{ "text": "If we leave at six we'll miss most of the traffic.", "to": "other", "kind": "talk" },
+	{ "text": "Add oat milk and cat litter to my shopping list.", "to": "sail", "kind": "command" },
+	{
+		"text": "What did the central bank do with interest rates last week?",
+		"to": "sail",
+		"kind": "question"
+	},
+	{ "text": "Remind me at four to call the dentist.", "to": "sail", "kind": "command" },
+	{ "text": "Could you write down your wifi password for me?", "to": "other", "kind": "request" },
+	{ "text": "Where did I put my glasses, they were right here.", "to": "other", "kind": "self" },
+	{ "text": "Undefined is not a function, great, thanks.", "to": "other", "kind": "self" },
+	{ "text": "Play In Rainbows from the start.", "to": "sail", "kind": "command" },
+	{ "text": "flash mid flash mid okay go", "to": "other", "kind": "call" },
+	{
+		"text": "Subtotal nine hundred sixty, plus tax, okay, that matches.",
+		"to": "other",
+		"kind": "self"
+	},
+	{ "text": "Jeez, it's already half past four.", "to": "other", "kind": "self" },
+	{ "text": "How do I convert a HEIC file to a JPEG?", "to": "sail", "kind": "question" },
+	{ "text": "Do I have any meetings this afternoon?", "to": "sail", "kind": "question" },
+	{
+		"text": "We should have your sister over more often, the kids love her.",
+		"to": "other",
+		"kind": "talk"
+	},
+	{ "text": "Open the settings and go to Bluetooth.", "to": "sail", "kind": "command" },
+	{ "text": "Lower your voice, she just fell asleep.", "to": "other", "kind": "request" },
+	{ "text": "That was Sofie's idea, not mine.", "to": "other", "kind": "talk" },
+	{ "text": "Set an alarm for quarter to seven.", "to": "sail", "kind": "command" },
+	{
+		"text": "Draft a reply to Henrik, say I can do the twelfth but not the thirteenth.",
+		"to": "sail",
+		"kind": "task"
+	},
+	{ "text": "Stop listening for the next hour.", "to": "sail", "kind": "command" },
+	{ "text": "Pause the game and come eat, both of you.", "to": "other", "kind": "request" },
+	{ "text": "How long are you going to be in the shower?", "to": "other", "kind": "request" },
+	{ "text": "Mark that email from the tax office as unread.", "to": "sail", "kind": "command" },
+	{ "text": "Show me the downloads folder.", "to": "sail", "kind": "command" },
+	{ "text": "How many people live in Iceland?", "to": "sail", "kind": "question" },
+	{
+		"text": "He codes all day and then he wants to play computer games at night, I don't get it.",
+		"to": "other",
+		"kind": "talk"
+	},
+	{ "text": "Take the volume down to ten, the baby's asleep.", "to": "sail", "kind": "command" },
+	{
+		"text": "Dear Mr. Albrecht, thank you for your patience, no, that sounds stupid.",
+		"to": "other",
+		"kind": "self"
+	},
+	{ "text": "Send me a picture when you get there, okay?", "to": "other", "kind": "request" },
+	{ "text": "Close all the browser windows except this one.", "to": "sail", "kind": "command" },
+	{ "text": "Grandma sent another one of those chain messages.", "to": "other", "kind": "talk" },
+	{
+		"text": "Put a meeting with Priya in my calendar, tomorrow at two, half an hour.",
+		"to": "sail",
+		"kind": "command"
+	},
+	{
+		"text": "Make a note, the landlord comes by Thursday at ten to look at the boiler.",
+		"to": "sail",
+		"kind": "command"
+	},
+	{
+		"text": "Could you send me the signed version by the end of the week?",
+		"to": "other",
+		"kind": "call"
+	},
+	{
+		"text": "Do you have a minute to look over my slides before I send them to Ingrid?",
+		"to": "other",
+		"kind": "request"
+	},
+	{
+		"text": "What do you call it when someone's scared of open spaces, what's the word for that?",
+		"to": "sail",
+		"kind": "question"
+	},
+	{
+		"text": "Did you remember to pay the electricity bill, or was that me?",
+		"to": "other",
+		"kind": "request"
+	}
+]
