@@ -25,7 +25,8 @@ src/core/            pure logic: types, the state machine, the name, phrases and
 src/core/machine     the state machine: its state, taking down a request, questions, the reply, reading aloud
 src/core/orders      short orders Sail carries out itself: the words, the rules, what the model hears, the plan
 src/core/servers     MCP servers the user adds: how the config holds one, what was pasted, categories, what a check found
-src/engine/          the daemon: audio in, listener (loudness gate + VAD), speech engines, gate model client,
+src/engine/          the daemon: daemon.ts wires the parts together. Audio in (input.ts), from sound to a verdict (hearing.ts),
+                     listener (loudness gate + VAD), speech engines, reading aloud (talking.ts), gate model client,
                      providers, notes, history, sounds and notifications, the socket server, the welcome, Sail's MCP server and its tools
 src/engine/providers claude.ts, codex.ts, antigravity.ts, fake.ts (tests and replays)
 src/cli.ts           the lull-sail command
