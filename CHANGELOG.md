@@ -2,6 +2,7 @@
 
 ## 0.1.0 (unreleased)
 
+- Quick orders in your own words: in English, "my ears hurt, bring it down a touch" turns the music down at once, without Claude. The same goes for opening an app ("get Steam up") and, while no music plays in Lull Music, for the volume of the computer. Both need `tools.desktop`. While music plays, an order that steers it needs no name.
 - No name needed: in English, "what's the weather tomorrow?" is enough when nobody has spoken for a few seconds. A small model of Sail's own decides, on the CPU, in about 4 ms and 35 MB of memory. In the middle of a conversation, the name is still needed. `withoutName: false`, or the switch in Settings under Listening, turns it off.
 - The local model in Ollama is off by default. `"gate": { "model": "llama3.2:1b" }` turns it on again.
 - "Wake up, daddy's home" wakes Sail without its name, and it answers in the same spirit. When nobody has spoken for five minutes, "I'm back" or "are you there?" is enough. `wakeUp: false`, or the switch in Settings under Listening, turns it off.
