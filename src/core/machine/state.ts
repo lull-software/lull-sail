@@ -144,7 +144,8 @@ export type Event =
 	| { type: 'toggle' }
 	| { type: 'settings'; settings: MachineSettings }
 	| { type: 'speechStart' }
-	| { type: 'heard'; utterance: Utterance; verdict: GateVerdict | null }
+	/** `stranger`: someone else than the user said it, while Sail answers only the user. */
+	| { type: 'heard'; utterance: Utterance; verdict: GateVerdict | null; stranger?: boolean }
 	/** `aloud`: start a conversation with it as if it was spoken, read aloud and with a follow-up. */
 	| { type: 'typed'; text: string; route: RouteId; aloud?: boolean }
 	| { type: 'timeout'; timer: TimerName }

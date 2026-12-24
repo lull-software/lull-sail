@@ -80,6 +80,12 @@ export function step(state: State, event: Event, ctx: Ctx): Step {
 		case 'speechStart':
 			return speechStart(state, ctx);
 		case 'heard': {
+			// Like a sound without words, but someone did talk: what follows did not break a silence.
+			if (event.stranger) {
+				const utterance = { ...event.utterance, text: '' };
+				const next = heard(state, { type: 'heard', utterance, verdict: null }, ctx);
+				return { ...next, state: { ...next.state, lastHeard: { at: utterance.at, call: '' } } };
+			}
 			const next = overhear(state, event, ctx);
 			return { ...next, state: { ...next.state, lastHeard: lastHeard(state, event) } };
 		}

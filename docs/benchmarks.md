@@ -208,6 +208,30 @@ One run each. A second thread saves about 150 ms per sentence for a third more C
 
 One run. Dutch voices read "Sail" by Dutch spelling rules, so `clips.py` gives them "Seel", which is how a Dutch speaker says it. Parakeet wrote most of those as "Hey sale", and glued some to the greeting, as "Heesel". "Sale" is a Dutch word too, and "Sale begint morgen" and "Hé, sale is pas volgende week hoor" are dropped, like "Hé, zal ik je even helpen?". The local model gets Dutch rules and five Dutch examples only with Dutch on.
 
+## Only the user's voice
+
+```sh
+uv run --with pyarrow,fsspec,aiohttp,requests,soundfile,scipy python -I bench/my-voice/get-vctk.py /tmp/vctk
+node bench/my-voice.ts /tmp/vctk ~/.local/share/lull-sail/models/campplus-1/campplus.onnx
+```
+
+109 speakers of [VCTK](https://datashare.ed.ac.uk/handle/10283/3443), who all read in one room into one microphone. Each one taught Sail their voice with 8 sentences, and 8 others were tested. "Room" adds a simulated mild room, 0.4 s of reverb about 10 dB below the voice and noise 15 dB below it, to the lesson and the test alike. "The most alike" is the speaker of the same sex whose voiceprint is closest to the user's. One run, at the default `match` of 0.6, as the share that Sail took for the user:
+
+| Speech in the room                | 1 second | 2 seconds | Whole sentence | Clips  |
+| --------------------------------- | -------- | --------- | -------------- | ------ |
+| The user                          | 70.0%    | 97.4%     | 97.5%          | 872    |
+| Others of the same sex            | 0.1%     | 0.2%      | 0.5%           | 47,808 |
+| The most alike                    | 1.1%     | 5.8%      | 11.8%          | 872    |
+| The most alike, taught as `other` | 0.0%     | 0.0%      | 0.0%           | 872    |
+
+- At a `match` of 0.5 the user gets through with 92.0%, 99.4% and 99.1%, others of the same sex with 1.1%, 2.7% and 3.9%, and the most alike, taught, with 0.3%, 0.0% and 0.0%.
+- Teaching the other voice did not cost the user any of these at 0.6.
+- A user who taught Sail close to the microphone and then talks from across the room gets through with 86.9% of whole sentences.
+- When someone else talks for up to two seconds, 0.3 s after the user, 6.7% of those stretches still count as the user's, and then hold the other's words.
+- It takes 26 ms for a sentence of 1.6 s, and the model takes 63 MB of memory.
+
+This does not cover brothers and sisters, who can be more alike than any two people here, nor a real room, a cold, shouting or whispering, languages other than English, or recordings of the user.
+
 ## The voice
 
 `bench/voice.ts` reads the 13 answers in `bench/corpus-spoken.json` (7 English, 6 Dutch, with prices, times and large numbers) as the daemon does: plain sentences, numbers rewritten, Supertonic 3 with 5 steps, the F1 voice, the model already loaded. It times each sentence and checks whether the next one is ready before the one before it has finished playing. Then Parakeet v3 writes down what the voice said, and that is compared with the answer. A number counts as the same in digits or in words. Nothing is played.

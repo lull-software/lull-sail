@@ -23,30 +23,32 @@ Both sides send JSON objects, one per line, each line at most 256 KB. The types 
 { "id": 2, "error": { "code": "busy", "message": "Sail is still answering. Cancel it first." } }
 ```
 
-| Method                     | Params                                               | Result                                                                    |
-| -------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------- |
-| `status`                   |                                                      | `Status`                                                                  |
-| `subscribe`                |                                                      | `Status`, then events on the same connection                              |
-| `mute`, `unmute`, `toggle` |                                                      | `Status`. Muting stops the recorder, so the microphone is closed          |
-| `cancel`                   |                                                      | `Status`. Drops a capture, stops a running request or stops Sail talking  |
-| `say`                      | `{"text": "...", "route": "ask" \| "idea", "aloud"}` | `{"turnId": "..."}`. A typed request                                      |
-| `welcome`                  |                                                      | `{"turnId": "..."}`. Says the welcome now                                 |
-| `history`                  | `{"limit": 50}`                                      | `TurnRecord[]`, oldest first                                              |
-| `clearHistory`             |                                                      | `null`                                                                    |
-| `config`                   |                                                      | `{"path", "config", "problems"}`                                          |
-| `configure`                | `{"patch": {...}}`                                   | Same as `config`. Merges the patch into the config file and applies it    |
-| `reload`                   |                                                      | Same as `config`. Reads the config file again                             |
-| `ask`                      | `{"title", "detail", "tool", "choices"}`             | `{"allow", "reason", "choice"}` once the user answered, or after a minute |
-| `answer`                   | `{"allow": true \| false, "choice"}`                 | `Status`. Answers the question that waits                                 |
-| `previewVoice`             |                                                      | `Status`. Says a sample sentence in the chosen voice                      |
-| `previewSound`             |                                                      | `Status`. Plays the chime at `soundVolume`, if `sounds` is on             |
-| `speakers`                 |                                                      | `Speaker[]`, the output devices. Fails without PipeWire                   |
-| `models`                   |                                                      | `ProviderModel[]`, the models of the provider in use                      |
-| `threads`                  |                                                      | `T3Thread[]`, the T3 Code threads of the last week. Needs `tools.t3`      |
-| `checkServers`             | `{"servers": {...}}`                                 | `{"<name>": ServerCheck}`. Starts MCP servers and tells what they offer   |
-| `signIn`                   | `{"name", "server"}`                                 | `null`, once the user signed in to the server in the browser              |
-| `signOut`                  | `{"name"}`                                           | `null`. Forgets that sign-in, or stops one under way                      |
-| `recent`                   |                                                      | `RecentSpeech[]`, the talk before a request. Needs `tools.recall`         |
+| Method                     | Params                                               | Result                                                                           |
+| -------------------------- | ---------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `status`                   |                                                      | `Status`                                                                         |
+| `subscribe`                |                                                      | `Status`, then events on the same connection                                     |
+| `mute`, `unmute`, `toggle` |                                                      | `Status`. Muting stops the recorder, so the microphone is closed                 |
+| `cancel`                   |                                                      | `Status`. Drops a capture, stops a running request or stops Sail talking         |
+| `say`                      | `{"text": "...", "route": "ask" \| "idea", "aloud"}` | `{"turnId": "..."}`. A typed request                                             |
+| `welcome`                  |                                                      | `{"turnId": "..."}`. Says the welcome now                                        |
+| `history`                  | `{"limit": 50}`                                      | `TurnRecord[]`, oldest first                                                     |
+| `clearHistory`             |                                                      | `null`                                                                           |
+| `config`                   |                                                      | `{"path", "config", "problems"}`                                                 |
+| `configure`                | `{"patch": {...}}`                                   | Same as `config`. Merges the patch into the config file and applies it           |
+| `reload`                   |                                                      | Same as `config`. Reads the config file again                                    |
+| `ask`                      | `{"title", "detail", "tool", "choices"}`             | `{"allow", "reason", "choice"}` once the user answered, or after a minute        |
+| `answer`                   | `{"allow": true \| false, "choice"}`                 | `Status`. Answers the question that waits                                        |
+| `previewVoice`             |                                                      | `Status`. Says a sample sentence in the chosen voice                             |
+| `previewSound`             |                                                      | `Status`. Plays the chime at `soundVolume`, if `sounds` is on                    |
+| `teachVoice`               | `{"who": "me" \| "other"}`                           | `Status`, once Sail heard eight sentences. After `me` it answers only that voice |
+| `forgetVoice`              |                                                      | `Status`. Deletes what Sail learned and answers everyone                         |
+| `speakers`                 |                                                      | `Speaker[]`, the output devices. Fails without PipeWire                          |
+| `models`                   |                                                      | `ProviderModel[]`, the models of the provider in use                             |
+| `threads`                  |                                                      | `T3Thread[]`, the T3 Code threads of the last week. Needs `tools.t3`             |
+| `checkServers`             | `{"servers": {...}}`                                 | `{"<name>": ServerCheck}`. Starts MCP servers and tells what they offer          |
+| `signIn`                   | `{"name", "server"}`                                 | `null`, once the user signed in to the server in the browser                     |
+| `signOut`                  | `{"name"}`                                           | `null`. Forgets that sign-in, or stops one under way                             |
+| `recent`                   |                                                      | `RecentSpeech[]`, the talk before a request. Needs `tools.recall`                |
 
 Error codes: `bad_request`, `unknown_method`, `busy`, `invalid_config`, `too_long`, `failed`.
 
@@ -55,6 +57,8 @@ Error codes: `bad_request`, `unknown_method`, `busy`, `invalid_config`, `too_lon
 `choices`, optional, is 2 to 6 texts to pick from. `answer` then needs `choice`, the number of the picked one counted from 1, and a yes without it changes nothing: the question keeps waiting. `ask` returns the same `choice`.
 
 Sail starts reading an answer aloud while it still streams in, and the phase is `talking` from then on. `cancel` then stops the voice and the answer still arrives. A second `cancel` stops the request.
+
+`teachVoice` fails when Sail is muted or busy, when it hears no sentence of 1.5 seconds or longer for a minute, when the sentences did not all sound like one person, and on `cancel` or `mute`. Nothing is saved then. While it runs, Sail takes no requests by voice, and `myVoice.teaching` in the status counts the sentences. `other` teaches Sail a voice that it must never take for the user's.
 
 A `Speaker` is `{"name", "description", "default", "connected"}`. `name` is what `speakers` in the config holds, `default` marks the system's default output now, and a picked device that is not there, such as a speaker that is switched off, comes with `"connected": false`. The list is sorted by `description`.
 
@@ -101,6 +105,7 @@ After `subscribe`, the daemon sends events without an `id`:
 | `draft`    | While capturing: `{"route", "text"}`, the request as heard so far                                                                                                                                                                                                             |
 | `turn`     | The request in progress, else the last one. `heard`, `request`, `reply` (grows while the answer streams), `status`, `error`                                                                                                                                                   |
 | `question` | While thinking: `{"id", "title", "detail", "askedAt"}`, a tool call that waits for the user's yes or no, or with `choices` for their pick. Else `null`                                                                                                                        |
+| `myVoice`  | `{"only", "taught", "other", "teaching", "last"}`. `teaching` is `{"who", "done", "total"}` while Sail learns a voice, else `null`. `last` is `{"score", "match", "at"}` for the last speech it compared: how alike it was, up to 1, and whether it counted as the user       |
 | `problems` | `[{"code", "message"}]`: things the user can fix, such as a missing model or a microphone that failed                                                                                                                                                                         |
 | `engines`  | `{"listen", "request", "gate", "voice"}`: the models in use. `voice` is `null` when answers are not read aloud                                                                                                                                                                |
 | `download` | `{"model", "done", "total"}` in bytes while the daemon downloads the intent model, or the listening model or voice you chose, else `null`. Sail listens and shows answers meanwhile                                                                                           |
