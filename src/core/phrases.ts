@@ -63,11 +63,24 @@ const HUSH = new Set([
  * contains the word must not cut itself off.
  */
 export function isHush(text: string, wake: WakeWords): boolean {
-	const plain = withoutName(text, wake).filter((x) => !GREETINGS.has(x));
+	const plain = once(withoutName(text, wake).filter((x) => !GREETINGS.has(x)));
 	if (HUSH.has(plain.join(' '))) return true;
 	const w = nameWords(text);
 	const name = w.findLastIndex((x) => isName(x, wake));
-	return name >= 0 && HUSH.has(w.slice(name + 1).join(' '));
+	return name >= 0 && HUSH.has(once(w.slice(name + 1)).join(' '));
+}
+
+/** "Stop stop stop" is one stop. */
+const once = (all: string[]) => all.filter((w, i) => w !== all[i - 1]);
+
+/** A "stop" that came with a piece of Sail's own voice: the last words, and Sail did not say them. */
+export function endsInHush(text: string, said: string): boolean {
+	const heard = once(words(text));
+	const own = ` ${words(said).join(' ')} `;
+	return heard.some((_, i) => {
+		const end = heard.slice(i).join(' ');
+		return HUSH.has(end) && !own.includes(` ${end} `);
+	});
 }
 
 /** Sounds a listener makes without asking anything. "Yes" and "no" are left out: they may answer. */

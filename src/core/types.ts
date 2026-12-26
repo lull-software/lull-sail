@@ -1,3 +1,6 @@
+/** What the microphone hears of Sail's voice: nothing on headphones, or what the canceller leaves. */
+export type Echo = 'none' | 'removed' | 'heard';
+
 export const ROUTES = ['ask', 'idea'] as const;
 export type RouteId = (typeof ROUTES)[number];
 

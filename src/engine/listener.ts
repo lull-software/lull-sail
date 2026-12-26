@@ -35,6 +35,8 @@ export interface Listener {
 	/** Asks this many dB more of a frame to open the gate. */
 	raise(db: number): void;
 	readonly speaking: boolean;
+	/** Speech right now, without the half second that `speaking` waits. */
+	readonly voiced: boolean;
 	stats(): ListenerStats;
 }
 
@@ -112,6 +114,9 @@ export function createListener(opts: {
 	return {
 		get speaking() {
 			return speaking;
+		},
+		get voiced() {
+			return voiced;
 		},
 		push(frame) {
 			stats.frames++;

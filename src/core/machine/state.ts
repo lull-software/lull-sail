@@ -22,10 +22,11 @@ export interface MachineSettings {
 	/** Read the answer to a spoken request aloud. */
 	speak: boolean;
 	/**
-	 * Speech pauses the voice, and a request said over it is the next one. Only where the voice
-	 * does not reach the microphone.
+	 * What cuts the voice short besides "stop". On headphones any speech pauses it, and a request
+	 * said over it is the next one. With its echo removed on speakers, some of the voice still
+	 * reaches the microphone and is misheard as other words, so a request needs the name.
 	 */
-	talkOver: boolean;
+	talkOver: 'words' | 'name' | null;
 	/** Keep what was said around Sail for two minutes, for a request such as "do this". */
 	recall: boolean;
 	unasked: Unasked;

@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process';
 import type { Speaker } from '../core/protocol.ts';
+import type { Echo } from '../core/types.ts';
 import { ECHO_REFERENCE } from './echo.ts';
 import { onPath } from './proc.ts';
 
@@ -120,14 +121,13 @@ export async function playOn(picked: string[]): Promise<(string | null)[]> {
 
 export interface Outputs {
 	targets: (string | null)[];
-	/** The outputs the microphone hears: not worn, and not the one Sail removes the echo of. */
-	heard: string[];
+	echo: Echo;
 }
 
 /** As playOn, and what the microphone hears of it. Without PipeWire's answer, all of it. */
 export async function findOutputs(picked: string[]): Promise<Outputs> {
 	const dump = await pwDump().catch(() => null);
-	return dump ? readOutputs(dump, picked) : { targets: [null], heard: ['default'] };
+	return dump ? readOutputs(dump, picked) : { targets: [null], echo: 'heard' };
 }
 
 function readOutputs(dump: unknown, picked: string[]): Outputs {
@@ -137,11 +137,11 @@ function readOutputs(dump: unknown, picked: string[]): Outputs {
 		? sinks.filter((s) => here.includes(s.name))
 		: sinks.filter((s) => s.default);
 	const cancelled = linkedInto(dump as PwObject[], ECHO_REFERENCE);
+	const inRoom = playing.filter((s) => !s.worn);
+	const removed = inRoom.every((s) => s.name === cancelled);
 	return {
 		targets: here.length ? here : [null],
-		heard: (playing.length ? playing : [{ name: 'default', worn: false }])
-			.filter((s) => !s.worn && s.name !== cancelled)
-			.map((s) => s.name)
+		echo: !playing.length || !removed ? 'heard' : inRoom.length ? 'removed' : 'none'
 	};
 }
 
