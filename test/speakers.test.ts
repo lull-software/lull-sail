@@ -200,22 +200,22 @@ describe('whether the microphone hears Sail', () => {
 
 	it('knows headphones from their device, and the default output as well as picked ones', async () => {
 		pipewire(WORN);
-		expect(await findOutputs([PHONES])).toEqual({ targets: [PHONES], heard: [] });
+		expect(await findOutputs([PHONES])).toEqual({ targets: [PHONES], echo: 'none' });
 		expect(await findOutputs([PHONES, SCARLETT])).toEqual({
 			targets: [PHONES, SCARLETT],
-			heard: [SCARLETT]
+			echo: 'heard'
 		});
-		expect(await findOutputs([])).toEqual({ targets: [null], heard: [ANALOG] });
+		expect(await findOutputs([])).toEqual({ targets: [null], echo: 'heard' });
 		const phonesDefault = WORN.map((o) =>
 			o.type === 'PipeWire:Interface:Metadata'
 				? { ...o, metadata: [{ key: 'default.audio.sink', value: { name: PHONES } }] }
 				: o
 		);
 		pipewire(phonesDefault);
-		expect(await findOutputs([])).toEqual({ targets: [null], heard: [] });
+		expect(await findOutputs([])).toEqual({ targets: [null], echo: 'none' });
 	});
 
-	it('does not hear the output whose echo Sail removes', async () => {
+	it('tells the output whose echo Sail removes from headphones', async () => {
 		const cancelling = [
 			...WORN,
 			node(130, { 'media.class': 'Stream/Input/Audio', 'node.name': 'lull-sail.echo.reference' }),
@@ -226,9 +226,10 @@ describe('whether the microphone hears Sail', () => {
 			}
 		];
 		pipewire(cancelling);
-		expect(await findOutputs([PHONES, SCARLETT])).toMatchObject({ heard: [] });
-		expect(await findOutputs([SCARLETT, HDMI])).toMatchObject({ heard: [HDMI] });
-		expect(await findOutputs([])).toMatchObject({ heard: [ANALOG] });
+		expect(await findOutputs([PHONES, SCARLETT])).toMatchObject({ echo: 'removed' });
+		expect(await findOutputs([PHONES])).toMatchObject({ echo: 'none' });
+		expect(await findOutputs([SCARLETT, HDMI])).toMatchObject({ echo: 'heard' });
+		expect(await findOutputs([])).toMatchObject({ echo: 'heard' });
 	});
 
 	it('removes the echo of the first output the microphone can hear, never of headphones', async () => {
@@ -248,6 +249,6 @@ describe('whether the microphone hears Sail', () => {
 
 	it('assumes it can when PipeWire does not answer', async () => {
 		pipewire(null);
-		expect(await findOutputs([PHONES])).toEqual({ targets: [null], heard: ['default'] });
+		expect(await findOutputs([PHONES])).toEqual({ targets: [null], echo: 'heard' });
 	});
 });

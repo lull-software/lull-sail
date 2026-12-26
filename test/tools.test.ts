@@ -28,7 +28,7 @@ const settings: MachineSettings = {
 	wake: wakeWords(['sail', 'mister AI']),
 	provider: 'claude',
 	speak: false,
-	talkOver: false,
+	talkOver: null,
 	recall: false,
 	unasked: unaskedTools(owner.tools),
 	wakeUp: true,

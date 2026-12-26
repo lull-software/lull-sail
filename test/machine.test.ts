@@ -17,7 +17,7 @@ const settings: MachineSettings = {
 	wake: wakeWords(['sail', 'mister AI']),
 	provider: 'claude',
 	speak: false,
-	talkOver: false,
+	talkOver: null,
 	recall: false,
 	unasked: unaskedTools(DEFAULT_CONFIG.tools),
 	wakeUp: true,
@@ -635,7 +635,7 @@ describe('reading an answer while it streams in', () => {
 	});
 
 	it('takes an answer while it still asks when the microphone does not hear it', () => {
-		const over = initialState({ ...settings, speak: true, talkOver: true }, false);
+		const over = initialState({ ...settings, speak: true, talkOver: 'words' }, false);
 		const { state, effects } = run(
 			[
 				[0, heard('hey sail mail bob that I am late', ask)],
@@ -829,7 +829,7 @@ describe('asking at the first pause', () => {
 
 describe('talking over Sail', () => {
 	const aborted = { code: 'aborted', message: 'Cancelled.' } as const;
-	const over = initialState({ ...settings, speak: true, talkOver: true }, false);
+	const over = initialState({ ...settings, speak: true, talkOver: 'words' }, false);
 	const say = (id: string, text: string, more = false, lang = 'en') =>
 		({ type: 'speak', id, text, more, lang }) as const;
 	const full = 'Canberra is the capital of Australia. About 470 thousand people live there.';
@@ -931,7 +931,7 @@ describe('talking over Sail', () => {
 
 	it('needs the name with follow-ups off', () => {
 		const noFollowUp = initialState(
-			{ ...settings, speak: true, talkOver: true, followUpMs: 0 },
+			{ ...settings, speak: true, talkOver: 'words', followUpMs: 0 },
 			false
 		);
 		const quiet = run([...asked, start], noFollowUp);
@@ -946,6 +946,67 @@ describe('talking over Sail', () => {
 		expect(talking.effects).not.toContainEqual(expect.objectContaining({ type: 'pause' }));
 		const chat = run([[5000, heard('and how far is it from Sydney')]], talking.state);
 		expect(chat.state.phase.kind).toBe('talking');
+	});
+
+	describe('on speakers, where some of its voice gets past the echo canceller', () => {
+		const leaky = initialState({ ...settings, speak: true, talkOver: 'name' }, false);
+
+		it('talks on through whatever it hears without its name', () => {
+			const { state, effects } = run(
+				[
+					start,
+					[5000, heard('Yeah.')],
+					[6000, { type: 'speechStart' }],
+					[7000, heard('You do.')],
+					[8000, heard('The capital some people leaf there and more', none)]
+				],
+				run(asked, leaky).state
+			);
+			expect(state.phase).toMatchObject({ kind: 'talking', id: 'id3' });
+			expect(effects.map((e) => e.type)).toEqual(['release', 'release', 'release']);
+		});
+
+		it('takes a request with its name, unless Sail said that itself', () => {
+			const talking = run(asked, leaky).state;
+			const own = run([[5000, heard('sale capital of Australia', ask)]], talking);
+			expect(own.state.phase.kind).toBe('talking');
+			const cut = run([[5000, heard('Sail, how far is it from Sydney', ask)]], talking, 'next');
+			expect(cut.effects).toContainEqual({ type: 'hush', id: 'id3', over: true });
+			expect(runEffect(cut.effects)?.resume).toBe('s1');
+		});
+
+		it('stops on a "stop" that comes with a piece of its own voice', () => {
+			const heardOver = heard('You mean I like that. Stop stop stop stop');
+			for (const events of [asked, streaming]) {
+				const { effects } = run([[5000, heardOver]], run(events, leaky).state);
+				expect(effects).toContainEqual({ type: 'hush', id: 'id3' });
+			}
+			const said = run([...asked.slice(0, 2)], leaky).state;
+			const bus = run(
+				[
+					[
+						3000,
+						{ type: 'replyDone', turnId: 'id1', text: 'Get off at the last stop.', sessionId: 's1' }
+					],
+					[5000, heard('off at the last stop')]
+				],
+				said
+			);
+			expect(bus.state.phase.kind).toBe('talking');
+		});
+
+		it('never takes its own voice for a yes', () => {
+			const { state, effects } = run(
+				[
+					...asked.slice(0, 2),
+					[2100, { type: 'ask', id: 'q1', title: 'Send mail', detail: 'To Bob' }],
+					[2300, heard('Yeah.')]
+				],
+				leaky
+			);
+			expect(effects.map((e) => e.type)).not.toContain('answered');
+			expect(state.phase).toMatchObject({ kind: 'thinking', question: { id: 'q1' } });
+		});
 	});
 
 	it('ends a request that Sail carries out itself at once, with one chime', () => {

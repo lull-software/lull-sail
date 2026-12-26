@@ -53,7 +53,7 @@ beforeEach(() => {
 		{
 			engine,
 			player: () => [process.execPath, [path.join(dir, 'player.js'), dir]],
-			outputs: async () => ({ targets: [null], heard: [] })
+			outputs: async () => ({ targets: [null], echo: 'none' })
 		}
 	);
 });
@@ -80,7 +80,7 @@ describe('the voice', () => {
 		talk.script.add('One. Two.', 'en');
 		talk.script.end();
 		await talk.done;
-		expect(await talk.echo).toBe(false);
+		expect(await talk.echo).toBe('none');
 		const [only, ...more] = streams();
 		expect(more).toEqual([]);
 		expect(levels(only!)).toEqual([1, 2]);
