@@ -45,7 +45,7 @@ import {
 	type Status,
 	type T3Thread
 } from '../core/protocol.ts';
-import { ROUTES, type RouteId, type Turn, type TurnRecord } from '../core/types.ts';
+import { ROUTES, type Echo, type RouteId, type Turn, type TurnRecord } from '../core/types.ts';
 import { concat, FRAME, SAMPLE_RATE } from './audio.ts';
 import { audioClock, wallClock, type Clock } from './clock.ts';
 import { readConfig, writeConfig } from './config-file.ts';
@@ -237,9 +237,9 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 	}
 
 	const fileMode = options.input.kind === 'file';
-	/** The last talk played only where the microphone does not hear it. */
-	let noEcho = false;
-	let state = initialState(machineSettings(config, canSpeak(), noEcho), config.startMuted);
+	/** What the microphone heard of the last talk. */
+	let echo: Echo = 'heard';
+	let state = initialState(machineSettings(config, canSpeak(), echo), config.startMuted);
 
 	const stats: Stats = {
 		startedAt: Date.now(),
@@ -305,10 +305,10 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 		voice,
 		hearing,
 		cancelsEcho: input.cancelsEcho,
-		onEcho(echo) {
-			if (echo) void input.followEcho();
-			if (noEcho === !echo) return;
-			noEcho = !echo;
+		onEcho(now) {
+			if (now === 'heard') void input.followEcho();
+			if (echo === now) return;
+			echo = now;
 			applySettings();
 		},
 		tailMs: fileMode ? 0 : TAIL_MS,
@@ -349,7 +349,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 	}
 
 	const applySettings = () =>
-		apply({ type: 'settings', settings: machineSettings(config, canSpeak(), noEcho) });
+		apply({ type: 'settings', settings: machineSettings(config, canSpeak(), echo) });
 
 	/** Work that a file replay and the end of the daemon wait for. */
 	function track(work: Promise<void> | null, what: string) {

@@ -1,4 +1,5 @@
 import {
+	endsInHush,
 	endsWithSendPhrase,
 	isBackchannel,
 	isCancel,
@@ -156,7 +157,7 @@ function mute(state: State): Step {
 function speechStart(state: State, ctx: Ctx): Step {
 	const { phase } = state;
 	const over = overable(state);
-	if (over && !over.paused && over.misses < MAX_MISSES) {
+	if (state.settings.talkOver === 'words' && over && !over.paused && over.misses < MAX_MISSES) {
 		return {
 			state: setOver(state, { paused: true }),
 			effects: [
@@ -253,7 +254,7 @@ function heard(state: State, event: Extract<Event, { type: 'heard' }>, ctx: Ctx)
 	}
 
 	if (phase.kind === 'talking') {
-		if (isHush(text, wake)) {
+		if (isHush(text, wake) || hushedOver(state, text, phase.said)) {
 			return {
 				state: { ...state, phase: { kind: 'listening' } },
 				effects: [{ type: 'hush', id: phase.id }, ...release([u.id])]
@@ -266,15 +267,16 @@ function heard(state: State, event: Extract<Event, { type: 'heard' }>, ctx: Ctx)
 
 	if (phase.kind === 'thinking') {
 		const choice = pickedChoice(text, wake) ?? undefined;
-		// With talking over off, Sail may hear itself ask.
-		const mayAnswer = !phase.reading?.talk || state.settings.talkOver;
+		// On speakers Sail may hear itself ask, and what is left of its voice can sound like "yeah".
+		const mayAnswer = !phase.reading?.talk || state.settings.talkOver === 'words';
 		if (phase.question && mayAnswer && (choice || isYes(text, wake) || isNo(text, wake))) {
 			const allow = !isNo(text, wake);
 			const answered = answer(state, allow, allow ? '' : 'The user said no.', choice);
 			return { state: answered.state, effects: [...answered.effects, ...release([u.id])] };
 		}
 		if (phase.reading?.talk) {
-			if (isHush(text, wake)) return hushReading(state, phase, [u.id]);
+			if (isHush(text, wake) || hushedOver(state, text, phase.reading.said.join(' ')))
+				return hushReading(state, phase, [u.id]);
 			if (overable(state)) return talkedOver(state, u, verdict, ctx);
 			return { state, effects: release([u.id]) };
 		}
@@ -547,17 +549,21 @@ function spoken(state: State, id: string, ctx: Ctx): Step {
 	return same(state);
 }
 
-/** With follow-ups off, talking over Sail takes the name. */
+const hushedOver = (state: State, text: string, said: string) =>
+	state.settings.talkOver !== 'words' && endsInHush(text, said);
+
+/** On speakers, and with follow-ups off, talking over Sail takes the name. */
 function talkedOver(state: State, u: Utterance, verdict: GateVerdict | null, ctx: Ctx): Step {
 	const over = overable(state)!;
-	const { wake, followUpMs } = state.settings;
+	const { wake, followUpMs, talkOver } = state.settings;
 	const text = u.text.trim();
 	const named = verdict !== null && verdict.route !== 'none';
 	const backchannel = isBackchannel(text, wake);
 	// One word without the name is most often noise the speech model made a word of.
 	const miss =
 		!text || isEcho(text, over.said) || (!named && !backchannel && words(text).length < 2);
-	const ignore = miss || backchannel || (!named && followUpMs <= 0);
+	const needsName = talkOver === 'name' || followUpMs <= 0;
+	const ignore = miss || backchannel || (!named && needsName);
 	const unpause: Effect[] = over.paused
 		? [
 				{ type: 'clearTimer', timer: 'resume' },

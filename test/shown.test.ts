@@ -4,7 +4,7 @@ import { step } from '../src/core/machine/machine.ts';
 import { shown } from '../src/core/machine/shown.ts';
 import { initialState, type Event, type State } from '../src/core/machine/state.ts';
 
-const start = initialState(machineSettings(DEFAULT_CONFIG, true, false), false);
+const start = initialState(machineSettings(DEFAULT_CONFIG, true), false);
 
 /** The state after these events, a tenth of a second apart. */
 function after(...events: Event[]): State {

@@ -18,7 +18,7 @@ import { readVoiceprint, saveVoiceprint } from '../src/engine/my-voice.ts';
 import { partsOf, SPEAKER_MODEL } from '../src/engine/speaker-model.ts';
 
 const config = parseConfig({ tools: { recall: true } }).config;
-const settings = machineSettings(config, true, true);
+const settings = machineSettings(config, true, 'none');
 const S = 1000;
 
 function room(start: State = initialState(settings, false)) {

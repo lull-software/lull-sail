@@ -5,7 +5,7 @@ import { wakeWords } from './wake-name.ts';
 import { EFFORTS, type Effort } from './provider-models.ts';
 import { parseServers, type McpServer } from './servers/server.ts';
 import { unaskedTools } from './tools.ts';
-import { PROVIDERS, type ProviderId } from './types.ts';
+import { PROVIDERS, type Echo, type ProviderId } from './types.ts';
 
 /** A speech model that runs inside the daemon (sherpa-onnx), or whisper.cpp's server on the GPU. */
 export type SpeechConfig =
@@ -168,18 +168,19 @@ export const DEFAULT_CONFIG: Config = {
 	tools: { servers: {}, files: [], t3: false, desktop: false, music: false, recall: false }
 };
 
-/** `noEcho`: the voice plays where the microphone does not hear it. */
+const TALK_OVER = { none: 'words', removed: 'name', heard: null } as const;
+
 export function machineSettings(
 	config: Config,
 	canSpeak: boolean,
-	noEcho = false
+	echo: Echo = 'heard'
 ): MachineSettings {
 	return {
 		wake: wakeWords(config.wakeWords),
 		wakeUp: config.wakeUp,
 		provider: config.provider,
 		speak: config.speak.enabled && canSpeak,
-		talkOver: config.speak.talkOver && noEcho,
+		talkOver: config.speak.talkOver ? TALK_OVER[echo] : null,
 		recall: config.tools.recall && config.provider === 'claude',
 		unasked: unaskedTools(config.tools),
 		...config.timing

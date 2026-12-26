@@ -163,6 +163,7 @@ describe('stopping Sail while it talks', () => {
 		for (const said of [
 			'Stop.',
 			'Sail, stop!',
+			'Stop stop stop stop',
 			'Hey Sail, be quiet.',
 			'hou op',
 			'Sale stop maar',

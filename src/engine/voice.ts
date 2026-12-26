@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import sherpa, { type OfflineTts } from 'sherpa-onnx-node';
 import { VOICE_MODEL, VOICES, type Config } from '../core/config.ts';
 import { languageOf, sentences, speakable, type Lang } from '../core/spoken.ts';
+import type { Echo } from '../core/types.ts';
 import { concat, encodeWav } from './audio.ts';
 import { isInstalled, modelFile } from './models.ts';
 import { onPath } from './proc.ts';
@@ -55,8 +56,7 @@ export interface Talk {
 	pause(): void;
 	/** Plays again from the start of the sentence the pause cut off. */
 	resume(): void;
-	/** Whether the microphone may hear this talk: false on headphones, or with the echo removed. */
-	echo: Promise<boolean>;
+	echo: Promise<Echo>;
 }
 
 /** How far ahead of the player Sail keeps silence while it waits for the next sentence. */
@@ -175,7 +175,7 @@ interface Control {
 	paused: boolean;
 	onPause: () => void;
 	onResume: () => void;
-	echo: (heard: Promise<boolean>) => void;
+	echo: (echo: Promise<Echo>) => void;
 }
 
 export type Engine = Pick<OfflineTts, 'sampleRate' | 'generateAsync'>;
@@ -259,7 +259,7 @@ export function createVoice(
 			output.kind === 'speakers'
 				? (stand?.outputs ?? findOutputs)(output.speakers())
 				: Promise.resolve(null);
-		control.echo(where.then((w) => !w || w.heard.length > 0));
+		control.echo(where.then((w) => w?.echo ?? 'heard'));
 		const made: Float32Array[] = [];
 		let players: ChildProcess[] = [];
 		let exited: Promise<unknown> = Promise.resolve();
@@ -387,21 +387,21 @@ export function createVoice(
 		},
 		talk(signal) {
 			const script = queue();
-			let echo: (heard: Promise<boolean>) => void = () => {};
+			let echo: (echo: Promise<Echo>) => void = () => {};
 			const control: Control = {
 				paused: false,
 				onPause: () => {},
 				onResume: () => {},
-				echo: (heard) => echo(heard)
+				echo: (e) => echo(e)
 			};
 			const done = last.then(() => sayNow(script, signal, control));
 			last = done.catch(() => {});
 			return {
 				script,
 				done,
-				echo: new Promise<boolean>((resolve) => {
-					echo = (heard) => heard.then(resolve, () => resolve(true));
-					done.catch(() => resolve(true));
+				echo: new Promise<Echo>((resolve) => {
+					echo = (e) => e.then(resolve, () => resolve('heard'));
+					done.catch(() => resolve('heard'));
 				}),
 				pause() {
 					control.paused = true;

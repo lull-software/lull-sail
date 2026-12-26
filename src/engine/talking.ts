@@ -1,4 +1,5 @@
 import type { Effect } from '../core/machine/state.ts';
+import type { Echo } from '../core/types.ts';
 import type { Hearing } from './hearing.ts';
 import type { Script, Talk, Voice } from './voice.ts';
 
@@ -7,6 +8,8 @@ import type { Script, Talk, Voice } from './voice.ts';
 
 /** While Sail talks through the echo canceller: what is left of its voice must not open the gate. */
 const ECHO_MARGIN_DB = 11;
+/** How long after a talk the room may go on, which would answer the follow-up. */
+const ROOM_MS = 1000;
 
 type Speak = Extract<Effect, { type: 'speak' }>;
 
@@ -27,8 +30,8 @@ export function createTalking(opts: {
 	hearing: Hearing;
 	/** The microphone's echo canceller is on. */
 	cancelsEcho(): boolean;
-	/** Whether the microphone may hear the talk that just started. */
-	onEcho(echo: boolean): void;
+	/** What the microphone hears of the talk that just started. */
+	onEcho(echo: Echo): void;
 	/** How long the room may echo the last word. */
 	tailMs: number;
 	/** The talk ended by itself, or could not be said. */
@@ -37,6 +40,7 @@ export function createTalking(opts: {
 }): Talking {
 	const { voice, hearing } = opts;
 	let talk: { id: string; stop: AbortController; sound: Talk | null; over: boolean } | null = null;
+	let quiet: NodeJS.Timeout | undefined;
 	const at = (id: string) => (talk?.id === id ? talk : null);
 
 	const add = (script: Script | undefined, { text, lang, more }: Speak) => {
@@ -46,6 +50,7 @@ export function createTalking(opts: {
 
 	async function start(effect: Speak) {
 		const { id } = effect;
+		clearTimeout(quiet);
 		hearing.listener.raise(opts.cancelsEcho() ? ECHO_MARGIN_DB : 0);
 		const stop = new AbortController();
 		const mine = { id, stop, sound: null as Talk | null, over: false };
@@ -60,10 +65,19 @@ export function createTalking(opts: {
 		} catch (e) {
 			opts.setProblem(`Sail could not read the answer aloud (${(e as Error).message}).`);
 		}
-		if (!stop.signal.aborted && opts.tailMs) await new Promise((r) => setTimeout(r, opts.tailMs));
+		const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+		if (!stop.signal.aborted && opts.tailMs) await pause(opts.tailMs);
+		const until = Date.now() + ROOM_MS;
+		while (
+			!stop.signal.aborted &&
+			opts.cancelsEcho() &&
+			hearing.listener.voiced &&
+			Date.now() < until
+		)
+			await pause(50);
 		if (talk === mine) {
 			talk = null;
-			hearing.listener.raise(0);
+			quiet = setTimeout(() => hearing.listener.raise(0), ROOM_MS).unref();
 		}
 		// What the microphone hears after a talk was mostly the talk, unless the user talked over it.
 		if (!mine.over) hearing.forgetOwnVoice();

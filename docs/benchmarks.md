@@ -176,6 +176,21 @@ Five rounds of the first two, side by side, and three of the last. About 0.2 s g
 
 What this does not show: the voices are synthetic, and people breathe in the middle of an order. Sail then acts on the first half.
 
+## Sail's own voice on speakers
+
+`node bench/own-voice.ts` runs the daemon on a PipeWire of its own and lets it read answers aloud in a simulated room, so the voice comes back into the microphone through the echo canceller. An answer that starts again was paused by Sail's own voice. A request nobody made was Sail's own voice too. Parakeet v3 listens.
+
+| Six answers in the worst room, `--room hall` | Started again | Requests nobody made |
+| -------------------------------------------- | ------------- | -------------------- |
+| A sound pauses the voice                     | 28 times      | 3                    |
+| Only the name or "stop" does                 | 0             | 0                    |
+
+One run per answer, in a room that echoes for 0.9 s, with a speaker that clips and is louder than the user. In the milder `--room loud`, two answers started again once before and never now. What the listening model made of the leftover voice was mostly "Yeah", "Okay" or nothing.
+
+Talking over Sail on speakers stays hard. The canceller often swallows the start of what the user says, and with it a short word. At `--room desk`, "Stop, stop, stop" and "Hey Sail, stop" stopped 2 of 6 answers, and "Hey Sail, tell me about penguins instead" got through in 1 of 2.
+
+What this does not show: a real room, real speakers or a real voice. The script says so when the computer was too busy to keep up, and such a run does not count.
+
 ## Names
 
 `bench/corpus-names.json` holds 12 sentences for a user who added a name of their own. 8 are requests that call the assistant "mister AI" or "Jarvis" (6 English, 2 Dutch). 4 are background sentences with "mister" or "A.I." in them. `bench/stt/clips.py <S> bench/corpus-names.json` speaks the English ones with the four English voices and the Dutch ones with four Dutch voices, 48 clips in all. `node bench/gate.ts llama3.2:1b <stt-results.json> --corpus bench/corpus-names.json` judges each item with its name next to "lull".
@@ -361,7 +376,7 @@ The cost follows how much audio the loudness gate lets through to voice detectio
 ## Not measured yet
 
 - A real room, with other people, music and television at different distances from the microphone.
-- Sail's own voice through speakers into the microphone: whether "stop" is heard over it, and whether its last words stay out of the follow-up.
+- Sail's own voice through real speakers into a real microphone. [A simulated room](#sails-own-voice-on-speakers) is.
 - Codex and Antigravity answering a request. Both test accounts were out of quota, so only their error paths ran.
 - Power on a laptop battery.
 - Memory has not been tuned. Most of the 213 MB is ONNX Runtime and the two models.
