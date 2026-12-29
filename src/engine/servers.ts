@@ -49,10 +49,10 @@ function claudeBinary(command: string): string {
 const MCP_RUN = fileURLToPath(new URL('../mcp-run.ts', import.meta.url));
 
 /**
- * Claude Code keeps a sign-in by a server's name and address. The part after # never reaches the
- * server, and keeps Sail's sign-in apart from one the user's own Claude Code has for it.
+ * Claude Code keeps a sign-in by a server's name and address, as text. With /./ in it, the address
+ * reaches the same place, and Sail's sign-in stays apart from one the user's own Claude Code has.
  */
-const ownAddress = (url: string) => `${url.replace(/#.*$/, '')}#lull-sail`;
+const ownAddress = (url: string) => url.replace(/^(https?:\/\/[^/?#]+)\/?/, '$1/./');
 
 /**
  * What Claude Code gets to reach a server. One the user gave a folder starts through mcp-run.ts,

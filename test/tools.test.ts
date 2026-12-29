@@ -419,7 +419,7 @@ describe('tool servers in the config', () => {
 		const { mcpServers } = mcpConfig(config.tools, '/run/x.sock');
 		expect(mcpServers.notion).toEqual({
 			type: 'http',
-			url: 'https://mcp.notion.com/mcp#lull-sail',
+			url: 'https://mcp.notion.com/./mcp',
 			headers
 		});
 		expect(mcpServers.old).toMatchObject({ type: 'sse', headers: {} });
