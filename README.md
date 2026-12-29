@@ -128,6 +128,18 @@ The app has the same under Settings, Phone. The code works once, for five minute
 
 A phone can ask, answer Sail's questions, cancel, mute and read the history. It cannot change settings. Removing it cuts it off at once.
 
+### The phone app
+
+`mobile/` holds the app for Android and iOS. Hold the button, talk and let go. The phone writes down what you said when it can do that by itself, and otherwise your PC does. The phone reads the answer aloud with its own voice. It is in no store yet, so you build it:
+
+```sh
+cd mobile && npm install
+npm run sync && cd android && ./gradlew assembleDebug   # needs JDK 21 and the Android SDK
+adb install app/build/outputs/apk/debug/app-debug.apk
+```
+
+It needs Android 10 or iOS 16. For an iPhone, run `npm run sync` and open `mobile/ios/App/App.xcodeproj` in Xcode with your own team.
+
 ## The welcome
 
 When your computer starts, Sail can greet you and tell you what you want to know: the weather, the emails that need an answer, the news. You choose what, by saying or typing it:

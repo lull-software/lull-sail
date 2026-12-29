@@ -86,6 +86,8 @@ On speakers, the microphone records through PipeWire's echo canceller (`src/engi
 
 **Phone link** (`src/engine/phones/`). Lets phones the user paired reach a part of that API over the network, while `phone.enabled` is on. Node's own TLS 1.3 does the encryption, and native code in the phone app opens the connection, because a web view cannot check a self-signed certificate. `lines.ts` reads the requests, the same as on the Unix socket, and `dictation.ts` collects the sound of one press of the button for the speech model.
 
+**Phone app** (`mobile/`). One Svelte page in a web view, for Android and iOS. The page holds no secret: the native half keeps the key in the Keystore or the Keychain and opens the connection, and the page only sees lines of JSON. The microphone is open while the button is held. Android's on-device recognizer or Apple's writes the words down on the phone, and where there is none for the language, the sound goes to the PC's `transcribe`. Neither falls back to a recognizer in the cloud. Everything said or typed goes through `sail.said()`, which is where orders the phone can carry out itself would go in front of the PC.
+
 ## Threat model of the phone link
 
 What is at stake: whoever gets in can spend the user's subscription, read the history and say yes to a tool. The network is taken to be hostile, such as a shared Wi-Fi where someone can listen, change, repeat and redirect everything.

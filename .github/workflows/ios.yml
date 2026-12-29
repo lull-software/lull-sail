@@ -1,0 +1,73 @@
+name: iOS app
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/ios.yml
+      - mobile/**
+      - src/core/phones.ts
+      - src/core/protocol.ts
+      - src/engine/phones/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  simulator:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
+      - run: npm ci --ignore-scripts
+        working-directory: mobile
+      - run: npm run check && npm run lint && npm run build && npx cap sync ios
+        working-directory: mobile
+      - name: Start the simulator
+        run: |
+          xcrun simctl bootstatus 'iPhone 17' -b
+          xcrun simctl spawn 'iPhone 17' defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true
+      # The simulator takes an ad-hoc signature, which the Keychain needs. No certificate is used.
+      - name: Build
+        working-directory: mobile/ios/App
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing -project App.xcodeproj -scheme App \
+            -destination 'platform=iOS Simulator,name=iPhone 17' -derivedDataPath build \
+            CODE_SIGN_IDENTITY=- -quiet
+      - name: Pair with a stand-in PC and ask it things
+        working-directory: mobile
+        run: |
+          node scripts/fake-pc.ts "$RUNNER_TEMP/code" > "$RUNNER_TEMP/pc.log" 2>&1 &
+          until [ -s "$RUNNER_TEMP/code" ]; do sleep 0.2; done
+          TEST_RUNNER_SAIL_CODE="$(cat "$RUNNER_TEMP/code")" xcodebuild test-without-building \
+            -project ios/App/App.xcodeproj -scheme App \
+            -destination 'platform=iOS Simulator,name=iPhone 17' \
+            -derivedDataPath ios/App/build -resultBundlePath "$RUNNER_TEMP/run.xcresult"
+      - name: Take the screenshots out
+        if: always()
+        run: |
+          cat "$RUNNER_TEMP/pc.log" || true
+          mkdir -p shots
+          xcrun simctl io 'iPhone 17' screenshot shots/last.png || true
+          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/run.xcresult" --output-path raw
+          node -e '
+            const fs = require("node:fs");
+            for (const test of JSON.parse(fs.readFileSync("raw/manifest.json", "utf8")))
+              for (const a of test.attachments)
+                fs.copyFileSync("raw/" + a.exportedFileName, "shots/" + a.suggestedHumanReadableName.replace(/_\d+_[0-9A-F-]+(?=\.)/, ""));'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: ios-screenshots
+          path: shots
