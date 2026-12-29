@@ -14,7 +14,10 @@ const args = process.argv.slice(2);
 const dir = process.env.STAND_IN;
 fs.appendFileSync(dir + '/log', args.slice(0, 3).join(' ') + '\\n');
 const signed = dir + '/signed-in';
+// The address each name was added with. Claude Code keeps a sign-in by both.
+const added = dir + '/added-';
 if (args[0] === 'mcp') {
+	if (args[1] === 'add') fs.writeFileSync(added + args[6], args[7]);
 	if (args[1] === 'login') {
 		if (!process.stdin.isTTY) process.exit(1);
 		if (args[2] === 'never') return setInterval(() => {}, 1000);
@@ -22,9 +25,13 @@ if (args[0] === 'mcp') {
 			console.log('SDK auth failed: Incompatible auth server: does not support dynamic client registration');
 			process.exit(1);
 		}
-		fs.writeFileSync(signed, args[2]);
+		fs.writeFileSync(signed, fs.readFileSync(added + args[2]));
 	}
-	if (args[1] === 'remove') fs.rmSync(signed, { force: true });
+	if (args[1] === 'remove' && fs.existsSync(added + args[4])) {
+		const address = fs.readFileSync(added + args[4], 'utf8');
+		if (fs.existsSync(signed) && fs.readFileSync(signed, 'utf8') === address) fs.rmSync(signed);
+		fs.rmSync(added + args[4]);
+	}
 	process.exit(0);
 }
 const file = args[args.indexOf('--mcp-config') + 1];
@@ -39,7 +46,8 @@ const status = (name) => {
 	if (name === 'nokey') return failed('Dynamic Client Registration rejected (HTTP 401): ');
 	if (name === 'noapps') return failed('Incompatible auth server: does not support dynamic client registration');
 	if (name === 'nohost') return failed('ECONNREFUSED: Unable to connect.');
-	if (name === 'pages' && !fs.existsSync(signed)) return { name, status: 'needs-auth' };
+	const isSigned = () => fs.existsSync(signed) && fs.readFileSync(signed, 'utf8') === mcpServers[name].url;
+	if (name === 'pages' && !isSigned()) return { name, status: 'needs-auth' };
 	const tools = [
 		{ name: 'peek', annotations: { readOnly: true } },
 		{ name: 'get_and_wipe', annotations: { destructive: true } },
@@ -152,6 +160,14 @@ describe('signing in to a tool server', () => {
 		expect(await state()).toBe('ready');
 		await servers.signOut('pages', claude);
 		expect(await state()).toBe('signIn');
+	});
+
+	it('leaves the sign-in of the same server in the own Claude Code of the user alone', async () => {
+		const own = path.join(dir, 'signed-in');
+		fs.writeFileSync(own, web('pages').url);
+		expect(await state()).toBe('signIn');
+		await servers.signOut('pages', claude);
+		expect(fs.readFileSync(own, 'utf8')).toBe(web('pages').url);
 	});
 
 	it('says so when the service only takes a key', async () => {
