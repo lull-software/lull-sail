@@ -55,6 +55,19 @@ describe('a timer', () => {
 		expect(r.did()).toEqual([]);
 	});
 
+	it('that rings goes with the others on "stop all timers"', () => {
+		const r = kitchen();
+		r.set(5);
+		r.set(600);
+		r.pass(5);
+		r.say('Stop.');
+		expect(r.timers).toMatchObject([{ seconds: 600 }]);
+		r.set(5);
+		r.pass(5);
+		r.say('Cancel all timers.');
+		expect(r.timers).toEqual([]);
+	});
+
 	it('gives up after a minute', () => {
 		const r = kitchen();
 		r.set(5);

@@ -3,6 +3,7 @@ import { isHush } from '../phrases.ts';
 import { timerOrder } from '../timers/order.ts';
 import { timerTitle } from '../timers/plan.ts';
 import { MAX_TIMERS, newTimer, nextAlarm, ringDue, steerTimers } from '../timers/timers.ts';
+import type { WakeWords } from '../wake-name.ts';
 import { cancel, drop } from './cancel.ts';
 import { same, type Ctx, type Effect, type Event, type State, type Step } from './state.ts';
 import { talk } from './talk.ts';
@@ -45,14 +46,21 @@ export function ring(state: State, ctx: Ctx): Step {
 
 export const rings = ({ timers }: State): boolean => timers.some((t) => t.ringing);
 
+/** What "stop", "stop the timer" or "stop all timers" ends while one rings. */
+export function stopsRing(text: string, wake: WakeWords): 'ringing' | 'all' | null {
+	const order = timerOrder(text, wake);
+	if (order?.do === 'stop' && order.which.all) return 'all';
+	const plain = order?.do === 'stop' && !order.which.name && !order.which.seconds;
+	return plain || isHush(text, wake) ? 'ringing' : null;
+}
+
 /** "Stop" while a timer rings, also without the name. Null when it is about something else. */
 export function hushRing(state: State, text: string, ctx: Ctx): Step | null {
 	const { phase, settings } = state;
 	if (!rings(state) || (phase.kind === 'capturing' && phase.draft.hasContent)) return null;
-	const order = timerOrder(text, settings.wake);
-	const plain = order?.do === 'stop' && !order.which.name && !order.which.seconds;
-	if (!plain && !isHush(text, settings.wake)) return null;
-	const quiet = stopRing(state);
+	const stops = stopsRing(text, settings.wake);
+	if (!stops) return null;
+	const quiet = stops === 'all' ? { ...state, timers: [] } : stopRing(state);
 	// "Hey Sail" was a request that had yet to come. A question is no answer to "stop".
 	const opened = phase.kind === 'capturing' ? drop(quiet, ctx) : same(quiet);
 	return phase.kind === 'talking' ? cancel(quiet, ctx) : opened;
