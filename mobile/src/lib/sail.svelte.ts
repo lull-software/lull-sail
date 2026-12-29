@@ -284,7 +284,8 @@ class Sail {
 			this.notice = (e as Error).message;
 		}
 	};
-	answer = (allow: boolean, choice?: number) => this.#try(pc.call('answer', { allow, choice }));
+	answer = (allow: boolean, choice?: number) =>
+		this.#try(pc.call('answer', { allow, choice, question: this.question?.id }));
 	cancel = () => this.#try(pc.call('cancel'));
 	setMuted = (muted: boolean) => this.#try(pc.call(muted ? 'mute' : 'unmute'));
 
