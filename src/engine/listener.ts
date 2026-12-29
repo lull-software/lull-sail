@@ -16,6 +16,8 @@ const ABSOLUTE_MIN_DB = -62;
 const PAUSE_S = 0.1;
 /** What is kept from before the VAD is sure of speech: it takes 250 ms, plus some of the room. */
 const LEAD_FRAMES = 14;
+/** The silence that ends a word, of which this much is left out again (320 ms). */
+const TAIL_FRAMES = 10;
 /** Longer speech is no short order, so it is not passed on at a pause (5 s). */
 const MAX_AHEAD_FRAMES = 156;
 
@@ -32,6 +34,11 @@ export interface Listener {
 	/** Ends any speech in progress, as at the end of a file. */
 	flush(): void;
 	reset(): void;
+	/**
+	 * Listens for single words, such as "skip". The VAD drops the shortest and cuts the first sound
+	 * off others, so shorter ones count too, and each comes with the sound from just before it.
+	 */
+	forWords(on: boolean): void;
 	/** Asks this many dB more of a frame to open the gate. */
 	raise(db: number): void;
 	readonly speaking: boolean;
@@ -68,7 +75,9 @@ export function createListener(opts: {
 			},
 			30
 		);
-	const vad = detector(0.5, 0.25);
+	const sentences = detector(0.5, 0.25);
+	let words: Vad | null = null;
+	let vad = sentences;
 	const pauses = opts.onPause ? detector(PAUSE_S, 0.1) : null;
 	let voiced = false;
 	let soFar: Float32Array[] = [];
@@ -79,12 +88,13 @@ export function createListener(opts: {
 	let speaking = false;
 	const stats: ListenerStats = { frames: 0, vadFrames: 0, segments: 0, noiseFloorDb: floorDb };
 
-	const drain = () => {
+	const drain = (whole: Float32Array | null = null) => {
 		while (!vad.isEmpty()) {
 			const segment = vad.front(false);
 			vad.pop();
 			stats.segments++;
-			opts.onSegment(new Float32Array(segment.samples));
+			opts.onSegment(whole ?? new Float32Array(segment.samples));
+			whole = null;
 		}
 	};
 
@@ -95,13 +105,15 @@ export function createListener(opts: {
 		if (now && !speaking) opts.onSpeechStart();
 		const started = now && !speaking;
 		speaking = now;
+		if (soFar.length <= MAX_AHEAD_FRAMES) soFar.push(frame);
+		const ended = vad === words && !vad.isEmpty() && soFar.length <= MAX_AHEAD_FRAMES;
+		const whole = ended ? concat(soFar.slice(0, -TAIL_FRAMES)) : null;
+		if (!speaking) soFar = soFar.slice(-LEAD_FRAMES);
 		if (pauses) listenForPause(pauses, frame, started);
-		drain();
+		drain(whole);
 	};
 
 	const listenForPause = (pauses: Vad, frame: Float32Array, started: boolean) => {
-		if (soFar.length <= MAX_AHEAD_FRAMES) soFar.push(frame);
-		if (!speaking) soFar = soFar.slice(-LEAD_FRAMES);
 		pauses.acceptWaveform(frame);
 		while (!pauses.isEmpty()) pauses.pop();
 		const was = voiced;
@@ -144,6 +156,12 @@ export function createListener(opts: {
 			speaking = false;
 			soFar = [];
 			drain();
+		},
+		forWords(on) {
+			if (on === (vad === words)) return;
+			vad = on ? (words ??= detector(0.5, 0.1)) : sentences;
+			vad.reset();
+			speaking = false;
 		},
 		raise(db) {
 			extraDb = db;

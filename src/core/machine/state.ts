@@ -1,3 +1,6 @@
+import type { Beat, Act } from '../routines/beats.ts';
+import type { Begun } from '../routines/phrase.ts';
+import type { Routines } from '../routines/routine.ts';
 import type { Lang } from '../spoken.ts';
 import type { Unasked } from '../tools.ts';
 import type {
@@ -32,6 +35,7 @@ export interface MachineSettings {
 	unasked: Unasked;
 	/** Wake on "wake up, daddy's home" and the like, without the name. */
 	wakeUp: boolean;
+	routines: Routines;
 	/** Silence after the last speech before a captured request is sent. */
 	endSilenceMs: number;
 	/** How long to wait for the request after an opener such as "hey Sail". */
@@ -47,7 +51,7 @@ export interface MachineSettings {
 /** After this long without speech, someone who speaks may have just walked in. */
 const QUIET_MS = 5 * 60_000;
 /** "Wake up" and "daddy's home" belong together when they end this close to each other. */
-const HALVES_MS = 4_000;
+export const HALVES_MS = 4_000;
 
 export interface Conversation {
 	id: string;
@@ -72,6 +76,8 @@ export interface Draft {
 	early: Early | null;
 	/** Heard without the name, so it may not be for Sail: tools that change something ask first. */
 	unnamed: boolean;
+	/** What was said may go on into a routine's phrase after a pause: "Wake up! ... let's go". */
+	begun: Begun | null;
 }
 
 export interface Early {
@@ -123,6 +129,32 @@ export type Phase =
 			misses: number;
 	  };
 
+/** A routine under way. */
+export interface Running {
+	name: string;
+	steps: number;
+	beats: Beat[];
+	at: number;
+	/** What the beat waits for. `due`: it has yet to begin. */
+	doing:
+		| { kind: 'due' }
+		| { kind: 'voice' }
+		/** Sail says what the time is for. The time starts after it. */
+		| { kind: 'intro' }
+		| { kind: 'act'; id: string }
+		/** `left` is the time that is left while paused. */
+		| { kind: 'timer'; until: number; left: number | null }
+		| { kind: 'user' };
+	/** What the routine says, or the conversation of what it asks. */
+	voice: string | null;
+	paused: boolean;
+	/** Started without the name, so tools that change something ask first. */
+	unnamed: boolean;
+}
+
+export const STEERING = ['pause', 'resume', 'next', 'back', 'stop'] as const;
+export type Steering = (typeof STEERING)[number];
+
 export interface State {
 	muted: boolean;
 	phase: Phase;
@@ -131,12 +163,14 @@ export interface State {
 	lastTurn: Turn | null;
 	/** With `recall`: what was said in the last two minutes and was not for Sail. */
 	recent: Utterance[];
-	/** When someone last spoke. `call` holds the words only if they may be half of a call. */
-	lastHeard: { at: number; call: string } | null;
+	/** When someone last spoke. `call` and `begun` hold words only if they may be half of a call. */
+	lastHeard: { at: number; call: string; begun: Begun | null } | null;
+	/** The routine under way. It only takes a step while the phase is `listening`. */
+	routine: Running | null;
 	settings: MachineSettings;
 }
 
-export type TimerName = 'capture' | 'followup' | 'question' | 'resume' | 'recall';
+export type TimerName = 'capture' | 'followup' | 'question' | 'resume' | 'recall' | 'routine';
 export type Sound = 'wake' | 'done' | 'error' | 'cancel';
 
 export type Event =
@@ -161,6 +195,11 @@ export type Event =
 	/** `choice` counts from 1. */
 	| { type: 'answer'; allow: boolean; choice?: number }
 	| { type: 'cancel' }
+	/** Start a routine, as if its phrase was said. */
+	| { type: 'routine'; name: string }
+	| { type: 'steer'; do: Steering }
+	/** A step the daemon carried out is over, also when it failed. */
+	| { type: 'acted'; id: string }
 	/** Sail finished saying something, or could not say it. */
 	| { type: 'spoken'; id: string }
 	| { type: 'preview'; text: string };
@@ -180,6 +219,8 @@ export type Effect =
 			unnamed: boolean;
 	  }
 	| { type: 'abort'; turnId: string }
+	/** Carry out a step of a routine, then send `acted` with the id. */
+	| { type: 'act'; id: string; routine: string; act: Act }
 	/** A turn ended (done, failed or cancelled): record it, save the note, notify. */
 	| { type: 'finished'; turn: Turn }
 	/** The daemon may drop the audio of these utterances. */
@@ -217,6 +258,7 @@ export function initialState(settings: MachineSettings, muted: boolean): State {
 		lastTurn: null,
 		recent: [],
 		lastHeard: null,
+		routine: null,
 		settings
 	};
 }

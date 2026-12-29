@@ -2,6 +2,7 @@ import type { McpServer } from '../../../../src/core/servers/server.ts';
 import type { ConfigInfo, Speaker, Status, T3Thread } from '../../../../src/core/protocol.ts';
 import type { ProviderModel } from '../../../../src/core/provider-models.ts';
 import type { ServerCheck } from '../../../../src/core/servers/check.ts';
+import type { Steering } from '../../../../src/core/machine/state.ts';
 import type { ProviderId, RouteId, TurnRecord } from '../../../../src/core/types.ts';
 import type { Connection, LullApi } from '../../api.ts';
 
@@ -12,7 +13,15 @@ const api = (window as unknown as { lull: LullApi }).lull;
 export type Tab = 'home' | 'chat' | 'history';
 export type View = Tab | 'settings';
 export type SettingsPage =
-	'answers' | 'welcome' | 'listening' | 'voice' | 'sound' | 'tools' | 'history' | 'status';
+	| 'answers'
+	| 'welcome'
+	| 'commands'
+	| 'listening'
+	| 'voice'
+	| 'sound'
+	| 'tools'
+	| 'history'
+	| 'status';
 
 export const reason = (e: unknown) =>
 	(e as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
@@ -48,7 +57,7 @@ class Lull {
 			this.history = [...this.history.filter((t) => t.id !== event.data.id), event.data].slice(
 				-200
 			);
-			// The turn may have changed the welcome or the files Sail may read.
+			// The turn may have changed the welcome, a command or the files Sail may read.
 			void this.#readConfig();
 		});
 		void api.connection().then((c) => this.#setConnection(c));
@@ -126,6 +135,8 @@ class Lull {
 	cancel = () => this.#try(() => api.call('cancel'));
 	answer = (allow: boolean, choice?: number) =>
 		this.#try(() => api.call('answer', { allow, choice }));
+	runRoutine = (name: string) => this.#try(() => api.call('runRoutine', { name }));
+	steerRoutine = (how: Steering) => this.#try(() => api.call('steerRoutine', { do: how }));
 	previewVoice = () => this.#try(() => api.call('previewVoice'));
 	previewSound = () => this.#try(() => api.call('previewSound'));
 	/** Asks for a Markdown or text file. Null when the user picks none. */

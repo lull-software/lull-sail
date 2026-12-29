@@ -125,7 +125,7 @@ describe('the files Claude may read', () => {
 		expect(runsUnasked(ALLOW, [], own)).toBe(false);
 		expect(sourceOf('mcp__lull__read_file')).toBe('lull');
 		const tools = parseConfig({ tools: { files: ['~/Notes/To-do.md'] } }).config.tools;
-		expect(allowedTools(tools)).toEqual(['mcp__lull__read_file']);
+		expect(allowedTools(tools)).toEqual(['mcp__lull__read_file', 'mcp__lull__list_commands']);
 		const options = { command: 'claude', model: 'sonnet', tools: [] };
 		const mcp = { ...tools, file: 'f', allowed: [] };
 		const args = claudeArgs(options, { instructions: 'i', resume: null }, mcp);

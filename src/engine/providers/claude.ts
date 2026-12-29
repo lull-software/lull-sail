@@ -10,6 +10,7 @@ import {
 	RECALL_NOTE,
 	T3_NOTE,
 	TOOLS_NOTE,
+	COMMANDS_NOTE,
 	WELCOME_NOTE,
 	filesNote,
 	serversNote
@@ -111,6 +112,7 @@ export function claudeArgs(
 			? request.instructions +
 				TOOLS_NOTE +
 				WELCOME_NOTE +
+				COMMANDS_NOTE +
 				filesNote(mcp.files) +
 				serversNote(mcp.servers) +
 				(mcp.t3 ? T3_NOTE : '') +

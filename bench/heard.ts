@@ -12,11 +12,9 @@ import sherpa from 'sherpa-onnx-node';
 import { VOICES, type SpeechConfig } from '../src/core/config.ts';
 import { ruleGate } from '../src/core/gate.ts';
 import { wakeWords } from '../src/core/wake-name.ts';
-import { FRAME, SAMPLE_RATE, encodeWav } from '../src/engine/audio.ts';
-import { createListener } from '../src/engine/listener.ts';
-import { modelFile } from '../src/engine/models.ts';
+import { encodeWav } from '../src/engine/audio.ts';
 import { createSpeechEngine } from '../src/engine/speech.ts';
-import { STEPS, loadVoice } from '../src/engine/voice.ts';
+import { clip, segments } from './spoken-clip.ts';
 
 interface Item {
 	id: string;
@@ -42,36 +40,11 @@ const data = JSON.parse(fs.readFileSync(file, 'utf8')) as Item[] | { items: Item
 const items = (Array.isArray(data) ? data : data.items).filter(
 	(i) => i.route !== 'short' && (dutch || i.lang === 'en')
 );
-let tts: ReturnType<typeof loadVoice> | null = null;
 if (values.clips) fs.mkdirSync(values.clips, { recursive: true });
 const ear = await createSpeechEngine(
 	{ engine: values.engine, threads: Number(values.threads) } as SpeechConfig,
 	[]
 );
-
-/** A fixed seed, so every run hears the same room. */
-let seed = 1;
-const noise = () => ((seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5) * 6e-4;
-
-/** The sentence at 16 kHz with a second of quiet room before and after it. */
-async function clip(text: string, lang: string, sid: number): Promise<Float32Array> {
-	const generationConfig = { sid, speed: 1, numSteps: STEPS, extra: { lang } };
-	// Dutch voices read "Sail" by Dutch spelling rules, as in bench/stt/clips.py.
-	const spoken = lang === 'nl' ? text.replaceAll('Sail', 'Seel') : text;
-	const said = await (
-		await (tts ??= loadVoice(4))
-	).generateAsync({ text: spoken, sid, speed: 1, generationConfig });
-	const step = said.sampleRate / SAMPLE_RATE;
-	const length = Math.floor(said.samples.length / step);
-	const out = new Float32Array(length + 2 * SAMPLE_RATE).map(noise);
-	for (let i = 0; i < length; i++) {
-		const at = Math.floor(i * step);
-		const part = i * step - at;
-		const sample = said.samples[at]! * (1 - part) + (said.samples[at + 1] ?? 0) * part;
-		out[SAMPLE_RATE + i]! += sample * 0.4;
-	}
-	return out;
-}
 
 async function clipOf(item: Item, sid: number): Promise<Float32Array> {
 	if (!values.clips) return clip(item.text, item.lang, sid);
@@ -80,20 +53,6 @@ async function clipOf(item: Item, sid: number): Promise<Float32Array> {
 		fs.writeFileSync(wav, encodeWav(await clip(item.text, item.lang, sid)));
 	}
 	return sherpa.readWave(wav).samples;
-}
-
-function segments(samples: Float32Array): Float32Array[] {
-	const found: Float32Array[] = [];
-	const listener = createListener({
-		vadModel: modelFile('silero-vad', 'silero_vad.onnx'),
-		onSpeechStart: () => {},
-		onSegment: (s) => found.push(s)
-	});
-	for (let i = 0; i + FRAME <= samples.length; i += FRAME) {
-		listener.push(samples.slice(i, i + FRAME));
-	}
-	listener.flush();
-	return found;
 }
 
 let utterances = 0;

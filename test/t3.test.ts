@@ -222,9 +222,10 @@ describe('T3 Code tools', () => {
 		const on = parseConfig({ tools: { t3: true } }).config.tools;
 		const off = parseConfig({}).config.tools;
 		expect(off.t3).toBe(false);
-		expect(allowedTools(off)).toEqual(['mcp__lull__read_file']);
+		expect(allowedTools(off)).toEqual(['mcp__lull__read_file', 'mcp__lull__list_commands']);
 		expect(allowedTools(on)).toEqual([
 			'mcp__lull__read_file',
+			'mcp__lull__list_commands',
 			'mcp__lull__t3_projects',
 			'mcp__lull__t3_recent',
 			'mcp__lull__t3_threads',
