@@ -1,6 +1,7 @@
 import { isObject, type Json } from './json.ts';
 import type { MachineSettings } from './machine/state.ts';
 import { parseRoutines, type Routines } from './routines/routine.ts';
+import { parseSources, type Source } from './lookup/sources.ts';
 import { normalize } from './text.ts';
 import { wakeWords } from './wake-name.ts';
 import { EFFORTS, type Effort } from './provider-models.ts';
@@ -125,6 +126,8 @@ export interface Config {
 		servers: Record<string, McpServer>;
 		/** Markdown and text files Claude may read. A path in the home folder starts with ~/. */
 		files: string[];
+		/** Where to look something up: the town for the weather, the file with the tasks. */
+		sources: Source[];
 		t3: boolean;
 		desktop: boolean;
 		/** Lull Music's MCP server, `lull-music-mcp`. */
@@ -134,9 +137,13 @@ export interface Config {
 	};
 }
 
-/** Sail's own small model hears requests without the name, short orders and the user's commands. */
+/** Sail's own small model hears requests without the name, short orders, plain questions and commands. */
 export const usesIntent = (c: Config): boolean =>
-	c.withoutName || c.tools.music || c.tools.desktop || Object.keys(c.routines).length > 0;
+	c.withoutName ||
+	c.tools.music ||
+	c.tools.desktop ||
+	c.tools.sources.length > 0 ||
+	Object.keys(c.routines).length > 0;
 
 export const DEFAULT_CONFIG: Config = {
 	wakeWords: ['sail'],
@@ -181,7 +188,15 @@ export const DEFAULT_CONFIG: Config = {
 	welcome: { enabled: true, items: [] },
 	phone: { enabled: false, port: PHONE_PORT, host: '' },
 	routines: {},
-	tools: { servers: {}, files: [], t3: false, desktop: false, music: false, recall: false }
+	tools: {
+		servers: {},
+		files: [],
+		sources: [],
+		t3: false,
+		desktop: false,
+		music: false,
+		recall: false
+	}
 };
 
 const TALK_OVER = { none: 'words', removed: 'name', heard: null } as const;
@@ -231,6 +246,7 @@ export function parseConfig(raw: unknown): { config: Config; problems: string[] 
 		problems.push('tools.files: every entry must be a path that starts with / or ~/');
 		merged.tools.files = [];
 	}
+	merged.tools.sources = parseSources(merged.tools.sources, problems);
 	if (!VOICES.includes(merged.speak.voice)) {
 		problems.push(`speak.voice: "${merged.speak.voice}" is not one of ${VOICES.join(', ')}`);
 		merged.speak.voice = DEFAULT_CONFIG.speak.voice;

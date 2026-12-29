@@ -34,8 +34,8 @@ function sail() {
 			if (e.type !== 'run') continue;
 			const { turn } = e;
 			work.push(
-				orders.carryOut(turn).then((did) => {
-					if (did) return;
+				orders.carryOut(turn).then(({ done }) => {
+					if (done) return;
 					asked.push(turn.heard);
 					apply({ type: 'replyDone', turnId: turn.id, text: 'Done.', sessionId: null });
 				})
@@ -45,6 +45,7 @@ function sail() {
 	const orders = createOrders({
 		tools: () => ({ ...DEFAULT_CONFIG.tools, music: false, desktop: false }),
 		orderIn: () => null,
+		lookUp: async () => null,
 		timerIn(text) {
 			const order = timerOrder(text, state.settings.wake);
 			return order && timerPlan(order, state.timers, 0);

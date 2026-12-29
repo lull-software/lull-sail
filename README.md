@@ -33,6 +33,7 @@ On a Ryzen 7 5800X, listening in a quiet room costs 0.22% of one CPU core (media
 - **"Wake up, daddy's home"** wakes Sail without its name, and it answers in kind. When nobody has spoken for five minutes, as when you walk in, "I'm back", "rise and shine" or "are you there?" is enough. People on a call say those to each other, so they do not count in the middle of talk. Settings has a switch for it, under Listening.
 - **A sentence of your own**, such as "Wake up! Let's get to work", can open your apps, play your music and say something. See [Your own commands](#your-own-commands).
 - **"Hey Sail, set a timer for 10 minutes"** works at once, without Claude. See [Timers](#timers).
+- **"What time is it in Tokyo?", "will it rain tomorrow?", "what are my tasks for school?"** Sail answers these itself, in a fraction of a second. See [Where to look](#where-to-look).
 - **"Hey Sail, do this"** or **"write that down"** works right after you talked about something, once you turn on [What was just said](#what-was-just-said).
 - **"Hey Sail, set up my welcome"** chooses what Sail tells you when your computer starts. See [The welcome](#the-welcome).
 - **"I got an idea, ..."**, **"note to self, ..."**, **"write down ..."** saves a note in `Ideas/` in your [Lull database](#where-ideas-go), with a soft chime. The provider gives it a title and up to three open questions. If the provider is unavailable, your own words are saved anyway.
@@ -306,6 +307,7 @@ Settings live in `~/.config/lull-sail/config.json`. The file holds only what you
 | `routines`                | `{}`                               | Sentences of your own and what they start. See [Your own commands](#your-own-commands)                                                       |
 | `tools.servers`           | `{}`                               | MCP servers Claude may use. See [Tools](#tools)                                                                                              |
 | `tools.files`             | `[]`                               | Markdown and text files Claude may read. See [Files](#files)                                                                                 |
+| `tools.sources`           | `[]`                               | Where Sail looks things up, up to 30 places. See [Where to look](#where-to-look)                                                             |
 | `tools.t3`                | `false`                            | Lets Claude see and start T3 Code threads. See [T3 Code](#t3-code)                                                                           |
 | `tools.desktop`           | `false`                            | Lets Sail and Claude open apps and set the volume. See [Apps and sound](#apps-and-sound)                                                     |
 | `tools.music`             | `false`                            | Lets Claude play your music in Lull Music. See [Music](#music)                                                                               |
@@ -350,6 +352,32 @@ The app writes to `tools.servers` in the config, where you can also add a server
 - A "yes" counts only when it is all you say. "Yes, I think so too" from across the room does not approve anything.
 - `"enabled": false` keeps a server in the list without giving it to Claude. The app's settings turn servers on and off.
 - Only Claude can use tools so far. Sail's own small MCP server, `lull-sail mcp`, asks these questions, changes your welcome and looks up what was just said. One runs next to each Claude Code and takes about 55 MB.
+
+### Where to look
+
+Tell Sail once where to find something, and it looks there from then on. Say "Hey Sail, I live in Ghent" or "my school tasks are in school.md", and say yes when it asks. When you ask for the weather and no town is set, Sail asks which one. The places are in the config:
+
+```json
+{
+	"tools": {
+		"files": ["~/Notes/todo.md"],
+		"sources": [
+			{ "for": "weather", "in": "Ghent" },
+			{ "for": "tasks", "in": "~/Notes/todo.md" },
+			{ "for": "email", "about": "work", "in": "mail" },
+			{ "for": "other", "about": "opening hours of my gym", "in": "https://example.com/gym" }
+		]
+	}
+}
+```
+
+- `for` is `weather`, `tasks`, `email`, `calendar` or `other`. `in` is a town for the weather, and else a file from `tools.files`, the name of a server in `tools.servers`, or, for `other`, also a web page. `about` says which of them, in your words.
+- **The time and the date** need no place. "What time is it in Lisbon?" works too.
+- **The weather** comes from [Open-Meteo](https://open-meteo.com) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), which is free for personal use and gets the town and nothing else. "This weekend" and "in Dublin on Friday" work.
+- **Tasks** are the open checkboxes (`- [ ]`) in a Markdown file. "What are my tasks for the garden?" reads the ones under a heading with that word.
+- **Email and calendar** go to Claude, which uses the server you gave. When you connected nothing that could know, Sail says so at once.
+- Sail answers by itself only when it knows every word of your question. "Should I take the bike or the bus?" goes to Claude, with the forecast Sail already looked up. The text of a file goes to Claude only, never to Codex or Antigravity.
+- This works in English.
 
 ### Files
 
@@ -421,6 +449,7 @@ With `"tools": { "recall": true }`, or the "What was just said" switch in the ap
 | The provider CLI you chose, and through it the provider | Only for a request                                                         |
 | wttr.in                                                 | When your welcome holds the weather. Claude looks up the town there        |
 | The addresses in `tools.servers`                        | When Claude Code starts, and when Claude uses a tool of theirs             |
+| open-meteo.com                                          | When you ask for the weather or for the time in a town. It gets the town   |
 | Ollama on `127.0.0.1:11434`                             | For sentences with a hint word, if you turned `gate` on                    |
 | github.com and huggingface.co                           | `lull-sail setup`, to download models                                      |
 | github.com                                              | When a model you chose is missing, such as Parakeet for Dutch or the voice |

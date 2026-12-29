@@ -400,6 +400,7 @@ describe('tool servers in the config', () => {
 			allowed: ['mcp__mail__search_emails'],
 			servers: {},
 			files: [],
+			sources: [],
 			t3: false,
 			desktop: false,
 			music: false,

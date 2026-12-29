@@ -244,6 +244,7 @@ describe('T3 Code tools', () => {
 			allowed: allowedTools(on),
 			servers: {},
 			files: [],
+			sources: [],
 			t3: true,
 			desktop: false,
 			music: false,
