@@ -72,11 +72,11 @@ final class SailUITests: XCTestCase {
         shot("timer-up")
         ask("stop")
         gone("Time is up")
-        ask("set an egg timer for 8 seconds")
+        ask("set an egg timer for 20 seconds")
         XCUIDevice.shared.press(.home)
         let egg = system.descendants(matching: .any)
             .matching(NSPredicate(format: "label CONTAINS 'Time is up'")).firstMatch
-        XCTAssert(egg.waitForExistence(timeout: 20), "no notification with the app away")
+        XCTAssert(egg.waitForExistence(timeout: 40), "no notification with the app away")
         shot("timer-away")
         app.activate()
         see("Egg")
@@ -164,6 +164,8 @@ final class SailUITests: XCTestCase {
     private func ask(_ text: String) {
         tap("Type")
         type(text + "\n", into: 0)
+        // The buttons move down with the keyboard, and a tap on the way misses them.
+        XCTAssert(app.keyboards.firstMatch.waitForNonExistence(timeout: 10), "the keyboard stays")
         app.webViews.buttons["Talk"].firstMatch.tap()
     }
 

@@ -65,7 +65,7 @@ jobs:
             const fs = require("node:fs");
             for (const test of JSON.parse(fs.readFileSync("raw/manifest.json", "utf8")))
               for (const a of test.attachments)
-                fs.copyFileSync("raw/" + a.exportedFileName, "shots/" + a.suggestedHumanReadableName.replace(/_\d+_[0-9A-F-]+(?=\.)/, ""));'
+                fs.copyFileSync("raw/" + a.exportedFileName, "shots/" + a.suggestedHumanReadableName.replace(/_\d+_[0-9A-F-]+(?=\.)/, "").replace(/[^\w.-]+/g, "-"));'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
