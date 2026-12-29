@@ -117,7 +117,7 @@ describe('someone else than the user', () => {
 		const { state, user, brother } = room();
 		user(0, 'We were just talking');
 		brother(1, 'wake up');
-		expect(state().lastHeard).toEqual({ at: 1 * S, call: '' });
+		expect(state().lastHeard).toEqual({ at: 1 * S, call: '', begun: null });
 		user(2, 'pass the salt');
 		expect(state().phase.kind).toBe('listening');
 	});

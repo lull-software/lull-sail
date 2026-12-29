@@ -1,14 +1,16 @@
 import type { Status } from '../protocol.ts';
 import type { RouteId } from '../types.ts';
+import { shownRoutine } from './routine.ts';
 import type { Phase, State } from './state.ts';
 
 /** What clients see of the state. */
-export function shown({
-	muted,
-	phase,
-	lastTurn,
-	settings
-}: State): Pick<Status, 'muted' | 'phase' | 'route' | 'provider' | 'draft' | 'turn' | 'question'> {
+export function shown(
+	state: State
+): Pick<
+	Status,
+	'muted' | 'phase' | 'route' | 'provider' | 'draft' | 'turn' | 'question' | 'routine'
+> {
+	const { muted, phase, lastTurn, settings } = state;
 	const thinking = phase.kind === 'thinking' ? phase : null;
 	return {
 		muted,
@@ -27,7 +29,8 @@ export function shown({
 					}
 				: null,
 		turn: thinking ? thinking.turn : lastTurn,
-		question: thinking ? thinking.question : null
+		question: thinking ? thinking.question : null,
+		routine: shownRoutine(state)
 	};
 }
 

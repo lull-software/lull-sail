@@ -1,6 +1,7 @@
 import type { Config } from '../core/config.ts';
 import { NONE, ruleGate } from '../core/gate.ts';
 import { isForSail } from '../core/intent.ts';
+import { guideIn, phraseIn } from '../core/machine/routine.ts';
 import { room, silenceBefore, type Event, type State } from '../core/machine/state.ts';
 import { shortOrder, steersMusic } from '../core/orders/heard.ts';
 import type { Stats } from '../core/protocol.ts';
@@ -127,6 +128,9 @@ export function createHearing(opts: {
 		if (!(await voices.isUser(samples))) return;
 		mine.text = await transcribe(samples);
 		if (mine.wentOn || !mine.text || !awaitsRequest()) return;
+		// The rest of one of the user's own phrases may follow.
+		const phrase = phraseIn(state(), mine.text, startOf(samples, at));
+		if (phrase && 'begun' in phrase) return;
 		if (!shortOrder(mine.text, state().settings.wake, opts.intent()?.judge)) return;
 		const verdict = await gate(mine.text, at, startOf(samples, at));
 		if (mine.wentOn || during !== round || !awaitsRequest()) return;
@@ -174,11 +178,26 @@ export function createHearing(opts: {
 		opts.apply({ type: 'heard', utterance: { id, text, at }, verdict });
 	}
 
+	/** The user's own phrases come before everything Sail knows by itself, such as "wake up". */
+	async function gate(text: string, at: number, start: number): Promise<GateVerdict | null> {
+		const guide = guideIn(state(), text);
+		if (guide) return { route: 'ask', complete: true, by: 'routine', steer: guide };
+		const { phase, settings } = state();
+		const listens = phase.kind !== 'thinking' && phase.kind !== 'talking';
+		const over = (phase.kind === 'talking' || opts.talking()) && settings.talkOver;
+		const phrase = listens || over ? phraseIn(state(), text, start) : null;
+		if (phrase && 'routine' in phrase) {
+			return { route: 'ask', complete: true, by: 'routine', routine: phrase };
+		}
+		const verdict = await gateWithout(text, at, start);
+		return phrase ? { ...(verdict ?? NONE), begun: phrase.begun } : verdict;
+	}
+
 	/**
 	 * The gate runs while idle, after a reply to catch a switch to the other route, and while
 	 * Sail talks with talking over on, to hear its name.
 	 */
-	async function gate(text: string, at: number, start: number): Promise<GateVerdict | null> {
+	async function gateWithout(text: string, at: number, start: number): Promise<GateVerdict | null> {
 		const { phase, settings } = state();
 		const idle = phase.kind === 'listening';
 		const talking = phase.kind === 'talking' || (phase.kind === 'thinking' && opts.talking());

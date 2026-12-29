@@ -1,13 +1,17 @@
+import type { Begun } from '../routines/phrase.ts';
 import { TALK } from '../tools.ts';
 import type { RouteId, Turn, Utterance } from '../types.ts';
 import { readingFor } from './reading.ts';
 import {
+	HALVES_MS,
 	release,
+	same,
 	type Conversation,
 	type Ctx,
 	type Draft,
 	type Early,
 	type Effect,
+	type Event,
 	type State,
 	type Step
 } from './state.ts';
@@ -15,7 +19,8 @@ import {
 // Taking down a request, and handing it to the provider.
 
 export function captureTimer(state: State, draft: Draft, ctx: Ctx): Effect {
-	const wait = draft.hasContent ? state.settings.endSilenceMs : state.settings.openerWaitMs;
+	const { endSilenceMs, openerWaitMs } = state.settings;
+	const wait = draft.begun ? HALVES_MS : draft.hasContent ? endSilenceMs : openerWaitMs;
 	const at = Math.min(ctx.now + wait, draft.startedAt + state.settings.maxCaptureMs);
 	return { type: 'timer', timer: 'capture', at };
 }
@@ -40,7 +45,8 @@ export function startCapture(
 	complete: boolean,
 	conversationId: string | null,
 	ctx: Ctx,
-	unnamed = false
+	unnamed = false,
+	begun: Begun | null = null
 ): Step {
 	const conversation = conversationFor(state, route, ctx, conversationId);
 	const draft: Draft = {
@@ -51,7 +57,8 @@ export function startCapture(
 		hasContent: complete,
 		startedAt: ctx.now,
 		early: null,
-		unnamed
+		unnamed,
+		begun
 	};
 	const sent = sendEarly(state, draft, ctx);
 	return {
@@ -63,14 +70,14 @@ export function startCapture(
 /**
  * Asks the provider while the user may still go on, so the answer is under way when the end
  * silence is over. More words start it again with the whole request. Ideas wait: they are long,
- * and nobody waits for one.
+ * and nobody waits for one. So does what may be the first half of a routine's phrase.
  */
 export function sendEarly(
 	state: State,
 	draft: Draft,
 	ctx: Ctx
 ): { draft: Draft; effects: Effect[] } {
-	if (draft.route !== 'ask' || !draft.hasContent) return { draft, effects: [] };
+	if (draft.route !== 'ask' || !draft.hasContent || draft.begun) return { draft, effects: [] };
 	const effects = dropEarly(draft, 'The user said more.');
 	const turn = newTurn(state, draft, draft.early ? ctx.newId() : draft.id);
 	const prior = continued(state, turn);
@@ -161,3 +168,55 @@ export function resumeFor(state: State, turn: Turn): string | null {
 
 export const withSource = (read: string[] = [], source: string | null): string[] =>
 	source === null || read.includes(source) ? read : [...read, source];
+
+export function typed(state: State, event: Extract<Event, { type: 'typed' }>, ctx: Ctx): Step {
+	const { phase } = state;
+	const { route } = event;
+	const request = event.text.trim();
+	if (!request || phase.kind === 'thinking') return same(state);
+	const effects: Effect[] = [];
+	let conversationId: string | null = null;
+	if (phase.kind === 'capturing') {
+		effects.push(...dropEarly(phase.draft, 'The user typed a request.'));
+		effects.push({ type: 'clearTimer', timer: 'capture' });
+		effects.push(...release(phase.draft.utterances.map((u) => u.id)));
+	} else if (phase.kind === 'followup') {
+		effects.push({ type: 'clearTimer', timer: 'followup' });
+		if (phase.route === route) conversationId = phase.conversationId;
+	} else if (phase.kind === 'talking') {
+		effects.push({ type: 'hush', id: phase.id });
+		if (phase.conversation?.route === route) conversationId = phase.conversation.id;
+	}
+	const conversation = event.aloud ? null : conversationFor(state, route, ctx, conversationId);
+	const turn: Turn = {
+		id: ctx.newId(),
+		conversationId: conversation?.id ?? ctx.newId(),
+		route,
+		provider: state.settings.provider,
+		heard: request,
+		request,
+		reply: '',
+		status: 'thinking',
+		error: null,
+		startedAt: ctx.now,
+		endedAt: null,
+		typed: !event.aloud
+	};
+	const resume = resumeFor(state, turn);
+	effects.push({ type: 'run', turn, utteranceIds: [], resume, unnamed: false });
+	return {
+		state: {
+			...state,
+			phase: {
+				kind: 'thinking',
+				turn,
+				question: null,
+				reading: readingFor(state, turn),
+				sessionId: null,
+				read: continued(state, turn)?.read ?? []
+			},
+			lastTurn: turn
+		},
+		effects
+	};
+}
