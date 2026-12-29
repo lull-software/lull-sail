@@ -1,3 +1,4 @@
+import { duration } from '../timers/countdown.ts';
 import type { RoutineStep } from './routine.ts';
 
 // A routine as the machine plays it: its steps cut into beats that each end in one way.
@@ -122,10 +123,3 @@ export function describeStep(s: RoutineStep): string {
 }
 
 const many = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
-
-export function duration(seconds: number): string {
-	const minutes = Math.floor(seconds / 60);
-	const rest = seconds % 60;
-	if (!minutes || (rest && seconds < 120)) return many(seconds, 'second');
-	return many(minutes, 'minute') + (rest ? ` and ${many(rest, 'second')}` : '');
-}

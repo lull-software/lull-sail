@@ -1,0 +1,49 @@
+[
+	{ "text": "Hey Sail, set a timer for ten minutes.", "do": "set", "seconds": 600, "lang": "en" },
+	{
+		"text": "Hey Sail, set a timer for fifteen minutes.",
+		"do": "set",
+		"seconds": 900,
+		"lang": "en"
+	},
+	{
+		"text": "Hey Sail, set a timer for fifty minutes.",
+		"do": "set",
+		"seconds": 3000,
+		"lang": "en"
+	},
+	{ "text": "Hey Sail, start a two minute timer.", "do": "set", "seconds": 120, "lang": "en" },
+	{ "text": "Hey Sail, timer for an hour and a half.", "do": "set", "seconds": 5400, "lang": "en" },
+	{ "text": "Hey Sail, set a timer for ninety seconds.", "do": "set", "seconds": 90, "lang": "en" },
+	{
+		"text": "Hey Sail, set a pasta timer for eight minutes.",
+		"do": "set",
+		"seconds": 480,
+		"name": "pasta",
+		"lang": "en"
+	},
+	{
+		"text": "Hey Sail, set a timer for the eggs for six minutes.",
+		"do": "set",
+		"seconds": 360,
+		"name": "eggs",
+		"lang": "en"
+	},
+	{ "text": "Hey Sail, stop the timer.", "do": "stop", "lang": "en" },
+	{ "text": "Hey Sail, cancel the pasta timer.", "do": "stop", "name": "pasta", "lang": "en" },
+	{ "text": "Hey Sail, pause the timer.", "do": "pause", "lang": "en" },
+	{ "text": "Hey Sail, resume the timer.", "do": "resume", "lang": "en" },
+	{ "text": "Hey Sail, how much time is left on the timer?", "do": "left", "lang": "en" },
+	{ "text": "Hey Sail, how long left?", "do": "left", "lang": "en" },
+	{ "text": "Hé Sail, zet een timer van tien minuten.", "do": "set", "seconds": 600, "lang": "nl" },
+	{ "text": "Hé Sail, zet een timer van een kwartier.", "do": "set", "seconds": 900, "lang": "nl" },
+	{
+		"text": "Hé Sail, zet een timer van anderhalf uur.",
+		"do": "set",
+		"seconds": 5400,
+		"lang": "nl"
+	},
+	{ "text": "Hé Sail, stop de timer.", "do": "stop", "lang": "nl" },
+	{ "text": "Hé Sail, zet de timer op pauze.", "do": "pause", "lang": "nl" },
+	{ "text": "Hé Sail, hoe lang duurt de timer nog?", "do": "left", "lang": "nl" }
+]

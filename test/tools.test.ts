@@ -374,6 +374,7 @@ describe('tool servers in the config', () => {
 		expect(allowedTools(config.tools)).toEqual([
 			'mcp__lull__read_file',
 			'mcp__lull__list_commands',
+			'mcp__lull__list_timers',
 			'mcp__mail__search_emails'
 		]);
 	});

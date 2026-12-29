@@ -28,6 +28,8 @@ import {
 import { answer, ask, isWaiting } from './question.ts';
 import { hushReading, overable, readingFor, setOver } from './reading.ts';
 import { afterTalk, remember, replyDelta, replyDone, replyFailed } from './reply.ts';
+import { alarm, hushRing, ring, rings, setTimer, steerTimer, stopRing } from './timers.ts';
+import { talk } from './talk.ts';
 import { acted, beatOver, goOn, ownsPhase, startRoutine, steer, stopRoutine } from './routine.ts';
 import {
 	finish,
@@ -57,14 +59,15 @@ const RECALL_MS = 120_000;
 
 /** Effects that bring the outside world in line with a freshly started state. */
 export function startEffects(state: State): Effect[] {
-	return [{ type: 'mic', on: !state.muted }];
+	return [{ type: 'mic', on: !state.muted }, ...(state.timers.length ? [alarm(state)] : [])];
 }
 
 export function step(state: State, event: Event, ctx: Ctx): Step {
 	const next = handle(state, event, ctx);
-	if (!next.state.routine) return next;
-	const on = goOn(next.state, ctx);
-	return { state: on.state, effects: [...next.effects, ...on.effects] };
+	const on = next.state.routine ? goOn(next.state, ctx) : same(next.state);
+	const effects = [...next.effects, ...on.effects];
+	if (next.state.timers !== state.timers) effects.push(alarm(next.state));
+	return { state: on.state, effects };
 }
 
 function handle(state: State, event: Event, ctx: Ctx): Step {
@@ -129,11 +132,16 @@ function handle(state: State, event: Event, ctx: Ctx): Step {
 			if (event.question !== undefined && !isWaiting(state, event.question)) return same(state);
 			return answer(state, event.allow, event.allow ? '' : 'The user said no.', event.choice);
 		case 'cancel':
+			if (rings(state) && state.phase.kind === 'listening') return same(stopRing(state));
 			return ownsPhase(state) ? stopRoutine(state, ctx) : cancel(state, ctx);
 		case 'routine':
 			return startRoutine(state, event.name, false, ctx);
 		case 'steer':
 			return steer(state, event.do, ctx);
+		case 'setTimer':
+			return setTimer(state, event, ctx);
+		case 'steerTimer':
+			return steerTimer(state, event, ctx);
 		case 'acted':
 			return acted(state, event.id);
 		case 'spoken':
@@ -255,6 +263,8 @@ function heard(state: State, event: Extract<Event, { type: 'heard' }>, ctx: Ctx)
 	const { wake } = state.settings;
 	const text = u.text.trim();
 	if (state.muted) return { state, effects: release([u.id]) };
+	const hushed = hushRing(state, text, ctx);
+	if (hushed) return { ...hushed, effects: [...hushed.effects, ...release([u.id])] };
 	if (verdict?.routine) {
 		const { routine, named } = verdict.routine;
 		const started = startRoutine(state, routine, !named, ctx);
@@ -458,6 +468,7 @@ function timeout(state: State, timer: TimerName, ctx: Ctx): Step {
 	if (timer === 'question') return answer(state, false, 'The user did not answer in time.');
 	if (timer === 'recall') return forget(state, ctx);
 	if (timer === 'routine') return beatOver(state, ctx);
+	if (timer === 'timers') return ring(state, ctx);
 	if (timer === 'resume') return talkOn(state);
 	return same(state);
 }
@@ -489,15 +500,8 @@ function preview(state: State, text: string, ctx: Ctx): Step {
 	const effects: Effect[] = [];
 	if (phase.kind === 'followup') effects.push({ type: 'clearTimer', timer: 'followup' });
 	if (phase.kind === 'talking') effects.push({ type: 'hush', id: phase.id });
-	const id = ctx.newId();
-	effects.push({ type: 'speak', id, text, more: false, lang: languageOf(text) });
-	return {
-		state: {
-			...state,
-			phase: { kind: 'talking', id, conversation: null, said: text, paused: false, misses: 0 }
-		},
-		effects
-	};
+	const said = talk(state, text, ctx);
+	return { state: said.state, effects: [...effects, ...said.effects] };
 }
 
 function spoken(state: State, id: string, ctx: Ctx): Step {

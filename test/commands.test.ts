@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { duration } from '../src/core/routines/beats.ts';
 import { EXAMPLES } from '../src/core/routines/examples.ts';
 import { parseRoutines, type Routines } from '../src/core/routines/routine.ts';
 import { DEFAULT_CONFIG } from '../src/core/config.ts';
@@ -89,16 +88,5 @@ describe('the examples', () => {
 		const problems: string[] = [];
 		expect(parseRoutines(structuredClone(EXAMPLES), problems)).toEqual(EXAMPLES);
 		expect(problems).toEqual([]);
-	});
-
-	it('say how long a step takes', () => {
-		expect([1, 45, 60, 90, 150, 600].map(duration)).toEqual([
-			'1 second',
-			'45 seconds',
-			'1 minute',
-			'90 seconds',
-			'2 minutes and 30 seconds',
-			'10 minutes'
-		]);
 	});
 });

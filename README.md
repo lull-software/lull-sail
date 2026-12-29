@@ -32,6 +32,7 @@ On a Ryzen 7 5800X, listening in a quiet room costs 0.22% of one CPU core (media
 - **No name at all**, in English, when nobody has spoken for a few seconds: "what's the weather tomorrow?". Sail's own small model decides whether you mean Sail. When it is in doubt it does nothing, so say the name then. In the middle of a conversation it takes the name, except for an order to [music](#music) that plays. When Claude hears that a sentence was not for it after all, Sail drops it without a sound. Settings has a switch for it, under Listening.
 - **"Wake up, daddy's home"** wakes Sail without its name, and it answers in kind. When nobody has spoken for five minutes, as when you walk in, "I'm back", "rise and shine" or "are you there?" is enough. People on a call say those to each other, so they do not count in the middle of talk. Settings has a switch for it, under Listening.
 - **A sentence of your own**, such as "Wake up! Let's get to work", can open your apps, play your music and say something. See [Your own commands](#your-own-commands).
+- **"Hey Sail, set a timer for 10 minutes"** works at once, without Claude. See [Timers](#timers).
 - **"Hey Sail, do this"** or **"write that down"** works right after you talked about something, once you turn on [What was just said](#what-was-just-said).
 - **"Hey Sail, set up my welcome"** chooses what Sail tells you when your computer starts. See [The welcome](#the-welcome).
 - **"I got an idea, ..."**, **"note to self, ..."**, **"write down ..."** saves a note in `Ideas/` in your [Lull database](#where-ideas-go), with a soft chime. The provider gives it a title and up to three open questions. If the provider is unavailable, your own words are saved anyway.
@@ -162,6 +163,23 @@ The app asks for it on Home the first time you open it. Type what you want to he
 - While Sail is muted, as with `startMuted`, it shows the welcome and says nothing.
 - `lull-sail welcome` says it now.
 - The list is part of the instructions for every question. So Claude never changes it without your yes, and the question shows the whole list.
+
+## Timers
+
+"Hey Sail, set a timer for 10 minutes." Sail says the time back, so you hear it when it understood another one. Then it rings until you say "stop", without the name, or for a minute.
+
+| Say                                                          | What happens                                    |
+| ------------------------------------------------------------ | ----------------------------------------------- |
+| "Set a timer for 10 minutes", "a pasta timer for 8 minutes"  | Starts one. Up to 20 run at once, each to a day |
+| "How long left?", "how much time is left on the pasta timer" | Says what is left                               |
+| "Pause the timer", "resume the timer"                        | Holds it, and lets it go on                     |
+| "Stop the timer", "cancel all timers"                        | Ends it. Sail asks which one when it must       |
+| "Zet een timer van een kwartier", "hoe lang nog"             | The same in Dutch                               |
+
+- A timer with a name is also said aloud: "Time is up. Pasta."
+- Timers go on while Sail is muted, and still ring after a restart. One that ended more than 10 minutes ago, while the computer slept, only shows a notification.
+- The ring is one of Sail's chimes, so it follows their volume and switch in Settings. With sounds off you get the notification only, and Sail says so.
+- Sail reads the plain sentences itself. Anything more, such as "stop the music and set a timer" or "remind me in 10 minutes to call mom", goes to Claude, which can set, pause and stop timers too. Codex and Antigravity cannot.
 
 ## Your own commands
 

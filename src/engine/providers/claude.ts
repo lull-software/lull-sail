@@ -11,6 +11,7 @@ import {
 	T3_NOTE,
 	TOOLS_NOTE,
 	COMMANDS_NOTE,
+	TIMERS_NOTE,
 	WELCOME_NOTE,
 	filesNote,
 	serversNote
@@ -113,6 +114,7 @@ export function claudeArgs(
 				TOOLS_NOTE +
 				WELCOME_NOTE +
 				COMMANDS_NOTE +
+				TIMERS_NOTE +
 				filesNote(mcp.files) +
 				serversNote(mcp.servers) +
 				(mcp.t3 ? T3_NOTE : '') +

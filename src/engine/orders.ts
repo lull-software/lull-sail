@@ -3,6 +3,7 @@ import type { Event } from '../core/machine/state.ts';
 import type { QuickCommand } from '../core/orders/command.ts';
 import { namesMusic } from '../core/orders/song.ts';
 import { languageOf } from '../core/spoken.ts';
+import type { TimerPlan } from '../core/timers/plan.ts';
 import type { Turn } from '../core/types.ts';
 import { openNamed, quickVolume } from './desktop.ts';
 import { runQuick } from './music.ts';
@@ -31,6 +32,8 @@ export function createOrders(opts: {
 	tools(): Config['tools'];
 	/** The short order in a sentence for Sail. */
 	orderIn(text: string): QuickCommand | 'open_app' | null;
+	/** What a sentence asks of the timers. Null when it is about something else. */
+	timerIn(text: string): TimerPlan | null;
 	/** Whether Sail still works on this turn. */
 	worksOn(turnId: string): boolean;
 	apply(event: Event): void;
@@ -42,13 +45,8 @@ export function createOrders(opts: {
 
 	return {
 		async carryOut(turn) {
+			if (turn.route !== 'ask') return false;
 			const { music, desktop } = opts.tools();
-			if (turn.route !== 'ask' || !(music || desktop)) return false;
-			const order = opts.orderIn(turn.heard);
-			if (!order) return false;
-			if (order !== 'open_app' && !order.sure && lastAnswered === turn.conversationId) {
-				return false;
-			}
 			const start = () => {
 				// The user went on talking, and the whole request comes in a turn of its own.
 				if (!opts.worksOn(turn.id)) return false;
@@ -57,20 +55,33 @@ export function createOrders(opts: {
 				opts.apply({ type: 'quick', turnId: turn.id });
 				return true;
 			};
+			const finish = (did: { reply: string | null; note: string }) => {
+				const { conversationId, heard: request } = turn;
+				done = [...done, { conversationId, request, note: did.note }].slice(-10);
+				if (did.reply === null) {
+					lastOwn = null;
+					return false;
+				}
+				opts.apply({ type: 'replyDone', turnId: turn.id, text: did.reply, sessionId: null });
+				return true;
+			};
+			const timer = opts.timerIn(turn.heard);
+			if (timer) {
+				if (!start()) return false;
+				if (timer.change) opts.apply(timer.change);
+				return finish(timer);
+			}
+			const order = music || desktop ? opts.orderIn(turn.heard) : null;
+			if (!order) return false;
+			if (order !== 'open_app' && !order.sure && lastAnswered === turn.conversationId) {
+				return false;
+			}
 			let did = music && order !== 'open_app' ? await runQuick(order, start) : null;
 			if (!did && desktop) {
 				if (order === 'open_app') did = await openNamed(turn.heard, languageOf(turn.heard), start);
 				else if (!namesMusic(turn.heard)) did = await quickVolume(order, start);
 			}
-			if (!did) return false;
-			const { conversationId, heard: request } = turn;
-			done = [...done, { conversationId, request, note: did.note }].slice(-10);
-			if (did.reply === null) {
-				lastOwn = null;
-				return false;
-			}
-			opts.apply({ type: 'replyDone', turnId: turn.id, text: did.reply, sessionId: null });
-			return true;
+			return did ? finish(did) : false;
 		},
 		untold: (conversationId) => done.filter((d) => d.conversationId === conversationId),
 		told(heard) {

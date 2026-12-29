@@ -91,6 +91,11 @@ export const COMMANDS_NOTE =
 	'should happen, ask that in one short question. Call list_commands before you change one, ' +
 	'because set_command replaces all of it.';
 
+export const TIMERS_NOTE =
+	' set_timer starts a timer that rings on this computer, also for "remind me in ten minutes": then ' +
+	'name it after what to remember. It cannot ring at a time of day more than 24 hours away. Without ' +
+	'being asked, say only how long it runs.';
+
 export function filesNote(files: string[]): string {
 	return (
 		' read_file reads the files the user lets you read' +

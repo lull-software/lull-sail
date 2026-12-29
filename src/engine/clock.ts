@@ -13,29 +13,26 @@ export interface Clock {
 	skip?(): boolean;
 }
 
+/** While the computer sleeps a timeout stands still, so a long one looks at the time in between. */
+const LOOK_MS = 15_000;
+
 export function wallClock(): Clock {
 	const timers = new Map<string, NodeJS.Timeout>();
 	const clear = (name: string) => {
 		clearTimeout(timers.get(name));
 		timers.delete(name);
 	};
-	return {
-		now: () => Date.now(),
-		set(name, at, fire) {
-			clear(name);
-			timers.set(
-				name,
-				setTimeout(
-					() => {
-						timers.delete(name);
-						fire();
-					},
-					Math.max(0, at - Date.now())
-				)
-			);
-		},
-		clear
+	const set: Clock['set'] = (name, at, fire) => {
+		clear(name);
+		const wait = Math.max(0, at - Date.now());
+		const look = () => {
+			timers.delete(name);
+			if (wait > LOOK_MS) set(name, at, fire);
+			else fire();
+		};
+		timers.set(name, setTimeout(look, Math.min(wait, LOOK_MS)));
 	};
+	return { now: () => Date.now(), set, clear };
 }
 
 export function audioClock(start = Date.now()): Clock {
