@@ -117,7 +117,7 @@ A connection starts with one of these, within 5 seconds and in at most 1 KB:
 | `pair`  | `{"code", "name"}` | As `hello`, with `key`, which the phone keeps. `code` is the 8 characters of the secret |
 | `hello` | `{"key"}`          | `{"pc", "protocol", "port", "hosts"}`: the PC's name and where it can be reached now    |
 
-After that the phone may call `status`, `subscribe`, `say`, `cancel`, `mute`, `unmute`, `answer`, `history`, `transcribe`, `commands`, `whichCommand`, `modelFile`, `runRoutine` and `steerRoutine`. Anything else answers `not_allowed`. `say` ignores `aloud`, so an answer to a phone is not read aloud on the PC, and `history` gives at most 100 turns. A phone may send 10 requests a second, or 40 at once, and gets `too_fast` beyond that. One connection counts per phone, and a new one ends the last. A phone that says nothing for a minute is dropped, so ask for the `status` now and then.
+After that the phone may call `status`, `subscribe`, `say`, `cancel`, `mute`, `unmute`, `answer`, `history`, `transcribe`, `commands`, `whichCommand`, `modelFile`, `runRoutine`, `steerRoutine` and `steerTimer`. Anything else answers `not_allowed`. `say` ignores `aloud`, so an answer to a phone is not read aloud on the PC, and `history` gives at most 100 turns. A phone may send 10 requests a second, or 40 at once, and gets `too_fast` beyond that. One connection counts per phone, and a new one ends the last. A phone that says nothing for a minute is dropped, so ask for the `status` now and then.
 
 Other error codes: `not_paired`, `wrong_code`, `no_pairing` (no code is waiting, or it is too old) and `too_many`. The daemon hangs up after each of these.
 

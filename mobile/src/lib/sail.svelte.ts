@@ -1,12 +1,15 @@
 import { failureReason } from '../../../src/core/messages.ts';
 import type { PairingCode } from '../../../src/core/phones.ts';
 import type { Steering } from '../../../src/core/machine/state.ts';
-import type { ServerEvent, Status } from '../../../src/core/protocol.ts';
+import { stopsRing } from '../../../src/core/machine/timers.ts';
+import type { RunningTimer, ServerEvent, Status } from '../../../src/core/protocol.ts';
 import { languageOf, quietReply, spokenAnswer } from '../../../src/core/spoken.ts';
+import type { TimerSteering } from '../../../src/core/timers/timers.ts';
 import type { Turn, TurnRecord } from '../../../src/core/types.ts';
 import { Commands } from './commands.svelte.ts';
-import { codeOf, SailLink, SailVoice, type Microphone } from './native.ts';
+import { codeOf, SailLink, SailVoice, type Permission } from './native.ts';
 import * as pc from './pc.ts';
+import { Timers } from './timers.svelte.ts';
 
 // What the app knows: the PC, what it last said, and the button.
 
@@ -19,6 +22,8 @@ const MAX_PRESS_MS = 60_000;
 export type Connection = 'starting' | 'unpaired' | 'connecting' | 'connected' | 'away' | 'removed';
 export type Tab = 'talk' | 'commands' | 'history' | 'settings';
 export type Lang = 'en' | 'nl';
+/** A timer of this phone, or of the PC. */
+export type ShownTimer = RunningTimer & { here: boolean };
 const TAGS: Record<Lang, string> = { en: 'en-US', nl: 'nl-NL' };
 
 /** Nothing secret goes here: web storage is not for keys. */
@@ -37,7 +42,7 @@ class Sail {
 	button = $state<'idle' | 'held' | 'writing'>('idle');
 	/** The words so far while the button is held, when the phone writes them down. */
 	heard = $state('');
-	microphone = $state<Microphone>('prompt');
+	microphone = $state<Permission>('prompt');
 	speaking = $state(false);
 	/** One line for the user, gone at the next thing they do. */
 	notice = $state('');
@@ -57,14 +62,24 @@ class Sail {
 		},
 		(on) => void SailVoice.awake({ on })
 	);
+	timers = new Timers();
+	timerList = $derived.by((): ShownTimer[] => {
+		// A PC with an older Sail has none.
+		const there = (this.connection === 'connected' && this.status?.timers) || [];
+		return [
+			...this.timers.shown.map((t) => ({ ...t, here: true })),
+			...there.map((t) => ({ ...t, endsAt: this.#here(t.endsAt), here: false }))
+		];
+	});
 	/** The command under way, on this phone or on the PC. */
 	running = $derived.by(() => {
 		if (this.commands.running) return { ...this.commands.running, here: true };
 		const there = this.connection === 'connected' ? this.status?.routine : null;
 		if (!there) return null;
-		const endsAt = there.endsAt === null ? null : there.endsAt - this.commands.ahead;
-		return { ...there, endsAt, here: false };
+		return { ...there, endsAt: this.#here(there.endsAt), here: false };
 	});
+	/** A time on the PC's clock, on this phone's. */
+	#here = (at: number | null) => at && at - this.commands.ahead;
 	busy = $derived(this.turn?.status === 'thinking' || this.turn?.status === 'transcribing');
 
 	/** The request this phone sent. Only its answer is read out here. */
@@ -89,6 +104,7 @@ class Sail {
 		);
 		const { pc: name } = await SailLink.saved();
 		if (name) void this.commands.start();
+		await this.timers.start();
 		if (!name) {
 			this.connection = 'unpaired';
 			return;
@@ -114,6 +130,7 @@ class Sail {
 	}
 
 	async #back() {
+		void this.timers.back();
 		this.microphone = (await SailVoice.microphone()).state;
 		if (this.connection !== 'unpaired' && this.connection !== 'removed') await this.connect();
 	}
@@ -215,6 +232,7 @@ class Sail {
 		if (this.button !== 'idle' || !this.canTalk) return;
 		this.notice = this.heard = '';
 		void this.hush();
+		this.timers.hush();
 		if (this.microphone !== 'granted') {
 			this.microphone = (await SailVoice.askMicrophone()).state;
 			this.notice =
@@ -274,12 +292,9 @@ class Sail {
 		void SailVoice.drop();
 	}
 
-	/** With commands of its own, the phone also listens while the PC is away. */
+	/** Timers and some commands also work while the PC is away. */
 	get canTalk() {
-		return (
-			this.connection === 'connected' ||
-			(this.connection === 'away' && this.commands.list.some((c) => c.here))
-		);
+		return this.connection === 'connected' || this.connection === 'away';
 	}
 
 	syncCommands = () => this.commands.sync().catch(() => {});
@@ -297,6 +312,20 @@ class Sail {
 			? this.commands.steer(how)
 			: void this.#try(pc.call('steerRoutine', { do: how }));
 
+	steerTimer = (timer: ShownTimer, how: TimerSteering) =>
+		timer.here
+			? this.timers.steer([timer.id], how)
+			: void this.#try(pc.call('steerTimer', { do: how, id: timer.id }));
+
+	/** "Stop" while a timer rings, here or on the PC. */
+	#ringStopped(text: string): boolean {
+		const stops = this.timerList.some((t) => t.ringing) && stopsRing(text, this.commands.wake);
+		if (!stops) return false;
+		for (const timer of this.timerList)
+			if (timer.ringing || (stops === 'all' && timer.here)) this.steerTimer(timer, 'stop');
+		return true;
+	}
+
 	/** "Next" or "pause" to the command under way. */
 	#guided(text: string): boolean {
 		if (this.commands.said(text)) return true;
@@ -307,15 +336,23 @@ class Sail {
 	}
 
 	/**
-	 * Everything the user says or types here passes through this. The user's own commands go in
-	 * front of the PC's provider.
+	 * Everything the user says or types here passes through this. The user's own commands and the
+	 * timers go in front of the PC's provider.
 	 */
 	said = async (text: string) => {
 		this.notice = '';
-		if (this.#guided(text)) return;
+		if (this.#ringStopped(text) || this.#guided(text)) return;
 		const connected = this.connection === 'connected';
 		const command = await this.commands.meant(text, connected).catch(() => null);
 		if (command !== null) return this.run(command);
+		const timer = this.timers.order(text, this.commands.wake);
+		if (timer) {
+			const quiet = quietReply(timer.reply);
+			this.notice = quiet ?? timer.reply;
+			if (quiet === null && this.readAloud)
+				void this.#say(timer.reply, languageOf(timer.reply, this.lang));
+			return;
+		}
 		if (!connected) {
 			this.notice = `That needs ${this.pcName}, and that is away.`;
 			throw new pc.PcError('away', this.notice);

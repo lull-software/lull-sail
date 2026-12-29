@@ -20,7 +20,8 @@ export const PHONE_METHODS = [
 	'whichCommand',
 	'modelFile',
 	'runRoutine',
-	'steerRoutine'
+	'steerRoutine',
+	'steerTimer'
 ] as const satisfies readonly Method[];
 export type PhoneMethod = (typeof PHONE_METHODS)[number];
 

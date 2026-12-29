@@ -17,6 +17,7 @@ import { createPhoneLink } from '../../src/engine/phones/link.ts';
 // daemon, on this computer only. It listens to nothing and asks nobody. Some sentences make it act:
 //   "ask me"     asks for a yes or no        "which one"  asks to pick from a list
 //   "go away"    is unreachable for 15 s     "remove me"  removes the phone
+//   "one there"  sets a timer on the PC
 // Usage: node mobile/scripts/fake-pc.ts [file for the code]
 // SAIL_MODEL is a folder with the intent model to hand out. Without it the phone gets one of the
 // same size that runs but understands nothing.
@@ -113,7 +114,12 @@ await link.start({
 		const client = await connect(socket);
 		try {
 			if (method === 'commands') return { ...(await client.call(method)), model: 'demo' };
-			if (method === 'say') act((params as { text: string }).text);
+			if (method === 'say') {
+				const { text } = params as { text: string };
+				act(text);
+				if (/one there/i.test(text))
+					await client.call('setTimer', { seconds: 20, name: 'laundry' });
+			}
 			return await client.call(method === 'subscribe' ? 'status' : method, params as never);
 		} finally {
 			client.close();

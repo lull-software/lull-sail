@@ -128,13 +128,20 @@ lull-sail phone list       # the paired phones; remove 1, off, on
 
 The app has the same under Settings, Phone. The code works once, for five minutes. Without a camera, type the address and the code below it. If a firewall runs on this PC, open port 47800 once. With ufw that is `sudo ufw allow 47800/tcp`, and Sail reminds you. Over Tailscale nothing has to be opened.
 
-A phone can ask, answer Sail's questions, start your own commands, cancel, mute and read the history. It cannot change settings. Removing it cuts it off at once.
+A phone can ask, answer Sail's questions, start your own commands, pause and stop the PC's timers, cancel, mute and read the history. It cannot change settings. Removing it cuts it off at once.
 
 ### Your commands on the phone
 
 The app lists [your own commands](#your-own-commands). Hold the button and say one, or tap Start. One that only talks, waits and counts exercises runs on the phone itself, also while the PC is off or out of reach, so a workout goes along to the gym. The screen stays on, and the workout pauses when you leave the app. One that opens apps, plays music or asks a question runs on the PC, and the PC says what it has to say.
 
 The phone fetches the PC's small model once, 23 MB, so it knows a command in other words too. A phone that cannot run it asks the PC. Everything that is not a command goes to the PC as a request.
+
+### Timers on the phone
+
+"Set a pasta timer for 8 minutes" sets it on the phone, not on the PC, so it works while the PC is off or out of reach. **Timer**, under the button, starts one with a tap. The [same sentences](#timers) work, and the PC's own timers show there too, with Pause and Stop.
+
+- The phone rings also while the app is closed or the phone was restarted. It asks once whether Sail may send notifications, and without them a timer rings only while the app is open.
+- With the app closed it rings for half a minute. On Android it rings as an alarm, also on silent. An iPhone on silent only shows it.
 
 ### The phone app
 
