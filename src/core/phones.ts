@@ -31,6 +31,9 @@ export function phoneParams(method: PhoneMethod, params: unknown): unknown {
 		// Without `aloud`: the phone reads the answer out, not the speakers in another room.
 		case 'say':
 			return { text: p.text, route: p.route };
+		// A phone sees a question late, so it has to say which one it answers.
+		case 'answer':
+			return { ...p, question: typeof p.question === 'string' ? p.question : '' };
 		case 'history': {
 			const limit = typeof p.limit === 'number' && p.limit > 0 ? p.limit : 50;
 			return { limit: Math.min(limit, MAX_PHONE_HISTORY) };

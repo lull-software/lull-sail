@@ -173,7 +173,7 @@ class Lull {
 	toggleMute = () => this.#try(() => api.call('toggle'));
 	cancel = () => this.#try(() => api.call('cancel'));
 	answer = (allow: boolean, choice?: number) =>
-		this.#try(() => api.call('answer', { allow, choice }));
+		this.#try(() => api.call('answer', { allow, choice, question: this.status?.question?.id }));
 	runRoutine = (name: string) => this.#try(() => api.call('runRoutine', { name }));
 	steerRoutine = (how: Steering) => this.#try(() => api.call('steerRoutine', { do: how }));
 	previewVoice = () => this.#try(() => api.call('previewVoice'));

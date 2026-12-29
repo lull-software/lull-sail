@@ -115,7 +115,7 @@ export interface Daemon {
 	runRoutine(name: string): Status | null;
 	steerRoutine(how: Steering): Status;
 	ask(question: Methods['ask']['params']): Promise<Methods['ask']['result']>;
-	answer(allow: boolean, choice?: number): Status;
+	answer(allow: boolean, choice?: number, question?: string): Status;
 	previewVoice(): Status;
 	previewSound(): Status;
 	teachVoice(who: Speaking): Promise<Status>;
@@ -793,8 +793,8 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 				apply({ type: 'ask', id, ...question });
 			});
 		},
-		answer(allow, choice) {
-			apply({ type: 'answer', allow, choice });
+		answer(allow, choice, question) {
+			apply({ type: 'answer', allow, choice, question });
 			return status();
 		},
 		previewVoice() {

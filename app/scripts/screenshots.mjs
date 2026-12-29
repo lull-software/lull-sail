@@ -156,7 +156,7 @@ try {
 	await tab('Home');
 	await page.getByRole('button', { name: 'todo website.md' }).click();
 	await text('Asking Claude');
-	assert.deepEqual(fake.answer, { allow: true, choice: 2 });
+	assert.deepEqual(fake.answer, { allow: true, choice: 2, question: 'q0' });
 	fake.set({
 		question: {
 			id: 'q0b',

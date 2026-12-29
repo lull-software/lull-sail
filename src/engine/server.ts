@@ -157,7 +157,10 @@ export async function serve(daemon: Daemon, socketPath: string, log: (line: stri
 				if (p.choice !== undefined && !Number.isInteger(p.choice)) {
 					throw new BadRequest('bad_request', 'choice must be a whole number.');
 				}
-				return daemon.answer(p.allow, p.choice as number | undefined);
+				if (p.question !== undefined && typeof p.question !== 'string') {
+					throw new BadRequest('bad_request', 'question must be a text.');
+				}
+				return daemon.answer(p.allow, p.choice as number | undefined, p.question);
 			case 'previewVoice':
 				return daemon.previewVoice();
 			case 'previewSound':

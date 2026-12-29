@@ -198,7 +198,8 @@ export interface Methods {
 		/** `choice` is the one the user picked, counted from 1. */
 		result: { allow: boolean; reason: string; choice?: number };
 	};
-	answer: { params: { allow: boolean; choice?: number }; result: Status };
+	/** `question` is the id of the one the user saw, so a late answer never lands on the next. */
+	answer: { params: { allow: boolean; choice?: number; question?: string }; result: Status };
 	/** Says a sample sentence in the configured voice. `cancel` stops it. */
 	previewVoice: { params: void; result: Status };
 	/** Plays the listening chime at `soundVolume`. Silent while `sounds` is off. */
