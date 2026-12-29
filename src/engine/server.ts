@@ -9,6 +9,7 @@ import {
 	type ServerEvent
 } from '../core/protocol.ts';
 import { parseConfig } from '../core/config.ts';
+import { STEERING, type Steering } from '../core/machine/state.ts';
 import { SERVER_NAME, type McpServer } from '../core/servers/server.ts';
 import { ROUTES, type RouteId } from '../core/types.ts';
 import type { Daemon } from './daemon.ts';
@@ -140,6 +141,22 @@ export async function serve(daemon: Daemon, socketPath: string, log: (line: stri
 					throw new BadRequest('bad_request', 'Tell Sail first what your welcome should hold.');
 				}
 				return started(daemon.welcome());
+			case 'runRoutine': {
+				const name = typeof p.name === 'string' ? p.name : '';
+				if (!Object.hasOwn(daemon.config().config.routines, name)) {
+					throw new BadRequest('bad_request', 'You have no command with that name.');
+				}
+				const status = daemon.runRoutine(name);
+				if (!status) {
+					throw new BadRequest('busy', 'Sail is still busy with a request. Cancel it first.');
+				}
+				return status;
+			}
+			case 'steerRoutine':
+				if (!STEERING.includes(p.do as Steering)) {
+					throw new BadRequest('bad_request', `do must be one of ${STEERING.join(', ')}.`);
+				}
+				return daemon.steerRoutine(p.do as Steering);
 			case 'history': {
 				const limit = typeof p.limit === 'number' && p.limit > 0 ? Math.min(p.limit, 1000) : 50;
 				return daemon.history(limit);

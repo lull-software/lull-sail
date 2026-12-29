@@ -77,8 +77,11 @@ function logStart({ version, muted, engines, provider, problems }: Status) {
 function trace(daemon: Daemon) {
 	daemon.subscribe((e) => {
 		if (e.event === 'turn') return log(`turn ${JSON.stringify(e.data)}`);
-		const { phase, muted, speaking } = e.data;
-		log(`status ${phase}${muted ? ' muted' : ''}${speaking ? ' speaking' : ''}`);
+		const { phase, muted, speaking, routine } = e.data;
+		const at = routine
+			? ` ${routine.label} ${routine.set?.at ?? ''}${routine.paused ? ' paused' : ''}`
+			: '';
+		log(`status ${phase}${muted ? ' muted' : ''}${speaking ? ' speaking' : ''}${at}`);
 	});
 }
 
