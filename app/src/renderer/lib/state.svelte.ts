@@ -9,6 +9,7 @@ import type {
 } from '../../../../src/core/protocol.ts';
 import type { ProviderModel } from '../../../../src/core/provider-models.ts';
 import type { ServerCheck } from '../../../../src/core/servers/check.ts';
+import type { TimerSteering } from '../../../../src/core/timers/timers.ts';
 import type { Steering } from '../../../../src/core/machine/state.ts';
 import type { ProviderId, RouteId, TurnRecord } from '../../../../src/core/types.ts';
 import type { Connection, LullApi } from '../../api.ts';
@@ -176,6 +177,10 @@ class Lull {
 		this.#try(() => api.call('answer', { allow, choice, question: this.status?.question?.id }));
 	runRoutine = (name: string) => this.#try(() => api.call('runRoutine', { name }));
 	steerRoutine = (how: Steering) => this.#try(() => api.call('steerRoutine', { do: how }));
+	setTimer = (seconds: number, name: string) =>
+		this.#try(() => api.call('setTimer', { seconds, name }));
+	steerTimer = (id: string, how: TimerSteering) =>
+		this.#try(() => api.call('steerTimer', { id, do: how }));
 	previewVoice = () => this.#try(() => api.call('previewVoice'));
 	previewSound = () => this.#try(() => api.call('previewSound'));
 	/** Asks for a Markdown or text file. Null when the user picks none. */

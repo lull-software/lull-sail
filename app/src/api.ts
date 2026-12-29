@@ -36,7 +36,9 @@ export const WINDOW_METHODS = [
 	'pairPhone',
 	'removePhone',
 	'runRoutine',
-	'steerRoutine'
+	'steerRoutine',
+	'setTimer',
+	'steerTimer'
 ] as const satisfies readonly Method[];
 
 export type WindowMethod = (typeof WINDOW_METHODS)[number];

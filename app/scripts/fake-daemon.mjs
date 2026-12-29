@@ -7,6 +7,7 @@ import { initialState } from '../../src/core/machine/state.ts';
 import { meantPhrase } from '../../src/core/routines/phrase.ts';
 import { EXAMPLES } from '../../src/core/routines/examples.ts';
 import { DEFAULT_CONFIG, machineSettings, parseConfig } from '../../src/core/config.ts';
+import { isTimerTime } from '../../src/core/timers/timers.ts';
 import { CLAUDE_MODELS } from '../../src/core/provider-models.ts';
 import { displayName, wakeWords } from '../../src/core/wake-name.ts';
 import { welcomeRequest } from '../../src/core/prompts.ts';
@@ -255,6 +256,7 @@ export function sampleStatus(now = Date.now()) {
 		question: null,
 		phones: { paired: 0, connected: 0 },
 		routine: null,
+		timers: [],
 		problems: [],
 		engines: {
 			listen: 'moonshine-tiny-en',
@@ -446,6 +448,16 @@ export async function startFakeDaemon(
 			}
 			case 'steerRoutine':
 				return machine ? send({ type: 'steer', do: params.do }) : current;
+			case 'setTimer': {
+				const { seconds, name = '' } = params;
+				if (!isTimerTime(seconds))
+					throw { code: 'bad_request', message: 'seconds must be a whole number from 1 to 86400.' };
+				return time({ type: 'setTimer', seconds, name: name || null });
+			}
+			case 'steerTimer': {
+				const ids = params.id ? [params.id] : current.timers.map((t) => t.id);
+				return time({ type: 'steerTimer', do: params.do, ids });
+			}
 			case 'previewSound':
 				return current;
 			case 'previewVoice': {
@@ -502,6 +514,23 @@ export async function startFakeDaemon(
 		for (const clock of clocks.values()) clearTimeout(clock);
 		clocks.clear();
 		machine = null;
+	}
+
+	/** The timers, on the daemon's own state machine. Nothing rings aloud. */
+	let kitchen = initialState(machineSettings(DEFAULT_CONFIG, false), false);
+	let alarm;
+	function time(event) {
+		const next = step(kitchen, event, { now: Date.now(), newId: () => String(Math.random()) });
+		kitchen = next.state;
+		for (const e of next.effects) {
+			if (e.type === 'timer' || e.type === 'clearTimer') clearTimeout(alarm);
+			if (e.type === 'timer')
+				alarm = setTimeout(
+					() => time({ type: 'timeout', timer: 'timers' }),
+					Math.max(0, e.at - Date.now())
+				);
+		}
+		return set({ timers: shown(kitchen).timers });
 	}
 
 	/** Answers a typed request word by word, the way a provider streams. */
@@ -615,6 +644,7 @@ export async function startFakeDaemon(
 		close: () =>
 			new Promise((resolve) => {
 				forget();
+				clearTimeout(alarm);
 				for (const s of sockets) s.destroy();
 				server.close(() => resolve());
 			})

@@ -2,25 +2,16 @@
 	import type { RunningRoutine } from '../../../../src/core/protocol.ts';
 	import { clock } from './format.ts';
 	import { lull } from './state.svelte.ts';
+	import { leftOf, ticking } from './time-left.svelte.ts';
 
 	// The command under way: the step, the time that is left, and the buttons to steer it.
 
 	let { running }: { running: RunningRoutine } = $props();
 
-	let now = $state(Date.now());
-	$effect(() => {
-		if (running.endsAt === null) return;
-		now = Date.now();
-		const tick = setInterval(() => (now = Date.now()), 200);
-		return () => clearInterval(tick);
-	});
-
-	const total = $derived((running.seconds ?? 0) * 1000);
-	const left = $derived(
-		running.endsAt === null ? running.left : Math.max(0, Math.min(running.endsAt - now, total))
-	);
-	/** The time, or before it starts the whole of it. A set of reps shows those. */
-	const big = $derived(total ? clock(left ?? total) : (running.set?.each ?? null));
+	const time = ticking(() => running.endsAt !== null);
+	const left = $derived(leftOf(running, time.now));
+	/** A set of reps shows those in place of a time. */
+	const big = $derived(left === null ? (running.set?.each ?? null) : clock(left));
 	const set = $derived(running.set && running.set.of > 1 ? running.set : null);
 </script>
 
@@ -33,7 +24,7 @@
 		</span>
 	</div>
 	{#if big}
-		<p class="big" role={total ? 'timer' : undefined}>{big}</p>
+		<p class="big" role={left === null ? undefined : 'timer'}>{big}</p>
 	{/if}
 	{#if set}
 		<div class="sets">
@@ -45,9 +36,9 @@
 			</span>
 		</div>
 	{/if}
-	{#if total}
+	{#if left !== null}
 		<div class="track" aria-hidden="true">
-			<div style:width={`${(1 - (left ?? total) / total) * 100}%`}></div>
+			<div style:width={`${(1 - left / (running.seconds! * 1000)) * 100}%`}></div>
 		</div>
 	{/if}
 	{#if running.next}
