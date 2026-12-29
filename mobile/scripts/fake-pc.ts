@@ -42,7 +42,7 @@ const fake = await startFakeDaemon(socket, {
 
 const MODEL = process.env.SAIL_MODEL;
 const PART = 384 * 1024;
-/** The size of intent-2. */
+/** The size of a model with eleven labels, which intent-2 was. */
 const BLANK_WEIGHTS = 22_881_480;
 const BLANK_VOCAB = 30_522;
 

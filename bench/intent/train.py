@@ -11,7 +11,13 @@ import torch
 import torch.nn.functional as F
 from transformers import AutoModel, AutoModelForSequenceClassification, AutoTokenizer
 
-LABELS = "other claude volume_up volume_down volume_set pause resume next previous song open_app".split()
+# As INTENTS in src/core/intent.ts.
+LABELS = (
+    "other claude volume_up volume_down volume_set pause resume next previous song open_app "
+    "time weather tasks email calendar timer"
+).split()
+# There are plenty of sentences for these, so they need no help to be seen.
+PLENTY = {"other", "claude", "sail", "time", "weather", "tasks", "email", "calendar"}
 BATCH, MAX = 128, 40
 
 args = argparse.ArgumentParser()
@@ -35,9 +41,9 @@ teachers = [t for t in args.teachers.split(",") if t]
 
 def often(d):
     """The rare labels and the sentences written for Sail come by more often."""
-    if d["y"] not in ("other", "claude", "sail"):
+    if d["y"] not in PLENTY:
         return 6
-    return 4 if d["s"] in ("hard", "orders", "near", "cut") else 1
+    return 4 if d["s"] in ("hard", "orders", "near", "cut", "asks") else 1
 
 
 items = [(d["t"], -1 if d["y"] == "sail" else LABELS.index(d["y"]), min(d["w"], 1)) for d in data for _ in range(often(d))]
@@ -149,7 +155,9 @@ def around(t):
 
 
 def pairs_loss():
-    chosen = random.choices(small, small_weight, k=SETS * 2 // 3) + random.sample(tapaco, SETS // 3)
+    # The heavier sets come first more often, and none comes twice in a step.
+    drawn = sorted(range(len(small)), key=lambda i: random.random() ** (1 / small_weight[i]), reverse=True)
+    chosen = [small[i] for i in drawn[: SETS * 2 // 3]] + random.sample(tapaco, SETS // 3)
     texts, of, right = [], [], []  # the sentence, its set, and whether it is in "same"
     for n, s in enumerate(chosen):
         same = random.sample(s["same"], min(4, len(s["same"])))

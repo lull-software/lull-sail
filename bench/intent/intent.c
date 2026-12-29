@@ -2,7 +2,7 @@
 // Built into src/engine/intent.wasm with bench/intent/build.sh. No libc: it only computes.
 #include <wasm_simd128.h>
 
-enum { D = 384, F = 1536, HEADS = 12, DH = D / HEADS, LAYERS = 6, LABELS = 11, MAX = 40 };
+enum { D = 384, F = 1536, HEADS = 12, DH = D / HEADS, LAYERS = 6, LABELS = 32, MAX = 40 };
 
 typedef signed char i8;
 typedef short i16;
@@ -152,9 +152,10 @@ static void attend(int n) {
 	}
 }
 
-// `w`: the weights, in the order bench/intent/pack.py writes them. Leaves the scores in `out` and
+// `w`: the weights, in the order bench/intent/pack.py writes them, for a model with this many
+// `labels`, at most LABELS. Leaves the scores in `out` and
 // the direction of the sentence, as a vector of length 1, in `mean`. Returns where the weights end.
-__attribute__((export_name("run"))) const i8 *run(const i8 *w, int vocab, int n) {
+__attribute__((export_name("run"))) const i8 *run(const i8 *w, int vocab, int n, int labels) {
 	const float *scale = (const float *)w;
 	const i8 *words = w + vocab * 4;
 	w = words + vocab * D;
@@ -187,5 +188,5 @@ __attribute__((export_name("run"))) const i8 *run(const i8 *w, int vocab, int n)
 		v128_t one = wasm_f32x4_splat(1);
 		wasm_v128_store(y + j, wasm_f32x4_div(wasm_f32x4_sub(e, one), wasm_f32x4_add(e, one)));
 	}
-	return linear(w, y, 1, D, out, LABELS);
+	return linear(w, y, 1, D, out, labels);
 }

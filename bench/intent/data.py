@@ -4,7 +4,8 @@
 # label "sail" means: for Sail, but maybe a quick order, so it only teaches that it is not "other".
 # What people say to each other is "other". The exams, the tests in bench/quick and the test part of
 # MASSIVE are left out. So is every language but English, except as "other": this model must not
-# act on a language it cannot read.
+# act on a language it cannot read. A sentence that asks to look something up in a place Sail knows
+# has a label of its own, such as "weather". Adding, changing and sending is "claude".
 import csv, glob, gzip, json, os, random, re, sys, unicodedata
 import xml.etree.ElementTree as ET
 from collections import Counter
@@ -48,6 +49,11 @@ held |= {
     for t in (i["saved"], *i["same"], *i["not"])
 }
 held |= {norm(i["text"]) for f in ("practice", "first", "second") for i in read(f"{BENCH}/quick/{f}.json")}
+held |= {
+    norm(i["text"])
+    for f in ("asks/practice", "asks/exam", "timers/practice", "timers/exam", "timers/spoken")
+    for i in read(f"{BENCH}/{f}.json")
+}
 held |= {norm(i["text"]) for i in (dutch if isinstance(dutch, list) else dutch["items"])}
 
 rows = {}
@@ -130,6 +136,22 @@ for t, y in orders:
         v = f"{random.choice(BEFORE)} {t}" if random.random() < 0.6 else t
         add(f"{v} {random.choice(AFTER)}" if random.random() < 0.4 else v, y, 2, "orders-around")
 
+# What to look something up in: the clock, the weather, the to-do list, the mail, the calendar. And
+# timers, which the rules in src/core/timers miss when nobody says "timer".
+asks = [(i["text"], i["do"]) for i in read(f"{HERE}/sentences/asks.json")]
+for t, y in asks:
+    add(t, y, 4, "asks")
+    if y != "other":
+        v = f"{random.choice(BEFORE)} {t}" if random.random() < 0.6 else t
+        add(f"{v} {random.choice(AFTER)}", y, 2, "asks")
+# Two things at once are neither of them. src/core/orders takes such a sentence apart.
+alone = [(norm(t), y) for t, y in asks if y not in ("other", "claude") and len(t.split()) <= 9]
+alone += [(t, y) for t, y in orders if y != "claude"]
+for _ in range(700):
+    (a, one), (b, two) = random.sample(alone, 2)
+    if one != two:
+        add(f"{a} {random.choice(('and', 'and', 'and then', 'then', 'and also', 'oh and'))} {b}", "claude", 2, "asks")
+
 for t in lines(f"{HERE}/sentences/for-sail.txt"):
     add(t, "sail", 4, "hard")
 for t in lines(f"{HERE}/sentences/for-someone-else.txt"):
@@ -141,6 +163,13 @@ OTHER_DEVICE = re.compile(
 )
 MAYBE_ORDER = re.compile(r"\b(volume|louder|quieter|song|track|music|open|launch|start|resume|pause|skip)\b")
 CHATTER = ("audio_volume_mute", "audio_volume_other")
+KINDS = {
+    "weather_query": "weather",
+    "datetime_query": "time",
+    "email_query": "email",
+    "calendar_query": "calendar",
+}
+LISTS = re.compile(r"\b(lists?|to ?dos?|tasks?)\b")
 
 
 def assistant(text, intent, source):
@@ -151,6 +180,15 @@ def assistant(text, intent, source):
     if intent in ("audio_volume_up", "audio_volume_down"):
         if not OTHER_DEVICE.search(n):
             add(text, intent.replace("audio_", ""), 1, source)
+        return
+    if intent in KINDS:
+        add(text, KINDS[intent], 1, source)
+        return
+    if intent == "lists_query":
+        add(text, "tasks" if LISTS.search(n) else "sail", 1, source)
+        return
+    if intent == "alarm_set" and re.search(r"\b(minutes?|hours?|seconds?)\b", n):
+        add(text, "sail", 1, source)
         return
     order = "music" in intent or "audio" in intent or MAYBE_ORDER.search(n)
     add(text, "sail" if order else "claude", 1, source)
@@ -165,6 +203,15 @@ with open(f"{DATA}/hwu/all.csv", encoding="utf8") as f:
 SMALL_TALK = set(
     "yes no maybe thank_you greeting goodbye cancel repeat change_volume change_speed whisper_mode".split()
 )
+CLINC_KINDS = {
+    "weather": "weather",
+    "time": "time",
+    "date": "time",
+    "timer": "timer",
+    "todo_list": "tasks",
+    "calendar": "calendar",
+    "meeting_schedule": "calendar",
+}
 clinc = read(f"{DATA}/clinc/data_full.json")
 for part in ("train", "val", "oos_train", "oos_val"):
     for t, intent in clinc[part]:
@@ -173,11 +220,15 @@ for part in ("train", "val", "oos_train", "oos_val"):
         elif intent == "next_song":
             if not re.search(r"\b(two|three|\d)\b", t):
                 add(t, "next", 1, "clinc")
+        elif intent in CLINC_KINDS:
+            add(t, CLINC_KINDS[intent], 1, "clinc")
+        elif intent in ("reminder", "shopping_list", "alarm"):
+            add(t, "tasks" if intent != "alarm" and LISTS.search(norm(t)) else "sail", 1, "clinc")
         elif intent not in SMALL_TALK:
             add(t, "sail" if intent == "play_music" or MAYBE_ORDER.search(norm(t)) else "claude", 1, "clinc")
 snips = pq.read_table(f"{DATA}/snips/train.parquet").to_pydict()
-for t in random.sample(snips["text"], 2500):
-    add(t, "sail", 0.5, "snips")
+for t, intent in random.sample(list(zip(snips["text"], snips["category"])), 2500):
+    add(t, "weather" if intent == "GetWeather" else "sail", 0.5, "snips")
 with gzip.open(f"{DATA}/oasst/ready.jsonl.gz", "rt", encoding="utf8") as f:
     for x in map(json.loads, f):
         t = x["text"]

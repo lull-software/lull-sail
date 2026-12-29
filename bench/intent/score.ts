@@ -1,6 +1,7 @@
 // Scores a packed intent model with Sail's own engine and rules, and times it.
 //   node bench/intent/score.ts <folder with weights.bin and vocab.txt> [<folder with evenings.json>]
 //     [--plain <all-MiniLM-L6-v2, packed the same way>] [--clinc <CLINC's data_full.json>]
+//     [--massive <MASSIVE's en-US.jsonl>] [--show]
 // exam.json and exam-orders.json are sentences the model never trained on. evenings.json, from
 // data.py, holds what twenty dinner parties said, with the silence before each line: every one
 // that counts as a request is a false start. With the evenings it also scores the user's own
@@ -13,11 +14,17 @@ import { INTENTS, isForSail, SAME_COMMAND } from '../../src/core/intent.ts';
 import { shortOrder, steersMusic } from '../../src/core/orders/heard.ts';
 import { wakeWords } from '../../src/core/wake-name.ts';
 import { loadIntentModel } from '../../src/engine/intent-files.ts';
+import { reportKinds } from './kinds.ts';
 import { EXAM, limitFor, PRACTICE, report, reportClinc, words, type Alike } from './alike.ts';
 
 const { positionals, values } = parseArgs({
 	allowPositionals: true,
-	options: { plain: { type: 'string' }, clinc: { type: 'string' } }
+	options: {
+		plain: { type: 'string' },
+		clinc: { type: 'string' },
+		massive: { type: 'string' },
+		show: { type: 'boolean', default: false }
+	}
 });
 const [folder, evenings] = positionals;
 if (!folder) throw new Error('Give the folder with weights.bin and vocab.txt.');
@@ -85,6 +92,8 @@ for (const [after, silence] of [
 		`after ${after}: requests heard ${count('sail')}, talk taken for one ${count('other')}`
 	);
 }
+
+reportKinds(model.judge, values, values.show);
 
 const wake = wakeWords(['sail']);
 const order = (text: string, judge?: (text: string) => number[]) => {

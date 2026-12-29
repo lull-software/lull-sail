@@ -5,10 +5,10 @@ import json, os, sys
 import numpy as np
 from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
-MAX, LABELS = 40, 11  # as in intent.c
+MAX = 40  # as in intent.c
 
 src, out = sys.argv[1:]
-state = AutoModelForSequenceClassification.from_pretrained(src, num_labels=LABELS).float().state_dict()
+state = AutoModelForSequenceClassification.from_pretrained(src).float().state_dict()
 parts = []
 
 

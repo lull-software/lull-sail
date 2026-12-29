@@ -1,0 +1,543 @@
+[
+	{ "text": "What time is it?", "ask": "time", "what": "time" },
+	{ "text": "What's the time right now?", "ask": "time", "what": "time" },
+	{ "text": "Got the time?", "ask": "time", "what": "time" },
+	{ "text": "Uh, how late is it?", "ask": "time", "what": "time" },
+	{ "text": "Tell me the time, please.", "ask": "time", "what": "time" },
+	{ "text": "Is it past nine already?", "ask": "time", "what": "time" },
+	{ "text": "Could you tell me what time it is?", "ask": "time", "what": "time" },
+	{ "text": "Time check.", "ask": "time", "what": "time" },
+	{ "text": "Oh man, what time is it even?", "ask": "time", "what": "time" },
+	{ "text": "Has it gone six yet?", "ask": "time", "what": "time" },
+	{ "text": "My watch died, so what's the time?", "ask": "time", "what": "time" },
+	{ "text": "I've completely lost track of time, how late is it?", "ask": "time", "what": "time" },
+	{ "text": "Quick, the time?", "ask": "time", "what": "time" },
+	{ "text": "Do you know what time it is at the moment?", "ask": "time", "what": "time" },
+	{ "text": "Is it noon yet?", "ask": "time", "what": "time" },
+	{ "text": "Read me the clock, would you?", "ask": "time", "what": "time" },
+	{
+		"text": "How far into the evening are we, like, what does the clock say?",
+		"ask": "time",
+		"what": "time"
+	},
+	{ "text": "What's today's date?", "ask": "time", "what": "date" },
+	{ "text": "What date is it?", "ask": "time", "what": "date" },
+	{ "text": "Which date do I write on this form today?", "ask": "time", "what": "date" },
+	{ "text": "Hey, um, what's the date again?", "ask": "time", "what": "date" },
+	{ "text": "Is it the fourteenth or the fifteenth today?", "ask": "time", "what": "date" },
+	{ "text": "Give me today's date.", "ask": "time", "what": "date" },
+	{ "text": "I need the date for this letter, what is it?", "ask": "time", "what": "date" },
+	{ "text": "Remind me, what day of the month is it?", "ask": "time", "what": "date" },
+	{ "text": "Are we in March already or is it still February?", "ask": "time", "what": "date" },
+	{ "text": "Today's the what, the twentieth?", "ask": "time", "what": "date" },
+	{ "text": "Can you say the full date for me, with the year?", "ask": "time", "what": "date" },
+	{ "text": "What day is it?", "ask": "time", "what": "day" },
+	{ "text": "Is today Wednesday or Thursday?", "ask": "time", "what": "day" },
+	{ "text": "Which day of the week are we on?", "ask": "time", "what": "day" },
+	{ "text": "Wait, it's not Friday yet, is it?", "ask": "time", "what": "day" },
+	{ "text": "I keep thinking it's Sunday, what day is it really?", "ask": "time", "what": "day" },
+	{ "text": "Please tell me which weekday it is.", "ask": "time", "what": "day" },
+	{
+		"text": "So is it Monday or Tuesday, I honestly don't know anymore.",
+		"ask": "time",
+		"what": "day"
+	},
+	{ "text": "What's the weather?", "ask": "weather", "when": "now", "place": null },
+	{ "text": "How's the weather out there?", "ask": "weather", "when": "now", "place": null },
+	{ "text": "Is it raining?", "ask": "weather", "when": "now", "place": null },
+	{ "text": "How cold is it outside?", "ask": "weather", "when": "now", "place": null },
+	{ "text": "Do I need a coat?", "ask": "weather", "when": "now", "place": null },
+	{ "text": "Weather, please.", "ask": "weather", "when": "now", "place": null },
+	{
+		"text": "Is it, uh, still windy outside or did that stop?",
+		"ask": "weather",
+		"when": "now",
+		"place": null
+	},
+	{ "text": "Tell me what it's like outside.", "ask": "weather", "when": "now", "place": null },
+	{
+		"text": "What's the temperature in Lisbon?",
+		"ask": "weather",
+		"when": "now",
+		"place": "Lisbon"
+	},
+	{
+		"text": "Is there snow in Norway at the moment?",
+		"ask": "weather",
+		"when": "now",
+		"place": "Norway"
+	},
+	{ "text": "Should I bring an umbrella today?", "ask": "weather", "when": "today", "place": null },
+	{
+		"text": "What's the weather gonna be like today?",
+		"ask": "weather",
+		"when": "today",
+		"place": null
+	},
+	{ "text": "Any rain coming today?", "ask": "weather", "when": "today", "place": null },
+	{ "text": "How warm does it get today?", "ask": "weather", "when": "today", "place": null },
+	{
+		"text": "Can I hang the washing out today or will it get wet?",
+		"ask": "weather",
+		"when": "today",
+		"place": null
+	},
+	{
+		"text": "Will it be sunny in Valencia today?",
+		"ask": "weather",
+		"when": "today",
+		"place": "Valencia"
+	},
+	{ "text": "Is it going to freeze tonight?", "ask": "weather", "when": "tonight", "place": null },
+	{ "text": "Do we get any storms tonight?", "ask": "weather", "when": "tonight", "place": null },
+	{
+		"text": "We're eating on the terrace tonight, will it stay dry?",
+		"ask": "weather",
+		"when": "tonight",
+		"place": null
+	},
+	{
+		"text": "Tonight's weather for Ghent, please.",
+		"ask": "weather",
+		"when": "tonight",
+		"place": "Ghent"
+	},
+	{ "text": "Got a forecast for tomorrow?", "ask": "weather", "when": "tomorrow", "place": null },
+	{ "text": "Tomorrow, sun or rain?", "ask": "weather", "when": "tomorrow", "place": null },
+	{
+		"text": "I'm cycling to the office tomorrow, am I going to get soaked?",
+		"ask": "weather",
+		"when": "tomorrow",
+		"place": null
+	},
+	{
+		"text": "Will I need gloves tomorrow morning?",
+		"ask": "weather",
+		"when": "tomorrow",
+		"place": null
+	},
+	{
+		"text": "How hot will it be in Seville tomorrow?",
+		"ask": "weather",
+		"when": "tomorrow",
+		"place": "Seville"
+	},
+	{
+		"text": "Shorts weather tomorrow, you think?",
+		"ask": "weather",
+		"when": "tomorrow",
+		"place": null
+	},
+	{
+		"text": "And the weather in Dublin tomorrow?",
+		"ask": "weather",
+		"when": "tomorrow",
+		"place": "Dublin"
+	},
+	{ "text": "Does it look nice this weekend?", "ask": "weather", "when": "weekend", "place": null },
+	{ "text": "Give me the weekend forecast.", "ask": "weather", "when": "weekend", "place": null },
+	{
+		"text": "We want to go camping this weekend, is that a stupid idea with this weather?",
+		"ask": "weather",
+		"when": "weekend",
+		"place": null
+	},
+	{
+		"text": "What will the weather do in Denmark over the weekend?",
+		"ask": "weather",
+		"when": "weekend",
+		"place": "Denmark"
+	},
+	{ "text": "Will Monday be dry?", "ask": "weather", "when": "monday", "place": null },
+	{
+		"text": "Monday's weather in Prague, what's it looking like?",
+		"ask": "weather",
+		"when": "monday",
+		"place": "Prague"
+	},
+	{
+		"text": "Um, can you check if it rains on Tuesday?",
+		"ask": "weather",
+		"when": "tuesday",
+		"place": null
+	},
+	{
+		"text": "How windy is it going to be Wednesday?",
+		"ask": "weather",
+		"when": "wednesday",
+		"place": null
+	},
+	{
+		"text": "I've got a barbecue on Thursday, will the weather hold?",
+		"ask": "weather",
+		"when": "thursday",
+		"place": null
+	},
+	{ "text": "Will it snow on Friday?", "ask": "weather", "when": "friday", "place": null },
+	{
+		"text": "What's Friday looking like, weather-wise, in Edinburgh?",
+		"ask": "weather",
+		"when": "friday",
+		"place": "Edinburgh"
+	},
+	{
+		"text": "Saturday, do I need sunscreen or a raincoat?",
+		"ask": "weather",
+		"when": "saturday",
+		"place": null
+	},
+	{
+		"text": "Is Sunday warm enough for the beach in Biarritz?",
+		"ask": "weather",
+		"when": "sunday",
+		"place": "Biarritz"
+	},
+	{
+		"text": "What's the weather like next week?",
+		"ask": "weather",
+		"when": "other",
+		"place": null
+	},
+	{
+		"text": "Is it still going to be raining at five o'clock?",
+		"ask": "weather",
+		"when": "other",
+		"place": null
+	},
+	{
+		"text": "When I leave in two hours, will it be dry?",
+		"ask": "weather",
+		"when": "other",
+		"place": null
+	},
+	{
+		"text": "Could you look up what the weather in Iceland will be next month?",
+		"ask": "weather",
+		"when": "other",
+		"place": "Iceland"
+	},
+	{
+		"text": "The week after next I fly to Toronto, how cold will it be there by then?",
+		"ask": "weather",
+		"when": "other",
+		"place": "Toronto"
+	},
+	{ "text": "What's on my to-do list?", "ask": "tasks", "about": null },
+	{ "text": "What do I still have to do?", "ask": "tasks", "about": null },
+	{ "text": "Read me my tasks.", "ask": "tasks", "about": null },
+	{ "text": "Anything left on my list?", "ask": "tasks", "about": null },
+	{ "text": "So, uh, what was I supposed to do today?", "ask": "tasks", "about": null },
+	{ "text": "Which tasks are still open?", "ask": "tasks", "about": null },
+	{ "text": "Go through my to-dos with me.", "ask": "tasks", "about": null },
+	{ "text": "How many things do I still need to finish?", "ask": "tasks", "about": null },
+	{ "text": "What should I be working on?", "ask": "tasks", "about": null },
+	{ "text": "Did I forget to do anything?", "ask": "tasks", "about": null },
+	{ "text": "My task list, please.", "ask": "tasks", "about": null },
+	{ "text": "Is there something urgent on my list?", "ask": "tasks", "about": null },
+	{ "text": "Okay what's next on the list?", "ask": "tasks", "about": null },
+	{
+		"text": "I feel like I'm forgetting something, can you check my tasks?",
+		"ask": "tasks",
+		"about": null
+	},
+	{ "text": "Tell me what's due this week.", "ask": "tasks", "about": null },
+	{ "text": "Am I done with everything for today?", "ask": "tasks", "about": null },
+	{
+		"text": "Could you please list the things I haven't ticked off yet?",
+		"ask": "tasks",
+		"about": null
+	},
+	{ "text": "Show me what's overdue.", "ask": "tasks", "about": null },
+	{ "text": "Hit me with the to-do list.", "ask": "tasks", "about": null },
+	{ "text": "Remind me what I had left to do.", "ask": "tasks", "about": null },
+	{ "text": "What do I have to do for Brightwell?", "ask": "tasks", "about": "Brightwell" },
+	{ "text": "What's still open for the web shop?", "ask": "tasks", "about": "the web shop" },
+	{ "text": "Any tasks for the garden?", "ask": "tasks", "about": "the garden" },
+	{ "text": "Which things do I need to do for school?", "ask": "tasks", "about": "school" },
+	{ "text": "Give me everything on my list about work.", "ask": "tasks", "about": "work" },
+	{ "text": "What's left to do on Project Heron?", "ask": "tasks", "about": "Project Heron" },
+	{
+		"text": "Have I got anything to do for Nordvale Studios?",
+		"ask": "tasks",
+		"about": "Nordvale Studios"
+	},
+	{
+		"text": "Do I still need to buy something at the hardware store?",
+		"ask": "tasks",
+		"about": "the hardware store"
+	},
+	{ "text": "What did I need from the bakery again?", "ask": "tasks", "about": "the bakery" },
+	{
+		"text": "Um, the Copperline website, what's still on the list for that?",
+		"ask": "tasks",
+		"about": "the Copperline website"
+	},
+	{ "text": "Is there anything I still have to do for Tessa?", "ask": "tasks", "about": "Tessa" },
+	{
+		"text": "For the kitchen renovation, what's left?",
+		"ask": "tasks",
+		"about": "the kitchen renovation"
+	},
+	{
+		"text": "Let me hear my open tasks for Pixel Orchard.",
+		"ask": "tasks",
+		"about": "Pixel Orchard"
+	},
+	{
+		"text": "What was it I had to do for the birthday party?",
+		"ask": "tasks",
+		"about": "the birthday party"
+	},
+	{
+		"text": "Read out the to-dos for Maple and Finch, please.",
+		"ask": "tasks",
+		"about": "Maple and Finch"
+	},
+	{ "text": "How much do I still have to do for my thesis?", "ask": "tasks", "about": "my thesis" },
+	{ "text": "Taxes, what do I still have to do there?", "ask": "tasks", "about": "Taxes" },
+	{
+		"text": "I'm at the supermarket now, what was on my list for here?",
+		"ask": "tasks",
+		"about": "the supermarket"
+	},
+	{
+		"text": "Can you check what's open on the Lantern app?",
+		"ask": "tasks",
+		"about": "the Lantern app"
+	},
+	{
+		"text": "Do I owe Oskar anything still, like, on my task list?",
+		"ask": "tasks",
+		"about": "Oskar"
+	},
+	{
+		"text": "Before I call Greyfield, what are the tasks I have for them?",
+		"ask": "tasks",
+		"about": "Greyfield"
+	},
+	{ "text": "Are there any chores left for the car?", "ask": "tasks", "about": "the car" },
+	{
+		"text": "I'm gonna do some stuff for the band tonight, what's on the list?",
+		"ask": "tasks",
+		"about": "the band"
+	},
+	{
+		"text": "List my unfinished tasks for the newsletter.",
+		"ask": "tasks",
+		"about": "the newsletter"
+	},
+	{ "text": "What else needs doing for the move?", "ask": "tasks", "about": "the move" },
+	{ "text": "Do I have any new mail?", "ask": "email" },
+	{ "text": "Check my email.", "ask": "email" },
+	{ "text": "Anything interesting in my inbox?", "ask": "email" },
+	{ "text": "Did Marlene write back yet?", "ask": "email" },
+	{ "text": "What does the last email say?", "ask": "email" },
+	{ "text": "Any mail from the bank?", "ask": "email" },
+	{ "text": "Read me the newest message in my inbox.", "ask": "email" },
+	{ "text": "How many unread emails have I got?", "ask": "email" },
+	{ "text": "Has the landlord emailed me?", "ask": "email" },
+	{ "text": "Could you see if there's a mail from Brightwell in there?", "ask": "email" },
+	{ "text": "Um, did I get that confirmation email from the airline?", "ask": "email" },
+	{ "text": "Look in my mail for the invoice from Copperline.", "ask": "email" },
+	{ "text": "What did Joris say in his email?", "ask": "email" },
+	{ "text": "Is there anything urgent in my mail this morning?", "ask": "email" },
+	{ "text": "Who emailed me today?", "ask": "email" },
+	{ "text": "See if the school sent something.", "ask": "email" },
+	{ "text": "I'm waiting on a mail from the dentist, has it come in?", "ask": "email" },
+	{ "text": "Open my inbox and tell me what's new.", "ask": "email" },
+	{ "text": "Find the email with the tracking number for my package.", "ask": "email" },
+	{ "text": "Summarize my unread mail, please.", "ask": "email" },
+	{ "text": "Was there an attachment in that mail from accounting?", "ask": "email" },
+	{ "text": "Got any mail for me?", "ask": "email" },
+	{ "text": "Can you read the email from Nordvale out loud?", "ask": "email" },
+	{ "text": "Tell me if anyone replied to my application.", "ask": "email" },
+	{ "text": "What time did the hotel say check-in was, it's in their mail.", "ask": "email" },
+	{ "text": "Any news from the insurance people in my inbox?", "ask": "email" },
+	{ "text": "Inbox, anything?", "ask": "email" },
+	{ "text": "When did the plumber last mail me?", "ask": "email" },
+	{ "text": "Let me know what that long email from Petra is about.", "ask": "email" },
+	{ "text": "Did the newsletter from the climbing gym come in yet?", "ask": "email" },
+	{ "text": "Search my emails for the wifi password the host sent.", "ask": "email" },
+	{ "text": "There should be a mail about the parking permit, what does it say?", "ask": "email" },
+	{ "text": "Mails from this weekend, were there any?", "ask": "email" },
+	{ "text": "Do I have a reply from the web shop about my refund?", "ask": "email" },
+	{
+		"text": "I haven't looked at my mail all day, did I miss something important?",
+		"ask": "email"
+	},
+	{ "text": "What's on my calendar today?", "ask": "calendar" },
+	{ "text": "Am I free tomorrow afternoon?", "ask": "calendar" },
+	{ "text": "When's my dentist appointment?", "ask": "calendar" },
+	{ "text": "Do I have any meetings this morning?", "ask": "calendar" },
+	{ "text": "What have I got planned for the weekend?", "ask": "calendar" },
+	{ "text": "Is there anything on Thursday?", "ask": "calendar" },
+	{ "text": "Run me through my day.", "ask": "calendar" },
+	{ "text": "How does my week look?", "ask": "calendar" },
+	{ "text": "What time does the call with Brightwell start?", "ask": "calendar" },
+	{ "text": "Uh, when am I seeing the physio again?", "ask": "calendar" },
+	{ "text": "Have I got something on at three?", "ask": "calendar" },
+	{ "text": "Check my agenda for Friday, please.", "ask": "calendar" },
+	{ "text": "Who am I meeting at eleven?", "ask": "calendar" },
+	{ "text": "Can I fit in a lunch on Wednesday or is that full?", "ask": "calendar" },
+	{ "text": "My next appointment, when is it?", "ask": "calendar" },
+	{ "text": "Where do I have to be at two?", "ask": "calendar" },
+	{ "text": "Tell me what's happening on the twelfth.", "ask": "calendar" },
+	{ "text": "Is my evening free?", "ask": "calendar" },
+	{ "text": "How long is that meeting with Nordvale?", "ask": "calendar" },
+	{ "text": "Do I have time for a haircut on Saturday morning?", "ask": "calendar" },
+	{ "text": "First thing tomorrow, what is it?", "ask": "calendar" },
+	{ "text": "What day is the parent evening again?", "ask": "calendar" },
+	{ "text": "Could you look if I'm busy next Monday?", "ask": "calendar" },
+	{ "text": "Any appointments left for today?", "ask": "calendar" },
+	{ "text": "When do I need to leave for my first meeting?", "ask": "calendar" },
+	{
+		"text": "I think I have a dinner somewhere this week, which night was that?",
+		"ask": "calendar"
+	},
+	{ "text": "Did I already plan something for New Year's Eve?", "ask": "calendar" },
+	{ "text": "Is the team standup still at nine thirty?", "ask": "calendar" },
+	{ "text": "Someone wants to meet me Tuesday at four, does that work?", "ask": "calendar" },
+	{ "text": "So what's the plan for tomorrow?", "ask": "calendar" },
+	{ "text": "Which days am I off next week?", "ask": "calendar" },
+	{ "text": "Anything planned tonight?", "ask": "calendar" },
+	{ "text": "Calendar for Sunday.", "ask": "calendar" },
+	{ "text": "What's after my lunch meeting?", "ask": "calendar" },
+	{ "text": "In which week did I put the trip to the mountains?", "ask": "calendar" },
+	{ "text": "Set a timer for ten minutes.", "ask": "timer", "seconds": 600 },
+	{ "text": "Timer, five minutes.", "ask": "timer", "seconds": 300 },
+	{ "text": "Ten minute timer please.", "ask": "timer", "seconds": 600 },
+	{ "text": "Can you set a timer for an hour?", "ask": "timer", "seconds": 3600 },
+	{ "text": "Start a countdown of thirty seconds.", "ask": "timer", "seconds": 30 },
+	{ "text": "Give me fifteen minutes on the clock.", "ask": "timer", "seconds": 900 },
+	{ "text": "Wake me in twenty minutes.", "ask": "timer", "seconds": 1200 },
+	{ "text": "Let me know when three minutes are up.", "ask": "timer", "seconds": 180 },
+	{ "text": "The pasta needs eight minutes, can you time that?", "ask": "timer", "seconds": 480 },
+	{ "text": "Put on a timer for forty-five minutes.", "ask": "timer", "seconds": 2700 },
+	{ "text": "Tell me when half an hour has passed.", "ask": "timer", "seconds": 1800 },
+	{ "text": "Set a timer for an hour and a half.", "ask": "timer", "seconds": 5400 },
+	{ "text": "Um, set the timer to, uh, twelve minutes.", "ask": "timer", "seconds": 720 },
+	{
+		"text": "I'm putting the pizza in, warn me in fourteen minutes.",
+		"ask": "timer",
+		"seconds": 840
+	},
+	{ "text": "Ninety seconds, go.", "ask": "timer", "seconds": 90 },
+	{ "text": "Count down from two minutes.", "ask": "timer", "seconds": 120 },
+	{
+		"text": "Could you start a timer, twenty five minutes please?",
+		"ask": "timer",
+		"seconds": 1500
+	},
+	{ "text": "Remind me in six minutes to turn the eggs off.", "ask": "timer", "seconds": 360 },
+	{ "text": "Beep in one minute.", "ask": "timer", "seconds": 60 },
+	{ "text": "Time me for a quarter of an hour.", "ask": "timer", "seconds": 900 },
+	{ "text": "Tea's in, four minutes.", "ask": "timer", "seconds": 240 },
+	{ "text": "Just ping me after seven minutes, okay?", "ask": "timer", "seconds": 420 },
+	{ "text": "I want a two and a half minute timer.", "ask": "timer", "seconds": 150 },
+	{ "text": "Would you mind setting a timer for two hours?", "ask": "timer", "seconds": 7200 },
+	{
+		"text": "Laundry takes fifty minutes, give me a shout when it's done.",
+		"ask": "timer",
+		"seconds": 3000
+	},
+	{ "text": "Set me a timer, one hour and ten minutes.", "ask": "timer", "seconds": 4200 },
+	{ "text": "Start twenty minutes for the bread.", "ask": "timer", "seconds": 1200 },
+	{ "text": "In forty seconds, say stop.", "ask": "timer", "seconds": 40 },
+	{ "text": "New timer, three quarters of an hour.", "ask": "timer", "seconds": 2700 },
+	{
+		"text": "Hold a plank with me, one minute thirty, starting now.",
+		"ask": "timer",
+		"seconds": 90
+	},
+	{ "text": "Do a countdown for me, ten seconds.", "ask": "timer", "seconds": 10 },
+	{ "text": "Please call me when nine minutes have gone by.", "ask": "timer", "seconds": 540 },
+	{
+		"text": "I'm taking a nap, get me up in thirty-five minutes.",
+		"ask": "timer",
+		"seconds": 2100
+	},
+	{ "text": "Make it a timer of three hours, the stew is slow.", "ask": "timer", "seconds": 10800 },
+	{ "text": "Run a timer for eighteen minutes and call it rice.", "ask": "timer", "seconds": 1080 },
+	{ "text": "Send an email to Marlene that I'm running late.", "ask": "claude" },
+	{ "text": "Write a reply to the landlord and say the heating's fixed.", "ask": "claude" },
+	{ "text": "Can you draft a mail to Brightwell about the new price?", "ask": "claude" },
+	{ "text": "Forward that invoice to my accountant.", "ask": "claude" },
+	{ "text": "Delete the last email from the web shop.", "ask": "claude" },
+	{ "text": "Add milk to my shopping list.", "ask": "claude" },
+	{ "text": "Put call the garage on my to-do list.", "ask": "claude" },
+	{ "text": "Tick off the laundry, that's done.", "ask": "claude" },
+	{ "text": "Remove the paint job from my tasks, I'm not doing it.", "ask": "claude" },
+	{ "text": "Make an appointment with the hairdresser on Friday at two.", "ask": "claude" },
+	{ "text": "Cancel my meeting tomorrow morning.", "ask": "claude" },
+	{ "text": "Move the call with Nordvale to Thursday, please.", "ask": "claude" },
+	{ "text": "Wake me up at seven tomorrow.", "ask": "claude" },
+	{ "text": "Set an alarm for half past six.", "ask": "claude" },
+	{ "text": "Um, remind me at four o'clock to pick up the kids.", "ask": "claude" },
+	{ "text": "Stop the timer.", "ask": "claude" },
+	{ "text": "How much time is left on my timer?", "ask": "claude" },
+	{ "text": "Why does it always rain more near the mountains?", "ask": "claude" },
+	{ "text": "What's the hottest temperature ever measured on earth?", "ask": "claude" },
+	{ "text": "How do hurricanes get their names?", "ask": "claude" },
+	{ "text": "Who invented email?", "ask": "claude" },
+	{ "text": "Is it safe to open an attachment from someone I don't know?", "ask": "claude" },
+	{ "text": "Explain why we have time zones.", "ask": "claude" },
+	{ "text": "How many seconds are there in a day?", "ask": "claude" },
+	{ "text": "When did people start using calendars?", "ask": "claude" },
+	{ "text": "What's a good way to keep a to-do list without it getting huge?", "ask": "claude" },
+	{ "text": "Invite Tessa to the dinner on Saturday.", "ask": "claude" },
+	{ "text": "Do clocks go forward or back in spring?", "ask": "claude" },
+	{ "text": "What's the weather and check my mail?", "ask": "claude" },
+	{ "text": "Tell me the time and what's on my calendar today.", "ask": "claude" },
+	{ "text": "Set a timer for ten minutes and read me my tasks.", "ask": "claude" },
+	{ "text": "Do I have new mail, and is it going to rain tonight?", "ask": "claude" },
+	{ "text": "What do I have to do today and when's my first meeting?", "ask": "claude" },
+	{ "text": "Check if it's dry tomorrow and if so put a bike ride in my agenda.", "ask": "claude" },
+	{ "text": "Look at my inbox and add anything important to my to-do list.", "ask": "claude" },
+	{ "text": "What day is it and, uh, what's the forecast for the weekend?", "ask": "claude" },
+	{ "text": "Am I free on Friday, and if I am, mail Joris that I'll come.", "ask": "claude" },
+	{
+		"text": "Give me the weather in Prague and convert twenty degrees to Fahrenheit.",
+		"ask": "claude"
+	},
+	{
+		"text": "Start a five minute timer and also tell me what time it'll be then.",
+		"ask": "claude"
+	},
+	{
+		"text": "Read me the mail from the bank and then tell me what's still open for Copperline.",
+		"ask": "claude"
+	},
+	{ "text": "Honey, what time are your parents coming over?", "ask": "other" },
+	{ "text": "Did you see the mail I sent you this morning?", "ask": "other" },
+	{ "text": "You said you'd do the dishes, it's on your list, not mine.", "ask": "other" },
+	{ "text": "Put your coat on, sweetie, it's freezing out there.", "ask": "other" },
+	{ "text": "Mum, how late is dinner?", "ask": "other" },
+	{ "text": "Did you check your email yet, they were going to write you.", "ask": "other" },
+	{ "text": "Dude, it's already ten, we need to go.", "ask": "other" },
+	{ "text": "Are you free on Saturday, or do you have to work again?", "ask": "other" },
+	{ "text": "I told you it was going to rain, and you wouldn't listen.", "ask": "other" },
+	{ "text": "Can you two be quiet for ten minutes, I'm on the phone.", "ask": "other" },
+	{ "text": "What did your boss say in that email?", "ask": "other" },
+	{ "text": "Kids, five more minutes and then it's bedtime.", "ask": "other" },
+	{ "text": "Have you done your homework for tomorrow?", "ask": "other" },
+	{ "text": "Your dentist called, they want to move your appointment.", "ask": "other" },
+	{ "text": "He never answers his mails, it drives me nuts.", "ask": "other" },
+	{ "text": "Take an umbrella with you, love, just in case.", "ask": "other" },
+	{ "text": "Yeah no, Thursday doesn't work for me, how about you guys?", "ask": "other" },
+	{ "text": "Give me two minutes, I'm just putting my shoes on.", "ask": "other" },
+	{ "text": "We had such awful weather in Scotland, you should've seen it.", "ask": "other" },
+	{ "text": "Do you remember what day we moved in here?", "ask": "other" },
+	{ "text": "Hey guys, who's got the list for the supermarket?", "ask": "other" },
+	{ "text": "Come on, dad, you've got a meeting at nine, get up.", "ask": "other" },
+	{
+		"text": "She's been emailing me about that meeting all week, it's ridiculous.",
+		"ask": "other"
+	},
+	{ "text": "Shall we sit outside, or do you think it's too cold?", "ask": "other" },
+	{ "text": "Is that your timer going off in the kitchen?", "ask": "other" },
+	{ "text": "What do you still have to do before we can leave?", "ask": "other" },
+	{ "text": "Leave the pan for another ten minutes, will you, babe?", "ask": "other" },
+	{ "text": "I'll put it in my calendar, just text me the address.", "ask": "other" },
+	{ "text": "Nice weather for your day off, huh, lucky you.", "ask": "other" },
+	{ "text": "Can you give me a hand with the garden later, there's so much to do.", "ask": "other" }
+]

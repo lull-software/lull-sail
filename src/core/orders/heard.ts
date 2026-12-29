@@ -1,4 +1,4 @@
-import { INTENTS } from '../intent.ts';
+import { INTENTS, requestIn, SUBJECTS } from '../intent.ts';
 import { normalize } from '../text.ts';
 import type { WakeWords } from '../wake-name.ts';
 import { languageOf } from '../spoken.ts';
@@ -38,19 +38,16 @@ function commandFor(order: QuickCommand['do'], text: string, wake: WakeWords): Q
 	return { do: order, ...rest };
 }
 
-const SURE_ORDER = 0.95;
 /** Without the name and while people talk. Only counts while music plays. */
 const SURE_IN_TALK = 0.98;
 
 type Order = QuickCommand['do'] | 'open_app';
+const NO_ORDER = ['claude', 'timer', ...SUBJECTS] as const;
 
 /** The short order a sentence for Sail holds, or null when it is for the provider. */
 export function orderIn(chances: readonly number[]): Order | null {
-	const forSail = 1 - chances[INTENTS.indexOf('other')]!;
-	const found = INTENTS.find(
-		(intent, i) => intent !== 'other' && chances[i]! >= SURE_ORDER * forSail
-	);
-	return found === undefined || found === 'other' || found === 'claude' ? null : found;
+	const found = requestIn(chances);
+	return found && !(NO_ORDER as readonly string[]).includes(found) ? (found as Order) : null;
 }
 
 /** What Sail can do at once: by the rules, or else by what the model hears in it. */

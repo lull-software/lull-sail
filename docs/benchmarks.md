@@ -116,11 +116,11 @@ What this does not show: Claude wrote the calls and the tests, so they share a s
 | Nobody spoke for | Requests heard | Talk taken for one | False starts, parties used for the limits | False starts, the other parties |
 | ---------------- | -------------- | ------------------ | ----------------------------------------- | ------------------------------- |
 | 10 s or more     | 154 of 160     | 4 of 200           | 3 in 25.5 hours                           | 1 in 23.9 hours                 |
-| 3 to 10 s        | 145 of 160     | 3 of 200           | 7 in 25.5 hours                           | 5 in 23.9 hours                 |
+| 3 to 10 s        | 141 of 160     | 3 of 200           | 6 in 25.5 hours                           | 5 in 23.9 hours                 |
 
-One run of `intent-2`, and the engine gives the same answer every time. `intent-1` heard 152 and 145, took 6 and 2 sentences of talk for a request, and had 18 false starts in all, where `intent-2` has 16. A decision of `intent-1` took a median of 3.6 ms on one core of a Ryzen 7 5800X, 99% within 6.1 ms (670 sentences). `intent-2` takes as long: in five runs of each, one after the other on a busy computer, the medians were 3.7 to 5.4 ms for both. The model adds 35 MB to the daemon.
+One run of `intent-3`, and the engine gives the same answer every time. `intent-1` heard 152 and 145, took 6 and 2 sentences of talk for a request, and had 18 false starts in all, where `intent-3` has 15. With the limits of the models before it, `intent-3` had 22, so the limit for 3 to 10 seconds went from 0.99 to 0.992. The parties in the third column chose that, after the exam had been scored once with the old limit (147 of 160). A decision takes a median of 3.6 ms on one core of a Ryzen 7 5800X, 99% within 6.3 ms (670 sentences, two runs), as with `intent-1`. The model adds 35 MB to the daemon.
 
-The model was trained in three steps on one Radeon RX 9070-series card, in under half an hour:
+The model was trained in three steps on one Radeon RX 9070-series card, in 17 minutes:
 
 ```sh
 bench/intent/download.sh <data>
@@ -130,14 +130,28 @@ python bench/intent/train.py <out> big --base BAAI/bge-base-en-v1.5 --rate 4e-5
 python bench/intent/train.py <out> small
 python bench/intent/train.py <out> final --rate 2e-4 --epochs 3 --teachers big,small --tatoeba <data>/tatoeba \
 	--pairs <out>/pairs.json
-python bench/intent/pack.py <out>/final <out>/intent-2
+python bench/intent/pack.py <out>/final <out>/intent-3
 ```
 
 The pairs are for [your own commands](#your-own-commands). `intent-1` was trained without them.
 
 Two trainings with the same data differed by 7 or 8 of 160 on the requests heard, so a smaller difference than that says nothing.
 
-What this does not show: about ten models were scored on the exam while this one was made, so its numbers may flatter a little. The exam and part of the training sentences were both written by Claude, so they share a style. The evenings are text typed by people, not what a speech model writes, and dinner guests do not watch television. Nobody has used it in a real room for a week.
+What this does not show: about a dozen models were scored on the exam while this one and the ones before it were made, so its numbers may flatter a little. The exam and part of the training sentences were both written by Claude, so they share a style. The evenings are text typed by people, not what a speech model writes, and dinner guests do not watch television. Nobody has used it in a real room for a week.
+
+### What a request is about
+
+`intent-3` also says when a request is about the time, the weather, the to-do list, the email, the calendar or a timer, so Sail knows where to look. The same `score.ts`, with `--massive` and `--clinc`, counts how often it is sure enough of the right one (95%, `SURE_REQUEST`):
+
+| Set                                     | Time     | Weather    | Tasks    | Email      | Calendar  | Timer    | Taken for another kind | Other sentences taken for one |
+| --------------------------------------- | -------- | ---------- | -------- | ---------- | --------- | -------- | ---------------------- | ----------------------------- |
+| `bench/asks/exam.json`, 300, never read | 28 of 35 | 37 of 45   | 21 of 45 | 21 of 35   | 20 of 35  | 32 of 35 | 0                      | 2 of 70                       |
+| CLINC150, test part, 4,500              | 59 of 60 | 29 of 30   | 27 of 30 | none       | 57 of 60  | 29 of 30 | 1                      | 44 of 4,290                   |
+| MASSIVE, English test part, 2,974       | 79 of 88 | 140 of 156 | 37 of 51 | 106 of 119 | 74 of 126 | none     | 5                      | 20 of 2,434                   |
+
+One run. A request it is not sure of goes to the provider, as all of them did before.
+
+What this does not show: Claude wrote the exam and part of the training sentences, so they share a style. The model trained on the other parts of the two public sets, which makes those easier.
 
 ## Your own commands
 
@@ -166,7 +180,7 @@ What this does not show: dinner guests do not work out, and a household has sent
 You save "start my workout" and later say "okay, let's do my workout". The model never saw the command, so it says how likely two sentences mean the same (`alike` in `src/engine/intent.ts`). A wrong match starts something nobody asked for, so it counts for more than a miss. `node bench/intent/score.ts <model folder> <folder of evenings.json> --plain <folder> --clinc <data>/clinc/data_full.json` scores it:
 
 - `alike-exam.json`: 60 made-up commands, each with four other ways to say it and five near misses. They were written and committed before the first training. Not one of these sentences is in the training pairs.
-- `alike-practice.json`: 40 other commands, made the same way. The limit comes from these and from ten of the dinner parties: the lowest one that lets through at most 4 of the 200 near misses, and one line in ten hours for someone with five commands. For `intent-2` that is 66% (`SAME_COMMAND`).
+- `alike-practice.json`: 40 other commands, made the same way. The limit comes from these and from ten of the dinner parties: the lowest one that lets through at most 4 of the 200 near misses, and one line in ten hours for someone with five commands. For `intent-3` that is 87% (`SAME_COMMAND`).
 - The other ten dinner parties, 23.9 hours, against the 60 saved phrases of the exam. The count is for someone with five commands, one phrase each, and with no rule about silence.
 
 Both baselines got their own limit in the same way. One compares words, without fillers such as "please" and "my". The other is all-MiniLM-L6-v2, where the training started, untrained: `python bench/intent/pack.py sentence-transformers/all-MiniLM-L6-v2 <folder>`.
@@ -175,22 +189,22 @@ Both baselines got their own limit in the same way. One compares words, without 
 | ---------------- | -------------- | ------------------------- | ----------------------------- |
 | Matching words   | 10 of 240      | 1 of 300                  | 0.01 (3 lines for 60)         |
 | all-MiniLM-L6-v2 | 18 of 240      | 3 of 300                  | 0.00 (0 lines for 60)         |
-| `intent-2`       | 157 of 240     | 5 of 300                  | 0.01 (3 lines for 60)         |
+| `intent-3`       | 148 of 240     | 4 of 300                  | 0.02 (7 lines for 60)         |
 
 No sentence of the exam was taken for one of the other 59 commands. The baselines do so badly because "stop my yoga" shares more with "start my yoga" than "time for yoga" does: a limit that keeps the first out keeps the second out too. With a looser limit the untrained model hears 149 of 240, and takes 65 of the 300 near misses for a command.
 
-The third test holds other people's words. In the test part of CLINC150, thirty people asked for each of 15 things in `alike-clinc.json`, such as flipping a coin. None of the 15 is in the training pairs. Of 2,175 pairs of sentences about the same thing, `intent-2` heard 1,220, matching words 56 and all-MiniLM-L6-v2 98. Of 335,250 pairs about different things it matched 577, matching words 1 and all-MiniLM-L6-v2 1. Most of the 577 are about something close: "my card is damaged" for a lost card, or raising a credit score for asking what it is.
+The third test holds other people's words. In the test part of CLINC150, thirty people asked for each of 15 things in `alike-clinc.json`, such as flipping a coin. None of the 15 is in the training pairs. Of 2,175 pairs of sentences about the same thing, `intent-3` heard 1,145, matching words 56 and all-MiniLM-L6-v2 98. Of 335,250 pairs about different things it matched 620, matching words 1 and all-MiniLM-L6-v2 1. With the model before this one there were 577, most of them about something close: "my card is damaged" for a lost card, or raising a credit score for asking what it is.
 
-One run each. Two models were trained to the end and scored. The practice set chose between them, and the other one heard 149 of 240 on the exam with 8 near misses.
+One run each. `intent-3` was trained once. `intent-2`, which was made for this and never released, heard 157 of 240 with 5 near misses. Two trainings with the same data already differed by 7 or 8 of 160 [above](#without-the-name), so this may be chance.
 
-What this does not show: Claude wrote the exam, the practice set and 165 of the training sets, so they share a style and often a pattern, such as "time for ...". The CLINC rows are the ones without that help. A third of the exam is still missed. Of the 36 ways to say it that share no word with the phrase, fillers aside, it heard 9. Tatoeba, which teaches the labels, may hold a common exam sentence, but without what it means the same as. The sentences are text, not what a speech model writes. Nobody has used it in a real room.
+What this does not show: Claude wrote the exam, the practice set and 165 of the training sets, so they share a style and often a pattern, such as "time for ...". The CLINC rows are the ones without that help. Over a third of the exam is still missed. Of the 36 ways to say it that share no word with the phrase, fillers aside, it heard 9. Tatoeba, which teaches the labels, may hold a common exam sentence, but without what it means the same as. The sentences are text, not what a speech model writes. Nobody has used it in a real room.
 
 `node bench/other-words.ts <model folder> <evenings.json>` puts the same exam through all of Sail's rules, after ten quiet seconds, with one phrase saved for each command. A sentence without the name also needs four words, or three after 3 seconds of silence:
 
-| `intent-2` with the rules | Commands started | Near misses that started one |
+| `intent-3` with the rules | Commands started | Near misses that started one |
 | ------------------------- | ---------------- | ---------------------------- |
-| After "Hey Sail"          | 157 of 240       | 5 of 300                     |
-| Without the name          | 119 of 240       | 5 of 300                     |
+| After "Hey Sail"          | 150 of 240       | 4 of 300                     |
+| Without the name          | 112 of 240       | 4 of 300                     |
 
 The words alone started none of either. In the 23.9 hours of dinner parties, no line started one of the 60 commands. One run.
 
@@ -231,10 +245,10 @@ These are the rules alone. An English sentence they do not know goes to the inte
 
 | Set                                                       | Rules, orders | With the model | Rules, wrong actions | With the model |
 | --------------------------------------------------------- | ------------- | -------------- | -------------------- | -------------- |
-| `exam-orders.json`, 240, free wording, unseen in training | 8 of 160      | 108 of 160     | 0                    | 2              |
-| The three sets above, English part, 430                   | 183 of 200    | 199 of 200     | 0                    | 5              |
+| `exam-orders.json`, 240, free wording, unseen in training | 8 of 160      | 111 of 160     | 0                    | 5              |
+| The three sets above, English part, 430                   | 183 of 200    | 199 of 200     | 0                    | 2              |
 
-An order here counts when Sail knows which one it is. An app also has to be installed under that name. While music plays, an order to steer it counts without the name: in the 49.4 hours of dinner parties, 17 lines would have done something, such as "oh, turn it down". Nobody checked how many of those people did mean the music.
+An order here counts when Sail knows which one it is. An app also has to be installed under that name. While music plays, an order to steer it counts without the name: in the 49.4 hours of dinner parties, 22 lines would have done something, such as "oh, turn it down". Nobody checked how many of those people did mean the music.
 
 `node bench/quick.ts <file> --show` lists the orders it finds in plain text, one sentence a line.
 
