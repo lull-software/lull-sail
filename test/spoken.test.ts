@@ -151,8 +151,21 @@ describe('what Sail says aloud', () => {
 			'Er wonen 17 miljoen 900 duizend mensen, in 2026.'
 		);
 		expect(speakable('Call 0612345678 at 9:20 for $1.5 billion.', 'en')).toBe(
-			'Call 0 6 1 2 3 4 5 6 7 8 at 9:20 for 1 point 5 billion dollars.'
+			'Call 0 6 1 2 3 4 5 6 7 8 at nine twenty for 1 point 5 billion dollars.'
 		);
+	});
+
+	it.each([
+		["It's 14:05.", "It's two oh five in the afternoon.", 'Het is 14 uur 5.'],
+		["It's 00:36.", "It's twelve thirty-six at night.", null],
+		["It's 08:30 in Tokyo.", "It's eight thirty in the morning in Tokyo.", null],
+		["It's 21:00.", "It's nine in the evening.", 'Het is 21 uur.'],
+		['From 9:00 to 5:30 pm', "From nine o'clock to five thirty PM", null],
+		['It ends at 00:00.', 'It ends at midnight.', null],
+		['1:20:45 at 16:9', '1:20:45 at 16:9', null]
+	])('reads the time in "%s"', (text, english, dutch) => {
+		expect(speakable(text, 'en')).toBe(english);
+		if (dutch) expect(speakable(text.replace("It's", 'Het is'), 'nl')).toBe(dutch);
 	});
 });
 

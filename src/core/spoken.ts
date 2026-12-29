@@ -113,6 +113,22 @@ function grouped(n: number, lang: Lang): string {
 	return parts.join(' ');
 }
 
+/** "14:05" and "9:30", but not "1:20:45" or "16:9". */
+const CLOCK = /(?<![\d:.,])([01]?\d|2[0-3]):([0-5]\d)(?![\d:])(\s?[ap]\.?m\b\.?)?/gi;
+
+function clock(hour: string, minutes: string, half: string | undefined, lang: Lang): string {
+	const [h, m] = [Number(hour), Number(minutes)];
+	if (lang === 'nl') return `${h} uur${m ? ` ${m}` : ''}`;
+	const past = m ? ` ${m < 10 ? 'oh ' : ''}${english(m)}` : '';
+	const said = `${english(h % 12 || 12)}${past}`;
+	if (half) return `${said} ${/a/i.test(half) ? 'AM' : 'PM'}`;
+	// "9:30" may be in the evening. "09:30" and "21:30" are not in doubt.
+	if (h < 13 && h > 0 && !hour.startsWith('0')) return m ? said : `${said} o'clock`;
+	if (!h && !m) return 'midnight';
+	if (h < 6) return `${said} at night`;
+	return `${said} in the ${h < 12 ? 'morning' : h < 18 ? 'afternoon' : 'evening'}`;
+}
+
 /**
  * Numbers written the way the voice reads them right. It garbles separators and most numbers
  * from 1000 up ("1250" comes out as "150"), but reads years, small numbers and words well.
@@ -124,6 +140,9 @@ export function speakable(sentence: string, lang: Lang): string {
 		'g'
 	);
 	return sentence
+		.replace(CLOCK, (_, hour: string, minutes: string, half?: string) =>
+			clock(hour, minutes, half, lang)
+		)
 		.replace(
 			/([$€£])\s?(\d(?:[\d.,]*\d)?)(\s(?:thousand|million|billion|duizend|miljoen|miljard))?/g,
 			(_, sign: string, n: string, scale = '') => `${n}${scale} ${MONEY[sign]![lang]}`
