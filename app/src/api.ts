@@ -27,6 +27,7 @@ export const WINDOW_METHODS = [
 	'previewVoice',
 	'previewSound',
 	'speakers',
+	'towns',
 	'models',
 	'threads',
 	'checkServers',

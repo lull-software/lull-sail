@@ -23,43 +23,44 @@ Both sides send JSON objects, one per line, each line at most 256 KB. The types 
 { "id": 2, "error": { "code": "busy", "message": "Sail is still answering. Cancel it first." } }
 ```
 
-| Method                     | Params                                               | Result                                                                           |
-| -------------------------- | ---------------------------------------------------- | -------------------------------------------------------------------------------- |
-| `status`                   |                                                      | `Status`                                                                         |
-| `subscribe`                |                                                      | `Status`, then events on the same connection                                     |
-| `mute`, `unmute`, `toggle` |                                                      | `Status`. Muting stops the recorder, so the microphone is closed                 |
-| `cancel`                   |                                                      | `Status`. Drops a capture, stops a running request or stops Sail talking         |
-| `say`                      | `{"text": "...", "route": "ask" \| "idea", "aloud"}` | `{"turnId": "..."}`. A typed request                                             |
-| `welcome`                  |                                                      | `{"turnId": "..."}`. Says the welcome now                                        |
-| `runRoutine`               | `{"name"}`                                           | `Status`. Starts one of the user's own commands, also one that is off            |
-| `steerRoutine`             | `{"do"}`                                             | `Status`. `do` is `pause`, `resume`, `next`, `back` or `stop`                    |
-| `setTimer`                 | `{"seconds", "name"?}`                               | `Status`. Starts a timer of 1 second to 24 hours. A name has up to 40 characters |
-| `steerTimer`               | `{"do", "id"?}`                                      | `Status`. `do` is `pause`, `resume` or `stop`. Without `id`, for all timers      |
-| `history`                  | `{"limit": 50}`                                      | `TurnRecord[]`, oldest first                                                     |
-| `clearHistory`             |                                                      | `null`                                                                           |
-| `config`                   |                                                      | `{"path", "config", "problems"}`                                                 |
-| `configure`                | `{"patch": {...}}`                                   | Same as `config`. Merges the patch into the config file and applies it           |
-| `reload`                   |                                                      | Same as `config`. Reads the config file again                                    |
-| `ask`                      | `{"title", "detail", "tool", "choices"}`             | `{"allow", "reason", "choice"}` once the user answered, or after a minute        |
-| `answer`                   | `{"allow": true \| false, "choice", "question"}`     | `Status`. Answers the question that waits                                        |
-| `previewVoice`             |                                                      | `Status`. Says a sample sentence in the chosen voice                             |
-| `previewSound`             |                                                      | `Status`. Plays the chime at `soundVolume`, if `sounds` is on                    |
-| `teachVoice`               | `{"who": "me" \| "other"}`                           | `Status`, once Sail heard eight sentences. After `me` it answers only that voice |
-| `forgetVoice`              |                                                      | `Status`. Deletes what Sail learned and answers everyone                         |
-| `speakers`                 |                                                      | `Speaker[]`, the output devices. Fails without PipeWire                          |
-| `models`                   |                                                      | `ProviderModel[]`, the models of the provider in use                             |
-| `threads`                  |                                                      | `T3Thread[]`, the T3 Code threads of the last week. Needs `tools.t3`             |
-| `checkServers`             | `{"servers": {...}}`                                 | `{"<name>": ServerCheck}`. Starts MCP servers and tells what they offer          |
-| `signIn`                   | `{"name", "server"}`                                 | `null`, once the user signed in to the server in the browser                     |
-| `signOut`                  | `{"name"}`                                           | `null`. Forgets that sign-in, or stops one under way                             |
-| `transcribe`               | `{"audio", "more"}`                                  | `{"text"}`. Writes down sound, in parts                                          |
-| `commands`                 |                                                      | `PhoneCommands`. What a phone needs to start the user's own commands             |
-| `whichCommand`             | `{"text"}`                                           | `{"name"}`, the command a sentence means, or `null`                              |
-| `modelFile`                | `{"model", "file", "from"}`                          | `{"size", "data"}`. A part of the intent model                                   |
-| `phones`                   |                                                      | `Phone[]`, the paired phones                                                     |
-| `pairPhone`                |                                                      | `PairingInvite`. Starts pairing one phone. Needs `phone.enabled`                 |
-| `removePhone`              | `{"id"}`                                             | `null`. Cuts the phone off at once                                               |
-| `recent`                   |                                                      | `RecentSpeech[]`, the talk before a request. Needs `tools.recall`                |
+| Method                     | Params                                               | Result                                                                                                                        |
+| -------------------------- | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `status`                   |                                                      | `Status`                                                                                                                      |
+| `subscribe`                |                                                      | `Status`, then events on the same connection                                                                                  |
+| `mute`, `unmute`, `toggle` |                                                      | `Status`. Muting stops the recorder, so the microphone is closed                                                              |
+| `cancel`                   |                                                      | `Status`. Drops a capture, stops a running request or stops Sail talking                                                      |
+| `say`                      | `{"text": "...", "route": "ask" \| "idea", "aloud"}` | `{"turnId": "..."}`. A typed request                                                                                          |
+| `welcome`                  |                                                      | `{"turnId": "..."}`. Says the welcome now                                                                                     |
+| `runRoutine`               | `{"name"}`                                           | `Status`. Starts one of the user's own commands, also one that is off                                                         |
+| `steerRoutine`             | `{"do"}`                                             | `Status`. `do` is `pause`, `resume`, `next`, `back` or `stop`                                                                 |
+| `setTimer`                 | `{"seconds", "name"?}`                               | `Status`. Starts a timer of 1 second to 24 hours. A name has up to 40 characters                                              |
+| `steerTimer`               | `{"do", "id"?}`                                      | `Status`. `do` is `pause`, `resume` or `stop`. Without `id`, for all timers                                                   |
+| `history`                  | `{"limit": 50}`                                      | `TurnRecord[]`, oldest first                                                                                                  |
+| `clearHistory`             |                                                      | `null`                                                                                                                        |
+| `config`                   |                                                      | `{"path", "config", "problems"}`                                                                                              |
+| `configure`                | `{"patch": {...}}`                                   | Same as `config`. Merges the patch into the config file and applies it                                                        |
+| `reload`                   |                                                      | Same as `config`. Reads the config file again                                                                                 |
+| `ask`                      | `{"title", "detail", "tool", "choices"}`             | `{"allow", "reason", "choice"}` once the user answered, or after a minute                                                     |
+| `answer`                   | `{"allow": true \| false, "choice", "question"}`     | `Status`. Answers the question that waits                                                                                     |
+| `previewVoice`             |                                                      | `Status`. Says a sample sentence in the chosen voice                                                                          |
+| `previewSound`             |                                                      | `Status`. Plays the chime at `soundVolume`, if `sounds` is on                                                                 |
+| `teachVoice`               | `{"who": "me" \| "other"}`                           | `Status`, once Sail heard eight sentences. After `me` it answers only that voice                                              |
+| `forgetVoice`              |                                                      | `Status`. Deletes what Sail learned and answers everyone                                                                      |
+| `speakers`                 |                                                      | `Speaker[]`, the output devices. Fails without PipeWire                                                                       |
+| `towns`                    | `{"name"}`                                           | `string[]`, towns by that name, such as "Antwerp, Flanders, Belgium", for the weather in `tools.sources`. Asks open-meteo.com |
+| `models`                   |                                                      | `ProviderModel[]`, the models of the provider in use                                                                          |
+| `threads`                  |                                                      | `T3Thread[]`, the T3 Code threads of the last week. Needs `tools.t3`                                                          |
+| `checkServers`             | `{"servers": {...}}`                                 | `{"<name>": ServerCheck}`. Starts MCP servers and tells what they offer                                                       |
+| `signIn`                   | `{"name", "server"}`                                 | `null`, once the user signed in to the server in the browser                                                                  |
+| `signOut`                  | `{"name"}`                                           | `null`. Forgets that sign-in, or stops one under way                                                                          |
+| `transcribe`               | `{"audio", "more"}`                                  | `{"text"}`. Writes down sound, in parts                                                                                       |
+| `commands`                 |                                                      | `PhoneCommands`. What a phone needs to start the user's own commands                                                          |
+| `whichCommand`             | `{"text"}`                                           | `{"name"}`, the command a sentence means, or `null`                                                                           |
+| `modelFile`                | `{"model", "file", "from"}`                          | `{"size", "data"}`. A part of the intent model                                                                                |
+| `phones`                   |                                                      | `Phone[]`, the paired phones                                                                                                  |
+| `pairPhone`                |                                                      | `PairingInvite`. Starts pairing one phone. Needs `phone.enabled`                                                              |
+| `removePhone`              | `{"id"}`                                             | `null`. Cuts the phone off at once                                                                                            |
+| `recent`                   |                                                      | `RecentSpeech[]`, the talk before a request. Needs `tools.recall`                                                             |
 
 Error codes: `bad_request`, `unknown_method`, `busy`, `invalid_config`, `too_long`, `phones_off`, `no_network`, `failed`.
 

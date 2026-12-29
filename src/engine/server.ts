@@ -202,6 +202,12 @@ export async function serve(daemon: Daemon, socketPath: string, log: (line: stri
 				return daemon.forgetVoice();
 			case 'speakers':
 				return daemon.speakers();
+			case 'towns': {
+				const name = typeof p.name === 'string' ? p.name.trim() : '';
+				if (!name || name.length > 80)
+					throw new BadRequest('bad_request', 'Give the name of a town.');
+				return daemon.towns(name);
+			}
 			case 'models':
 				return daemon.models();
 			case 'threads':
