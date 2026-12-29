@@ -1,5 +1,12 @@
 import type { McpServer } from '../../../../src/core/servers/server.ts';
-import type { ConfigInfo, Speaker, Status, T3Thread } from '../../../../src/core/protocol.ts';
+import type {
+	ConfigInfo,
+	Phone,
+	PairingInvite,
+	Speaker,
+	Status,
+	T3Thread
+} from '../../../../src/core/protocol.ts';
 import type { ProviderModel } from '../../../../src/core/provider-models.ts';
 import type { ServerCheck } from '../../../../src/core/servers/check.ts';
 import type { ProviderId, RouteId, TurnRecord } from '../../../../src/core/types.ts';
@@ -12,7 +19,15 @@ const api = (window as unknown as { lull: LullApi }).lull;
 export type Tab = 'home' | 'chat' | 'history';
 export type View = Tab | 'settings';
 export type SettingsPage =
-	'answers' | 'welcome' | 'listening' | 'voice' | 'sound' | 'tools' | 'history' | 'status';
+	| 'answers'
+	| 'welcome'
+	| 'listening'
+	| 'voice'
+	| 'sound'
+	| 'tools'
+	| 'phone'
+	| 'history'
+	| 'status';
 
 export const reason = (e: unknown) =>
 	(e as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
@@ -35,6 +50,8 @@ class Lull {
 	/** The T3 Code threads of the last week, read again when Home shows. */
 	threads = $state<T3Thread[] | null>(null);
 	threadsError = $state<string | null>(null);
+	/** The paired phones, read when Settings shows them. */
+	phones = $state.raw<Phone[]>([]);
 	/** What came of starting the user's own tools, by name, read when Settings shows them. */
 	checks = $state<Record<string, ServerCheck>>({});
 
@@ -121,6 +138,20 @@ class Lull {
 	signIn = (name: string, server: McpServer) =>
 		api.call('signIn', { name, server: $state.snapshot(server) });
 	signOut = (name: string) => api.call('signOut', { name }).catch(() => null);
+
+	listPhones = async () => {
+		this.phones = await api.call('phones').catch(() => this.phones);
+	};
+	pairPhone = async () => {
+		let invite: PairingInvite | null = null;
+		await this.#try(async () => (invite = await api.call('pairPhone')));
+		return invite as PairingInvite | null;
+	};
+	removePhone = (id: string) =>
+		this.#try(async () => {
+			await api.call('removePhone', { id });
+			await this.listPhones();
+		});
 
 	toggleMute = () => this.#try(() => api.call('toggle'));
 	cancel = () => this.#try(() => api.call('cancel'));

@@ -86,6 +86,7 @@ lull-sail welcome         # say the welcome now
 lull-sail history
 lull-sail speakers        # the output devices; speakers 1 3 talks on two at once
 lull-sail my-voice teach  # answer only your voice
+lull-sail phone           # pair your phone
 ```
 
 Muting stops the recorder process, so the microphone is closed, not ignored.
@@ -113,6 +114,19 @@ From then on, Sail ignores all speech that is not yours: the name, a request, wo
 - Someone else's talk can still pause Sail's voice for a moment, or hold your request back until they stop, for a minute at most.
 - What Sail learned is a list of numbers in `~/.local/share/lull-sail/voiceprint.json`, readable by you only. It saves no sound and sends nothing anywhere.
 - When that file or the model is missing, Sail ignores everyone and says so in `lull-sail status`.
+
+## Your phone
+
+A phone can talk to Sail on this PC, over your own Wi-Fi or over Tailscale. It is off until you pair one:
+
+```sh
+lull-sail phone            # turns it on and shows a QR code to scan
+lull-sail phone list       # the paired phones; remove 1, off, on
+```
+
+The app has the same under Settings, Phone. The code works once, for five minutes. Without a camera, type the address and the code below it. If a firewall runs on this PC, open port 47800 once. With ufw that is `sudo ufw allow 47800/tcp`, and Sail reminds you. Over Tailscale nothing has to be opened.
+
+A phone can ask, answer Sail's questions, cancel, mute and read the history. It cannot change settings. Removing it cuts it off at once.
 
 ## The welcome
 
@@ -163,6 +177,7 @@ Settings live in `~/.config/lull-sail/config.json`. The file holds only what you
 | `microphone`              | `null`                             | A PipeWire source name, or the default microphone                                                                                            |
 | `speakers`                | `[]`                               | PipeWire output names to talk and chime on, all at once. Empty plays on the default output                                                   |
 | `welcome`                 | on, nothing in it                  | What Sail tells you when the computer starts, up to 12 `items`. `"enabled": false` turns it off. See [The welcome](#the-welcome)             |
+| `phone`                   | off, port 47800                    | Lets paired phones in. `host` is the one address to listen on, empty for all. See [Your phone](#your-phone)                                  |
 | `tools.servers`           | `{}`                               | MCP servers Claude may use. See [Tools](#tools)                                                                                              |
 | `tools.files`             | `[]`                               | Markdown and text files Claude may read. See [Files](#files)                                                                                 |
 | `tools.t3`                | `false`                            | Lets Claude see and start T3 Code threads. See [T3 Code](#t3-code)                                                                           |

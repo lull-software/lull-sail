@@ -2,6 +2,8 @@
 
 ## 0.1.0 (unreleased)
 
+- Pair a phone: `lull-sail phone`, or Settings, Phone, shows a QR code. A paired phone reaches a part of the socket's API over your Wi-Fi or Tailscale, encrypted with TLS 1.3. It is off until you turn it on.
+- The socket can write down sound for a client that cannot (`transcribe`).
 - A tool that works in a folder, such as the official MCP file server, now sees the folder you gave it. It saw an empty one.
 - Add your own tools in the app: paste the link, the command or the JSON of any MCP server under Settings, Tools. Sail starts it, shows what it can do, picks a category and asks what it may do on its own. Settings also says which of your tools do not work now, and why.
 - The socket can check an MCP server (`checkServers`), sign in to one in the browser through Claude Code (`signIn`, `signOut`) and remove one: `configure` with `null`.

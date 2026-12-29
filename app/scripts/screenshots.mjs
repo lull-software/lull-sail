@@ -379,6 +379,36 @@ try {
 		await settings(name);
 		await shot(`settings-${name.toLowerCase()}`, { fullPage: true });
 	}
+	await settings('Phone');
+	await shot('settings-phone-off');
+	await page.getByRole('checkbox', { name: /^Let your phone/ }).check();
+	await page.getByRole('button', { name: 'Pair a phone' }).click();
+	await text('Scan this with Lull Sail');
+	await shot('settings-phone-pairing', { fullPage: true });
+	const added = Date.now() - 86_400_000;
+	fake.setPhones([
+		{ id: 'a', name: 'Pixel 9 Pro', addedAt: added, connected: true },
+		{ id: 'b', name: 'Old phone', addedAt: added, connected: false }
+	]);
+	await text('Paired phones');
+	await page.getByText('Scan this with Lull Sail').waitFor({ state: 'detached' });
+	await page.getByRole('button', { name: 'Remove Old phone' }).click();
+	await text('Remove Old phone?');
+	await shot('settings-phone-paired', { fullPage: true });
+	await page.getByRole('button', { name: 'Remove', exact: true }).click();
+	await page.getByText('Old phone').waitFor({ state: 'detached' });
+	fake.set({
+		problems: [
+			{
+				code: 'phones',
+				message:
+					'Phones cannot connect: another program uses port 47800. Pick another in phone.port.'
+			}
+		]
+	});
+	await text('another program uses port');
+	await shot('settings-phone-problem', { fullPage: true });
+	fake.set({ problems: [] });
 	await settings('Answers');
 	fake.failNext('models', 'failed', 'Codex is not installed.');
 	await page.getByRole('radio', { name: /^Codex/ }).click();

@@ -89,6 +89,16 @@ const PAGES = {
 	]
 };
 
+/** A made-up code. It pairs with nothing. */
+const SAMPLE_INVITE = {
+	code: '3SBH-9W64-58N9-VGEW-6BRC-7QK2-M9XA',
+	qr: 'lull-sail:3SBH-9W64-58N9-VGEW-6BRC-7QK2-M9XA?p=47800&h=192.168.1.20%2C100.80.1.2%2Cdesk.local',
+	hosts: ['192.168.1.20', '100.80.1.2', 'desk.local'],
+	port: 47800,
+	expiresAt: Date.now() + 3_600_000,
+	firewall: 'sudo ufw allow 47800/tcp'
+};
+
 export const SAMPLE_WELCOME = [
 	'The weather today in Antwerp',
 	'Unread emails that need an answer',
@@ -224,6 +234,7 @@ export function sampleStatus(now = Date.now()) {
 		draft: null,
 		turn: null,
 		question: null,
+		phones: { paired: 0, connected: 0 },
 		problems: [],
 		engines: {
 			listen: 'moonshine-tiny-en',
@@ -255,6 +266,7 @@ const merge = (base, patch) => parseConfig(mergePatch(base, patch)).config;
  * set() merges into the status, finish() records a turn, failNext() makes the next call of a
  * method fail, setSpeakers() changes the output devices (null: PipeWire cannot list them),
  * setCheck() says what comes of starting an MCP server, finishSignIn() ends a sign-in in the browser,
+ * setPhones() changes the paired phones,
  * answer holds the last answer to a question, close() stops it as if the daemon quit.
  */
 export async function startFakeDaemon(
@@ -287,6 +299,12 @@ export async function startFakeDaemon(
 	const checks = structuredClone(SAMPLE_CHECKS);
 	/** The sign-in that waits for the browser. */
 	let signingIn = null;
+	let phones = [];
+	const setPhones = (list) => {
+		phones = structuredClone(list);
+		const connected = phones.filter((p) => p.connected).length;
+		set({ phones: { paired: phones.length, connected } });
+	};
 	const failures = new Map();
 	const subscribers = new Set();
 	const sockets = new Set();
@@ -373,6 +391,13 @@ export async function startFakeDaemon(
 			case 'signOut':
 				signingIn?.reject(new Error('The sign-in did not finish. Try it again.'));
 				signingIn = null;
+				return null;
+			case 'phones':
+				return phones;
+			case 'pairPhone':
+				return SAMPLE_INVITE;
+			case 'removePhone':
+				setPhones(phones.filter((p) => p.id !== params.id));
 				return null;
 			case 'previewSound':
 				return current;
@@ -479,6 +504,7 @@ export async function startFakeDaemon(
 			return answer;
 		},
 		set,
+		setPhones,
 		finish,
 		failNext: (method, code, message) => failures.set(method, { code, message }),
 		setCheck: (name, check) => (checks[name] = check),

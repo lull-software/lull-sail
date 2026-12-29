@@ -20,6 +20,8 @@ Usage:
                               Answer only your voice. "teach" learns it from eight sentences,
                               "teach --other" one that sounds like yours, "test" shows how well
                               what it hears matches
+  lull-sail phone             Pair a phone with the Lull Sail app, by QR code
+  lull-sail phone list | remove <number> | on | off
   lull-sail setup             Download the speech models and the local model
   lull-sail doctor            Check that everything it needs is in place
   lull-sail service install   Start it with your session (systemd user service)
@@ -74,6 +76,9 @@ switch (command) {
 		break;
 	case 'my-voice':
 		await (await import('./cli/my-voice.ts')).myVoiceCommand(args);
+		break;
+	case 'phone':
+		await (await import('./cli/phone.ts')).phoneCommand(args);
 		break;
 	case 'setup':
 		await (await import('./cli/setup.ts')).setupCommand();

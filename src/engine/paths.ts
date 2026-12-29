@@ -18,6 +18,8 @@ export const paths = {
 	workspace: path.join(xdg('XDG_DATA_HOME', '.local/share'), APP, 'workspace'),
 	/** What the user's voice sounds like, as numbers. No sound. */
 	voiceprint: path.join(xdg('XDG_DATA_HOME', '.local/share'), APP, 'voiceprint.json'),
+	/** This computer's key and the phones it lets in. */
+	phones: path.join(xdg('XDG_DATA_HOME', '.local/share'), APP, 'phones.json'),
 	history: path.join(xdg('XDG_STATE_HOME', '.local/state'), APP, 'history.jsonl'),
 	/** The start of the computer that Sail last saw. */
 	boot: path.join(xdg('XDG_STATE_HOME', '.local/state'), APP, 'boot'),

@@ -48,9 +48,13 @@ Both sides send JSON objects, one per line, each line at most 256 KB. The types 
 | `checkServers`             | `{"servers": {...}}`                                 | `{"<name>": ServerCheck}`. Starts MCP servers and tells what they offer          |
 | `signIn`                   | `{"name", "server"}`                                 | `null`, once the user signed in to the server in the browser                     |
 | `signOut`                  | `{"name"}`                                           | `null`. Forgets that sign-in, or stops one under way                             |
+| `transcribe`               | `{"audio", "more"}`                                  | `{"text"}`. Writes down sound, in parts                                          |
+| `phones`                   |                                                      | `Phone[]`, the paired phones                                                     |
+| `pairPhone`                |                                                      | `PairingInvite`. Starts pairing one phone. Needs `phone.enabled`                 |
+| `removePhone`              | `{"id"}`                                             | `null`. Cuts the phone off at once                                               |
 | `recent`                   |                                                      | `RecentSpeech[]`, the talk before a request. Needs `tools.recall`                |
 
-Error codes: `bad_request`, `unknown_method`, `busy`, `invalid_config`, `too_long`, `failed`.
+Error codes: `bad_request`, `unknown_method`, `busy`, `invalid_config`, `too_long`, `phones_off`, `no_network`, `failed`.
 
 `ask` is for Sail's own MCP server: Claude Code calls it before a tool that is not allowed outright. `tool`, optional, is the tool's full name, such as `mcp__lull__t3_start_thread`. Sail's own tools that change something, except `set_welcome` and `allow_file`, are allowed at once, without a question, while the conversation has used no tool that brings in outside text: any tool but Sail's own, and `read_file`. The same goes for the tools in a server's `unasked`. Lull Music's tools that change something are always allowed at once. It is refused at once when no request is running or another question waits. A question also ends with no when the request is cancelled or ends.
 
@@ -77,9 +81,30 @@ A `T3Thread` is `{"id", "title", "project", "status", "waitingForInput", "settle
 
 A `RecentSpeech` is `{"secondsBefore", "text"}`, oldest first, for the two minutes before the request Sail works on. `recent` is for Sail's own MCP server, and fails with `bad_request` while Sail works on none.
 
+`transcribe` is for a client that cannot write down speech itself, such as a phone without a recognizer of its own. `audio` is base64 of 16 kHz mono signed 16-bit little-endian sound. A line has a limit, so send a longer one in parts, in order, with `"more": true` on every part but the last. Those answer `{"text": null}`, and the last one the words. At most 60 seconds go together. The parts belong to the connection, and are dropped when it closes, after an error, or when the next part takes 30 seconds. The sound is dropped once it is written down, and neither the sound nor the words are kept, logged or sent on. To ask it, call `say`.
+
+A `Phone` is `{"id", "name", "addedAt", "connected"}`. A `PairingInvite` is `{"code", "qr", "hosts", "port", "expiresAt", "firewall"}`: `qr` is the text for the QR code, `code` and one of `hosts` are for typing by hand, and `firewall` is the command that opens the port when ufw is on without a rule for it, else `null`. The code pairs one phone, once, for five minutes. A new one replaces it.
+
 With `"aloud": true`, optional, `say` starts a new conversation as if the request was spoken: Sail reads the answer aloud and listens for a follow-up, and the turn has `"typed": false`. `welcome` fails with `bad_request` while `welcome.items` in the config is empty. Once after each start of the computer the daemon makes that request itself.
 
 `configure` merges objects key by key and replaces anything else, so `{"patch": {"timing": {"followUpMs": 0}}}` changes one setting. A patch that would not parse is refused and nothing is written.
+
+## From a phone
+
+With `phone.enabled`, the daemon also listens on TCP port `phone.port` (47800), for near addresses only: home networks, Tailscale and this computer. Inside TLS 1.3 it speaks the same JSON lines. The PC's certificate is self-signed. A phone must check that the SHA-256 of the public key in it (SubjectPublicKeyInfo) is the one it knows, during the handshake, and nothing else about it.
+
+The QR code holds `lull-sail:<code>?p=<port>&h=<host>,<host>`. The code is 28 characters of Crockford's base32: 20 for the first 100 bits of that SHA-256, and 8 for the secret that proves the phone saw the code.
+
+A connection starts with one of these, within 5 seconds and in at most 1 KB:
+
+| Method  | Params             | Result                                                                                  |
+| ------- | ------------------ | --------------------------------------------------------------------------------------- |
+| `pair`  | `{"code", "name"}` | As `hello`, with `key`, which the phone keeps. `code` is the 8 characters of the secret |
+| `hello` | `{"key"}`          | `{"pc", "protocol", "port", "hosts"}`: the PC's name and where it can be reached now    |
+
+After that the phone may call `status`, `subscribe`, `say`, `cancel`, `mute`, `unmute`, `answer`, `history` and `transcribe`. Anything else answers `not_allowed`. `say` ignores `aloud`, so a phone never makes the PC talk, and `history` gives at most 100 turns. A phone may send 10 requests a second, or 40 at once, and gets `too_fast` beyond that. One connection counts per phone, and a new one ends the last. A phone that says nothing for a minute is dropped, so ask for the `status` now and then.
+
+Other error codes: `not_paired`, `wrong_code`, `no_pairing` (no code is waiting, or it is too old) and `too_many`. The daemon hangs up after each of these.
 
 ## Events
 
@@ -106,6 +131,7 @@ After `subscribe`, the daemon sends events without an `id`:
 | `turn`     | The request in progress, else the last one. `heard`, `request`, `reply` (grows while the answer streams), `status`, `error`                                                                                                                                                   |
 | `question` | While thinking: `{"id", "title", "detail", "askedAt"}`, a tool call that waits for the user's yes or no, or with `choices` for their pick. Else `null`                                                                                                                        |
 | `myVoice`  | `{"only", "taught", "other", "teaching", "last"}`. `teaching` is `{"who", "done", "total"}` while Sail learns a voice, else `null`. `last` is `{"score", "match", "at"}` for the last speech it compared: how alike it was, up to 1, and whether it counted as the user       |
+| `phones`   | `{"paired", "connected"}`: how many phones. `paired` is 0 while phones are off                                                                                                                                                                                                |
 | `problems` | `[{"code", "message"}]`: things the user can fix, such as a missing model or a microphone that failed                                                                                                                                                                         |
 | `engines`  | `{"listen", "request", "gate", "voice"}`: the models in use. `voice` is `null` when answers are not read aloud                                                                                                                                                                |
 | `download` | `{"model", "done", "total"}` in bytes while the daemon downloads the intent model, or the listening model or voice you chose, else `null`. Sail listens and shows answers meanwhile                                                                                           |

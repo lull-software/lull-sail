@@ -1,30 +1,16 @@
 import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
-import {
-	MAX_LINE,
-	type Method,
-	type Request,
-	type Response,
-	type ServerEvent
-} from '../core/protocol.ts';
+import type { Method } from '../core/protocol.ts';
 import { parseConfig } from '../core/config.ts';
 import { SERVER_NAME, type McpServer } from '../core/servers/server.ts';
 import { ROUTES, type RouteId } from '../core/types.ts';
 import type { Daemon } from './daemon.ts';
+import { createDictation, type Dictation } from './dictation.ts';
+import { answerLines, BadRequest } from './lines.ts';
 import { APP } from './paths.ts';
 
-/** A client that stops reading gets dropped once this much is waiting for it. */
-const MAX_BACKLOG = 4 * 1024 * 1024;
 const MAX_SAY = 8000;
-
-class BadRequest extends Error {
-	readonly code: string;
-	constructor(code: string, message: string) {
-		super(message);
-		this.code = code;
-	}
-}
 
 /** True when something answers on the socket: another daemon is running. */
 function socketAlive(socketPath: string): Promise<boolean> {
@@ -55,51 +41,12 @@ export async function serve(daemon: Daemon, socketPath: string, log: (line: stri
 	}
 
 	const server = net.createServer((conn) => {
-		let buffer = '';
-		let unsubscribe: (() => void) | null = null;
-		const send = (message: Response | ServerEvent) => {
-			if (conn.destroyed) return;
-			if (conn.writableLength > MAX_BACKLOG) return void conn.destroy();
-			conn.write(JSON.stringify(message) + '\n');
-		};
-		conn.setEncoding('utf8');
-		conn.on('data', (chunk: string) => {
-			buffer += chunk;
-			if (buffer.length > MAX_LINE && !buffer.includes('\n')) {
-				send({ id: null, error: { code: 'too_long', message: 'Line too long.' } });
-				return void conn.destroy();
-			}
-			let nl: number;
-			while ((nl = buffer.indexOf('\n')) !== -1) {
-				const line = buffer.slice(0, nl).trim();
-				buffer = buffer.slice(nl + 1);
-				if (line) void handle(line);
-			}
+		const dictation = createDictation(daemon.transcribe);
+		conn.on('close', dictation.drop);
+		answerLines(conn, {
+			call: (method, params) => call(method as Method, params, dictation),
+			subscribe: daemon.subscribe
 		});
-		conn.on('close', () => unsubscribe?.());
-		conn.on('error', () => {});
-
-		async function handle(line: string) {
-			let request: Request;
-			try {
-				request = JSON.parse(line) as Request;
-				if (!request || typeof request !== 'object' || typeof request.method !== 'string') throw 0;
-			} catch {
-				return send({
-					id: null,
-					error: { code: 'bad_request', message: 'Expected a JSON request.' }
-				});
-			}
-			const id = typeof request.id === 'number' || typeof request.id === 'string' ? request.id : 0;
-			try {
-				const result = await call(request.method, request.params);
-				send({ id, result });
-				if (request.method === 'subscribe' && !unsubscribe) unsubscribe = daemon.subscribe(send);
-			} catch (e) {
-				const code = e instanceof BadRequest ? e.code : 'failed';
-				send({ id, error: { code, message: (e as Error).message } });
-			}
-		}
 	});
 
 	const started = (turnId: string | null) => {
@@ -114,7 +61,7 @@ export async function serve(daemon: Daemon, socketPath: string, log: (line: stri
 		return config.tools.servers;
 	};
 
-	async function call(method: Method, params: unknown): Promise<unknown> {
+	async function call(method: Method, params: unknown, dictation: Dictation): Promise<unknown> {
 		const p = (params && typeof params === 'object' ? params : {}) as Record<string, unknown>;
 		switch (method) {
 			case 'status':
@@ -235,6 +182,16 @@ export async function serve(daemon: Daemon, socketPath: string, log: (line: stri
 				if (!said) throw new BadRequest('bad_request', 'Sail is not working on a request.');
 				return said;
 			}
+			case 'transcribe':
+				return { text: await dictation.add(p.audio, p.more === true) };
+			case 'phones':
+				return daemon.phones.list();
+			case 'pairPhone':
+				return daemon.phones.pair();
+			case 'removePhone':
+				if (typeof p.id !== 'string') throw new BadRequest('bad_request', 'id must be a text.');
+				daemon.phones.remove(p.id);
+				return null;
 			default:
 				throw new BadRequest('unknown_method', `Unknown method "${String(method)}".`);
 		}
@@ -249,6 +206,11 @@ export async function serve(daemon: Daemon, socketPath: string, log: (line: stri
 	});
 	fs.chmodSync(socketPath, 0o600);
 	server.on('error', (e) => log(`socket: ${e.message}`));
+	await daemon.phones.start({
+		call,
+		subscribe: daemon.subscribe,
+		transcribe: daemon.transcribe
+	});
 
 	return {
 		close() {
