@@ -9,17 +9,43 @@ export type Beat = {
 	/** The user's step it belongs to, from 0. */
 	step: number;
 	label: string;
+	/** One set of an exercise. */
+	set?: { at: number; of: number; each: string };
 } & (
 	| { do: 'say'; text: string }
 	| { do: 'act'; act: Act }
 	| { do: 'ask'; request: string }
-	/** `say` is said while the time already runs. */
-	| { do: 'wait'; seconds: number; say?: string }
+	| Wait
 	/** Until the user says that they are ready. */
 	| { do: 'ready'; say: string }
 );
 
+export interface Wait {
+	do: 'wait';
+	seconds: number;
+	say?: string;
+	/** The time starts once `say` was said, and not along with it. */
+	after?: boolean;
+	/** Sail counts the last seconds down. */
+	count?: boolean;
+	/** Between two sets. */
+	rest?: boolean;
+}
+
+/** How a workout ends when the user gave it no words of its own for that. */
+const LAST = 'That was the last one. Well done.';
+export const HOW_TO_GO_ON = 'Say "next" when you are done.';
+
+/** With an exercise in it, a routine is a workout: Sail leads the user through it by voice. */
+export const isWorkout = (beats: readonly Beat[]): boolean => beats.some((b) => b.set);
+
+/** "Squats, set 2 of 3". */
+export const beatTitle = ({ label, set }: Beat): string =>
+	set && set.of > 1 ? `${label}, set ${set.at} of ${set.of}` : label;
+
 export function beatsOf(steps: readonly RoutineStep[]): Beat[] {
+	const last = steps.findLastIndex((s) => s.do === 'exercise');
+	const count = last >= 0;
 	const beats = steps.flatMap((s, step): Beat[] => {
 		const at = { step, label: stepLabel(s) };
 		switch (s.do) {
@@ -28,17 +54,20 @@ export function beatsOf(steps: readonly RoutineStep[]): Beat[] {
 			case 'ask':
 				return [{ ...at, do: 'ask', request: s.request }];
 			case 'wait':
-				return [{ ...at, do: 'wait', seconds: s.seconds }];
+				return [{ ...at, do: 'wait', seconds: s.seconds, count }];
 			case 'exercise':
 				return Array.from({ length: s.sets }, (_, i): Beat[] => {
-					const set = s.sets > 1 ? `, set ${i + 1} of ${s.sets}` : '';
-					const say = `${s.name}${set}. ${s.reps ? `${s.reps} reps` : `${s.seconds} seconds`}.`;
+					const each = eachSet(s);
+					const set = { ...at, set: { at: i + 1, of: s.sets, each } };
+					const say = `${beatTitle({ ...set, do: 'ready', say: '' })}. ${each}.`;
+					// Nobody rests after the last set of all.
+					const rests = s.rest > 0 && !(step === last && i === s.sets - 1);
 					return [
 						s.seconds
-							? { ...at, do: 'wait', seconds: s.seconds, say }
-							: { ...at, do: 'ready', say },
-						...(s.rest
-							? [{ step, label: 'Rest', do: 'wait', seconds: s.rest, say: 'Rest.' } as const]
+							? { ...set, do: 'wait', seconds: s.seconds, say: `${say} Go!`, after: true, count }
+							: { ...set, do: 'ready', say },
+						...(rests
+							? [{ step, label: 'Rest', do: 'wait', seconds: s.rest, count, rest: true } as const]
 							: [])
 					];
 				}).flat();
@@ -46,11 +75,22 @@ export function beatsOf(steps: readonly RoutineStep[]): Beat[] {
 				return [{ ...at, do: 'act', act: s }];
 		}
 	});
-	// Nobody rests after the last set of all.
-	const last = steps.at(-1);
-	if (last?.do === 'exercise' && last.rest) beats.pop();
+	const hinted = beats.find((b) => b.do === 'ready');
+	if (hinted?.do === 'ready') hinted.say += ` ${HOW_TO_GO_ON}`;
+	beats.forEach((b, i) => {
+		const next = beats[i + 1];
+		if (b.do !== 'wait' || !b.rest) return;
+		const then = next?.set ? ` Then ${beatTitle(next)}.` : '';
+		b.say = `Rest for ${duration(b.seconds)}.${then}`;
+	});
+	if (last >= 0 && last === steps.length - 1) {
+		beats.push({ step: last, label: 'Done', do: 'say', text: LAST });
+	}
 	return beats;
 }
+
+const eachSet = (s: Extract<RoutineStep, { do: 'exercise' }>) =>
+	s.reps ? many(s.reps, 'rep') : duration(s.seconds!);
 
 /** A step in a few words, for while it goes on. */
 export function stepLabel(s: RoutineStep): string {
@@ -74,7 +114,7 @@ export function describeStep(s: RoutineStep): string {
 		case 'wait':
 			return `Wait ${duration(s.seconds)}`;
 		case 'exercise': {
-			const each = s.reps ? many(s.reps, 'rep') : duration(s.seconds!);
+			const each = eachSet(s);
 			const sets = s.sets > 1 ? `${s.sets} sets of ${each}` : each;
 			return `${s.name}, ${sets}${s.rest ? `, ${duration(s.rest)} of rest` : ''}`;
 		}

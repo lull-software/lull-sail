@@ -16,7 +16,7 @@ Lull Sail is a voice assistant daemon for Linux, written in TypeScript and run b
 6. The socket is the only API. A new method goes in `src/core/protocol.ts` and `docs/protocol.md` together, and clients must ignore fields they do not know.
 7. Never test on the user's live desktop with synthetic input. Replay a WAV with `--audio-file`, and point `XDG_*` and `LULL_SAIL_SOCKET` at a scratch folder.
 8. Every model download is pinned by SHA-256 in `src/engine/models.ts` and checked before it is moved into place.
-9. Sail carries out the short orders that `shortOrder` in `src/core/orders/heard.ts` finds itself, without asking and without a provider: the music, the volume and opening one installed app. It also carries out the steps of a routine the user saved (`routines` in the config, "Your own commands" on screen), once its phrase was said or a client started it: saying a text, opening an installed app, playing music in Lull Music, which it may start for that, setting the volume, waiting, and leading through an exercise. An `ask` step goes to the provider like any request, and when the phrase came without the name, it follows the rule for a request without the name. Sail does nothing else itself, and no step ever runs a shell command, a script or an MCP tool. A phrase counts without the name only when the sentence is that phrase and nothing else, and long enough by `bench/routines.ts`. A new phrase in `src/core/orders/` must not add a wrong action in `node bench/quick.ts`. Score a new intent model with `node bench/intent/score.ts`, and never train on its exam sentences.
+9. Sail carries out the short orders that `shortOrder` in `src/core/orders/heard.ts` finds itself, without asking and without a provider: the music, the volume and opening one installed app. It also carries out the steps of a routine the user saved (`routines` in the config, "Your own commands" on screen), once its phrase was said or a client started it: saying a text, opening an installed app, playing music in Lull Music, which it may start for that, setting the volume, waiting, and leading through an exercise. An `ask` step goes to the provider like any request, and when the phrase came without the name, it follows the rule for a request without the name. Sail does nothing else itself, and no step ever runs a shell command, a script or an MCP tool. A phrase counts without the name only when the sentence is that phrase and nothing else, and long enough by `bench/routines.ts`. While a workout runs, the words in `src/core/routines/steering.ts` count without the name too, also only as a whole sentence, and they change nothing but that workout. Score them with `node bench/steering.ts`. A new phrase in `src/core/orders/` must not add a wrong action in `node bench/quick.ts`. Score a new intent model with `node bench/intent/score.ts`, and never train on its exam sentences.
 
 ## Repo map
 
@@ -25,7 +25,8 @@ src/core/            pure logic: types, the state machine, the name, phrases and
 src/core/machine     the state machine: its state, taking down a request, questions, the reply, reading aloud,
                      a routine under way
 src/core/orders      short orders Sail carries out itself: the words, the rules, what the model hears, the plan
-src/core/routines    the user's own commands: how the config holds one, matching its phrases, its steps cut into beats
+src/core/routines    the user's own commands: how the config holds one, matching its phrases, its steps cut into beats,
+                     the words that steer a workout
 src/core/servers     MCP servers the user adds: how the config holds one, what was pasted, categories, what a check found
 src/engine/          the daemon: daemon.ts wires the parts together. Audio in (input.ts), from sound to a verdict (hearing.ts),
                      listener (loudness gate + VAD), speech engines, reading aloud (talking.ts), gate model client,
@@ -36,6 +37,7 @@ src/mcp-run.ts       starts an MCP server that was given a folder, and keeps it 
 src/client.ts        socket client for the CLI and the apps
 bench/               gate benchmark, session builder, speech-to-text benchmark scripts;
                      routines.ts counts how often a phrase of the user's own is said by accident;
+                     steering.ts counts how often Sail understands the words that steer a workout;
                      quick/ holds the test sentences for src/core/orders/, wakeup/ trains the classifier in src/core/wakeup-weights.ts
                      my-voice/ fetches the public voices for my-voice.ts, which scores telling the user from others
                      intent/ trains the intent model, builds its engine src/engine/intent.wasm, scores both

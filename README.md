@@ -163,6 +163,7 @@ Commands live under `routines` in `~/.config/lull-sail/config.json`:
 | `{"do": "volume", "percent": 40}` | Sets the volume of the computer                                                                       |
 | `{"do": "ask", "request": "..."}` | Asks Claude, Codex or Antigravity, as if you said it                                                  |
 | `{"do": "wait", "seconds": 60}`   | Waits, up to an hour                                                                                  |
+| `{"do": "exercise", ...}`         | Leads you through the sets of an exercise. See [Workouts](#workouts)                                  |
 
 - Say the phrase with "Hey Sail" in front, or by itself. By itself, it must be the whole sentence. A phrase of three words counts after 3 seconds of silence, and a shorter one always needs the name, or everyday talk would start it.
 - You can pause in the middle: "Wake up! ... Let's get to work". Your own phrase comes before what Sail makes of "wake up" by itself.
@@ -171,6 +172,42 @@ Commands live under `routines` in `~/.config/lull-sail/config.json`:
 - These steps work without the switches under [Apps and sound](#apps-and-sound) and [Music](#music), because you wrote them yourself. Sail never runs a shell command or a script for you.
 - When you start a command without the name, a tool that changes something asks you first in its `ask` steps.
 - When a step does not work, such as an app that is not installed, Sail tells you and goes on with the next one.
+
+### Workouts
+
+A command with an `exercise` step is a workout. Sail says each set, waits until you are done, times the rests and tells you what comes next:
+
+```json
+{
+	"routines": {
+		"Workout": {
+			"phrases": ["Start my workout"],
+			"steps": [
+				{ "do": "music", "play": "Energy" },
+				{ "do": "exercise", "name": "Squats", "sets": 3, "reps": 12, "rest": 60 },
+				{ "do": "exercise", "name": "Plank", "sets": 2, "seconds": 45, "rest": 30 }
+			]
+		}
+	}
+}
+```
+
+Give an exercise `reps` or `seconds`. After "Go!" Sail times a set in seconds, and it counts the last three seconds of every set and rest down. There is no rest after the last set. The music keeps playing, and the window shows the set and the time left.
+
+While a workout runs, these work without "Hey Sail", as a sentence of their own:
+
+| Say                                   | What happens                                   |
+| ------------------------------------- | ---------------------------------------------- |
+| "Next", "done", "ready"               | Ends the set or the rest                       |
+| "Skip"                                | Leaves the set and its rest out                |
+| "Skip this exercise", "next exercise" | Goes to the next exercise                      |
+| "Back"                                | Does the set before this one again             |
+| "Pause", "wait", "hold on"            | Stops the time                                 |
+| "Go on", "continue"                   | Goes on with the time that was left            |
+| "How long left?"                      | Tells you, also with "Hey Sail" in any command |
+| "Stop", "stop the workout"            | Ends the workout                               |
+
+In Dutch, say "klaar", "volgende", "sla over", "terug", "pauze", "ga door", "hoe lang nog" or "stop de training". Sail itself speaks English in a workout.
 
 ## Settings
 

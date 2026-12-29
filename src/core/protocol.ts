@@ -76,9 +76,19 @@ export interface RunningRoutine {
 	label: string;
 	/** When the time of this step is up, in ms since 1970. Null when it has none, or is paused. */
 	endsAt: number | null;
+	/** How much of that time is left while it is paused, in ms. Null when it is not. */
+	left: number | null;
+	/** How long this step takes in all, in seconds, or null. */
+	seconds: number | null;
 	paused: boolean;
 	/** It goes on once the user says that they are ready, or with `next`. */
 	waiting: boolean;
+	/** It has an exercise in it, so the user steers it by voice without the name. */
+	workout: boolean;
+	/** The set of an exercise it is at, from 1. `each` is what one set takes: "12 reps". */
+	set: { at: number; of: number; each: string } | null;
+	/** What comes after this in a few words, or null when this is the end. */
+	next: string | null;
 }
 
 /** Whether Sail answers only the user. No sound, no words and no voiceprint, only numbers. */

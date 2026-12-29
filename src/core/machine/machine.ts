@@ -15,7 +15,7 @@ import { normalize, words } from '../text.ts';
 import { sourceOf } from '../tools.ts';
 import type { GateVerdict, RouteId, Turn, Utterance } from '../types.ts';
 import { isWakeUp } from '../wakeup.ts';
-import { cancel } from './cancel.ts';
+import { cancel, drop } from './cancel.ts';
 import {
 	captureTimer,
 	dispatch,
@@ -262,6 +262,16 @@ function heard(state: State, event: Extract<Event, { type: 'heard' }>, ctx: Ctx)
 			effects: [{ type: 'sound', sound: 'wake' }, ...started.effects, ...release([u.id])]
 		};
 	}
+	if (verdict?.steer) {
+		// "Hey Sail" was a request that had yet to come.
+		const free = phase.kind === 'capturing' ? drop(state, ctx) : same(state);
+		const steered = steer(free.state, verdict.steer, ctx, true);
+		const on = talkOn(steered.state);
+		return {
+			state: on.state,
+			effects: [...free.effects, ...steered.effects, ...on.effects, ...release([u.id])]
+		};
+	}
 	if (
 		ownsPhase(state) &&
 		(isHush(text, wake) || (phase.kind === 'talking' && hushedOver(state, text, phase.said)))
@@ -446,16 +456,19 @@ function timeout(state: State, timer: TimerName, ctx: Ctx): Step {
 	}
 	if (timer === 'question') return answer(state, false, 'The user did not answer in time.');
 	if (timer === 'recall') return forget(state, ctx);
-	if (timer === 'routine') return beatOver(state);
-	if (timer === 'resume') {
-		const over = overable(state);
-		if (over?.paused)
-			return {
-				state: setOver(state, { paused: false }),
-				effects: [{ type: 'resume', id: over.id }]
-			};
-	}
+	if (timer === 'routine') return beatOver(state, ctx);
+	if (timer === 'resume') return talkOn(state);
 	return same(state);
+}
+
+/** The voice that paused for the user goes on. */
+function talkOn(state: State): Step {
+	const over = overable(state);
+	if (!over?.paused) return same(state);
+	return {
+		state: setOver(state, { paused: false }),
+		effects: [{ type: 'resume', id: over.id }]
+	};
 }
 
 function updateTurn(state: State, turnId: string, change: (t: Turn) => Turn): Step {
@@ -511,7 +524,9 @@ function talkedOver(state: State, u: Utterance, verdict: GateVerdict | null, ctx
 	// One word without the name is most often noise the speech model made a word of.
 	const miss =
 		!text || isEcho(text, over.said) || (!named && !backchannel && words(text).length < 2);
-	const needsName = talkOver === 'name' || followUpMs <= 0;
+	// What a routine says is no conversation, so talk over it is only for Sail with the name.
+	const alone = state.phase.kind === 'talking' && !state.phase.conversation;
+	const needsName = talkOver === 'name' || followUpMs <= 0 || alone;
 	const ignore = miss || backchannel || (!named && needsName);
 	const unpause: Effect[] = over.paused
 		? [

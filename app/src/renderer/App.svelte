@@ -1,11 +1,11 @@
 <script lang="ts">
 	import { PROVIDER_NAMES } from '../../../src/core/messages.ts';
 	import Chat from './lib/Chat.svelte';
-	import { whereIn } from './lib/format.ts';
 	import History from './lib/History.svelte';
 	import Logo from './lib/Logo.svelte';
 	import Orb, { type OrbState } from './lib/Orb.svelte';
 	import Question from './lib/Question.svelte';
+	import Running from './lib/Running.svelte';
 	import Settings from './lib/settings/Settings.svelte';
 	import { lull, type Tab, type View } from './lib/state.svelte.ts';
 	import Threads from './lib/Threads.svelte';
@@ -84,7 +84,7 @@
 			return { title: 'Muted', sub: 'The microphone is closed. You can still type.' };
 		switch (status.phase) {
 			case 'listening': {
-				if (routine) return { title: routine.name, sub: whereIn(routine) };
+				if (routine) return { title: routine.name, sub: '' };
 				const hour = new Date().getHours();
 				const name = status.name || 'Sail';
 				const sub = lull.config?.config.withoutName
@@ -108,7 +108,7 @@
 					sub: `Go on without "Hey ${status.name || 'Sail'}", or say thanks.`
 				};
 			case 'talking':
-				if (routine && !status.route) return { title: routine.name, sub: whereIn(routine) };
+				if (routine && !status.route) return { title: routine.name, sub: '' };
 				return {
 					title: status.route ? 'Reading the answer' : 'Trying the voice',
 					sub: 'Say "stop" to cut it short.'
@@ -199,14 +199,10 @@
 
 				<div class="controls">
 					{#if online && status}
-						<button class="primary" type="button" onclick={lull.toggleMute}>
+						<button class={routine ? 'ghost' : 'primary'} type="button" onclick={lull.toggleMute}>
 							{status.muted ? 'Unmute' : 'Mute'}
 						</button>
-						{#if routine}
-							<button class="ghost" type="button" onclick={() => lull.steerRoutine('stop')}
-								>Stop</button
-							>
-						{:else if status.phase === 'talking'}
+						{#if status.phase === 'talking' && !(routine && !status.route)}
 							<button class="ghost" type="button" onclick={lull.cancel}>Stop</button>
 						{:else if busy}
 							<button class="ghost" type="button" onclick={lull.cancel}>Cancel</button>
@@ -218,6 +214,9 @@
 
 				{#if online}
 					<Question />
+					{#if routine}
+						<Running running={routine} />
+					{/if}
 					<Welcome />
 				{/if}
 

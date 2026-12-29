@@ -2,10 +2,12 @@
 //   node bench/routines.ts <evenings.json>
 // The file holds what twenty dinner parties said, in two halves (docs/benchmarks.md, "Without the
 // name"). Every sentence of one half is taken as a phrase and looked for in the other half, by how
-// many words it has. Then some phrases people may pick go through Sail's own rules over all of it.
+// many words it has. Then some phrases people may pick go through Sail's own rules over all of it,
+// and so do the words that steer a workout.
 import fs from 'node:fs';
 import { heardPhrase } from '../src/core/routines/phrase.ts';
 import { plainPhrase } from '../src/core/routines/routine.ts';
+import { guideWord } from '../src/core/routines/steering.ts';
 import { wakeWords } from '../src/core/wake-name.ts';
 
 interface Half {
@@ -80,3 +82,10 @@ for (const phrase of PICKED) {
 	const counts = { said: said.get(plainPhrase(phrase)) ?? 0, started: started.get(phrase) ?? 0 };
 	console.log(JSON.stringify({ phrase, ...counts }));
 }
+
+const steered = new Map<string, number>();
+for (const { text, plain } of [...tune.lines, ...test.lines]) {
+	if (guideWord(text, wake)) add(steered, plain);
+}
+const times = [...steered.values()].reduce((a, b) => a + b, 0);
+console.log(JSON.stringify({ steering: times, hours, ...Object.fromEntries(steered) }));
