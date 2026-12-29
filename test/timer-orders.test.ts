@@ -47,6 +47,8 @@ function sail() {
 	const orders = createOrders({
 		tools: () => ({ ...DEFAULT_CONFIG.tools, music: false, desktop: false }),
 		orderIn: () => null,
+		called: () => false,
+		isOne: () => false,
 		lookUp: async () => null,
 		timerIn(text) {
 			const order = timerOrder(text, state.settings.wake);

@@ -1,0 +1,110 @@
+[
+	{ "text": "Set a timer for ten minutes and tell me the weather.", "wants": ["timer", "weather"] },
+	{ "text": "Pause the music and set a timer for five minutes.", "wants": ["music", "timer"] },
+	{ "text": "What time is it, and is it going to rain today?", "wants": ["time", "weather"] },
+	{ "text": "What's the weather tomorrow and what are my tasks?", "wants": ["weather", "tasks"] },
+	{
+		"text": "Turn the volume down and set an egg timer for seven minutes.",
+		"wants": ["music", "timer"]
+	},
+	{ "text": "Skip this song and then tell me the time.", "wants": ["music", "time"] },
+	{
+		"text": "Sail, what's on my to-do list, and what's the weather like?",
+		"wants": ["tasks", "weather"]
+	},
+	{
+		"text": "Set a timer for ten minutes and another one for twenty minutes.",
+		"wants": ["timer", "timer"]
+	},
+	{ "text": "What's the date today and what time is it in Tokyo?", "wants": ["time", "time"] },
+	{ "text": "Cancel the timer and turn the music back on.", "wants": ["timer", "music"] },
+	{ "text": "How long is left on the timer? And what time is it?", "wants": ["timer", "time"] },
+	{ "text": "Turn it up. Also, set a timer for half an hour.", "wants": ["music", "timer"] },
+	{
+		"text": "Uh, pause the song, and then what's the temperature outside?",
+		"wants": ["music", "weather"]
+	},
+	{ "text": "Read me my tasks and pause the music.", "wants": ["tasks", "music"] },
+	{ "text": "Play the next song and set a timer for three minutes.", "wants": ["music", "timer"] },
+	{ "text": "Will it rain in Dublin tomorrow, and what time is it there?", "wants": ["claude"] },
+	{
+		"text": "What time is it in Lisbon and what's the weather in Lisbon?",
+		"wants": ["time", "weather"]
+	},
+	{ "text": "Mute the music and start a ten minute timer please.", "wants": ["music", "timer"] },
+	{ "text": "Pause the timer and pause the music.", "wants": ["timer", "music"] },
+	{
+		"text": "What time is it, what's the weather, and what are my tasks?",
+		"wants": ["time", "weather", "tasks"]
+	},
+	{
+		"text": "Set a pasta timer for nine minutes, then turn the music up a bit.",
+		"wants": ["timer", "music"]
+	},
+	{ "text": "Tell me the time and then the weather.", "wants": ["time", "weather"] },
+	{
+		"text": "Pause the music, set a timer for fifteen minutes and tell me the weather for tomorrow.",
+		"wants": ["music", "timer", "weather"]
+	},
+	{
+		"text": "Sail, resume the music and also set a timer for one hour.",
+		"wants": ["music", "timer"]
+	},
+	{
+		"text": "What do I still have to do, and how much time is left on my timer?",
+		"wants": ["tasks", "timer"]
+	},
+	{ "text": "And what's the weather this weekend?", "wants": ["weather"] },
+	{ "text": "Then set a timer for ten minutes.", "wants": ["timer"] },
+	{
+		"text": "Good morning. What time is it, and what's the weather today?",
+		"wants": ["time", "weather"]
+	},
+	{
+		"text": "Set a timer for twenty minutes plus one for forty minutes.",
+		"wants": ["timer", "timer"]
+	},
+	{ "text": "Do I need an umbrella today, and what's the time?", "wants": ["weather", "time"] },
+	{ "text": "What time is it and write a poem about it.", "wants": ["claude"] },
+	{ "text": "Pause the music and email Tom that I'm late.", "wants": ["claude"] },
+	{ "text": "Set a timer for ten minutes and find me a recipe for rice.", "wants": ["claude"] },
+	{ "text": "Pause the music and tell me a joke.", "wants": ["claude"] },
+	{ "text": "What's the weather and what should I wear?", "wants": ["claude"] },
+	{ "text": "Turn the music down and close the window on my second screen.", "wants": ["claude"] },
+	{ "text": "Skip this song and tell me who sang it.", "wants": ["claude"] },
+	{ "text": "Read my tasks and add milk to them.", "wants": ["claude"] },
+	{ "text": "What time is it and when does the shop close?", "wants": ["claude"] },
+	{ "text": "Turn it up and find out who wrote this.", "wants": ["claude"] },
+	{ "text": "Pause the music and summarise the news.", "wants": ["claude"] },
+	{ "text": "Mute the music and call my sister.", "wants": ["claude"] },
+	{ "text": "What's the weather in Oslo and how far is it from Bergen?", "wants": ["claude"] },
+	{
+		"text": "Start a timer for five minutes and then explain how tides work.",
+		"wants": ["claude"]
+	},
+	{ "text": "Next song, and remember that I liked this one.", "wants": ["claude"] },
+	{ "text": "Find me a recipe with salt and pepper.", "wants": ["claude"] },
+	{ "text": "What's the difference between a timer and an alarm?", "wants": ["claude"] },
+	{ "text": "Explain supply and demand.", "wants": ["claude"] },
+	{ "text": "Who won the match, and by how much?", "wants": ["claude"] },
+	{ "text": "What came first, then, the chicken or the egg?", "wants": ["claude"] },
+	{ "text": "Tell me about time and space.", "wants": ["claude"] },
+	{ "text": "How does the weather affect mood and sleep?", "wants": ["claude"] },
+	{ "text": "What's the history of the metronome and the clock?", "wants": ["claude"] },
+	{
+		"text": "If it rains tomorrow, set a timer for ten minutes and stop the music.",
+		"wants": ["claude"]
+	},
+	{
+		"text": "Set a timer for ten minutes and then pause the music when it rings.",
+		"wants": ["claude"]
+	},
+	{ "text": "Pause the music, and when I say so turn it back on.", "wants": ["claude"] },
+	{ "text": "Check the weather and if it's dry, read me my tasks.", "wants": ["claude"] },
+	{ "text": "Turn the music down and in ten minutes turn it back up.", "wants": ["claude"] },
+	{ "text": "Pause the music, wait ten minutes and then play it again.", "wants": ["claude"] },
+	{ "text": "Tell me the time and then do that again every hour.", "wants": ["claude"] },
+	{ "text": "Set a timer for ten minutes and stop the music after that.", "wants": ["claude"] },
+	{ "text": "Read my tasks and tell me which one takes the longest.", "wants": ["claude"] },
+	{ "text": "What time is it in Tokyo and is that ahead of us?", "wants": ["claude"] }
+]

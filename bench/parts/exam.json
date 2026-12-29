@@ -1,0 +1,335 @@
+[
+	{
+		"text": "Set a timer for twelve minutes and tell me if it's going to rain tonight.",
+		"wants": ["timer", "weather"]
+	},
+	{
+		"text": "how cold is it outside, and start a five minute timer",
+		"wants": ["weather", "timer"]
+	},
+	{
+		"text": "Sail, cancel the timer. Also, what's the weather like in Lisbon?",
+		"wants": ["timer", "weather"]
+	},
+	{
+		"text": "is it still raining, plus how long is left on my timer",
+		"wants": ["weather", "timer"]
+	},
+	{
+		"text": "put a timer on for half an hour and turn the music down a bit",
+		"wants": ["timer", "music"]
+	},
+	{
+		"text": "Pause the music and set a rice timer for eighteen minutes.",
+		"wants": ["music", "timer"]
+	},
+	{ "text": "uh, stop the timer and, uh, skip this song", "wants": ["timer", "music"] },
+	{
+		"text": "louder please, and also give me a timer for ninety seconds",
+		"wants": ["music", "timer"]
+	},
+	{ "text": "Could you pause my timer, then resume the music?", "wants": ["timer", "music"] },
+	{
+		"text": "how much time is left on the timer and what time is it now",
+		"wants": ["timer", "time"]
+	},
+	{
+		"text": "What's the date today? And set a laundry timer for forty five minutes.",
+		"wants": ["time", "timer"]
+	},
+	{
+		"text": "sail what time is it in Tokyo and then set a timer for an hour",
+		"wants": ["time", "timer"]
+	},
+	{ "text": "Cancel the egg timer, also what day is it?", "wants": ["timer", "time"] },
+	{
+		"text": "start a timer for twenty five minutes and read me my open tasks",
+		"wants": ["timer", "tasks"]
+	},
+	{
+		"text": "What's on my to-do list, and how long does the oven timer still have?",
+		"wants": ["tasks", "timer"]
+	},
+	{
+		"text": "Hey Sail, kill the timer please. Then tell me what tasks I have left.",
+		"wants": ["timer", "tasks"]
+	},
+	{
+		"text": "show me my tasks then set a focus timer for fifty minutes",
+		"wants": ["tasks", "timer"]
+	},
+	{ "text": "mute the music and tell me the time", "wants": ["music", "time"] },
+	{ "text": "what's today's date, and go back to the previous track", "wants": ["time", "music"] },
+	{ "text": "Next song, and what time is it in New York right now?", "wants": ["music", "time"] },
+	{
+		"text": "okay so, um, what time is it, and could you turn the volume up a little",
+		"wants": ["time", "music"]
+	},
+	{ "text": "stop the music and what's the forecast for tomorrow", "wants": ["music", "weather"] },
+	{
+		"text": "Will I need an umbrella this afternoon? Oh, and skip this track.",
+		"wants": ["weather", "music"]
+	},
+	{
+		"text": "what's the temperature in Oslo, then play the music again",
+		"wants": ["weather", "music"]
+	},
+	{ "text": "Sail, turn it down, and, you know, is it windy out?", "wants": ["music", "weather"] },
+	{
+		"text": "pause the song and tell me what I still have to do today",
+		"wants": ["music", "tasks"]
+	},
+	{ "text": "List my open tasks, and please unmute the music.", "wants": ["tasks", "music"] },
+	{ "text": "music off, tasks please", "wants": ["music", "tasks"] },
+	{
+		"text": "do I have any tasks for today, also put the last song back on",
+		"wants": ["tasks", "music"]
+	},
+	{ "text": "Volume to thirty percent, then go through my to-dos.", "wants": ["music", "tasks"] },
+	{ "text": "what time is it and what's the weather", "wants": ["time", "weather"] },
+	{
+		"text": "Is it going to snow this weekend, and what's the date on Saturday?",
+		"wants": ["weather", "time"]
+	},
+	{
+		"text": "Sail, what time is it in Sydney, plus how hot is it in Madrid?",
+		"wants": ["time", "weather"]
+	},
+	{
+		"text": "how many degrees is it, and what day of the week is it",
+		"wants": ["weather", "time"]
+	},
+	{ "text": "What's the time, and what's next on my task list?", "wants": ["time", "tasks"] },
+	{ "text": "any open tasks? and what's the date", "wants": ["tasks", "time"] },
+	{ "text": "tell me what day it is and which tasks are still open", "wants": ["time", "tasks"] },
+	{
+		"text": "Could you read out my to-do list and then tell me what time it is in London?",
+		"wants": ["tasks", "time"]
+	},
+	{
+		"text": "uh what time is it, and uh, how many tasks do I have left",
+		"wants": ["time", "tasks"]
+	},
+	{
+		"text": "what's it like outside and what's on my list for today",
+		"wants": ["weather", "tasks"]
+	},
+	{
+		"text": "Give me my tasks. And the weather for this evening, please.",
+		"wants": ["tasks", "weather"]
+	},
+	{
+		"text": "sail will it be sunny tomorrow and also what tasks do I have open",
+		"wants": ["weather", "tasks"]
+	},
+	{
+		"text": "what do I still need to get done, plus is there rain coming in Brussels",
+		"wants": ["tasks", "weather"]
+	},
+	{
+		"text": "Set a pasta timer for nine minutes and a sauce timer for twenty.",
+		"wants": ["timer", "timer"]
+	},
+	{
+		"text": "cancel the tea timer and start a coffee timer for four minutes",
+		"wants": ["timer", "timer"]
+	},
+	{ "text": "skip this song and turn the volume up", "wants": ["music", "music"] },
+	{ "text": "Unpause the music, and make it a bit quieter.", "wants": ["music", "music"] },
+	{ "text": "what time is it here and what time is it in Los Angeles", "wants": ["time", "time"] },
+	{
+		"text": "How's the weather in Paris, and is it raining in Dublin?",
+		"wants": ["weather", "weather"]
+	},
+	{ "text": "read me today's tasks and also my overdue tasks", "wants": ["tasks", "tasks"] },
+	{
+		"text": "Good morning Sail, what time is it, what's the weather, and what are my tasks?",
+		"wants": ["time", "weather", "tasks"]
+	},
+	{
+		"text": "the date, the forecast for today and my to-do list please",
+		"wants": ["time", "weather", "tasks"]
+	},
+	{
+		"text": "Is it cold out? What time is it? And do I have anything left on my task list?",
+		"wants": ["weather", "time", "tasks"]
+	},
+	{
+		"text": "tell me the time and the temperature, then set a timer for fifteen minutes",
+		"wants": ["time", "weather", "timer"]
+	},
+	{
+		"text": "how long is left on the pizza timer, is it raining, and what's the time in Berlin",
+		"wants": ["timer", "weather", "time"]
+	},
+	{
+		"text": "Pause the music, tell me the weather, and, uh, also what day it is.",
+		"wants": ["music", "weather", "time"]
+	},
+	{
+		"text": "set a nap timer for twenty minutes, turn the music way down, and tell me if it's raining",
+		"wants": ["timer", "music", "weather"]
+	},
+	{
+		"text": "What are my open tasks? Then start a one hour timer and also resume the music.",
+		"wants": ["tasks", "timer", "music"]
+	},
+	{
+		"text": "weather for tomorrow, then my tasks, then next song please",
+		"wants": ["weather", "tasks", "music"]
+	},
+	{
+		"text": "Sail, could you tell me the time, list my tasks, and cancel the running timer?",
+		"wants": ["time", "tasks", "timer"]
+	},
+	{ "text": "Set a timer for ten minutes and explain how sourdough works.", "wants": ["claude"] },
+	{ "text": "what's the weather today and what should I cook for dinner", "wants": ["claude"] },
+	{
+		"text": "pause the music and email my landlord that the heating is broken",
+		"wants": ["claude"]
+	},
+	{ "text": "tell me the time and then translate good night into Italian", "wants": ["claude"] },
+	{
+		"text": "What are my open tasks, and can you draft a reply to the last message from my boss?",
+		"wants": ["claude"]
+	},
+	{ "text": "Skip this song and tell me a joke.", "wants": ["claude"] },
+	{ "text": "how do black holes form, and also set a timer for half an hour", "wants": ["claude"] },
+	{ "text": "what's the date today and what happened on this day in history", "wants": ["claude"] },
+	{
+		"text": "Sail, turn the volume down and look up flights to Rome for next weekend.",
+		"wants": ["claude"]
+	},
+	{ "text": "is it raining outside, plus summarize the news for me", "wants": ["claude"] },
+	{ "text": "cancel the timer and open a new thread to fix the login page", "wants": ["claude"] },
+	{
+		"text": "Write a haiku about winter. And what's the temperature right now?",
+		"wants": ["claude"]
+	},
+	{ "text": "What time is it in Seoul and how do I say thank you in Korean?", "wants": ["claude"] },
+	{ "text": "mute the music, then find that email with the hotel booking", "wants": ["claude"] },
+	{
+		"text": "read me my tasks and also add a dentist appointment to my calendar for Tuesday",
+		"wants": ["claude"]
+	},
+	{
+		"text": "how many calories are in an avocado and how long is left on my timer",
+		"wants": ["claude"]
+	},
+	{
+		"text": "Resume the music, and, um, what's the square root of two thousand?",
+		"wants": ["claude"]
+	},
+	{
+		"text": "what's the weather in Vienna, and which museums are worth a visit there",
+		"wants": ["claude"]
+	},
+	{ "text": "Next track please. Also, who invented the saxophone?", "wants": ["claude"] },
+	{
+		"text": "start a twenty minute timer, turn the music down and give me a workout",
+		"wants": ["claude"]
+	},
+	{ "text": "what time is it, what's the weather, and what's in the news", "wants": ["claude"] },
+	{
+		"text": "Could you list my to-dos and then turn off the lights in the kitchen?",
+		"wants": ["claude"]
+	},
+	{
+		"text": "stop the timer and send my sister a message that dinner is ready",
+		"wants": ["claude"]
+	},
+	{
+		"text": "what day is it, and when does the supermarket on the corner close",
+		"wants": ["claude"]
+	},
+	{ "text": "check my mail and the weather and uh stop the music", "wants": ["claude"] },
+	{ "text": "find me a pancake recipe with bananas and oats", "wants": ["claude"] },
+	{ "text": "What's the difference between weather and climate?", "wants": ["claude"] },
+	{ "text": "who wrote the novel The Time Machine and when did it come out", "wants": ["claude"] },
+	{ "text": "explain supply and demand like I'm twelve", "wants": ["claude"] },
+	{
+		"text": "How do I write a countdown timer in Python that pauses and resumes?",
+		"wants": ["claude"]
+	},
+	{ "text": "I have eggs, spinach and feta. What can I make?", "wants": ["claude"] },
+	{ "text": "sail give me three tips for time management and planning", "wants": ["claude"] },
+	{ "text": "why do thunder and lightning not happen at the same moment", "wants": ["claude"] },
+	{ "text": "what does the plus sign mean in a regular expression", "wants": ["claude"] },
+	{ "text": "Compare trains and buses for a trip from Ghent to Amsterdam.", "wants": ["claude"] },
+	{
+		"text": "I'm writing a story about a lighthouse keeper and her dog. Can you suggest a title?",
+		"wants": ["claude"]
+	},
+	{ "text": "is it also possible to freeze cooked rice", "wants": ["claude"] },
+	{ "text": "What's a good name for a playlist with rain sounds and piano?", "wants": ["claude"] },
+	{
+		"text": "my back hurts after sitting all day, what stretches are good for the neck and shoulders",
+		"wants": ["claude"]
+	},
+	{ "text": "how did people tell the time before clocks and watches", "wants": ["claude"] },
+	{ "text": "Summarize the plot of Romeo and Juliet in two sentences.", "wants": ["claude"] },
+	{
+		"text": "what are the pros and cons of splitting big tasks into smaller ones",
+		"wants": ["claude"]
+	},
+	{ "text": "First you cream the butter, then you add the sugar, right?", "wants": ["claude"] },
+	{ "text": "does music and background noise help you concentrate", "wants": ["claude"] },
+	{ "text": "How many minutes are there in a week and a half?", "wants": ["claude"] },
+	{
+		"text": "If it's going to rain this evening, set a timer for an hour and pause the music.",
+		"wants": ["claude"]
+	},
+	{
+		"text": "start a timer for eight minutes and when it goes off, skip to the next song",
+		"wants": ["claude"]
+	},
+	{
+		"text": "check the weather and only if it's dry, read me my outdoor tasks",
+		"wants": ["claude"]
+	},
+	{
+		"text": "What time is it in Toronto, and set a timer until it's nine o'clock there.",
+		"wants": ["claude"]
+	},
+	{
+		"text": "how long is left on the timer, and if it's more than five minutes turn the music back on",
+		"wants": ["claude"]
+	},
+	{
+		"text": "look at my tasks and set a timer for however long the first one takes",
+		"wants": ["claude"]
+	},
+	{
+		"text": "turn the music down until the timer is done, then put it back to where it was",
+		"wants": ["claude"]
+	},
+	{
+		"text": "Tell me the temperature, then set the volume to the same number.",
+		"wants": ["claude"]
+	},
+	{
+		"text": "what's the weather tomorrow, and which of my tasks should I move because of it",
+		"wants": ["claude"]
+	},
+	{
+		"text": "Unless I still have open tasks, cancel the timer and play the music again.",
+		"wants": ["claude"]
+	},
+	{
+		"text": "Set a timer for the laundry, forty minutes, and then tell me what time it will ring.",
+		"wants": ["claude"]
+	},
+	{ "text": "sail, what time is it, and if it's past ten, mute the music", "wants": ["claude"] },
+	{
+		"text": "is it warmer in Athens or in Rome, and what time is it in the warmer one",
+		"wants": ["claude"]
+	},
+	{
+		"text": "Pause the music now, and in fifteen minutes start it again and tell me the weather.",
+		"wants": ["claude"]
+	},
+	{
+		"text": "what's on my task list, and will the rain stop in time for the second one",
+		"wants": ["claude"]
+	}
+]
