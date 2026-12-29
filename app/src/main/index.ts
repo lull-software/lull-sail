@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { connect, DaemonError, type Client } from '../../../src/client.ts';
 import type { ServerEvent, Status } from '../../../src/core/protocol.ts';
 import { findFiles, shortPath } from '../../../src/engine/files.ts';
+import { otherServers } from '../../../src/engine/other-apps.ts';
 import { paths } from '../../../src/engine/paths.ts';
 import { childEnv, onPath } from '../../../src/engine/proc.ts';
 import { WINDOW_METHODS, type Connection } from '../api.ts';
@@ -198,6 +199,15 @@ ipcMain.handle('lull:choose-file', async () => {
 	if (!file) throw new Error('Sail reads only Markdown and text files.');
 	return shortPath(file, app.getPath('home'));
 });
+ipcMain.handle('lull:choose-folder', async () => {
+	if (!win) return null;
+	const { canceled, filePaths } = await dialog.showOpenDialog(win, {
+		title: 'Choose a folder Sail may use',
+		properties: ['openDirectory']
+	});
+	return canceled ? null : (filePaths[0] ?? null);
+});
+ipcMain.handle('lull:other-servers', () => otherServers());
 ipcMain.handle('lull:open-link', async (_event, url: string) => {
 	if (typeof url === 'string' && URL.parse(url)?.protocol === 'https:')
 		await shell.openExternal(url);

@@ -143,6 +143,23 @@ export const MODELS = {
 			}
 		]
 	},
+	'intent-2': {
+		id: 'intent-2',
+		label:
+			"Sail's own model for requests without the name and your own commands, English (22 MB download)",
+		url: 'https://github.com/lull-software/lull-sail/releases/download/intent-2/intent-2.tar.bz2',
+		archive: true,
+		files: [
+			{
+				name: 'weights.bin',
+				sha256: '77c3fbbac28269b4bb799a280f9687a09c82517d7c5484e67ea03c8b077f695e'
+			},
+			{
+				name: 'vocab.txt',
+				sha256: '07eced375cec144d27c900241f3e339478dec958f92fddbc551f295c992038a3'
+			}
+		]
+	},
 	'intent-1': {
 		id: 'intent-1',
 		label: "Sail's own model for requests without the name, English (22 MB download)",

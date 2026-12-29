@@ -2,6 +2,7 @@
 	import type { Component } from 'svelte';
 	import { lull, type SettingsPage } from '../state.svelte.ts';
 	import AnswersPage from './AnswersPage.svelte';
+	import CommandsPage from './CommandsPage.svelte';
 	import HistoryPage from './HistoryPage.svelte';
 	import ListeningPage from './ListeningPage.svelte';
 	import PhonePage from './PhonePage.svelte';
@@ -15,6 +16,7 @@
 	const PAGES: Record<SettingsPage, { label: string; Page: Component<any> }> = {
 		answers: { label: 'Answers', Page: AnswersPage },
 		welcome: { label: 'Welcome', Page: WelcomePage },
+		commands: { label: 'Commands', Page: CommandsPage },
 		listening: { label: 'Listening', Page: ListeningPage },
 		voice: { label: 'Voice', Page: VoicePage },
 		sound: { label: 'Sound', Page: SoundPage },
@@ -99,7 +101,7 @@
 
 		nav {
 			position: static;
-			grid-template-columns: repeat(4, 1fr);
+			grid-template-columns: repeat(3, 1fr);
 			margin-left: 0;
 		}
 

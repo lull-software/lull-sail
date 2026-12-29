@@ -5,6 +5,7 @@
 	import Logo from './lib/Logo.svelte';
 	import Orb, { type OrbState } from './lib/Orb.svelte';
 	import Question from './lib/Question.svelte';
+	import Running from './lib/Running.svelte';
 	import Settings from './lib/settings/Settings.svelte';
 	import { lull, type Tab, type View } from './lib/state.svelte.ts';
 	import Threads from './lib/Threads.svelte';
@@ -19,6 +20,7 @@
 	const newestFirst = $derived([...lull.history].reverse());
 	const busy = $derived(status?.phase === 'capturing' || status?.phase === 'thinking');
 	const question = $derived(status?.question ?? null);
+	const routine = $derived(status?.routine ?? null);
 
 	const TABS: { tab: Tab; label: string }[] = [
 		{ tab: 'home', label: 'Home' },
@@ -78,10 +80,11 @@
 						: `${provider} asks before it changes something.`
 			};
 		}
-		if (status.muted)
+		if (status.muted && !routine)
 			return { title: 'Muted', sub: 'The microphone is closed. You can still type.' };
 		switch (status.phase) {
 			case 'listening': {
+				if (routine) return { title: routine.name, sub: '' };
 				const hour = new Date().getHours();
 				const name = status.name || 'Sail';
 				const sub = lull.config?.config.withoutName
@@ -105,6 +108,7 @@
 					sub: `Go on without "Hey ${status.name || 'Sail'}", or say thanks.`
 				};
 			case 'talking':
+				if (routine && !status.route) return { title: routine.name, sub: '' };
 				return {
 					title: status.route ? 'Reading the answer' : 'Trying the voice',
 					sub: 'Say "stop" to cut it short.'
@@ -195,10 +199,10 @@
 
 				<div class="controls">
 					{#if online && status}
-						<button class="primary" type="button" onclick={lull.toggleMute}>
+						<button class={routine ? 'ghost' : 'primary'} type="button" onclick={lull.toggleMute}>
 							{status.muted ? 'Unmute' : 'Mute'}
 						</button>
-						{#if status.phase === 'talking'}
+						{#if status.phase === 'talking' && !(routine && !status.route)}
 							<button class="ghost" type="button" onclick={lull.cancel}>Stop</button>
 						{:else if busy}
 							<button class="ghost" type="button" onclick={lull.cancel}>Cancel</button>
@@ -210,6 +214,9 @@
 
 				{#if online}
 					<Question />
+					{#if routine}
+						<Running running={routine} />
+					{/if}
 					<Welcome />
 				{/if}
 

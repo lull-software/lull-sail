@@ -1,14 +1,14 @@
 # Writes a trained model as the two files Sail loads: weights in 8 bits, each row with its own
 # scale, in the order intent.c reads them, and the vocabulary.
 #   python pack.py <model folder> <out folder>
-import os, sys
+import json, os, sys
 import numpy as np
 from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
-MAX = 40  # tokens, as in intent.c
+MAX, LABELS = 40, 11  # as in intent.c
 
 src, out = sys.argv[1:]
-state = AutoModelForSequenceClassification.from_pretrained(src).float().state_dict()
+state = AutoModelForSequenceClassification.from_pretrained(src, num_labels=LABELS).float().state_dict()
 parts = []
 
 
@@ -51,6 +51,13 @@ while f"bert.encoder.layer.{layer}.output.dense.weight" in state:
     layer += 1
 linear("bert.pooler.dense")
 linear("classifier")
+# How a cosine becomes the chance that two sentences mean the same. A model that never learned it,
+# such as all-MiniLM-L6-v2 as a baseline, gets some line that rises.
+line = [20, -12]
+if os.path.exists(f"{src}/line.json"):
+    with open(f"{src}/line.json") as f:
+        line = json.load(f)
+floats(np.array(line))
 
 os.makedirs(out, exist_ok=True)
 with open(os.path.join(out, "weights.bin"), "wb") as f:

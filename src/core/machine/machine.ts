@@ -15,20 +15,20 @@ import { normalize, words } from '../text.ts';
 import { sourceOf } from '../tools.ts';
 import type { GateVerdict, RouteId, Turn, Utterance } from '../types.ts';
 import { isWakeUp } from '../wakeup.ts';
+import { cancel, drop } from './cancel.ts';
 import {
 	captureTimer,
-	continued,
-	conversationFor,
 	dispatch,
 	dropEarly,
-	resumeFor,
 	sendEarly,
 	startCapture,
+	typed,
 	withSource
 } from './capture.ts';
-import { answer, ask, dropQuestion } from './question.ts';
-import { hushReading, hushTalk, overable, readingFor, setOver } from './reading.ts';
+import { answer, ask } from './question.ts';
+import { hushReading, overable, readingFor, setOver } from './reading.ts';
 import { afterTalk, remember, replyDelta, replyDone, replyFailed } from './reply.ts';
+import { acted, beatOver, goOn, ownsPhase, startRoutine, steer, stopRoutine } from './routine.ts';
 import {
 	finish,
 	release,
@@ -61,6 +61,13 @@ export function startEffects(state: State): Effect[] {
 }
 
 export function step(state: State, event: Event, ctx: Ctx): Step {
+	const next = handle(state, event, ctx);
+	if (!next.state.routine) return next;
+	const on = goOn(next.state, ctx);
+	return { state: on.state, effects: [...next.effects, ...on.effects] };
+}
+
+function handle(state: State, event: Event, ctx: Ctx): Step {
 	const held = early(state, event, ctx);
 	if (held) return held;
 	switch (event.type) {
@@ -85,7 +92,10 @@ export function step(state: State, event: Event, ctx: Ctx): Step {
 			if (event.stranger) {
 				const utterance = { ...event.utterance, text: '' };
 				const next = heard(state, { type: 'heard', utterance, verdict: null }, ctx);
-				return { ...next, state: { ...next.state, lastHeard: { at: utterance.at, call: '' } } };
+				return {
+					...next,
+					state: { ...next.state, lastHeard: { at: utterance.at, call: '', begun: null } }
+				};
 			}
 			const next = overhear(state, event, ctx);
 			return { ...next, state: { ...next.state, lastHeard: lastHeard(state, event) } };
@@ -118,7 +128,13 @@ export function step(state: State, event: Event, ctx: Ctx): Step {
 		case 'answer':
 			return answer(state, event.allow, event.allow ? '' : 'The user said no.', event.choice);
 		case 'cancel':
-			return cancel(state, ctx);
+			return ownsPhase(state) ? stopRoutine(state, ctx) : cancel(state, ctx);
+		case 'routine':
+			return startRoutine(state, event.name, false, ctx);
+		case 'steer':
+			return steer(state, event.do, ctx);
+		case 'acted':
+			return acted(state, event.id);
 		case 'spoken':
 			return spoken(state, event.id, ctx);
 		case 'preview':
@@ -134,6 +150,8 @@ function mute(state: State): Step {
 	if (state.muted) return same(state);
 	const { phase } = state;
 	const effects: Effect[] = [mic(false)];
+	// With the microphone closed nobody can say "next" or "stop".
+	if (state.routine) effects.push({ type: 'clearTimer', timer: 'routine' });
 	let next: Phase = phase;
 	if (phase.kind === 'capturing') {
 		effects.push(...dropEarly(phase.draft, 'Sail was muted.'));
@@ -151,7 +169,10 @@ function mute(state: State): Step {
 		next = { ...phase, reading: null };
 	}
 	// A turn that is thinking keeps running: muting closes the mic, it does not drop the answer.
-	return { state: { ...state, muted: true, recent: [], lastHeard: null, phase: next }, effects };
+	return {
+		state: { ...state, muted: true, recent: [], lastHeard: null, routine: null, phase: next },
+		effects
+	};
 }
 
 function speechStart(state: State, ctx: Ctx): Step {
@@ -188,8 +209,9 @@ function lastHeard(state: State, event: Extract<Event, { type: 'heard' }>): Stat
 	const { text, at } = event.utterance;
 	if (!text.trim()) return state.lastHeard;
 	const { wake, wakeUp } = state.settings;
-	const half = wakeUp && event.verdict?.route === 'none' && isWakeUp(text, wake, true);
-	return { at, call: half ? text : '' };
+	const passed = event.verdict?.route === 'none';
+	const half = passed && wakeUp && isWakeUp(text, wake, true);
+	return { at, call: half ? text : '', begun: (passed && event.verdict?.begun) || null };
 }
 
 function overhear(state: State, event: Extract<Event, { type: 'heard' }>, ctx: Ctx): Step {
@@ -232,19 +254,49 @@ function heard(state: State, event: Extract<Event, { type: 'heard' }>, ctx: Ctx)
 	const { wake } = state.settings;
 	const text = u.text.trim();
 	if (state.muted) return { state, effects: release([u.id]) };
+	if (verdict?.routine) {
+		const { routine, named } = verdict.routine;
+		const started = startRoutine(state, routine, !named, ctx);
+		return {
+			state: started.state,
+			effects: [{ type: 'sound', sound: 'wake' }, ...started.effects, ...release([u.id])]
+		};
+	}
+	if (verdict?.steer) {
+		// "Hey Sail" was a request that had yet to come.
+		const free = phase.kind === 'capturing' ? drop(state, ctx) : same(state);
+		const steered = steer(free.state, verdict.steer, ctx, true);
+		const on = talkOn(steered.state);
+		return {
+			state: on.state,
+			effects: [...free.effects, ...steered.effects, ...on.effects, ...release([u.id])]
+		};
+	}
+	if (
+		ownsPhase(state) &&
+		(isHush(text, wake) || (phase.kind === 'talking' && hushedOver(state, text, phase.said)))
+	) {
+		const stopped = stopRoutine(state, ctx);
+		return { state: stopped.state, effects: [...stopped.effects, ...release([u.id])] };
+	}
 
 	if (phase.kind === 'listening') {
 		if (!verdict || verdict.route === 'none') return { state, effects: release([u.id]) };
 		const complete = verdict.complete || pointsBack(state, u);
 		const unnamed = verdict.by === 'intent';
-		return startCapture(state, verdict.route, u, complete, null, ctx, unnamed);
+		return startCapture(state, verdict.route, u, complete, null, ctx, unnamed, verdict.begun);
 	}
 
 	if (phase.kind === 'capturing') {
 		const { draft } = phase;
 		if (!text) return { state, effects: [captureTimer(state, draft, ctx), ...release([u.id])] };
 		if (isCancel(text, wake)) return cancel(state, ctx, [u.id]);
-		const grown: Draft = { ...draft, utterances: [...draft.utterances, u], hasContent: true };
+		const grown: Draft = {
+			...draft,
+			utterances: [...draft.utterances, u],
+			hasContent: true,
+			begun: verdict?.begun ?? null
+		};
 		if (endsWithSendPhrase(text)) return dispatch(state, grown, ctx);
 		const sent = sendEarly(state, grown, ctx);
 		return {
@@ -302,7 +354,9 @@ function heard(state: State, event: Extract<Event, { type: 'heard' }>, ctx: Ctx)
 		u,
 		otherRoute ? verdict.complete : true,
 		conversationId,
-		ctx
+		ctx,
+		false,
+		verdict?.begun
 	);
 	return {
 		state: started.state,
@@ -382,58 +436,6 @@ function commit(state: State, draft: Draft, run: Early, ctx: Ctx, noFollowUp = f
 	return { state: next, effects };
 }
 
-function typed(state: State, event: Extract<Event, { type: 'typed' }>, ctx: Ctx): Step {
-	const { phase } = state;
-	const { route } = event;
-	const request = event.text.trim();
-	if (!request || phase.kind === 'thinking') return same(state);
-	const effects: Effect[] = [];
-	let conversationId: string | null = null;
-	if (phase.kind === 'capturing') {
-		effects.push(...dropEarly(phase.draft, 'The user typed a request.'));
-		effects.push({ type: 'clearTimer', timer: 'capture' });
-		effects.push(...release(phase.draft.utterances.map((u) => u.id)));
-	} else if (phase.kind === 'followup') {
-		effects.push({ type: 'clearTimer', timer: 'followup' });
-		if (phase.route === route) conversationId = phase.conversationId;
-	} else if (phase.kind === 'talking') {
-		effects.push({ type: 'hush', id: phase.id });
-		if (phase.conversation?.route === route) conversationId = phase.conversation.id;
-	}
-	const conversation = event.aloud ? null : conversationFor(state, route, ctx, conversationId);
-	const turn: Turn = {
-		id: ctx.newId(),
-		conversationId: conversation?.id ?? ctx.newId(),
-		route,
-		provider: state.settings.provider,
-		heard: request,
-		request,
-		reply: '',
-		status: 'thinking',
-		error: null,
-		startedAt: ctx.now,
-		endedAt: null,
-		typed: !event.aloud
-	};
-	const resume = resumeFor(state, turn);
-	effects.push({ type: 'run', turn, utteranceIds: [], resume, unnamed: false });
-	return {
-		state: {
-			...state,
-			phase: {
-				kind: 'thinking',
-				turn,
-				question: null,
-				reading: readingFor(state, turn),
-				sessionId: null,
-				read: continued(state, turn)?.read ?? []
-			},
-			lastTurn: turn
-		},
-		effects
-	};
-}
-
 function timeout(state: State, timer: TimerName, ctx: Ctx): Step {
 	const { phase } = state;
 	if (timer === 'capture' && phase.kind === 'capturing') {
@@ -454,15 +456,19 @@ function timeout(state: State, timer: TimerName, ctx: Ctx): Step {
 	}
 	if (timer === 'question') return answer(state, false, 'The user did not answer in time.');
 	if (timer === 'recall') return forget(state, ctx);
-	if (timer === 'resume') {
-		const over = overable(state);
-		if (over?.paused)
-			return {
-				state: setOver(state, { paused: false }),
-				effects: [{ type: 'resume', id: over.id }]
-			};
-	}
+	if (timer === 'routine') return beatOver(state, ctx);
+	if (timer === 'resume') return talkOn(state);
 	return same(state);
+}
+
+/** The voice that paused for the user goes on. */
+function talkOn(state: State): Step {
+	const over = overable(state);
+	if (!over?.paused) return same(state);
+	return {
+		state: setOver(state, { paused: false }),
+		effects: [{ type: 'resume', id: over.id }]
+	};
 }
 
 function updateTurn(state: State, turnId: string, change: (t: Turn) => Turn): Step {
@@ -493,50 +499,6 @@ function preview(state: State, text: string, ctx: Ctx): Step {
 	};
 }
 
-function cancel(state: State, ctx: Ctx, alsoRelease: number[] = []): Step {
-	const { phase } = state;
-	if (phase.kind === 'capturing') {
-		return {
-			state: { ...state, phase: { kind: 'listening' } },
-			effects: [
-				...dropEarly(phase.draft, 'The user cancelled the request.'),
-				{ type: 'clearTimer', timer: 'capture' },
-				{ type: 'sound', sound: 'cancel' },
-				...release([...phase.draft.utterances.map((u) => u.id), ...alsoRelease])
-			]
-		};
-	}
-	if (phase.kind === 'thinking') {
-		// While Sail reads the answer, cancel stops the voice, like Stop in the app.
-		if (phase.reading?.talk && !phase.question) return hushReading(state, phase, alsoRelease);
-		const turn = finish(phase.turn, 'cancelled', ctx, {});
-		return {
-			state: { ...state, lastTurn: turn, phase: { kind: 'listening' } },
-			effects: [
-				...hushTalk(phase),
-				...dropQuestion(phase, false, 'The user cancelled the request.'),
-				{ type: 'abort', turnId: turn.id },
-				{ type: 'finished', turn },
-				{ type: 'sound', sound: 'cancel' },
-				...release(alsoRelease)
-			]
-		};
-	}
-	if (phase.kind === 'followup') {
-		return {
-			state: { ...state, phase: { kind: 'listening' } },
-			effects: [{ type: 'clearTimer', timer: 'followup' }, ...release(alsoRelease)]
-		};
-	}
-	if (phase.kind === 'talking') {
-		return {
-			state: { ...state, phase: { kind: 'listening' } },
-			effects: [{ type: 'hush', id: phase.id }, ...release(alsoRelease)]
-		};
-	}
-	return { state, effects: release(alsoRelease) };
-}
-
 function spoken(state: State, id: string, ctx: Ctx): Step {
 	const { phase } = state;
 	if (phase.kind === 'talking' && phase.id === id) return afterTalk(state, ctx);
@@ -562,7 +524,9 @@ function talkedOver(state: State, u: Utterance, verdict: GateVerdict | null, ctx
 	// One word without the name is most often noise the speech model made a word of.
 	const miss =
 		!text || isEcho(text, over.said) || (!named && !backchannel && words(text).length < 2);
-	const needsName = talkOver === 'name' || followUpMs <= 0;
+	// What a routine says is no conversation, so talk over it is only for Sail with the name.
+	const alone = state.phase.kind === 'talking' && !state.phase.conversation;
+	const needsName = talkOver === 'name' || followUpMs <= 0 || alone;
 	const ignore = miss || backchannel || (!named && needsName);
 	const unpause: Effect[] = over.paused
 		? [

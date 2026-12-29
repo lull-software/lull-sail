@@ -38,3 +38,9 @@ export function isForSail(chances: readonly number[], silenceMs: number): boolea
 	const sure = SURE_AFTER.find(([silence]) => silenceMs >= silence)?.[1];
 	return sure !== undefined && 1 - chances[INTENTS.indexOf('other')]! >= sure;
 }
+
+/**
+ * How sure the model must be that a sentence means the same as a phrase the user saved for a
+ * command of their own (`alike` in src/engine/intent.ts). bench/intent/score.ts picks it.
+ */
+export const SAME_COMMAND = 0.66;

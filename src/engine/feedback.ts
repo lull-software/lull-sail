@@ -111,6 +111,10 @@ export function createFeedback(
 				escape(message.body)
 			]);
 		},
+		warn(title: string, body: string) {
+			if (!settings().notifications || !notifier) return;
+			run(notifier, ['--app-name=Lull Sail', '--urgency=normal', escape(title), escape(body)]);
+		},
 		ask(question: Question) {
 			if (!settings().notifications || !notifier) return;
 			const body = [

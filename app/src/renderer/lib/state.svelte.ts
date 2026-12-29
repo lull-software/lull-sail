@@ -1,4 +1,4 @@
-import type { McpServer } from '../../../../src/core/servers/server.ts';
+import { UNDO_MS, type McpServer } from '../../../../src/core/servers/server.ts';
 import type {
 	ConfigInfo,
 	Phone,
@@ -9,6 +9,7 @@ import type {
 } from '../../../../src/core/protocol.ts';
 import type { ProviderModel } from '../../../../src/core/provider-models.ts';
 import type { ServerCheck } from '../../../../src/core/servers/check.ts';
+import type { Steering } from '../../../../src/core/machine/state.ts';
 import type { ProviderId, RouteId, TurnRecord } from '../../../../src/core/types.ts';
 import type { Connection, LullApi } from '../../api.ts';
 
@@ -21,6 +22,7 @@ export type View = Tab | 'settings';
 export type SettingsPage =
 	| 'answers'
 	| 'welcome'
+	| 'commands'
 	| 'listening'
 	| 'voice'
 	| 'sound'
@@ -54,6 +56,8 @@ class Lull {
 	phones = $state.raw<Phone[]>([]);
 	/** What came of starting the user's own tools, by name, read when Settings shows them. */
 	checks = $state<Record<string, ServerCheck>>({});
+	/** The tools removed a moment ago, with their keys, for Undo. */
+	removed = $state<Record<string, McpServer>>({});
 
 	constructor() {
 		api.onConnection((c) => this.#setConnection(c));
@@ -65,7 +69,7 @@ class Lull {
 			this.history = [...this.history.filter((t) => t.id !== event.data.id), event.data].slice(
 				-200
 			);
-			// The turn may have changed the welcome or the files Sail may read.
+			// The turn may have changed the welcome, a command or the files Sail may read.
 			void this.#readConfig();
 		});
 		void api.connection().then((c) => this.#setConnection(c));
@@ -135,6 +139,19 @@ class Lull {
 		this.checks = { ...this.checks, ...found };
 		return found;
 	};
+	removeServer = async (name: string, server: McpServer) => {
+		await this.configure({ tools: { servers: { [name]: null } } });
+		if (this.error) return;
+		this.removed[name] = server;
+		const kept = this.removed[name];
+		setTimeout(() => {
+			if (this.removed[name] === kept) delete this.removed[name];
+		}, UNDO_MS);
+	};
+	undoRemove = async (name: string) => {
+		await this.configure({ tools: { servers: { [name]: this.removed[name] } } });
+		if (!this.error) delete this.removed[name];
+	};
 	signIn = (name: string, server: McpServer) =>
 		api.call('signIn', { name, server: $state.snapshot(server) });
 	signOut = (name: string) => api.call('signOut', { name }).catch(() => null);
@@ -157,6 +174,8 @@ class Lull {
 	cancel = () => this.#try(() => api.call('cancel'));
 	answer = (allow: boolean, choice?: number) =>
 		this.#try(() => api.call('answer', { allow, choice }));
+	runRoutine = (name: string) => this.#try(() => api.call('runRoutine', { name }));
+	steerRoutine = (how: Steering) => this.#try(() => api.call('steerRoutine', { do: how }));
 	previewVoice = () => this.#try(() => api.call('previewVoice'));
 	previewSound = () => this.#try(() => api.call('previewSound'));
 	/** Asks for a Markdown or text file. Null when the user picks none. */
@@ -165,6 +184,13 @@ class Lull {
 		await this.#try(async () => (file = await api.chooseFile()));
 		return file as string | null;
 	};
+	/** Asks for a folder. Null when the user picks none. */
+	chooseFolder = async () => {
+		let folder: string | null = null;
+		await this.#try(async () => (folder = await api.chooseFolder()));
+		return folder as string | null;
+	};
+	otherServers = () => api.otherServers();
 	start = () => this.#try(() => api.startDaemon());
 	open = (path: string) => this.#try(() => api.openPath(path));
 	openLink = (url: string) => this.#try(() => api.openLink(url));

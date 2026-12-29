@@ -1,7 +1,11 @@
 import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
-import { DEFAULT_CONFIG, parseConfig } from '../../src/core/config.ts';
+import { step } from '../../src/core/machine/machine.ts';
+import { shown } from '../../src/core/machine/shown.ts';
+import { initialState } from '../../src/core/machine/state.ts';
+import { EXAMPLES } from '../../src/core/routines/examples.ts';
+import { DEFAULT_CONFIG, machineSettings, parseConfig } from '../../src/core/config.ts';
 import { CLAUDE_MODELS } from '../../src/core/provider-models.ts';
 import { displayName } from '../../src/core/wake-name.ts';
 import { welcomeRequest } from '../../src/core/prompts.ts';
@@ -48,7 +52,7 @@ export const SAMPLE_SERVERS = {
 		about: 'my mail at work'
 	},
 	'home-assistant': {
-		url: 'http://homeassistant.local:8123/mcp',
+		url: 'http://homeassistant.local:8123/api/mcp',
 		headers: { Authorization: 'Bearer made-up' },
 		allow: ['get_live_state'],
 		unasked: ['turn_on', 'turn_off'],
@@ -104,6 +108,20 @@ export const SAMPLE_WELCOME = [
 	'Unread emails that need an answer',
 	'The open tasks in ~/Notes/todo.md'
 ];
+
+/** Two commands of the user's own, of which one is off. */
+export const SAMPLE_ROUTINES = {
+	"Let's get to work": {
+		phrases: ["Wake up! Let's get to work", 'Work time'],
+		steps: [
+			{ do: 'open', app: 'Firefox' },
+			{ do: 'music', play: 'Focus' },
+			{ do: 'volume', percent: 40 },
+			{ do: 'ask', request: 'What is in my calendar today?' }
+		]
+	},
+	'Take a break': { ...EXAMPLES['Take a break'], enabled: false }
+};
 
 const WELCOME_REPLY =
 	'Good morning. Antwerp gets light rain and 9 degrees, so take a coat. Nora asks if the venue on Friday is fine, and she needs to know before noon. Two tasks are open: call the plumber and return the ladder.';
@@ -235,6 +253,7 @@ export function sampleStatus(now = Date.now()) {
 		turn: null,
 		question: null,
 		phones: { paired: 0, connected: 0 },
+		routine: null,
 		problems: [],
 		engines: {
 			listen: 'moonshine-tiny-en',
@@ -265,7 +284,7 @@ const merge = (base, patch) => parseConfig(mergePatch(base, patch)).config;
  * Serves the fake daemon on socketPath. The returned handle changes what it reports:
  * set() merges into the status, finish() records a turn, failNext() makes the next call of a
  * method fail, setSpeakers() changes the output devices (null: PipeWire cannot list them),
- * setCheck() says what comes of starting an MCP server, finishSignIn() ends a sign-in in the browser,
+ * setCheck() says what comes of starting an MCP server, holdChecks() makes that wait, finishSignIn() ends a sign-in in the browser,
  * setPhones() changes the paired phones,
  * answer holds the last answer to a question, close() stops it as if the daemon quit.
  */
@@ -275,7 +294,8 @@ export async function startFakeDaemon(
 		history = [],
 		status = sampleStatus(),
 		threads = sampleThreads(),
-		welcome = SAMPLE_WELCOME
+		welcome = SAMPLE_WELCOME,
+		routines = SAMPLE_ROUTINES
 	} = {}
 ) {
 	let answer = null;
@@ -286,6 +306,7 @@ export async function startFakeDaemon(
 	let turns = structuredClone(history);
 	let config = merge(DEFAULT_CONFIG, {
 		welcome: { enabled: true, items: welcome },
+		routines,
 		tools: {
 			servers: SAMPLE_SERVERS,
 			files: ['~/Notes/todo.md'],
@@ -297,6 +318,8 @@ export async function startFakeDaemon(
 	});
 	let speakers = structuredClone(SAMPLE_SPEAKERS);
 	const checks = structuredClone(SAMPLE_CHECKS);
+	/** Holds the answers of checkServers back until the release, to show the wait. */
+	let held = null;
 	/** The sign-in that waits for the browser. */
 	let signingIn = null;
 	let phones = [];
@@ -324,7 +347,7 @@ export async function startFakeDaemon(
 	};
 	const configInfo = () => ({ path: '~/.config/lull-sail/config.json', config, problems: [] });
 
-	function handle(method, params = {}) {
+	async function handle(method, params = {}) {
 		const failure = failures.get(method);
 		if (failure) {
 			failures.delete(method);
@@ -382,6 +405,7 @@ export async function startFakeDaemon(
 			case 'checkServers': {
 				const all = params.servers ?? config.tools.servers;
 				const names = Object.keys(all).filter((name) => all[name].enabled);
+				await held?.promise;
 				return Object.fromEntries(names.map((name) => [name, checks[name] ?? PAGES]));
 			}
 			case 'signIn':
@@ -399,6 +423,15 @@ export async function startFakeDaemon(
 			case 'removePhone':
 				setPhones(phones.filter((p) => p.id !== params.id));
 				return null;
+			case 'runRoutine': {
+				if (!config.routines[params.name])
+					throw { code: 'bad_request', message: 'No command has that name.' };
+				forget();
+				machine = initialState(machineSettings(config, true), false);
+				return send({ type: 'routine', name: params.name });
+			}
+			case 'steerRoutine':
+				return machine ? send({ type: 'steer', do: params.do }) : current;
 			case 'previewSound':
 				return current;
 			case 'previewVoice': {
@@ -411,6 +444,50 @@ export async function startFakeDaemon(
 			default:
 				throw { code: 'unknown_method', message: `Unknown method ${method}.` };
 		}
+	}
+
+	/**
+	 * A command under way, played by the daemon's own state machine. Nothing is opened or said, and
+	 * a sentence takes two seconds.
+	 */
+	let machine = null;
+	const clocks = new Map();
+	function send(event) {
+		const next = step(machine, event, { now: Date.now(), newId: () => String(Math.random()) });
+		machine = next.state;
+		const later = (key, ms, then) => {
+			clearTimeout(clocks.get(key));
+			clocks.set(
+				key,
+				setTimeout(() => machine && send(then), ms)
+			);
+		};
+		for (const e of next.effects) {
+			if (e.type === 'timer')
+				later(e.timer, e.at - Date.now(), { type: 'timeout', timer: e.timer });
+			if (e.type === 'clearTimer') clearTimeout(clocks.get(e.timer));
+			if (e.type === 'act') later('act', 2000, { type: 'acted', id: e.id });
+			if (e.type === 'speak') later('voice', 2000, { type: 'spoken', id: e.id });
+			if (e.type === 'hush') clearTimeout(clocks.get('voice'));
+			if (e.type === 'run') {
+				const done = {
+					type: 'replyDone',
+					turnId: e.turn.id,
+					text: 'Nothing today.',
+					sessionId: null
+				};
+				later('reply', 2000, done);
+			}
+		}
+		const { phase, routine } = shown(machine);
+		if (!routine) forget();
+		return set({ phase: routine ? phase : 'listening', routine });
+	}
+	/** The clocks of a command that is over must not ring for the next one. */
+	function forget() {
+		for (const clock of clocks.values()) clearTimeout(clock);
+		clocks.clear();
+		machine = null;
 	}
 
 	/** Answers a typed request word by word, the way a provider streams. */
@@ -508,6 +585,13 @@ export async function startFakeDaemon(
 		finish,
 		failNext: (method, code, message) => failures.set(method, { code, message }),
 		setCheck: (name, check) => (checks[name] = check),
+		holdChecks() {
+			held = Promise.withResolvers();
+			return () => {
+				held.resolve();
+				held = null;
+			};
+		},
 		finishSignIn(check = PAGES) {
 			checks[signingIn.name] = check;
 			signingIn.resolve(null);
@@ -516,6 +600,7 @@ export async function startFakeDaemon(
 		setSpeakers: (list) => (speakers = structuredClone(list)),
 		close: () =>
 			new Promise((resolve) => {
+				forget();
 				for (const s of sockets) s.destroy();
 				server.close(() => resolve());
 			})

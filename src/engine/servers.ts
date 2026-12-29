@@ -48,10 +48,20 @@ function claudeBinary(command: string): string {
 
 const MCP_RUN = fileURLToPath(new URL('../mcp-run.ts', import.meta.url));
 
-/** How Claude Code starts a server. One the user gave a folder starts through mcp-run.ts, which keeps it to that folder. */
+/**
+ * Claude Code keeps a sign-in by a server's name and address, as text. With /./ in it, the address
+ * reaches the same place, and Sail's sign-in stays apart from one the user's own Claude Code has.
+ */
+const ownAddress = (url: string) => url.replace(/^(https?:\/\/[^/?#]+)\/?/, '$1/./');
+
+/**
+ * What Claude Code gets to reach a server. One the user gave a folder starts through mcp-run.ts,
+ * which keeps it to that folder.
+ */
 export function startOf(server: McpServer): ServerLaunch {
 	const launch = launchOf(server);
-	if (!('command' in launch) || !hasFolder(launch)) return launch;
+	if ('url' in launch) return { ...launch, url: ownAddress(launch.url) };
+	if (!hasFolder(launch)) return launch;
 	const { command, args, env } = launch;
 	return { command: process.execPath, args: [MCP_RUN, command, ...args], env };
 }
@@ -143,7 +153,9 @@ async function toCheck(server: McpServer, found: Found | undefined): Promise<Ser
 		const tools = Array.isArray(found.tools) ? found.tools : [];
 		return { state: 'ready', tools: tools.map(toTool) };
 	}
-	if (found?.status === 'needs-auth') return { state: 'signIn' };
+	if (found?.status === 'needs-auth') {
+		return 'url' in server && !canSignIn(server.url) ? { state: 'wantsKey' } : { state: 'signIn' };
+	}
 	const error = str(found?.error) ?? '';
 	if ('url' in server) return webCheck(server, error);
 	if (!found || found.status === 'pending' || /timed out/i.test(error)) {
@@ -155,6 +167,12 @@ async function toCheck(server: McpServer, found: Found | undefined): Promise<Ser
 	}
 	const why = lastError(printed.replace(NPM_LOG, '')).slice(0, 300);
 	return { state: 'failed', reason: `It stopped right away${why ? `: ${why}` : '.'}` };
+}
+
+/** Claude Code signs in over https only, or on this computer itself. */
+function canSignIn(url: string): boolean {
+	const { protocol, hostname } = new URL(url);
+	return protocol === 'https:' || /^(localhost|127\.[\d.]+|\[::1\])$/.test(hostname);
 }
 
 function toTool(tool: Found): ServerTool {
@@ -201,7 +219,15 @@ let signingIn: { name: string; stop(): void } | null = null;
 export async function signIn(name: string, server: WebServer, command: string): Promise<void> {
 	const claude = claudeBinary(command);
 	await signOut(name, command);
-	await claudeMcp(claude, ['add', '--scope', 'local', '-t', server.type, name, server.url]);
+	await claudeMcp(claude, [
+		'add',
+		'--scope',
+		'local',
+		'-t',
+		server.type,
+		name,
+		ownAddress(server.url)
+	]);
 	// `claude mcp login` wants a terminal, which `script` gives it.
 	const login = [claude, 'mcp', 'login', name].map(quote).join(' ');
 	const proc = spawnTracked('script', ['-qec', login, '/dev/null'], {

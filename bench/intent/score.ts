@@ -1,44 +1,77 @@
 // Scores a packed intent model with Sail's own engine and rules, and times it.
 //   node bench/intent/score.ts <folder with weights.bin and vocab.txt> [<folder with evenings.json>]
+//     [--plain <all-MiniLM-L6-v2, packed the same way>] [--clinc <CLINC's data_full.json>]
 // exam.json and exam-orders.json are sentences the model never trained on. evenings.json, from
 // data.py, holds what twenty dinner parties said, with the silence before each line: every one
-// that counts as a request is a false start.
+// that counts as a request is a false start. With the evenings it also scores the user's own
+// commands (alike.ts), next to matching words and, with --plain, the vectors of an untrained model.
 import fs from 'node:fs';
 import path from 'node:path';
+import { parseArgs } from 'node:util';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
-import { INTENTS, isForSail } from '../../src/core/intent.ts';
+import { INTENTS, isForSail, SAME_COMMAND } from '../../src/core/intent.ts';
 import { shortOrder, steersMusic } from '../../src/core/orders/heard.ts';
 import { wakeWords } from '../../src/core/wake-name.ts';
-import { loadIntentModel } from '../../src/engine/intent.ts';
+import { loadIntentModel } from '../../src/engine/intent-files.ts';
+import { EXAM, limitFor, PRACTICE, report, reportClinc, words, type Alike } from './alike.ts';
 
-const [folder, evenings] = process.argv.slice(2);
+const { positionals, values } = parseArgs({
+	allowPositionals: true,
+	options: { plain: { type: 'string' }, clinc: { type: 'string' } }
+});
+const [folder, evenings] = positionals;
 if (!folder) throw new Error('Give the folder with weights.bin and vocab.txt.');
 const read = (file: string) => JSON.parse(fs.readFileSync(file, 'utf8'));
 const own = (file: string) => read(path.join(import.meta.dirname, file));
-const model = loadIntentModel(path.join(folder, 'weights.bin'), path.join(folder, 'vocab.txt'));
+const load = (from: string) =>
+	loadIntentModel(path.join(from, 'weights.bin'), path.join(from, 'vocab.txt'));
+const model = load(folder);
+const judges: Record<string, Alike> = { words, trained: model.alike };
+if (values.plain) judges['untrained vectors'] = load(values.plain).alike;
+
+interface Talk {
+	/** Lines that steer the music, if it plays. */
+	steer: number;
+	/** For each judge, the chance of each line with each saved phrase, when it is not tiny. */
+	matches: Record<string, number[]>;
+}
 
 // The evenings hold 87,613 lines, so eight copies of this script share them.
 if (!isMainThread) {
-	const lines = workerData as string[];
-	parentPort!.postMessage(lines.filter((l) => steersMusic(model.judge(l), l)).length);
+	const { lines, phrases } = workerData as { lines: string[]; phrases: string[] };
+	const names = Object.keys(judges);
+	const talk: Talk = { steer: 0, matches: Object.fromEntries(names.map((name) => [name, []])) };
+	for (const line of lines) {
+		if (steersMusic(model.judge(line), line)) talk.steer++;
+		for (const name of names)
+			talk.matches[name]!.push(...judges[name]!(line, phrases).filter((c) => c >= 0.3));
+	}
+	parentPort!.postMessage(talk);
 	process.exit();
 }
 const HELPERS = 8;
-const steering = (lines: string[]): Promise<number> =>
-	Promise.all(
+const listen = async (lines: string[], phrases: string[]): Promise<Talk> => {
+	const parts = await Promise.all(
 		Array.from(
 			{ length: HELPERS },
 			(_, n) =>
-				new Promise<number>((resolve, reject) =>
+				new Promise<Talk>((resolve, reject) =>
 					new Worker(new URL(import.meta.url), {
-						argv: [folder],
-						workerData: lines.filter((_, i) => i % HELPERS === n)
+						argv: process.argv.slice(2),
+						workerData: { lines: lines.filter((_, i) => i % HELPERS === n), phrases }
 					})
 						.on('message', resolve)
 						.on('error', reject)
 				)
 		)
-	).then((counts) => counts.reduce((a, b) => a + b));
+	);
+	return {
+		steer: parts.reduce((sum, p) => sum + p.steer, 0),
+		matches: Object.fromEntries(
+			Object.keys(judges).map((name) => [name, parts.flatMap((p) => p.matches[name]!)])
+		)
+	};
+};
 
 const exam: { text: string; to: 'sail' | 'other'; kind: string }[] = own('sentences/exam.json');
 for (const [after, silence] of [
@@ -82,8 +115,11 @@ for (const [name, items] of sets) {
 }
 
 if (evenings) {
-	const halves: Record<string, { hours: number; lines: { text: string; silence: number }[] }> =
-		read(path.join(evenings, 'evenings.json'));
+	const halves: Record<
+		'tune' | 'test',
+		{ hours: number; lines: { text: string; silence: number }[] }
+	> = read(path.join(evenings, 'evenings.json'));
+	const talk = {} as Record<string, Talk>;
 	for (const [half, { hours, lines }] of Object.entries(halves)) {
 		const starts = lines.filter(
 			(l) => l.silence >= 3 && isForSail(model.judge(l.text), l.silence * 1000)
@@ -93,9 +129,25 @@ if (evenings) {
 			`evenings, ${half} half: ${starts.length} false starts in ${hours.toFixed(1)} hours, ` +
 				`${quiet} of them after ten quiet seconds`
 		);
-		const steered = await steering(lines.map((l) => l.text));
-		console.log(`evenings, ${half} half: ${steered} lines steer the music, if it plays`);
+		talk[half] = await listen(
+			lines.map((l) => l.text),
+			(half === 'tune' ? PRACTICE : EXAM).map((c) => c.saved)
+		);
+		console.log(`evenings, ${half} half: ${talk[half].steer} lines steer the music, if it plays`);
 	}
+	const { tune, test } = halves;
+	for (const [name, alike] of Object.entries(judges)) {
+		const limit = limitFor(alike, talk.tune!.matches[name]!, tune.hours);
+		report(name, alike, limit, talk.test!.matches[name]!, test.hours);
+		if (values.clinc) reportClinc(name, alike, limit, values.clinc);
+	}
+	report(
+		'trained, as Sail uses it',
+		model.alike,
+		SAME_COMMAND,
+		talk.test!.matches.trained!,
+		test.hours
+	);
 }
 
 const texts = sets.flatMap(([, items]) => items.map((i) => i.text));

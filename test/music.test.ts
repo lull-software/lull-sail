@@ -30,6 +30,7 @@ describe('Lull Music', () => {
 		expect(prompt(true).allowed).toBe(
 			[
 				'mcp__lull__read_file',
+				'mcp__lull__list_commands',
 				...['now_playing', 'list_vibes', 'list_playlists', 'list_outputs'].map(tool)
 			].join(',')
 		);

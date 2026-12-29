@@ -32,6 +32,7 @@ const settings: MachineSettings = {
 	recall: false,
 	unasked: unaskedTools(owner.tools),
 	wakeUp: true,
+	routines: {},
 	endSilenceMs: 1200,
 	openerWaitMs: 6000,
 	maxCaptureMs: 60_000,
@@ -360,6 +361,7 @@ describe('tool servers in the config', () => {
 		expect(problems).toHaveLength(4);
 		expect(allowedTools(config.tools)).toEqual([
 			'mcp__lull__read_file',
+			'mcp__lull__list_commands',
 			'mcp__mail__search_emails'
 		]);
 	});
@@ -419,7 +421,7 @@ describe('tool servers in the config', () => {
 		const { mcpServers } = mcpConfig(config.tools, '/run/x.sock');
 		expect(mcpServers.notion).toEqual({
 			type: 'http',
-			url: 'https://mcp.notion.com/mcp',
+			url: 'https://mcp.notion.com/./mcp',
 			headers
 		});
 		expect(mcpServers.old).toMatchObject({ type: 'sse', headers: {} });
