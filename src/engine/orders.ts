@@ -65,6 +65,8 @@ export function createOrders(opts: {
 				opts.apply({ type: 'replyDone', turnId: turn.id, text: did.reply, sessionId: null });
 				return true;
 			};
+			// `say` looks for the turn it started, so an order may not be done before that returns.
+			await null;
 			const timer = opts.timerIn(turn.heard);
 			if (timer) {
 				if (!start()) return false;
