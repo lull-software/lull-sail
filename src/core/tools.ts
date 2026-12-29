@@ -90,6 +90,7 @@ export function sourceOf(tool: string): string | null {
 export function allowedTools(tools: Config['tools']): string[] {
 	const mine = [
 		'read_file',
+		'list_commands',
 		...(tools.t3 ? T3_READ_TOOLS : []),
 		...(tools.desktop ? DESKTOP_READ_TOOLS : []),
 		...(tools.recall ? ['recent_speech'] : [])

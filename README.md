@@ -31,6 +31,7 @@ On a Ryzen 7 5800X, listening in a quiet room costs 0.22% of one CPU core (media
 - **A name of your own.** Type any name in Settings, such as "mister AI" or "Jarvis". "Heyyy mister AI" and "Mr. A.I." both count. When the speech model gets the name a little wrong, as "Mr. Aye" or "Javis", the local model in Ollama decides, if you turned it on. A word you often say for other reasons makes a poor name.
 - **No name at all**, in English, when nobody has spoken for a few seconds: "what's the weather tomorrow?". Sail's own small model decides whether you mean Sail. When it is in doubt it does nothing, so say the name then. In the middle of a conversation it takes the name, except for an order to [music](#music) that plays. When Claude hears that a sentence was not for it after all, Sail drops it without a sound. Settings has a switch for it, under Listening.
 - **"Wake up, daddy's home"** wakes Sail without its name, and it answers in kind. When nobody has spoken for five minutes, as when you walk in, "I'm back", "rise and shine" or "are you there?" is enough. People on a call say those to each other, so they do not count in the middle of talk. Settings has a switch for it, under Listening.
+- **A sentence of your own**, such as "Wake up! Let's get to work", can open your apps, play your music and say something. See [Your own commands](#your-own-commands).
 - **"Hey Sail, do this"** or **"write that down"** works right after you talked about something, once you turn on [What was just said](#what-was-just-said).
 - **"Hey Sail, set up my welcome"** chooses what Sail tells you when your computer starts. See [The welcome](#the-welcome).
 - **"I got an idea, ..."**, **"note to self, ..."**, **"write down ..."** saves a note in `Ideas/` in your [Lull database](#where-ideas-go), with a soft chime. The provider gives it a title and up to three open questions. If the provider is unavailable, your own words are saved anyway.
@@ -130,6 +131,84 @@ The app asks for it on Home the first time you open it. Type what you want to he
 - `lull-sail welcome` says it now.
 - The list is part of the instructions for every question. So Claude never changes it without your yes, and the question shows the whole list.
 
+## Your own commands
+
+Make a command of your own: a sentence you say, and the steps Sail then takes. Open **Settings**, then **Commands**, and choose **Make a command** or one of the examples. **Do it now** carries out every step for real, so you can try it.
+
+With Claude you can also ask for one: "Hey Sail, make a command for when I start work". Sail then shows every sentence and every step, and saves it only after your yes.
+
+Commands live under `routines` in `~/.config/lull-sail/config.json`:
+
+```json
+{
+	"routines": {
+		"Let's get to work": {
+			"phrases": ["Wake up! Let's get to work"],
+			"steps": [
+				{ "do": "open", "app": "Firefox" },
+				{ "do": "music", "play": "Focus" },
+				{ "do": "volume", "percent": 40 },
+				{ "do": "say", "text": "Good luck today." }
+			]
+		}
+	}
+}
+```
+
+| Step                              | What Sail does                                                                                        |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `{"do": "say", "text": "..."}`    | Says it aloud                                                                                         |
+| `{"do": "open", "app": "..."}`    | Opens an installed app, by the name in your launcher                                                  |
+| `{"do": "music", "play": "..."}`  | Plays a vibe or playlist of Lull Music, and starts Lull Music if needed. Also `"pause"` or `"resume"` |
+| `{"do": "volume", "percent": 40}` | Sets the volume of the computer                                                                       |
+| `{"do": "ask", "request": "..."}` | Asks Claude, Codex or Antigravity, as if you said it                                                  |
+| `{"do": "wait", "seconds": 60}`   | Waits, up to an hour                                                                                  |
+| `{"do": "exercise", ...}`         | Leads you through the sets of an exercise. See [Workouts](#workouts)                                  |
+
+- Say the phrase with "Hey Sail" in front, or by itself. By itself, it must be the whole sentence. A phrase of three words counts after 3 seconds of silence, and a shorter one always needs the name, or everyday talk would start it.
+- You can pause in the middle: "Wake up! ... Let's get to work". Your own phrase comes before what Sail makes of "wake up" by itself.
+- A command can have up to 8 `phrases`. `"enabled": false` keeps the command and ignores them.
+- "Stop" ends a command, as does muting Sail. Ask Sail something in between, and the next step waits until it has answered.
+- These steps work without the switches under [Apps and sound](#apps-and-sound) and [Music](#music), because you wrote them yourself. Sail never runs a shell command or a script for you.
+- When you start a command without the name, a tool that changes something asks you first in its `ask` steps.
+- When a step does not work, such as an app that is not installed, Sail tells you and goes on with the next one.
+
+### Workouts
+
+A command with an `exercise` step is a workout. Sail says each set, waits until you are done, times the rests and tells you what comes next:
+
+```json
+{
+	"routines": {
+		"Workout": {
+			"phrases": ["Start my workout"],
+			"steps": [
+				{ "do": "music", "play": "Energy" },
+				{ "do": "exercise", "name": "Squats", "sets": 3, "reps": 12, "rest": 60 },
+				{ "do": "exercise", "name": "Plank", "sets": 2, "seconds": 45, "rest": 30 }
+			]
+		}
+	}
+}
+```
+
+Give an exercise `reps` or `seconds`. After "Go!" Sail times a set in seconds, and it counts the last three seconds of every set and rest down. There is no rest after the last set. The music keeps playing, and the window shows the set and the time left.
+
+While a workout runs, these work without "Hey Sail", as a sentence of their own:
+
+| Say                                   | What happens                                   |
+| ------------------------------------- | ---------------------------------------------- |
+| "Next", "done", "ready"               | Ends the set or the rest                       |
+| "Skip"                                | Leaves the set and its rest out                |
+| "Skip this exercise", "next exercise" | Goes to the next exercise                      |
+| "Back"                                | Does the set before this one again             |
+| "Pause", "wait", "hold on"            | Stops the time                                 |
+| "Go on", "continue"                   | Goes on with the time that was left            |
+| "How long left?"                      | Tells you, also with "Hey Sail" in any command |
+| "Stop", "stop the workout"            | Ends the workout                               |
+
+In Dutch, say "klaar", "volgende", "sla over", "terug", "pauze", "ga door", "hoe lang nog" or "stop de training". Sail itself speaks English in a workout.
+
 ## Settings
 
 Settings live in `~/.config/lull-sail/config.json`. The file holds only what you change:
@@ -163,6 +242,7 @@ Settings live in `~/.config/lull-sail/config.json`. The file holds only what you
 | `microphone`              | `null`                             | A PipeWire source name, or the default microphone                                                                                            |
 | `speakers`                | `[]`                               | PipeWire output names to talk and chime on, all at once. Empty plays on the default output                                                   |
 | `welcome`                 | on, nothing in it                  | What Sail tells you when the computer starts, up to 12 `items`. `"enabled": false` turns it off. See [The welcome](#the-welcome)             |
+| `routines`                | `{}`                               | Sentences of your own and what they start. See [Your own commands](#your-own-commands)                                                       |
 | `tools.servers`           | `{}`                               | MCP servers Claude may use. See [Tools](#tools)                                                                                              |
 | `tools.files`             | `[]`                               | Markdown and text files Claude may read. See [Files](#files)                                                                                 |
 | `tools.t3`                | `false`                            | Lets Claude see and start T3 Code threads. See [T3 Code](#t3-code)                                                                           |
@@ -174,7 +254,13 @@ Whisper on the GPU needs `whisper-server` from [whisper.cpp](https://github.com/
 
 ## Tools
 
-Claude can use MCP servers while it answers, such as one that reads your email. To add one, open **Settings**, then **Tools**, and choose **Add a tool**. Paste what the page of the server says: its link, its command or its JSON for Claude, Cursor or VS Code. Sail starts it, shows what it can do and guesses what it is for. You choose what it may do without asking. When a server wants you to sign in, your browser opens. Claude Code keeps that sign-in, and Sail never sees it.
+Claude can use MCP servers while it answers, such as one that reads your email. To add one, open **Settings**, then **Tools**, and choose **Add a tool**. Notion, Todoist and Linear take one click and a sign-in in your browser. GitHub takes a key, Home Assistant its address and a key, and a folder on your computer takes picking it. For anything else, paste what the page of the server says: its link, its command or its JSON for Claude, Cursor or VS Code.
+
+**Look in your other apps** lists the servers you set up in Claude Code, Claude, Gemini CLI and Antigravity, so you add one with its key in one click. Sail reads those settings only when you press it, on this computer, and takes nothing but the servers. A server you signed in to there asks for a sign-in of Sail's own.
+
+Sail starts it and adds it when it works. A new tool looks things up without asking and asks before it changes something. Choose **Change** next to it to let it do more, or to say what it is for. When a server wants you to sign in, your browser opens. Claude Code keeps that sign-in, and Sail never sees it. Claude Code signs in over https only, so a server on `http://` elsewhere in your network needs a key.
+
+**Remove** takes a tool away at once, and its key with it. For five minutes, **Undo** brings it back with its key and its sign-in, as long as the window stays open. After that, Sail tells Claude Code to forget the sign-in.
 
 The app writes to `tools.servers` in the config, where you can also add a server yourself, in the format Claude Code uses, plus a few fields of Sail's own:
 

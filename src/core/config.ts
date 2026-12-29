@@ -1,5 +1,6 @@
 import { isObject, type Json } from './json.ts';
 import type { MachineSettings } from './machine/state.ts';
+import { parseRoutines, type Routines } from './routines/routine.ts';
 import { normalize } from './text.ts';
 import { wakeWords } from './wake-name.ts';
 import { EFFORTS, type Effort } from './provider-models.ts';
@@ -76,7 +77,7 @@ export interface Config {
 	historySize: number;
 	timing: Omit<
 		MachineSettings,
-		'wake' | 'wakeUp' | 'provider' | 'speak' | 'talkOver' | 'recall' | 'unasked'
+		'wake' | 'wakeUp' | 'provider' | 'speak' | 'talkOver' | 'recall' | 'unasked' | 'routines'
 	>;
 	sounds: boolean;
 	/** How loud the chimes are, 1 to 100. */
@@ -109,6 +110,8 @@ export interface Config {
 		/** One thing each, in the user's words, such as "The weather in Antwerp". */
 		items: string[];
 	};
+	/** The user's own commands by name: a phrase, and the steps Sail then takes. */
+	routines: Routines;
 	tools: {
 		/** MCP servers by name, in Claude Code's format plus Sail's own fields. */
 		servers: Record<string, McpServer>;
@@ -167,6 +170,7 @@ export const DEFAULT_CONFIG: Config = {
 	speakers: [],
 	startMuted: false,
 	welcome: { enabled: true, items: [] },
+	routines: {},
 	tools: { servers: {}, files: [], t3: false, desktop: false, music: false, recall: false }
 };
 
@@ -185,6 +189,7 @@ export function machineSettings(
 		talkOver: config.speak.talkOver ? TALK_OVER[echo] : null,
 		recall: config.tools.recall && config.provider === 'claude',
 		unasked: unaskedTools(config.tools),
+		routines: config.routines,
 		...config.timing
 	};
 }
@@ -248,6 +253,7 @@ export function parseConfig(raw: unknown): { config: Config; problems: string[] 
 		problems.push('welcome.items: at most 12 lines of text, each at most 300 characters');
 		merged.welcome.items = [];
 	}
+	merged.routines = parseRoutines(merged.routines, problems);
 	return { config: merged, problems };
 }
 
@@ -296,7 +302,8 @@ const WHOLE = new Set([
 	'providers.codex.effort',
 	'providers.antigravity.model',
 	'providers.antigravity.effort',
-	'tools.servers'
+	'tools.servers',
+	'routines'
 ]);
 
 function merge(base: Json, over: unknown, at: string, problems: string[]): Json {

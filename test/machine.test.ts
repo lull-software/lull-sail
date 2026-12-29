@@ -21,6 +21,7 @@ const settings: MachineSettings = {
 	recall: false,
 	unasked: unaskedTools(DEFAULT_CONFIG.tools),
 	wakeUp: true,
+	routines: {},
 	endSilenceMs: 1200,
 	openerWaitMs: 6000,
 	maxCaptureMs: 60_000,

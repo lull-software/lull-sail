@@ -62,6 +62,12 @@ function fromObject(value: Json): PastedServer[] {
 	);
 }
 
+/** The servers under `mcpServers` in the settings of another app. */
+export const readServers = (list: unknown): PastedServer[] =>
+	(isObject(list) ? fromObject({ mcpServers: list }) : []).filter(
+		({ launch }) => 'command' in launch || /^https?:\/\//.test(launch.url)
+	);
+
 // ---- commands ----
 
 /** Splits a command as a shell does, without running anything. */

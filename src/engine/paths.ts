@@ -21,6 +21,8 @@ export const paths = {
 	history: path.join(xdg('XDG_STATE_HOME', '.local/state'), APP, 'history.jsonl'),
 	/** The start of the computer that Sail last saw. */
 	boot: path.join(xdg('XDG_STATE_HOME', '.local/state'), APP, 'boot'),
+	/** The names of removed servers whose sign-in is still to be forgotten. */
+	signOuts: path.join(xdg('XDG_STATE_HOME', '.local/state'), APP, 'sign-outs.json'),
 	sounds: path.join(xdg('XDG_CACHE_HOME', '.cache'), APP, 'sounds'),
 	socket: process.env.LULL_SAIL_SOCKET || path.join(runtime, 'daemon.sock'),
 	echoConfig: path.join(runtime, 'echo.conf')
