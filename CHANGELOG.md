@@ -2,6 +2,7 @@
 
 ## 0.1.0 (unreleased)
 
+- Adding a tool takes fewer steps: Notion, Todoist and Linear with one click and a sign-in, and GitHub, Home Assistant and a folder from the same list. What you paste is checked and added at once. A new tool looks things up on its own and asks before it changes something, and Change next to it lets it do more.
 - Removing a tool in Sail no longer signs you out of the same tool in your own Claude Code. Sail keeps a sign-in of its own now, so a tool you signed in to before asks once more.
 - A tool that works in a folder, such as the official MCP file server, now sees the folder you gave it. It saw an empty one.
 - Add your own tools in the app: paste the link, the command or the JSON of any MCP server under Settings, Tools. Sail starts it, shows what it can do, picks a category and asks what it may do on its own. Settings also says which of your tools do not work now, and why.

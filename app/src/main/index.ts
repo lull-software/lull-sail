@@ -198,6 +198,14 @@ ipcMain.handle('lull:choose-file', async () => {
 	if (!file) throw new Error('Sail reads only Markdown and text files.');
 	return shortPath(file, app.getPath('home'));
 });
+ipcMain.handle('lull:choose-folder', async () => {
+	if (!win) return null;
+	const { canceled, filePaths } = await dialog.showOpenDialog(win, {
+		title: 'Choose a folder Sail may use',
+		properties: ['openDirectory']
+	});
+	return canceled ? null : (filePaths[0] ?? null);
+});
 ipcMain.handle('lull:open-link', async (_event, url: string) => {
 	if (typeof url === 'string' && URL.parse(url)?.protocol === 'https:')
 		await shell.openExternal(url);

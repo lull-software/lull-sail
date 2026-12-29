@@ -24,7 +24,7 @@ Lull Sail is a voice assistant daemon for Linux, written in TypeScript and run b
 src/core/            pure logic: types, the state machine, the name, phrases and the gate rules, config, prompts, protocol
 src/core/machine     the state machine: its state, taking down a request, questions, the reply, reading aloud
 src/core/orders      short orders Sail carries out itself: the words, the rules, what the model hears, the plan
-src/core/servers     MCP servers the user adds: how the config holds one, what was pasted, categories, what a check found
+src/core/servers     MCP servers the user adds: how the config holds one, the known ones, what was pasted, categories, what a check found
 src/engine/          the daemon: daemon.ts wires the parts together. Audio in (input.ts), from sound to a verdict (hearing.ts),
                      listener (loudness gate + VAD), speech engines, reading aloud (talking.ts), gate model client,
                      providers, notes, history, sounds and notifications, the socket server, the welcome, Sail's MCP server and its tools
@@ -52,6 +52,8 @@ cd app && npm run check && npm run lint && npm run screenshots
 ```
 
 `npm run screenshots` runs Electron on Chromium's headless platform against the fake daemon. Look at every image after a change to the window.
+
+After a change to `src/core/servers/known.ts`, and before a release, `node bench/tools/known.ts` checks that every address in it still answers. Add only a server whose maker documents its address.
 
 An end-to-end check, with no network and no microphone:
 

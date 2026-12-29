@@ -134,6 +134,12 @@ class Lull {
 		await this.#try(async () => (file = await api.chooseFile()));
 		return file as string | null;
 	};
+	/** Asks for a folder. Null when the user picks none. */
+	chooseFolder = async () => {
+		let folder: string | null = null;
+		await this.#try(async () => (folder = await api.chooseFolder()));
+		return folder as string | null;
+	};
 	start = () => this.#try(() => api.startDaemon());
 	open = (path: string) => this.#try(() => api.openPath(path));
 	openLink = (url: string) => this.#try(() => api.openLink(url));
