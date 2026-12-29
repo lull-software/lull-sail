@@ -8,7 +8,7 @@ import {
 	type Beat,
 	type Wait
 } from '../routines/beats.ts';
-import { heardPhrase, type Phrase } from '../routines/phrase.ts';
+import { heardPhrase, type Alike, type Phrase } from '../routines/phrase.ts';
 import { guideWord, saidBySail, type Guide } from '../routines/steering.ts';
 import { languageOf } from '../spoken.ts';
 import { TALK } from '../tools.ts';
@@ -35,7 +35,7 @@ const COUNTDOWN = 'Three. Two. One.';
 const COUNT_MS = 3_000;
 
 /** The user's own phrase in what was heard, which started at `start`. */
-export function phraseIn(state: State, text: string, start: number): Phrase | null {
+export function phraseIn(state: State, text: string, start: number, alike?: Alike): Phrase | null {
 	const { phase, lastHeard, settings } = state;
 	const silenceMs = silenceBefore(state, start);
 	let before = lastHeard && silenceMs <= HALVES_MS ? lastHeard.begun : null;
@@ -47,7 +47,7 @@ export function phraseIn(state: State, text: string, start: number): Phrase | nu
 			silenceMs: 0
 		};
 	}
-	const found = heardPhrase({ text, silenceMs, before }, settings.routines, settings.wake);
+	const found = heardPhrase({ text, silenceMs, before }, settings.routines, settings.wake, alike);
 	if (!found) return null;
 	const talking = phase.kind === 'talking' || phase.kind === 'thinking';
 	const needsName = talking && settings.talkOver === 'name';

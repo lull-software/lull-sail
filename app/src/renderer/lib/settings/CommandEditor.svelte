@@ -133,6 +133,10 @@
 					>Add another sentence</button
 				>
 			</div>
+			<span class="dim small">
+				In English, Sail also starts it when you say it a little differently. Two or three sentences
+				help it.
+			</span>
 		{/if}
 	</div>
 

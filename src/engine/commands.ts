@@ -122,7 +122,7 @@ export function commandTools(
 						type: 'array',
 						items: { type: 'string' },
 						description:
-							"What the user says to start it, in their own words. All of them, also when it changes. One of four words or more also counts without Sail's name."
+							"What the user says to start it, in their own words. All of them, also when it changes. One of four words or more also counts without Sail's name. Two or three ways to say it help Sail understand others."
 					},
 					steps: { type: 'array', items: STEP, description: 'All the steps, in order.' },
 					enabled: { type: 'boolean', description: 'false turns it off and keeps it.' },

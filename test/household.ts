@@ -11,12 +11,13 @@ import {
 	type MachineSettings,
 	type State
 } from '../src/core/machine/state.ts';
+import type { Alike } from '../src/core/routines/phrase.ts';
 import type { GateVerdict } from '../src/core/types.ts';
 
 const S = 1000;
 
 /** A room: what is said in it goes through the gate and the machine, as in the daemon. */
-export function household(config: Config, settings: Partial<MachineSettings> = {}) {
+export function household(config: Config, settings: Partial<MachineSettings> = {}, alike?: Alike) {
 	let state: State = initialState(
 		{ ...machineSettings(config, true), talkOver: null, ...settings },
 		false
@@ -55,7 +56,7 @@ export function household(config: Config, settings: Partial<MachineSettings> = {
 			apply({ type: 'speechStart' });
 			now += S;
 			const guide = guideIn(state, text);
-			const phrase = phraseIn(state, text, start);
+			const phrase = phraseIn(state, text, start, alike);
 			let verdict: GateVerdict | null;
 			if (guide) verdict = { route: 'ask', complete: true, by: 'routine', steer: guide };
 			else if (phrase && 'routine' in phrase) {

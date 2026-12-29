@@ -185,7 +185,7 @@ export function createHearing(opts: {
 		const { phase, settings } = state();
 		const listens = phase.kind !== 'thinking' && phase.kind !== 'talking';
 		const over = (phase.kind === 'talking' || opts.talking()) && settings.talkOver;
-		const phrase = listens || over ? phraseIn(state(), text, start) : null;
+		const phrase = listens || over ? phraseIn(state(), text, start, opts.intent()?.alike) : null;
 		if (phrase && 'routine' in phrase) {
 			return { route: 'ask', complete: true, by: 'routine', routine: phrase };
 		}

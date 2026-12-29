@@ -159,7 +159,7 @@ So four words count at any time, three after 3 seconds of silence, and a shorter
 uv run --with piper-tts --with numpy python -I bench/session.py <piper-voices> routines.wav bench/routines.json
 ```
 
-What this does not show: dinner guests do not work out, and a household has sentences of its own that it says every day. A phrase that the speech model writes down differently than it is saved does not count.
+What this does not show: dinner guests do not work out, and a household has sentences of its own that it says every day. A phrase that the speech model writes down differently than it is saved counts only when the model finds it alike (below).
 
 ### In other words
 
@@ -184,6 +184,17 @@ The third test holds other people's words. In the test part of CLINC150, thirty 
 One run each. Two models were trained to the end and scored. The practice set chose between them, and the other one heard 149 of 240 on the exam with 8 near misses.
 
 What this does not show: Claude wrote the exam, the practice set and 165 of the training sets, so they share a style and often a pattern, such as "time for ...". The CLINC rows are the ones without that help. A third of the exam is still missed. Of the 36 ways to say it that share no word with the phrase, fillers aside, it heard 9. Tatoeba, which teaches the labels, may hold a common exam sentence, but without what it means the same as. The sentences are text, not what a speech model writes. Nobody has used it in a real room.
+
+`node bench/other-words.ts <model folder> <evenings.json>` puts the same exam through all of Sail's rules, after ten quiet seconds, with one phrase saved for each command. A sentence without the name also needs four words, or three after 3 seconds of silence:
+
+| `intent-2` with the rules | Commands started | Near misses that started one |
+| ------------------------- | ---------------- | ---------------------------- |
+| After "Hey Sail"          | 157 of 240       | 5 of 300                     |
+| Without the name          | 119 of 240       | 5 of 300                     |
+
+The words alone started none of either. In the 23.9 hours of dinner parties, no line started one of the 60 commands. One run.
+
+`bench/other-words.json` is a session of 9 sentences in synthetic voices. In one replay with Moonshine tiny, the four ways to start a command did so, one of them with 1.8 s of silence in the middle, and the four sentences to someone else did nothing. Build it as in [Your own commands](#your-own-commands).
 
 ## Words in a workout
 
