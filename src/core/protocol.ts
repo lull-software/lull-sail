@@ -1,6 +1,7 @@
 import type { Config } from './config.ts';
 import type { McpServer } from './servers/server.ts';
 import type { RecentSpeech, Steering } from './machine/state.ts';
+import type { Routines } from './routines/routine.ts';
 import type { ProviderModel } from './provider-models.ts';
 import type { ServerCheck } from './servers/check.ts';
 import type { ProviderId, Question, RouteId, Turn, TurnRecord } from './types.ts';
@@ -147,6 +148,20 @@ export interface Phone {
 	connected: boolean;
 }
 
+export const MODEL_FILES = ['weights.bin', 'vocab.txt'] as const;
+export type ModelFile = (typeof MODEL_FILES)[number];
+
+export interface PhoneCommands {
+	/** The user's own commands that are on. */
+	routines: Routines;
+	/** What Sail is called. */
+	names: string[];
+	/** The model the PC tells commands apart with, or null while it has none. */
+	model: string | null;
+	/** The PC's clock, which `endsAt` in a running command follows. */
+	now: number;
+}
+
 /** What pairs one phone, once, until `expiresAt`. Show it to nobody else. */
 export interface PairingInvite {
 	/** To type by hand, with one of `hosts`. */
@@ -239,6 +254,16 @@ export interface Methods {
 	 * 60 seconds, in parts. `more` says another part follows, and only the last answers with text.
 	 */
 	transcribe: { params: { audio: string; more?: boolean }; result: { text: string | null } };
+	/** What a phone needs to know to start the user's own commands. */
+	commands: { params: void; result: PhoneCommands };
+	/** The command a sentence means, for a phone that cannot run the model itself. */
+	whichCommand: { params: { text: string }; result: { name: string | null } };
+	/** A part of the model that tells which command was meant, for a phone to run it. */
+	modelFile: {
+		params: { model: string; file: ModelFile; from: number };
+		/** `size` is that of the whole file in bytes, and `data` base64. */
+		result: { size: number; data: string };
+	};
 	phones: { params: void; result: Phone[] };
 	/** Starts pairing one phone. Needs `phone.enabled`. A new code replaces the last. */
 	pairPhone: { params: void; result: PairingInvite };

@@ -4,10 +4,11 @@ import path from 'node:path';
 import { step } from '../../src/core/machine/machine.ts';
 import { shown } from '../../src/core/machine/shown.ts';
 import { initialState } from '../../src/core/machine/state.ts';
+import { meantPhrase } from '../../src/core/routines/phrase.ts';
 import { EXAMPLES } from '../../src/core/routines/examples.ts';
 import { DEFAULT_CONFIG, machineSettings, parseConfig } from '../../src/core/config.ts';
 import { CLAUDE_MODELS } from '../../src/core/provider-models.ts';
-import { displayName } from '../../src/core/wake-name.ts';
+import { displayName, wakeWords } from '../../src/core/wake-name.ts';
 import { welcomeRequest } from '../../src/core/prompts.ts';
 import { mergePatch } from '../../src/engine/config-file.ts';
 
@@ -416,6 +417,19 @@ export async function startFakeDaemon(
 				signingIn?.reject(new Error('The sign-in did not finish. Try it again.'));
 				signingIn = null;
 				return null;
+			case 'commands':
+				return {
+					routines: Object.fromEntries(
+						Object.entries(config.routines).filter(([, r]) => r.enabled !== false)
+					),
+					names: config.wakeWords,
+					model: null,
+					now: Date.now()
+				};
+			case 'whichCommand':
+				return {
+					name: meantPhrase(params.text, config.routines, wakeWords(config.wakeWords))
+				};
 			case 'phones':
 				return phones;
 			case 'pairPhone':
