@@ -1,0 +1,2258 @@
+[
+	{
+		"saved": "start my workout",
+		"same": [
+			"okay let's do my workout",
+			"time to work out",
+			"I'm ready to train",
+			"let's get this workout going",
+			"get me moving, workout time",
+			"I want to exercise now",
+			"let's hit the gym session"
+		],
+		"not": [
+			"stop my workout",
+			"my workout was hard",
+			"I skipped my workout today",
+			"how long was your workout",
+			"it didn't work out",
+			"we'll work it out",
+			"pause my workout",
+			"start my workout tomorrow morning"
+		]
+	},
+	{
+		"saved": "let's get to work",
+		"same": [
+			"time to get to work",
+			"okay, down to business",
+			"let's get some work done",
+			"get me ready to work",
+			"I'm starting work now",
+			"let's start working"
+		],
+		"not": [
+			"I'm done with work",
+			"how do I get to work",
+			"does this work",
+			"work was exhausting",
+			"he got fired from work",
+			"let's not work today",
+			"that won't work"
+		]
+	},
+	{
+		"saved": "daddy's home",
+		"same": [
+			"dad is home",
+			"I'm home",
+			"guess who's home",
+			"your boss is back home",
+			"hey, I'm back"
+		],
+		"not": [
+			"is dad home yet",
+			"he's not home",
+			"they bought a home",
+			"dad left home early",
+			"I'll be home at nine",
+			"she went home"
+		]
+	},
+	{
+		"saved": "goodnight",
+		"same": [
+			"good night Sail",
+			"I'm going to bed",
+			"off to bed",
+			"sleep well, I'm going to sleep",
+			"time for bed",
+			"I'm hitting the hay"
+		],
+		"not": [
+			"good morning",
+			"we had a good night out",
+			"last night was great",
+			"did you sleep last night",
+			"goodnight kiss",
+			"it was late at night",
+			"I went to bed at ten"
+		]
+	},
+	{
+		"saved": "movie night",
+		"same": [
+			"let's watch a movie",
+			"it's movie time",
+			"time for a film",
+			"set things up for a movie",
+			"we're going to watch a film"
+		],
+		"not": [
+			"the movie was boring",
+			"we watched a movie last night",
+			"what movie won the prize",
+			"poker night",
+			"have you seen that movie",
+			"stop the movie"
+		]
+	},
+	{
+		"saved": "I'm leaving for work",
+		"same": [
+			"off to work",
+			"I'm heading to work",
+			"I'm going to the office",
+			"time to go to the office"
+		],
+		"not": [
+			"I'm leaving my job",
+			"I just left work",
+			"the office is closed",
+			"I work from home",
+			"when do you leave for work",
+			"I'm not going to work today"
+		]
+	},
+	{
+		"saved": "good morning",
+		"same": ["morning", "I'm awake", "I just woke up", "rise and shine", "good morning Sail"],
+		"not": [
+			"it was a good morning for fishing",
+			"I'll do it in the morning",
+			"tomorrow morning",
+			"he woke me up this morning",
+			"good evening",
+			"not a morning person"
+		]
+	},
+	{
+		"saved": "gaming time",
+		"same": [
+			"let's play some games",
+			"I'm going to game",
+			"get ready for gaming",
+			"time to play a video game",
+			"set up for a gaming session"
+		],
+		"not": [
+			"the game was rigged",
+			"I lost the game",
+			"who won the game",
+			"stop gaming",
+			"did you see the game",
+			"it's not a game"
+		]
+	},
+	{
+		"saved": "dinner is ready",
+		"same": [
+			"food is on the table",
+			"dinner's ready",
+			"time to eat dinner",
+			"call everyone to dinner",
+			"come and eat"
+		],
+		"not": [
+			"what's for dinner",
+			"dinner was great",
+			"dinner isn't ready yet",
+			"is dinner ready",
+			"I'm making dinner tomorrow",
+			"breakfast was ready at eight"
+		]
+	},
+	{
+		"saved": "start cooking",
+		"same": [
+			"I'm going to cook",
+			"let's cook",
+			"time to cook",
+			"cooking time",
+			"I'm about to make dinner"
+		],
+		"not": [
+			"who's cooking tonight",
+			"the pasta is overcooked",
+			"stop cooking",
+			"I hate cooking",
+			"he's a good cook",
+			"we cooked together last week"
+		]
+	},
+	{
+		"saved": "meditation time",
+		"same": [
+			"let's meditate",
+			"I want to meditate",
+			"time to meditate",
+			"start my meditation",
+			"guide me through a meditation"
+		],
+		"not": [
+			"meditation changed my life",
+			"end the meditation",
+			"do you meditate",
+			"I meditated this morning",
+			"start my medication reminder"
+		]
+	},
+	{
+		"saved": "party mode",
+		"same": [
+			"let's party",
+			"get the party lights on",
+			"turn on party mode",
+			"time to get the place jumping"
+		],
+		"not": [
+			"turn off party mode",
+			"the party was lame",
+			"are you going to the party",
+			"battery saving mode",
+			"third party software"
+		]
+	},
+	{
+		"saved": "I'm bored",
+		"same": [
+			"I've got nothing to do",
+			"there's nothing to do",
+			"entertain me",
+			"this is boring, give me something fun"
+		],
+		"not": [
+			"that's a boring book",
+			"are you bored",
+			"I'm not bored",
+			"he bored me to death",
+			"the board is empty"
+		]
+	},
+	{
+		"saved": "tell me something nice",
+		"same": [
+			"say something nice",
+			"cheer me up",
+			"give me a compliment",
+			"I could use a kind word"
+		],
+		"not": [
+			"he said something nice",
+			"it's a nice day",
+			"tell me the time",
+			"that was nice of you",
+			"nice to meet you"
+		]
+	},
+	{
+		"saved": "start my breathing exercise",
+		"same": [
+			"let's do the breathing exercise",
+			"I want to do some breathing",
+			"help me breathe",
+			"begin the breathing thing"
+		],
+		"not": [
+			"I'm out of breath",
+			"stop the breathing exercise",
+			"start my balance exercise",
+			"it's hard to breathe up here",
+			"don't hold your breath"
+		]
+	},
+	{
+		"saved": "wake up",
+		"same": ["wakey wakey", "are you awake", "wake up, buddy", "hey, get up"],
+		"not": [
+			"I woke up at six",
+			"when did you wake up",
+			"wake me up at seven",
+			"don't wake the baby",
+			"she never wakes up on time"
+		]
+	},
+	{
+		"saved": "mission control",
+		"same": [
+			"this is mission control",
+			"mission control, come in",
+			"calling mission control",
+			"get me mission control"
+		],
+		"not": [
+			"the mission failed",
+			"it's out of control",
+			"where's the remote control",
+			"mission accomplished"
+		]
+	},
+	{
+		"saved": "let's do this",
+		"same": ["let's go", "come on, let's do it", "I'm ready, bring it on", "here we go"],
+		"not": [
+			"who did this",
+			"let's not do this",
+			"how do you do this",
+			"let's do lunch",
+			"we did it already",
+			"let's go home"
+		]
+	},
+	{
+		"saved": "deep work",
+		"same": [
+			"I'm going into deep work",
+			"time for some deep work",
+			"start a deep work block",
+			"put me in deep work"
+		],
+		"not": [
+			"the water is deep",
+			"the work is never done",
+			"end deep work",
+			"that was a deep conversation",
+			"light work"
+		]
+	},
+	{
+		"saved": "stand up meeting",
+		"same": [
+			"time for the stand up",
+			"let's do our stand up",
+			"start the daily stand up",
+			"stand up time everyone"
+		],
+		"not": [
+			"stand up straight",
+			"the stand up was too long",
+			"he does stand up comedy",
+			"skip the stand up",
+			"I can't stand that meeting"
+		]
+	},
+	{
+		"saved": "take a break",
+		"same": [
+			"I need a break",
+			"let's take a break",
+			"time for a break",
+			"I'm going on a break",
+			"let's rest for a bit"
+		],
+		"not": [
+			"they broke up",
+			"the break is over",
+			"don't break it",
+			"how long is the break",
+			"break a leg",
+			"no breaks today"
+		]
+	},
+	{
+		"saved": "start my reading time",
+		"same": [
+			"I'm going to read my book",
+			"time to read",
+			"let's read for a bit",
+			"get me in the mood for reading"
+		],
+		"not": [
+			"I finished the book",
+			"what are you reading",
+			"stop reading",
+			"book a table",
+			"read me my email",
+			"the readings were off"
+		]
+	},
+	{
+		"saved": "lights out",
+		"same": ["turn everything off", "kill the lights", "switch off all the lights", "make it dark"],
+		"not": [
+			"turn on all the lights",
+			"the lights are too bright",
+			"that box is light",
+			"it's getting dark",
+			"we're out of light bulbs",
+			"turn off the heating"
+		]
+	},
+	{
+		"saved": "start the race",
+		"same": ["let's race", "get the race going", "begin the race", "on your marks, race time"],
+		"not": [
+			"who won the race",
+			"stop the race",
+			"the race was rained off",
+			"start the car",
+			"it's a race against time"
+		]
+	},
+	{
+		"saved": "my turn to talk",
+		"same": [
+			"let me talk",
+			"I want to say something",
+			"I've got something to say",
+			"listen to me for a moment"
+		],
+		"not": [
+			"it's your turn",
+			"he talks too much",
+			"turn left at the corner",
+			"don't talk about it",
+			"let's talk tomorrow"
+		]
+	},
+	{
+		"saved": "mow the lawn",
+		"same": [
+			"time to mow the lawn",
+			"cut the grass",
+			"I'm going to mow the grass",
+			"let's get the lawn done"
+		],
+		"not": [
+			"the lawn is brown",
+			"the neighbours are mowing again",
+			"who mowed the lawn",
+			"cut the bread",
+			"the lawnmower is broken"
+		]
+	},
+	{
+		"saved": "where are my keys",
+		"same": [
+			"I can't find my keys",
+			"I lost my keys",
+			"have you seen my keys",
+			"help me find my keys"
+		],
+		"not": [
+			"here are my keys",
+			"I found my keys",
+			"where are my glasses",
+			"press any key",
+			"he gave me the keys"
+		]
+	},
+	{
+		"saved": "I'm sick",
+		"same": ["I don't feel well", "I'm not feeling good", "I've got a cold", "I feel ill"],
+		"not": [
+			"my mum is sick",
+			"are you sick",
+			"I was sick last week",
+			"I feel great",
+			"that trick was sick",
+			"I'm sick of this song"
+		]
+	},
+	{
+		"saved": "I'm tired",
+		"same": ["I'm exhausted", "I'm so sleepy", "I need some sleep", "I'm worn out"],
+		"not": [
+			"are you tired",
+			"I'm not tired",
+			"he looked tired",
+			"the tyre is flat",
+			"I was tired yesterday",
+			"I'm tired of waiting"
+		]
+	},
+	{
+		"saved": "start the presentation",
+		"same": [
+			"I'm going to present now",
+			"time to present",
+			"begin the presentation",
+			"let's start presenting"
+		],
+		"not": [
+			"the presentation went well",
+			"end the presentation",
+			"I got a present",
+			"who's giving the presentation",
+			"the presentation is next week"
+		]
+	},
+	{
+		"saved": "I need motivation",
+		"same": ["motivate me", "give me a pep talk", "pump me up", "I could use some motivation"],
+		"not": [
+			"he isn't motivated at all",
+			"what's his motive",
+			"that speech was motivating",
+			"the tyres need pumping up",
+			"I need medication"
+		]
+	},
+	{
+		"saved": "date with destiny",
+		"same": ["my destiny awaits", "time to meet my destiny", "let's face destiny"],
+		"not": [
+			"what's the date today",
+			"the date of the meeting",
+			"destiny's child",
+			"it wasn't meant to be"
+		]
+	},
+	{
+		"saved": "suit up",
+		"same": ["get suited up", "time to suit up", "put the suit on"],
+		"not": [
+			"that suit looks great",
+			"does Friday suit you",
+			"take the suit off",
+			"they filed a law suit",
+			"pack the suitcase"
+		]
+	},
+	{
+		"saved": "family time",
+		"same": [
+			"I want to be with my family now",
+			"time for the family",
+			"let's have some family time",
+			"it's time for the kids and us"
+		],
+		"not": [
+			"my family is from Spain",
+			"how's the family",
+			"the family sold the farm",
+			"time flies",
+			"dinner time"
+		]
+	},
+	{
+		"saved": "do my homework with me",
+		"same": [
+			"help me with my homework",
+			"time for homework",
+			"let's do my homework",
+			"I have to do my homework now"
+		],
+		"not": [
+			"I finished my homework",
+			"the teacher gave too much homework",
+			"did you do your homework",
+			"the dog ate my homework",
+			"I'm working from home"
+		]
+	},
+	{
+		"saved": "start my commute",
+		"same": [
+			"I'm getting on the train to work",
+			"my commute starts now",
+			"commuting time",
+			"I'm on my way to work"
+		],
+		"not": [
+			"my commute is an hour",
+			"how was your commute",
+			"the train was late",
+			"end my commute",
+			"I hate commuting"
+		]
+	},
+	{
+		"saved": "empty the inbox",
+		"same": [
+			"let's go through my email",
+			"time to clean up my inbox",
+			"I want to get to inbox zero",
+			"let's deal with my mail"
+		],
+		"not": [
+			"the inbox is empty",
+			"did you get my email",
+			"the letter box is broken",
+			"empty the bin",
+			"she never answers her mail"
+		]
+	},
+	{
+		"saved": "practice my speech",
+		"same": [
+			"let me rehearse my speech",
+			"I'm going to practice the speech",
+			"time to rehearse",
+			"let's go over my speech"
+		],
+		"not": [
+			"the speech was moving",
+			"who gave the speech",
+			"practice the guitar",
+			"he has a speech problem",
+			"speech is free"
+		]
+	},
+	{
+		"saved": "I got a new job",
+		"same": ["I just got hired", "they gave me the job", "I got the job", "I've landed a job"],
+		"not": [
+			"he got a new job",
+			"I lost my job",
+			"good job",
+			"I need a new job",
+			"did you get the job"
+		]
+	},
+	{
+		"saved": "happy hour",
+		"same": ["time for a drink", "let's have a drink", "drinks time", "let's open a beer"],
+		"not": [
+			"are you happy",
+			"an hour ago",
+			"I don't drink",
+			"happy birthday",
+			"the drinks were expensive"
+		]
+	},
+	{
+		"saved": "paint me a picture",
+		"same": ["make me a picture", "draw something for me", "create an image for me"],
+		"not": [
+			"the picture fell off the wall",
+			"take a picture",
+			"I see the bigger picture",
+			"she painted that herself",
+			"who's in the picture"
+		]
+	},
+	{
+		"saved": "let's go shopping",
+		"same": [
+			"time to do the groceries",
+			"I'm going to the shop",
+			"I'm going grocery shopping",
+			"off to the supermarket"
+		],
+		"not": [
+			"the shop is closed",
+			"I went shopping yesterday",
+			"how much were the groceries",
+			"add milk to the shopping list",
+			"window shopping is fun"
+		]
+	},
+	{
+		"saved": "start the dance class",
+		"same": ["time to dance", "let's dance", "begin the dance class", "I want to dance now"],
+		"not": [
+			"she's a dancer",
+			"the dance class is full",
+			"stop dancing",
+			"we danced all night",
+			"start the maths class"
+		]
+	},
+	{
+		"saved": "secure the perimeter",
+		"same": ["lock it all down", "lockdown", "secure the house", "put the house on lockdown"],
+		"not": [
+			"unlock the house",
+			"the perimeter of the square is ten",
+			"we were in lockdown for months",
+			"I feel secure here",
+			"social security"
+		]
+	},
+	{
+		"saved": "I'm going on holiday",
+		"same": [
+			"my holiday starts now",
+			"we're off on holiday",
+			"leaving for our vacation",
+			"holiday mode, we're going away"
+		],
+		"not": [
+			"how was your holiday",
+			"the holidays are over",
+			"when is the next holiday",
+			"I need a holiday",
+			"we came back from holiday"
+		]
+	},
+	{
+		"saved": "start the experiment",
+		"same": [
+			"let's run the experiment",
+			"begin the experiment",
+			"time to experiment",
+			"let the experiment begin"
+		],
+		"not": [
+			"the experiment failed",
+			"stop the experiment",
+			"he's an experienced driver",
+			"who designed the experiment",
+			"start the expedition"
+		]
+	},
+	{
+		"saved": "everything off",
+		"same": [
+			"shut everything down",
+			"turn it all off",
+			"switch everything off",
+			"power it all down"
+		],
+		"not": [
+			"turn everything on",
+			"everything is fine",
+			"he told me everything",
+			"I took the day off",
+			"turn off the kitchen light"
+		]
+	},
+	{
+		"saved": "code red",
+		"same": ["this is a code red", "red alert", "we've got a code red", "sound the red alert"],
+		"not": [
+			"the car is red",
+			"what's the door code",
+			"code blue",
+			"false alarm",
+			"cancel the code red"
+		]
+	},
+	{
+		"saved": "let's write some code",
+		"same": ["time to code", "I'm going to program", "start my coding session", "programming time"],
+		"not": [
+			"the code doesn't compile",
+			"what's the zip code",
+			"who wrote this code",
+			"stop coding",
+			"there's a dress code"
+		]
+	},
+	{
+		"saved": "I'm driving",
+		"same": ["I'm in the car now", "I'm on the road", "I'm behind the wheel", "driving mode"],
+		"not": [
+			"who's driving",
+			"the drive took two hours",
+			"it's driving me crazy",
+			"I'm not driving",
+			"he drove into a tree",
+			"the hard drive is full"
+		]
+	},
+	{
+		"saved": "game over",
+		"same": ["I lost", "that's it, I'm dead", "it's all over, we lost"],
+		"not": [
+			"the game isn't over",
+			"come over",
+			"who's over there",
+			"I lost my wallet",
+			"start over",
+			"we won"
+		]
+	},
+	{
+		"saved": "victory",
+		"same": ["we won", "I won", "we did it, victory", "yes, that's a win"],
+		"not": [
+			"we lost",
+			"who won",
+			"they want to win",
+			"the winner gets a car",
+			"a victory for the other team"
+		]
+	},
+	{
+		"saved": "hide the evidence",
+		"same": ["close everything, someone's coming", "quick, hide it all", "hide my screen"],
+		"not": [
+			"there's no evidence",
+			"the kids play hide and seek",
+			"close the window",
+			"someone's coming to dinner",
+			"show the evidence"
+		]
+	},
+	{
+		"saved": "play with the cat",
+		"same": [
+			"time to play with the cat",
+			"let's entertain the cat",
+			"the cat wants to play",
+			"keep the cat busy"
+		],
+		"not": [
+			"the cat is asleep",
+			"feed the cat",
+			"did you see the cat",
+			"the cat scratched me",
+			"play some music"
+		]
+	},
+	{
+		"saved": "walk the dog",
+		"same": [
+			"I'm taking the dog out",
+			"time to walk the dog",
+			"the dog needs a walk",
+			"I'm going out with the dog"
+		],
+		"not": [
+			"the dog bit him",
+			"I walked the dog already",
+			"wash the dog",
+			"we walked for hours",
+			"whose dog is that"
+		]
+	},
+	{
+		"saved": "breakfast time",
+		"same": [
+			"I'm having breakfast",
+			"let's have breakfast",
+			"time for breakfast",
+			"I'm going to eat my breakfast"
+		],
+		"not": [
+			"what did you have for breakfast",
+			"breakfast is included",
+			"I skipped breakfast",
+			"lunch time",
+			"the breakfast was cold"
+		]
+	},
+	{
+		"saved": "ready for takeoff",
+		"same": [
+			"prepare for takeoff",
+			"we're about to take off",
+			"takeoff in a moment",
+			"let's take off"
+		],
+		"not": [
+			"take off your shoes",
+			"the flight was delayed",
+			"the plane landed",
+			"his career took off",
+			"not ready yet"
+		]
+	},
+	{
+		"saved": "time to stretch my legs",
+		"same": [
+			"I'm going for a walk",
+			"I'm going outside for a bit",
+			"let me take a walk",
+			"off for a stroll"
+		],
+		"not": [
+			"my legs hurt",
+			"how long are your legs",
+			"we went for a walk",
+			"the walk was lovely",
+			"walk me through it"
+		]
+	},
+	{
+		"saved": "I need inspiration",
+		"same": ["inspire me", "I'm out of ideas", "give me some ideas", "I've got a creative block"],
+		"not": [
+			"she's an inspiration",
+			"what a good idea",
+			"I have an idea",
+			"I was inspired by him",
+			"I've no idea who that is"
+		]
+	},
+	{
+		"saved": "freeze",
+		"same": ["nobody move", "hold it right there", "everybody freeze"],
+		"not": [
+			"it's freezing in here",
+			"the freezer is full",
+			"move over",
+			"nobody moved",
+			"my screen froze"
+		]
+	},
+	{
+		"saved": "release the hounds",
+		"same": ["let the dogs out", "let loose the hounds", "unleash the hounds"],
+		"not": [
+			"who let the dogs out",
+			"the film was released in May",
+			"the hounds are sleeping",
+			"release notes",
+			"call off the hounds"
+		]
+	},
+	{
+		"saved": "start the interview",
+		"same": [
+			"let's begin the interview",
+			"I'm ready for the interview",
+			"interview time",
+			"get the interview started"
+		],
+		"not": [
+			"the interview went badly",
+			"when's your interview",
+			"end the interview",
+			"did you read the interview",
+			"start the inventory"
+		]
+	},
+	{
+		"saved": "bath time",
+		"same": ["I'm taking a bath", "time for the bath", "let's have a bath", "run me a bath"],
+		"not": [
+			"I had a bath already",
+			"the bath is overflowing",
+			"the bath mat is wet",
+			"birthday",
+			"bath is a city in England"
+		]
+	},
+	{
+		"saved": "the package has arrived",
+		"same": [
+			"my package is here",
+			"the parcel came",
+			"the delivery is here",
+			"my order just arrived"
+		],
+		"not": [
+			"when does the package arrive",
+			"the package is late",
+			"did the parcel come",
+			"send a package",
+			"he arrived at noon"
+		]
+	},
+	{
+		"saved": "time to go fishing",
+		"same": [
+			"I'm going fishing",
+			"let's go fish",
+			"off to the lake to fish",
+			"get ready for fishing"
+		],
+		"not": [
+			"the fishing was bad",
+			"I don't eat fish",
+			"did you catch any fish",
+			"we went fishing last summer",
+			"time to go home"
+		]
+	},
+	{
+		"saved": "project falcon",
+		"same": [
+			"open project falcon",
+			"start on project falcon",
+			"let's work on project falcon",
+			"load up falcon"
+		],
+		"not": [
+			"a falcon is a bird",
+			"the project is late",
+			"close project falcon",
+			"open project eagle",
+			"who owns that project"
+		]
+	},
+	{
+		"saved": "I'm on the phone",
+		"same": [
+			"I'm taking a call",
+			"I'm on a call",
+			"someone's calling me, I'm picking up",
+			"let me take this call"
+		],
+		"not": [
+			"my phone is dead",
+			"she's on the phone",
+			"call me later",
+			"the call dropped",
+			"I'm off the phone",
+			"where's my phone"
+		]
+	},
+	{
+		"saved": "it's too hot",
+		"same": ["I'm hot", "it's boiling in here", "I'm melting", "cool it down in here"],
+		"not": [
+			"it's too cold",
+			"the soup is too hot",
+			"it was hot yesterday",
+			"it's not that hot",
+			"is it hot outside",
+			"hot chocolate"
+		]
+	},
+	{
+		"saved": "I'm cold",
+		"same": ["it's cold in here", "I'm freezing", "warm it up in here", "it's chilly in here"],
+		"not": [
+			"it's hot in here",
+			"cold beer",
+			"I'm not cold",
+			"was it cold last night",
+			"the pizza got cold",
+			"are you cold"
+		]
+	},
+	{
+		"saved": "start the timer for eggs",
+		"same": ["I'm boiling eggs", "egg timer please", "time my eggs", "let's boil some eggs"],
+		"not": [
+			"the eggs are off",
+			"we need more eggs",
+			"stop the egg timer",
+			"how do you like your eggs",
+			"start the timer for the pasta"
+		]
+	},
+	{
+		"saved": "let's sing",
+		"same": ["karaoke time", "I want to sing", "time for karaoke", "get the karaoke going"],
+		"not": [
+			"she sings in a choir",
+			"who's singing",
+			"stop singing",
+			"the karaoke bar was closed",
+			"a single ticket please"
+		]
+	},
+	{
+		"saved": "end of the day",
+		"same": [
+			"I'm done for today",
+			"that's enough work for today",
+			"let's wrap up the day",
+			"work is done"
+		],
+		"not": [
+			"what a day",
+			"how was your day",
+			"it's not the end of the world",
+			"start of the day",
+			"all day long",
+			"at the end of the day it's your choice"
+		]
+	},
+	{
+		"saved": "let's learn something",
+		"same": ["teach me something", "time to learn something new", "I want to learn something"],
+		"not": [
+			"I learned a lot",
+			"he teaches maths",
+			"what did you learn at school",
+			"there's something in my shoe",
+			"learn to drive"
+		]
+	},
+	{
+		"saved": "start my evening routine",
+		"same": [
+			"time for my evening routine",
+			"let's do the evening thing",
+			"do the usual for the evening",
+			"begin my night routine"
+		],
+		"not": [
+			"start my morning routine",
+			"what's your evening routine",
+			"skip my evening routine",
+			"good evening",
+			"the evening was fun"
+		]
+	},
+	{
+		"saved": "start my morning routine",
+		"same": [
+			"time for my morning routine",
+			"let's do the morning routine",
+			"do my usual morning thing",
+			"kick off my morning"
+		],
+		"not": [
+			"start my evening routine",
+			"my morning was hectic",
+			"stop the morning routine",
+			"what's in your morning routine",
+			"see you in the morning"
+		]
+	},
+	{
+		"saved": "bring the house to life",
+		"same": ["wake up the house", "get the house going", "turn the house on"],
+		"not": [
+			"the house is for sale",
+			"shut the house down",
+			"life is hard",
+			"who lives in that house",
+			"bring me the salt"
+		]
+	},
+	{
+		"saved": "it's friday",
+		"same": ["friday at last", "thank god it's friday", "the weekend starts now", "weekend mode"],
+		"not": [
+			"what are you doing on friday",
+			"it's monday",
+			"see you friday",
+			"how was your weekend",
+			"last friday was wild",
+			"not until friday"
+		]
+	},
+	{
+		"saved": "monday blues",
+		"same": ["I hate mondays", "it's monday again, help me", "I need to survive monday"],
+		"not": [
+			"see you on monday",
+			"I like the blue one",
+			"last monday",
+			"the blues is my favourite music",
+			"it's friday"
+		]
+	},
+	{
+		"saved": "play time is over",
+		"same": ["no more playing", "enough playing around", "stop playing, back to business"],
+		"not": [
+			"play some more",
+			"let's play",
+			"the play was at the theatre",
+			"time to play",
+			"is it over yet"
+		]
+	},
+	{
+		"saved": "start the brainstorm",
+		"same": [
+			"let's brainstorm",
+			"time to think of ideas together",
+			"brainstorm with me",
+			"begin the brainstorming session"
+		],
+		"not": [
+			"the storm is coming",
+			"the brainstorm was useless",
+			"stop the brainstorm",
+			"he's got no brain",
+			"we brainstormed yesterday"
+		]
+	},
+	{
+		"saved": "time for my pills",
+		"same": [
+			"I need to take my medicine",
+			"medication time",
+			"let me take my pills",
+			"time to take my vitamins"
+		],
+		"not": [
+			"I took my pills",
+			"the pills are too big",
+			"did you take your medicine",
+			"she studies medicine",
+			"when do I take my pills"
+		]
+	},
+	{
+		"saved": "I'm back from the gym",
+		"same": ["I just finished at the gym", "the gym is done, I'm back", "back from training"],
+		"not": [
+			"I'm going to the gym",
+			"the gym is closed",
+			"he never goes to the gym",
+			"I'm back at work",
+			"which gym do you go to"
+		]
+	},
+	{
+		"saved": "order the usual",
+		"same": ["get me my usual order", "I'll have the usual", "the usual please"],
+		"not": [
+			"as usual he was late",
+			"put them in order",
+			"that's unusual",
+			"what do you usually order",
+			"cancel my order"
+		]
+	},
+	{
+		"saved": "emergency",
+		"same": ["this is an emergency", "help, it's an emergency", "we've got an emergency"],
+		"not": [
+			"the emergency exit is blocked",
+			"it's not an emergency",
+			"was there an emergency",
+			"he works in the emergency room",
+			"no hurry"
+		]
+	},
+	{
+		"saved": "show me what you can do",
+		"same": ["show off a little", "do your thing", "give us a demonstration", "impress me"],
+		"not": [
+			"what can we do about it",
+			"I can show you the garden",
+			"he's such a show off",
+			"what did you do",
+			"the show was cancelled"
+		]
+	},
+	{
+		"saved": "start the washing up",
+		"same": ["time for the dishwasher", "run the dishwasher", "get the dishwasher going"],
+		"not": [
+			"the dishwasher is broken",
+			"empty the dishwasher",
+			"stop the dishwasher",
+			"who unloaded the dishwasher",
+			"run the tap"
+		]
+	},
+	{
+		"saved": "let the games begin",
+		"same": ["start the games", "time for the games", "get the games started"],
+		"not": [
+			"the games were cancelled",
+			"who's playing in the games",
+			"it all began in June",
+			"stop the games",
+			"beginner's luck"
+		]
+	},
+	{
+		"saved": "sunset",
+		"same": ["make it look like sunset", "sunset lights please", "give me the sunset mood"],
+		"not": [
+			"the sunset was beautiful",
+			"what time is sunset",
+			"sunrise",
+			"did you see the sunset",
+			"set the table"
+		]
+	},
+	{
+		"saved": "do not disturb",
+		"same": [
+			"don't let anyone bother me",
+			"I don't want to be disturbed",
+			"leave me alone for a while",
+			"no interruptions please"
+		],
+		"not": [
+			"sorry to disturb you",
+			"the news was disturbing",
+			"you can disturb me now",
+			"turn off do not disturb",
+			"don't bother"
+		]
+	},
+	{
+		"saved": "I feel lonely",
+		"same": ["I'm lonely", "keep me company", "I feel so alone", "I've got nobody to talk to"],
+		"not": [
+			"leave me alone",
+			"he lives alone",
+			"are you lonely",
+			"a loan from the bank",
+			"the company went bankrupt"
+		]
+	},
+	{
+		"saved": "new day new me",
+		"same": ["fresh start", "let's start fresh", "today is a new beginning"],
+		"not": ["the bread is fresh", "it's a new car", "what's new", "happy new year", "a day later"]
+	},
+	{
+		"saved": "time for a nap",
+		"same": [
+			"I'm taking a nap",
+			"let me nap for a bit",
+			"quick power nap",
+			"I'm going to lie down for a while"
+		],
+		"not": [
+			"I had a nap",
+			"the nap was too long",
+			"the baby's nap is over",
+			"did you nap",
+			"he lied to me"
+		]
+	},
+	{
+		"saved": "make the bed",
+		"same": ["time to make the bed", "let's make the bed", "I'm going to make my bed"],
+		"not": [
+			"I made the bed",
+			"the bed is too soft",
+			"go to bed",
+			"we bought a bed",
+			"make the salad"
+		]
+	},
+	{
+		"saved": "count me down",
+		"same": ["give me a countdown", "do a countdown", "count down for me"],
+		"not": [
+			"count me in",
+			"how many can you count",
+			"the countdown is over",
+			"he counts for nothing",
+			"calm me down"
+		]
+	},
+	{
+		"saved": "clear the table",
+		"same": ["let's clear the table", "time to clear the table", "take everything off the table"],
+		"not": [
+			"set the table",
+			"the table is wobbly",
+			"it's clear now",
+			"who sits at this table",
+			"book us a table"
+		]
+	},
+	{
+		"saved": "I'm on fire",
+		"same": ["I'm killing it today", "everything's going great today", "I'm on a roll"],
+		"not": [
+			"the house is on fire",
+			"he got fired",
+			"light the candles",
+			"I burnt my hand",
+			"roll the dice"
+		]
+	},
+	{
+		"saved": "check the house",
+		"same": [
+			"is everything okay in the house",
+			"do a round of the house",
+			"go over the whole house",
+			"see if the house is alright"
+		],
+		"not": [
+			"the house is big",
+			"check my messages",
+			"they're building a house",
+			"a check for ten dollars",
+			"we left the house at nine"
+		]
+	},
+	{
+		"saved": "start the board game",
+		"same": ["let's play a board game", "board game time", "get the board game out"],
+		"not": [
+			"the board game was long",
+			"who won the board game",
+			"he's on the board of directors",
+			"stop the board game",
+			"start the football game"
+		]
+	},
+	{
+		"saved": "let's build the shed",
+		"same": ["time to work on the shed", "I'm going to build the shed", "get going on the shed"],
+		"not": [
+			"the shed collapsed",
+			"what's in the shed",
+			"paint the shed",
+			"they built the shed last year",
+			"let's build a snowman"
+		]
+	},
+	{
+		"saved": "read me a poem",
+		"same": ["I want to hear a poem", "let's have a poem", "recite a poem for me"],
+		"not": [
+			"I wrote a poem",
+			"the poem was too long",
+			"who wrote that poem",
+			"read me the news",
+			"she reads poems at weddings"
+		]
+	},
+	{
+		"saved": "start the fundraiser",
+		"same": ["let's raise some money", "kick off the fundraiser", "time for the fundraiser"],
+		"not": [
+			"how much did we raise",
+			"I got a raise",
+			"the fundraiser is on Sunday",
+			"stop the fundraiser",
+			"fun was had by all"
+		]
+	},
+	{
+		"saved": "time to pray",
+		"same": ["I'm going to pray", "let us pray", "prayer time"],
+		"not": [
+			"my prayers were answered",
+			"they pray every day",
+			"the prayer was long",
+			"time to pay",
+			"I prayed for you"
+		]
+	},
+	{
+		"saved": "hello world",
+		"same": ["hi world", "hello there, world", "greetings world"],
+		"not": [
+			"the world is small",
+			"say hello to your mother",
+			"goodbye world",
+			"world war two",
+			"he travelled the world"
+		]
+	},
+	{
+		"saved": "call the kids",
+		"same": ["get the kids down here", "tell the kids to come", "the kids need to come here"],
+		"not": [
+			"the kids called",
+			"how are the kids",
+			"the kids are playing outside",
+			"call the bank",
+			"when do the kids come back"
+		]
+	},
+	{
+		"saved": "switch to my headphones",
+		"same": ["I'm putting my headphones on", "use my headphones", "sound on the headphones please"],
+		"not": [
+			"my headphones are broken",
+			"where are my headphones",
+			"switch to the speakers",
+			"how much were those headphones",
+			"take off your headphones"
+		]
+	},
+	{
+		"saved": "it's raining",
+		"same": ["it started to rain", "rain is coming down", "here comes the rain"],
+		"not": [
+			"it stopped raining",
+			"is it raining",
+			"it rained yesterday",
+			"I love the rain",
+			"the train is coming"
+		]
+	},
+	{
+		"saved": "let's go camping",
+		"same": ["we're going camping", "time for our camping trip", "get ready to camp"],
+		"not": [
+			"camping was wet",
+			"the camp site is full",
+			"do you like camping",
+			"we went camping",
+			"let's go home"
+		]
+	},
+	{
+		"saved": "pay the bills",
+		"same": ["let's pay the bills", "time to pay my bills", "I'm going to sort out the bills"],
+		"not": [
+			"the bill was too high",
+			"I paid the bills",
+			"who's paying",
+			"Bill is my uncle",
+			"pay attention"
+		]
+	},
+	{
+		"saved": "start the tournament",
+		"same": ["let the tournament begin", "tournament time", "kick off the tournament"],
+		"not": [
+			"we lost the tournament",
+			"stop the tournament",
+			"when is the tournament",
+			"it's your turn",
+			"who's in the tournament"
+		]
+	},
+	{
+		"saved": "hold my calls",
+		"same": ["I'm not taking any calls", "don't put any calls through", "no phone calls for now"],
+		"not": [
+			"call me on hold",
+			"hold my hand",
+			"did anyone call",
+			"put my calls through",
+			"he never returns my calls"
+		]
+	},
+	{
+		"saved": "lock the screen",
+		"same": ["lock my computer", "I'm stepping away from my computer", "lock it, I'm away"],
+		"not": [
+			"unlock the screen",
+			"the screen is cracked",
+			"lock the front door",
+			"my computer is slow",
+			"clean the screen"
+		]
+	},
+	{
+		"saved": "start my pasta timer",
+		"same": [
+			"the pasta is in the pot, time it",
+			"time the pasta",
+			"I just put the pasta in",
+			"pasta timer please"
+		],
+		"not": [
+			"the pasta is ready",
+			"we had pasta yesterday",
+			"stop my pasta timer",
+			"start my egg timer",
+			"which pasta is this"
+		]
+	},
+	{
+		"saved": "school's out",
+		"same": [
+			"the kids are home from school",
+			"school is over for today",
+			"no more school today",
+			"we're back from school"
+		],
+		"not": [
+			"school starts at eight",
+			"she's still at school",
+			"which school did you go to",
+			"out of order",
+			"the school called"
+		]
+	},
+	{
+		"saved": "make it bright in here",
+		"same": [
+			"I need more light",
+			"it's too dark in here",
+			"give me some light",
+			"brighten up the room"
+		],
+		"not": [
+			"make it dark in here",
+			"he's a bright kid",
+			"the light is on",
+			"it's too bright",
+			"the future is bright"
+		]
+	},
+	{
+		"saved": "start my cooking show",
+		"same": [
+			"let's record the cooking show",
+			"time for my cooking show",
+			"begin the cooking show",
+			"cameras on, we're cooking"
+		],
+		"not": [
+			"I watch that cooking show",
+			"stop the cooking show",
+			"the cooking was bad",
+			"who hosts the show",
+			"start my talk show"
+		]
+	},
+	{
+		"saved": "let the dog out",
+		"same": ["the dog needs to go out", "open the door for the dog", "the dog wants to go outside"],
+		"not": [
+			"let the dog in",
+			"who let the dog out",
+			"the dog is outside",
+			"the dog barked all night",
+			"let the cat out"
+		]
+	},
+	{
+		"saved": "tell the kids it's bedtime",
+		"same": [
+			"announce bedtime to the kids",
+			"tell the children to go to bed",
+			"let the kids know it's time for bed"
+		],
+		"not": [
+			"the kids are in bed",
+			"what time is bedtime",
+			"tell the kids dinner is ready",
+			"the kids told me a story",
+			"it's not bedtime yet"
+		]
+	},
+	{
+		"saved": "start the group call",
+		"same": [
+			"let's call everybody",
+			"get everyone on the line",
+			"begin the group call",
+			"time for our group call"
+		],
+		"not": [
+			"end the group call",
+			"who was on the call",
+			"the call was long",
+			"call me maybe",
+			"start the solo"
+		]
+	},
+	{
+		"saved": "I passed my exam",
+		"same": [
+			"I made it through my exam",
+			"I aced the exam",
+			"the exam went great, I passed",
+			"guess who passed the exam"
+		],
+		"not": [
+			"I failed my exam",
+			"did you pass your exam",
+			"my exam is tomorrow",
+			"she passed her exam",
+			"pass me the salt"
+		]
+	},
+	{
+		"saved": "I failed",
+		"same": ["I didn't make it", "I messed up", "it went wrong, I failed", "I blew it"],
+		"not": ["he failed", "the brakes failed", "did you fail", "I passed", "don't fail me"]
+	},
+	{
+		"saved": "track my water",
+		"same": [
+			"I drank a glass of water",
+			"log a glass of water",
+			"note that I had some water",
+			"add a glass to my water count"
+		],
+		"not": [
+			"the water is cold",
+			"how much water should I drink",
+			"I lost track of time",
+			"track my package",
+			"water damage"
+		]
+	},
+	{
+		"saved": "meet the parents",
+		"same": [
+			"my girlfriend's parents are visiting, get ready",
+			"time to meet the parents",
+			"I'm about to meet the parents"
+		],
+		"not": [
+			"how are your parents",
+			"I met her parents last year",
+			"the parents complained",
+			"call my parents",
+			"meet me at noon"
+		]
+	},
+	{
+		"saved": "start the campfire",
+		"same": [
+			"let's make a campfire",
+			"get the campfire burning",
+			"I want a campfire",
+			"campfire time"
+		],
+		"not": [
+			"the campfire went out",
+			"put out the campfire",
+			"we sang by the campfire",
+			"the camp was cold",
+			"fire the coach"
+		]
+	},
+	{
+		"saved": "clear my head",
+		"same": [
+			"I need to clear my head",
+			"help me empty my mind",
+			"my head is full, help me",
+			"let me get out of my head for a bit"
+		],
+		"not": [
+			"my head hurts",
+			"he hit his head",
+			"clear the table",
+			"the sky is clear",
+			"that's a clear answer"
+		]
+	},
+	{
+		"saved": "the coast is clear",
+		"same": [
+			"everyone is gone",
+			"they've left, we're alone",
+			"nobody's here anymore",
+			"we've got the place to ourselves"
+		],
+		"not": [
+			"the coast is beautiful",
+			"everyone is here",
+			"we drove along the coast",
+			"is anyone there",
+			"the glass is clear"
+		]
+	},
+	{
+		"saved": "check for monsters",
+		"same": [
+			"see if there are any monsters",
+			"make sure there are no monsters",
+			"look under the bed for monsters",
+			"are there monsters in here, check"
+		],
+		"not": [
+			"the monster in the film was scary",
+			"check my email",
+			"monsters aren't real",
+			"I had a nightmare",
+			"he's a monster at chess"
+		]
+	},
+	{
+		"saved": "speak like a pirate",
+		"same": ["talk like a pirate", "do your pirate voice", "be a pirate", "let me hear the pirate"],
+		"not": [
+			"the pirates stole the gold",
+			"stop talking like a pirate",
+			"he speaks French",
+			"we saw a pirate ship",
+			"don't speak"
+		]
+	},
+	{
+		"saved": "start my language exchange",
+		"same": [
+			"time for my language exchange",
+			"let's do the language exchange",
+			"begin the language exchange"
+		],
+		"not": [
+			"end the language exchange",
+			"the exchange rate dropped",
+			"which languages do you know",
+			"she went on an exchange"
+		]
+	},
+	{
+		"saved": "the coffee is ready",
+		"same": [
+			"coffee's done",
+			"there's fresh coffee",
+			"I made coffee for everyone",
+			"come and get your coffee"
+		],
+		"not": [
+			"is the coffee ready",
+			"make coffee",
+			"the coffee isn't ready",
+			"I don't drink coffee",
+			"the tea is ready"
+		]
+	},
+	{
+		"saved": "hire me",
+		"same": [
+			"let's practice a job interview",
+			"ask me interview questions",
+			"pretend you're hiring me"
+		],
+		"not": [
+			"they hired somebody else",
+			"I got hired",
+			"who hired him",
+			"hire a car",
+			"higher please"
+		]
+	},
+	{
+		"saved": "start my night shift",
+		"same": [
+			"I'm on nights tonight, let's go",
+			"begin the night shift",
+			"my night shift is starting",
+			"time for the night shift"
+		],
+		"not": [
+			"the night shift is over",
+			"she hates the night shift",
+			"end my night shift",
+			"start my day shift",
+			"last night was fun"
+		]
+	},
+	{
+		"saved": "I'm working late",
+		"same": [
+			"it's going to be a late one at work",
+			"I'll be working into the night",
+			"I'm staying late to work",
+			"late night work session"
+		],
+		"not": [
+			"he's late for work",
+			"I worked late yesterday",
+			"it's too late",
+			"I'm not working late",
+			"are you working late"
+		]
+	},
+	{
+		"saved": "start my diet",
+		"same": [
+			"I'm going on a diet",
+			"time to eat healthy",
+			"my diet starts now",
+			"let's get healthy"
+		],
+		"not": ["my diet failed", "diet coke", "she's on a diet", "stop my diet", "what a healthy baby"]
+	},
+	{
+		"saved": "charge up",
+		"same": ["I need energy", "give me some energy", "get my energy up", "energise me"],
+		"not": [
+			"charge my phone",
+			"energy prices went up",
+			"he has too much energy",
+			"who's in charge",
+			"the battery is full"
+		]
+	},
+	{
+		"saved": "clean up this mess",
+		"same": [
+			"let's clean up",
+			"time to tidy up",
+			"let's get this place clean",
+			"I'm going to clean the house",
+			"cleaning time"
+		],
+		"not": [
+			"who made this mess",
+			"the house is clean",
+			"I cleaned up already",
+			"he messed up",
+			"clean water"
+		]
+	},
+	{
+		"saved": "surrender",
+		"same": ["I give up", "I surrender", "you win, I give up", "okay, I yield"],
+		"not": [
+			"never give up",
+			"they surrendered in may",
+			"he gave up smoking",
+			"give me that",
+			"we won"
+		]
+	},
+	{
+		"saved": "welcome our guest",
+		"same": [
+			"say hello to our guest",
+			"greet our visitor",
+			"give our guest a warm welcome",
+			"say hi to my friend here"
+		],
+		"not": [
+			"you're welcome",
+			"the guest left early",
+			"say goodbye to our guest",
+			"the welcome mat is dirty",
+			"who's the guest"
+		]
+	},
+	{
+		"saved": "introduce yourself",
+		"same": [
+			"tell them who you are",
+			"say who you are",
+			"tell us about yourself",
+			"let everyone know who you are"
+		],
+		"not": [
+			"I introduced him to my sister",
+			"behave yourself",
+			"who's that",
+			"do it yourself",
+			"tell them I'm late"
+		]
+	},
+	{
+		"saved": "roast me",
+		"same": [
+			"make fun of me",
+			"insult me a little",
+			"tell me something mean about me",
+			"give me your best roast"
+		],
+		"not": [
+			"the roast was dry",
+			"he made fun of her",
+			"roast the chicken",
+			"don't be mean",
+			"fun fact"
+		]
+	},
+	{
+		"saved": "hype me up",
+		"same": ["get me hyped", "get me pumped", "I need some hype", "make me feel like a champion"],
+		"not": [
+			"it's all hype",
+			"he's the champion",
+			"pump up the tyres",
+			"they hyped that film",
+			"wrap it up"
+		]
+	},
+	{
+		"saved": "it's my birthday",
+		"same": [
+			"today is my birthday",
+			"I'm turning a year older today",
+			"birthday time",
+			"sing me happy birthday"
+		],
+		"not": [
+			"when is your birthday",
+			"it was my birthday last week",
+			"his birthday is in june",
+			"it's not my birthday",
+			"it's my sister's birthday"
+		]
+	},
+	{
+		"saved": "start the rehearsal",
+		"same": [
+			"let's rehearse",
+			"from the top, everyone",
+			"time to rehearse the show",
+			"begin rehearsals"
+		],
+		"not": [
+			"the rehearsal was messy",
+			"rehearsal is cancelled",
+			"end the rehearsal",
+			"who missed the rehearsal",
+			"start the show"
+		]
+	},
+	{
+		"saved": "start the show",
+		"same": ["let's get this show on the road", "showtime", "it's time for the show", "curtain up"],
+		"not": [
+			"the show was great",
+			"stop the show",
+			"which show are you watching",
+			"show me the photos",
+			"the show starts at eight"
+		]
+	},
+	{
+		"saved": "roll the dice",
+		"same": ["throw the dice", "give me a dice roll", "let's roll the dice"],
+		"not": [
+			"the dice are loaded",
+			"we lost the dice",
+			"dice the onions",
+			"who's rolling",
+			"a cinnamon roll"
+		]
+	},
+	{
+		"saved": "pick a restaurant for us",
+		"same": [
+			"where should we eat, you choose",
+			"we don't know where to eat",
+			"choose a place to eat",
+			"decide where we have dinner"
+		],
+		"not": [
+			"the restaurant was full",
+			"pick up the kids",
+			"we ate at a restaurant",
+			"who picked this restaurant",
+			"pick a film"
+		]
+	},
+	{
+		"saved": "I need a plan",
+		"same": [
+			"help me make a plan",
+			"what's the plan for today, make one",
+			"let's plan the day",
+			"plan my day"
+		],
+		"not": [
+			"the plan failed",
+			"what a plan",
+			"I had a plan",
+			"that's not the plan",
+			"my day was fine"
+		]
+	},
+	{
+		"saved": "stop everything",
+		"same": ["stop it all", "abort", "abort everything", "cancel everything"],
+		"not": [
+			"everything stopped",
+			"start everything",
+			"don't stop",
+			"the bus stop is there",
+			"everything must go"
+		]
+	},
+	{
+		"saved": "start the slideshow",
+		"same": [
+			"show the holiday photos",
+			"let's look at the photos",
+			"play the slideshow",
+			"run the photo slideshow"
+		],
+		"not": [
+			"the photos are blurry",
+			"stop the slideshow",
+			"who took these photos",
+			"take a photo",
+			"the slides were boring"
+		]
+	},
+	{
+		"saved": "my turn to cook tonight",
+		"same": ["I'm cooking tonight", "I'm making dinner tonight", "I'm on dinner duty"],
+		"not": [
+			"it's your turn to cook",
+			"I cooked last night",
+			"who's cooking tonight",
+			"I'm not cooking tonight",
+			"the cook quit"
+		]
+	},
+	{
+		"saved": "open the pod bay doors",
+		"same": [
+			"pod bay doors, open up",
+			"would you open the pod bay doors",
+			"get those pod bay doors open"
+		],
+		"not": [
+			"close the pod bay doors",
+			"the bay is full of boats",
+			"the doors are heavy",
+			"open the wine",
+			"we had pea pods"
+		]
+	},
+	{
+		"saved": "I'm in love",
+		"same": ["I've fallen in love", "I think I'm in love", "I met someone, I'm in love"],
+		"not": [
+			"I love pizza",
+			"he's in love with her",
+			"are you in love",
+			"I fell off my bike",
+			"I love it here"
+		]
+	},
+	{
+		"saved": "time to be a hero",
+		"same": ["let's save the world", "the world needs saving", "time to save the day", "hero time"],
+		"not": [
+			"he's my hero",
+			"save the file",
+			"the hero dies",
+			"save some for me",
+			"the world cup starts today"
+		]
+	},
+	{
+		"saved": "settle down",
+		"same": ["everybody settle down", "quiet down everyone", "okay everyone, calm it down"],
+		"not": [
+			"they settled down in the country",
+			"the dust settled",
+			"let's liven it up",
+			"he sat down",
+			"sit down please"
+		]
+	},
+	{
+		"saved": "start my side project",
+		"same": [
+			"let's work on my side project",
+			"time for the side project",
+			"I'm going to work on my side project",
+			"open up my side project"
+		],
+		"not": [
+			"my side project failed",
+			"which side are you on",
+			"stop my side project",
+			"the other side of the street",
+			"the project is due monday"
+		]
+	},
+	{
+		"saved": "report for duty",
+		"same": ["I'm reporting for duty", "ready for duty", "on duty", "I'm on duty now"],
+		"not": [
+			"I'm off duty",
+			"the report is due",
+			"duty free shop",
+			"who's on duty",
+			"send the report"
+		]
+	},
+	{
+		"saved": "I'm done working out",
+		"same": [
+			"my workout is finished",
+			"I finished my workout",
+			"the workout is over",
+			"that's it, workout done"
+		],
+		"not": [
+			"start my workout",
+			"I'm going to work out",
+			"are you done",
+			"it worked out fine",
+			"I'm done with him"
+		]
+	},
+	{
+		"saved": "bring me up to speed",
+		"same": ["catch me up", "what did I miss", "fill me in", "update me on everything"],
+		"not": [
+			"the update is installing",
+			"I missed the bus",
+			"slow down",
+			"fill in the form",
+			"what speed is that"
+		]
+	},
+	{
+		"saved": "pack for the trip",
+		"same": [
+			"help me pack for my trip",
+			"time to pack for the trip",
+			"let's pack for the journey",
+			"I need to pack for the holiday"
+		],
+		"not": [
+			"the trip was long",
+			"I packed for the trip",
+			"unpack my things",
+			"he tripped",
+			"when's the trip"
+		]
+	},
+	{
+		"saved": "turn the page",
+		"same": ["next page please", "go to the next page", "flip the page"],
+		"not": [
+			"what page are you on",
+			"the page is torn",
+			"turn the lights on",
+			"go back a page",
+			"the web page is down"
+		]
+	},
+	{
+		"saved": "start the car wash",
+		"same": ["I'm going to wash the car", "time to wash the car", "let's wash the car"],
+		"not": [
+			"the car is clean",
+			"the car wash was closed",
+			"wash the dog",
+			"I washed the car",
+			"start the car"
+		]
+	},
+	{
+		"saved": "the pizza is here",
+		"same": [
+			"pizza's here",
+			"the pizza arrived",
+			"the pizza guy is at the door",
+			"our pizza has come"
+		],
+		"not": [
+			"order a pizza",
+			"where's the pizza",
+			"the pizza is cold",
+			"when will the pizza be here",
+			"I love pizza"
+		]
+	},
+	{
+		"saved": "start counting my steps",
+		"same": ["count my steps", "keep track of my steps", "I'm walking, count the steps"],
+		"not": [
+			"how many steps did I do",
+			"stop counting my steps",
+			"the steps are slippery",
+			"watch your step",
+			"count the plates"
+		]
+	},
+	{
+		"saved": "back to normal",
+		"same": [
+			"put everything back to normal",
+			"make it like it was before",
+			"set everything back",
+			"undo all of that"
+		],
+		"not": [
+			"that's not normal",
+			"it's perfectly normal",
+			"my back hurts",
+			"come back",
+			"set the alarm"
+		]
+	},
+	{
+		"saved": "secret weapon",
+		"same": ["use the secret weapon", "bring out the secret weapon", "activate the secret weapon"],
+		"not": [
+			"it's a secret",
+			"he kept it secret",
+			"put the weapon down",
+			"the secret is out",
+			"our secret weapon is patience"
+		]
+	},
+	{
+		"saved": "start the countdown",
+		"same": [
+			"begin the countdown",
+			"three two one, go",
+			"start counting down",
+			"let the countdown begin"
+		],
+		"not": [
+			"stop the countdown",
+			"the countdown is on tv",
+			"count the chairs",
+			"it went down",
+			"the countdown was scary"
+		]
+	}
+]

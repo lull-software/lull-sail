@@ -54,3 +54,9 @@ export function blocks(markdown: string): Block[] {
 	if (draft) endDraft();
 	return out;
 }
+
+/** Time left as "1:05", and an hour as "60:00". A second that has begun still counts. */
+export function clock(ms: number): string {
+	const seconds = Math.ceil(ms / 1000);
+	return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+}

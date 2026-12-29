@@ -281,6 +281,14 @@ describe('the phone link', () => {
 		expect(phoneParams('history', { limit: 1000 })).toEqual({ limit: 100 });
 	});
 
+	it('makes a phone say which question it answers', () => {
+		expect(phoneParams('answer', { allow: true, question: 'q1' })).toEqual({
+			allow: true,
+			question: 'q1'
+		});
+		expect(phoneParams('answer', { allow: true })).toEqual({ allow: true, question: '' });
+	});
+
 	it('passes events on once the phone subscribed', async () => {
 		await start();
 		const { phone } = await paired();

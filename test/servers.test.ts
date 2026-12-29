@@ -3,7 +3,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { parseConfig } from '../src/core/config.ts';
-import { readsByName } from '../src/core/servers/check.ts';
+import { firstRules, readsByName } from '../src/core/servers/check.ts';
+import { KNOWN_SERVERS } from '../src/core/servers/known.ts';
 import { readConfig, writeConfig } from '../src/engine/config-file.ts';
 
 // A stand-in for Claude Code 2.1.357. It answers `mcp_status` as that one does for each kind of
@@ -14,7 +15,10 @@ const args = process.argv.slice(2);
 const dir = process.env.STAND_IN;
 fs.appendFileSync(dir + '/log', args.slice(0, 3).join(' ') + '\\n');
 const signed = dir + '/signed-in';
+// The address each name was added with. Claude Code keeps a sign-in by both.
+const added = dir + '/added-';
 if (args[0] === 'mcp') {
+	if (args[1] === 'add') fs.writeFileSync(added + args[6], args[7]);
 	if (args[1] === 'login') {
 		if (!process.stdin.isTTY) process.exit(1);
 		if (args[2] === 'never') return setInterval(() => {}, 1000);
@@ -22,9 +26,13 @@ if (args[0] === 'mcp') {
 			console.log('SDK auth failed: Incompatible auth server: does not support dynamic client registration');
 			process.exit(1);
 		}
-		fs.writeFileSync(signed, args[2]);
+		fs.writeFileSync(signed, fs.readFileSync(added + args[2]));
 	}
-	if (args[1] === 'remove') fs.rmSync(signed, { force: true });
+	if (args[1] === 'remove' && fs.existsSync(added + args[4])) {
+		const address = fs.readFileSync(added + args[4], 'utf8');
+		if (fs.existsSync(signed) && fs.readFileSync(signed, 'utf8') === address) fs.rmSync(signed);
+		fs.rmSync(added + args[4]);
+	}
 	process.exit(0);
 }
 const file = args[args.indexOf('--mcp-config') + 1];
@@ -39,7 +47,8 @@ const status = (name) => {
 	if (name === 'nokey') return failed('Dynamic Client Registration rejected (HTTP 401): ');
 	if (name === 'noapps') return failed('Incompatible auth server: does not support dynamic client registration');
 	if (name === 'nohost') return failed('ECONNREFUSED: Unable to connect.');
-	if (name === 'pages' && !fs.existsSync(signed)) return { name, status: 'needs-auth' };
+	const isSigned = () => fs.existsSync(signed) && fs.readFileSync(signed, 'utf8') === mcpServers[name].url;
+	if (name === 'lan' || (name === 'pages' && !isSigned())) return { name, status: 'needs-auth' };
 	const tools = [
 		{ name: 'peek', annotations: { readOnly: true } },
 		{ name: 'get_and_wipe', annotations: { destructive: true } },
@@ -154,6 +163,21 @@ describe('signing in to a tool server', () => {
 		expect(await state()).toBe('signIn');
 	});
 
+	it('leaves the sign-in of the same server in the own Claude Code of the user alone', async () => {
+		const own = path.join(dir, 'signed-in');
+		fs.writeFileSync(own, web('pages').url);
+		expect(await state()).toBe('signIn');
+		await servers.signOut('pages', claude);
+		expect(fs.readFileSync(own, 'utf8')).toBe(web('pages').url);
+	});
+
+	it('is not offered over plain http, where Claude Code refuses to sign in', async () => {
+		const { lan } = parsed({ lan: { url: 'http://homeassistant.local:8123/api/mcp' } });
+		const local = parsed({ pages: { url: 'http://127.0.0.1:8123/mcp' } }).pages!;
+		const checks = await servers.checkServers({ lan: lan!, pages: local }, claude);
+		expect(checks).toEqual({ lan: { state: 'wantsKey' }, pages: { state: 'signIn' } });
+	});
+
 	it('says so when the service only takes a key', async () => {
 		const signingIn = servers.signIn('noapps', web('noapps'), claude);
 		await expect(signingIn).rejects.toThrow('Use a key instead');
@@ -190,6 +214,27 @@ describe('which tools only look things up', () => {
 		];
 		for (const name of looks) expect(readsByName(name), name).toBe(true);
 		for (const name of changes) expect(readsByName(name), name).toBe(false);
+	});
+});
+
+describe('what a new tool may do', () => {
+	it('is looking things up, and everything else asks first', () => {
+		const tools = [
+			{ name: 'search_mail', reads: true },
+			{ name: 'send_mail', reads: false }
+		];
+		const rules = { enabled: true, allow: ['search_mail'], unasked: [], about: '' };
+		expect(firstRules('work', tools)).toEqual({ ...rules, category: 'email' });
+		expect(firstRules('work', tools, 'notes')).toEqual({ ...rules, category: 'notes' });
+	});
+});
+
+describe('the known tools', () => {
+	it('are all servers the config takes, each with a name and an address of its own', () => {
+		const list = Object.fromEntries(KNOWN_SERVERS.map((s) => [s.name, s.launch]));
+		const { config, problems } = parseConfig({ tools: { servers: list } });
+		expect(problems).toEqual([]);
+		expect(Object.keys(config.tools.servers)).toHaveLength(KNOWN_SERVERS.length);
 	});
 });
 

@@ -31,7 +31,8 @@ describe('what clients see', () => {
 			provider: 'claude',
 			draft: null,
 			turn: null,
-			question: null
+			question: null,
+			routine: null
 		});
 	});
 

@@ -32,6 +32,7 @@ const settings: MachineSettings = {
 	recall: false,
 	unasked: unaskedTools(owner.tools),
 	wakeUp: true,
+	routines: {},
 	endSilenceMs: 1200,
 	openerWaitMs: 6000,
 	maxCaptureMs: 60_000,
@@ -241,6 +242,18 @@ describe('a question before a tool changes something', () => {
 		});
 	});
 
+	it('keeps a late yes for one question away from the next', () => {
+		const asked = run([
+			[0, typed],
+			[100, ask()]
+		]).state;
+		const late = run([[1, { type: 'answer', allow: true, question: 'q0' }]], asked);
+		expect(answers(late.effects)).toEqual([]);
+		expect(late.state.phase.kind === 'thinking' && late.state.phase.question).toBeTruthy();
+		const seen: Event = { type: 'answer', allow: true, question: 'q1' };
+		expect(answers(run([[1, seen]], asked).effects)[0]).toMatchObject({ id: 'q1', allow: true });
+	});
+
 	it('waits for a pick when there are choices, by voice or in an app', () => {
 		const choices = ['~/All TODOs.md', '~/Work/todo.md'];
 		const asked = run([
@@ -360,6 +373,7 @@ describe('tool servers in the config', () => {
 		expect(problems).toHaveLength(4);
 		expect(allowedTools(config.tools)).toEqual([
 			'mcp__lull__read_file',
+			'mcp__lull__list_commands',
 			'mcp__mail__search_emails'
 		]);
 	});
@@ -419,7 +433,7 @@ describe('tool servers in the config', () => {
 		const { mcpServers } = mcpConfig(config.tools, '/run/x.sock');
 		expect(mcpServers.notion).toEqual({
 			type: 'http',
-			url: 'https://mcp.notion.com/mcp',
+			url: 'https://mcp.notion.com/./mcp',
 			headers
 		});
 		expect(mcpServers.old).toMatchObject({ type: 'sse', headers: {} });

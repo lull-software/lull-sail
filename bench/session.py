@@ -1,8 +1,9 @@
 # Builds a test recording: a room with background talk, and a user who asks Sail three things.
 # Speech comes from Piper voices, so no real person's voice is recorded.
 #
-#   uv run --with piper-tts --with numpy python -I bench/session.py <piper-voices-dir> <out.wav>
+#   uv run --with piper-tts --with numpy python -I bench/session.py <piper-voices-dir> <out.wav> [<session.json>]
 #
+# A session file, such as bench/routines.json, holds other things to say, in the form of SESSION.
 # Writes <out.wav> (16 kHz mono) and <out.json> with what each part should do.
 import json, os, sys, wave
 import numpy as np
@@ -46,11 +47,11 @@ SESSION = [
 RATE = 16000
 
 
-def main(voices_dir, out):
+def main(voices_dir, out, session=SESSION):
     loaded = {who: PiperVoice.load(os.path.join(voices_dir, name + ".onnx")) for who, name in VOICES.items()}
     rng = np.random.default_rng(7)
     parts, plan, at = [], [], 0.0
-    for item in SESSION:
+    for item in session:
         if item[0] is None:
             pcm = np.zeros(int(item[1] * RATE), dtype=np.float32)
         else:
@@ -79,4 +80,4 @@ def main(voices_dir, out):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], sys.argv[2])
+    main(sys.argv[1], sys.argv[2], *(json.load(open(f)) for f in sys.argv[3:4]))

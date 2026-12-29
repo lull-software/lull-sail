@@ -4,6 +4,7 @@ import {
 	DEFAULT_CONFIG,
 	hearsDutch,
 	INTENT_MODEL,
+	INTENT_MODELS,
 	machineSettings,
 	usesIntent,
 	VOICE_MODEL,
@@ -18,7 +19,8 @@ import {
 	workingOn,
 	type Effect,
 	type Event,
-	type RecentSpeech
+	type RecentSpeech,
+	type Steering
 } from '../core/machine/state.ts';
 import { startEffects, step } from '../core/machine/machine.ts';
 import { displayName, findLaterWake, spokenNames } from '../core/wake-name.ts';
@@ -29,6 +31,7 @@ import {
 	outputsNote,
 	welcomeRequest
 } from '../core/prompts.ts';
+import { isWorkout, stepLabel } from '../core/routines/beats.ts';
 import { shown } from '../core/machine/shown.ts';
 import type { ProviderModel } from '../core/provider-models.ts';
 import type { ServerCheck } from '../core/servers/check.ts';
@@ -56,7 +59,8 @@ import { createGateModel, type GateModel } from './gate-model.ts';
 import { createHearing } from './hearing.ts';
 import { createHistory } from './history.ts';
 import { createInput, removesEcho, type AudioInput } from './input.ts';
-import { loadIntentModel, type IntentModel } from './intent.ts';
+import type { IntentModel } from './intent.ts';
+import { loadIntentModel } from './intent-files.ts';
 import { isInstalled, modelFile, type ModelId } from './models.ts';
 import { ideasDir } from './database.ts';
 import { createVoiceCheck } from './my-voice.ts';
@@ -64,8 +68,10 @@ import { createNotes } from './notes.ts';
 import { createOrders } from './orders.ts';
 import { paths } from './paths.ts';
 import { createPhoneLink, type PhoneLink } from './phones/link.ts';
+import { carryOut } from './routine-steps.ts';
 import { createProviders, ProviderError, type Provider } from './providers/index.ts';
 import { checkServers, signIn, signOut } from './servers.ts';
+import { signOuts } from './sign-outs.ts';
 import { createSpeakerList } from './speakers.ts';
 import { createTalking } from './talking.ts';
 import { createThreadList } from './t3.ts';
@@ -105,8 +111,11 @@ export interface Daemon {
 	say(text: string, route: RouteId, aloud?: boolean): string | null;
 	/** Says the welcome. Null while Sail is busy. */
 	welcome(): string | null;
+	/** Starts one of the user's own commands. Null while Sail works on a request. */
+	runRoutine(name: string): Status | null;
+	steerRoutine(how: Steering): Status;
 	ask(question: Methods['ask']['params']): Promise<Methods['ask']['result']>;
-	answer(allow: boolean, choice?: number): Status;
+	answer(allow: boolean, choice?: number, question?: string): Status;
 	previewVoice(): Status;
 	previewSound(): Status;
 	teachVoice(who: Speaking): Promise<Status>;
@@ -163,15 +172,15 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 			dutch: hearsDutch(listening)
 		});
 	let gateModel: GateModel | null = newGateModel();
-	let intent: IntentModel | null = null;
+	let intent: (IntentModel & { id: ModelId }) | null = null;
 	const loadIntent = () => {
-		const wanted = usesIntent(config) && isInstalled(INTENT_MODEL);
-		if (!wanted) intent = null;
-		else
-			intent ??= loadIntentModel(
-				modelFile(INTENT_MODEL, 'weights.bin'),
-				modelFile(INTENT_MODEL, 'vocab.txt')
-			);
+		const id = usesIntent(config) && INTENT_MODELS.find(isInstalled);
+		if (!id) intent = null;
+		else if (intent?.id !== id)
+			intent = {
+				id,
+				...loadIntentModel(modelFile(id, 'weights.bin'), modelFile(id, 'vocab.txt'))
+			};
 	};
 	loadIntent();
 	let providers = options.provider ? only(options.provider) : createProviders(config);
@@ -354,6 +363,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 	function apply(event: Event) {
 		const result = step(state, event, { now: clock.now(), newId: () => crypto.randomUUID() });
 		state = result.state;
+		hearing.listener.forWords(state.routine !== null && isWorkout(state.routine.beats));
 		for (const effect of result.effects) perform(effect);
 		publishSoon();
 	}
@@ -412,7 +422,21 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 				return talking.resume(effect.id);
 			case 'prepare':
 				return voice?.prepare(effect.text, effect.lang);
+			case 'act':
+				return track(act(effect), 'routine');
 		}
+	}
+
+	async function act({ id, routine, act }: Extract<Effect, { type: 'act' }>) {
+		try {
+			await carryOut(act);
+			setProblem('routine', null);
+		} catch (e) {
+			const message = `"${routine}" could not ${lowerFirst(stepLabel(act))}. ${(e as Error).message}`;
+			setProblem('routine', message);
+			feedback.warn('A step did not work', message);
+		}
+		apply({ type: 'acted', id });
 	}
 
 	// ---- turns ----
@@ -529,7 +553,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 			engines: {
 				listen: listen.label,
 				request: request?.label ?? null,
-				gate: [intent && INTENT_MODEL, gateModel?.label].filter(Boolean).join(', ') || null,
+				gate: [intent?.id, gateModel?.label].filter(Boolean).join(', ') || null,
 				voice: state.settings.speak ? (voice?.label ?? null) : null
 			},
 			download: download && { model: download.id, done: download.done, total: download.total },
@@ -577,7 +601,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 		id === VOICE_MODEL
 			? [`${id} voice`, 'shows answers without reading them']
 			: id === INTENT_MODEL
-				? [`${id} model`, 'hears requests only with its name']
+				? [`${id} model`, intent ? `uses ${intent.id}` : 'hears requests only with its name']
 				: id === SPEAKER_MODEL
 					? [`${id} model`, 'cannot tell your voice from others, so it ignores everyone']
 					: [`${id} speech model`, `listens with ${listen.label}`];
@@ -620,6 +644,12 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 	}
 
 	// ---- settings ----
+
+	const forget = signOuts(
+		paths.signOuts,
+		(name) => void signOut(name, config.providers.claude.command)
+	);
+	for (const name of Object.keys(config.tools.servers)) forget.drop(name);
 
 	async function applyConfig(next: Config, nextProblems: string[]) {
 		const before = config;
@@ -664,9 +694,12 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 		// Claude Code keeps the sign-in to a server until it is told to forget it.
 		for (const [name, old] of Object.entries(before.tools.servers)) {
 			const now = next.tools.servers[name];
-			if ('url' in old && !(now && 'url' in now && now.url === old.url)) {
-				void signOut(name, next.providers.claude.command);
-			}
+			if (!('url' in old) || (now && 'url' in now && now.url === old.url)) continue;
+			if (now) void signOut(name, next.providers.claude.command);
+			else forget.later(name, old.url);
+		}
+		for (const [name, now] of Object.entries(next.tools.servers)) {
+			forget.back(name, 'url' in now ? now.url : null);
 		}
 		if (changed((c) => [c.speakers, c.tools.music])) refreshMyOutputs();
 		setProblem('config', nextProblems.length ? nextProblems.join('; ') : null);
@@ -701,7 +734,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 			if (clock.skip) {
 				if (!clock.skip()) break;
 			} else {
-				if (state.phase.kind === 'listening') break;
+				if (state.phase.kind === 'listening' && !state.routine) break;
 				await new Promise((r) => setTimeout(r, 100));
 			}
 		}
@@ -724,7 +757,8 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 		const { enabled, items } = config.welcome;
 		if (!enabled || !items.length) return;
 		const there = await userIsThere();
-		if (there && state.phase.kind === 'listening' && !listener.speaking) return void welcome();
+		const free = state.phase.kind === 'listening' && !state.routine && !listener.speaking;
+		if (there && free) return void welcome();
 		welcomeTimer = setTimeout(welcomeOnceThere, WELCOME_CHECK_MS);
 	}
 
@@ -742,6 +776,16 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 		},
 		say,
 		welcome,
+		runRoutine(name) {
+			if (state.phase.kind === 'capturing' || state.phase.kind === 'thinking') return null;
+			setProblem('routine', null);
+			apply({ type: 'routine', name });
+			return status();
+		},
+		steerRoutine(how) {
+			apply({ type: 'steer', do: how });
+			return status();
+		},
 		ask(question) {
 			const id = crypto.randomUUID();
 			return new Promise((resolve) => {
@@ -749,8 +793,8 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 				apply({ type: 'ask', id, ...question });
 			});
 		},
-		answer(allow, choice) {
-			apply({ type: 'answer', allow, choice });
+		answer(allow, choice, question) {
+			apply({ type: 'answer', allow, choice, question });
 			return status();
 		},
 		previewVoice() {
@@ -787,11 +831,15 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 				config.providers.claude.command
 			),
 		async signIn(name, server) {
+			forget.drop(name);
 			await signIn(name, server, config.providers.claude.command);
 			// The Claude Code that waits for the next question started without the sign-in.
 			if (config.tools.servers[name] && !options.provider) restartProviders();
 		},
-		signOut: (name) => signOut(name, config.providers.claude.command),
+		signOut(name) {
+			forget.drop(name);
+			return signOut(name, config.providers.claude.command);
+		},
 		recent: () => recentSpeech(state),
 		transcribe: (samples) => (request ?? listen).transcribe(samples),
 		phones,
@@ -813,6 +861,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 			cpu.stop();
 			clearTimeout(publishTimer);
 			clearTimeout(welcomeTimer);
+			forget.stop();
 			input.stop();
 			await phones.stop();
 			const downloadsStopped = downloads.stop();
@@ -830,6 +879,8 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 		}
 	};
 }
+
+const lowerFirst = (text: string) => text[0]!.toLowerCase() + text.slice(1);
 
 function only(provider: Provider): Record<'claude' | 'codex' | 'antigravity', Provider> {
 	return { claude: provider, codex: provider, antigravity: provider };

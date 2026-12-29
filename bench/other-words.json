@@ -1,0 +1,20 @@
+[
+	["other", "We should get pizza tonight", "ignore"],
+	[null, 4],
+	["user", "Okay, let's do my workout", "workout"],
+	[null, 8],
+	["tv", "My workout was really hard today", "ignore"],
+	[null, 4],
+	["user", "Wake up", "first half"],
+	[null, 1.8],
+	["user", "Time to get to work", "work"],
+	[null, 8],
+	["user", "Wake up, time to work", "work"],
+	[null, 8],
+	["other", "I have to get to work by nine", "ignore"],
+	[null, 4],
+	["user", "Hey Sail, let's begin my workout", "workout"],
+	[null, 8],
+	["tv", "She told him to start his workout", "ignore"],
+	[null, 3]
+]

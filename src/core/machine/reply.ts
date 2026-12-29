@@ -124,7 +124,8 @@ export function remember(state: State, turn: Turn, sessionId: string | null, ctx
 
 function openFollowUp(state: State, conversation: { id: string; route: RouteId }, ctx: Ctx): Step {
 	const { followUpMs } = state.settings;
-	if (followUpMs <= 0 || state.muted) return same({ ...state, phase: { kind: 'listening' } });
+	if (followUpMs <= 0 || state.muted || state.routine)
+		return same({ ...state, phase: { kind: 'listening' } });
 	const until = ctx.now + followUpMs;
 	return {
 		state: {

@@ -1,5 +1,6 @@
 import { isObject, type Json } from './json.ts';
 import type { MachineSettings } from './machine/state.ts';
+import { parseRoutines, type Routines } from './routines/routine.ts';
 import { normalize } from './text.ts';
 import { wakeWords } from './wake-name.ts';
 import { EFFORTS, type Effort } from './provider-models.ts';
@@ -32,7 +33,9 @@ export type VoiceId = (typeof VOICES)[number];
 
 export const VOICE_MODEL = 'supertonic-3';
 /** Sail's own model, which tells what is for it (bench/intent). */
-export const INTENT_MODEL = 'intent-1';
+export const INTENT_MODEL = 'intent-2';
+/** The best first. An older one works until the new one is downloaded. */
+export const INTENT_MODELS = [INTENT_MODEL, 'intent-1'] as const;
 const SPEED_RANGE = { min: 0.85, max: 1.3 } as const;
 const MATCH_RANGE = { min: 0.3, max: 0.9 } as const;
 
@@ -75,7 +78,7 @@ export interface Config {
 	historySize: number;
 	timing: Omit<
 		MachineSettings,
-		'wake' | 'wakeUp' | 'provider' | 'speak' | 'talkOver' | 'recall' | 'unasked'
+		'wake' | 'wakeUp' | 'provider' | 'speak' | 'talkOver' | 'recall' | 'unasked' | 'routines'
 	>;
 	sounds: boolean;
 	/** How loud the chimes are, 1 to 100. */
@@ -115,6 +118,8 @@ export interface Config {
 		/** The one address to listen on. Empty listens on every network, for near addresses only. */
 		host: string;
 	};
+	/** The user's own commands by name: a phrase, and the steps Sail then takes. */
+	routines: Routines;
 	tools: {
 		/** MCP servers by name, in Claude Code's format plus Sail's own fields. */
 		servers: Record<string, McpServer>;
@@ -129,8 +134,9 @@ export interface Config {
 	};
 }
 
-/** Sail's own small model hears requests without the name, and short orders. */
-export const usesIntent = (c: Config): boolean => c.withoutName || c.tools.music || c.tools.desktop;
+/** Sail's own small model hears requests without the name, short orders and the user's commands. */
+export const usesIntent = (c: Config): boolean =>
+	c.withoutName || c.tools.music || c.tools.desktop || Object.keys(c.routines).length > 0;
 
 export const DEFAULT_CONFIG: Config = {
 	wakeWords: ['sail'],
@@ -174,6 +180,7 @@ export const DEFAULT_CONFIG: Config = {
 	startMuted: false,
 	welcome: { enabled: true, items: [] },
 	phone: { enabled: false, port: PHONE_PORT, host: '' },
+	routines: {},
 	tools: { servers: {}, files: [], t3: false, desktop: false, music: false, recall: false }
 };
 
@@ -192,6 +199,7 @@ export function machineSettings(
 		talkOver: config.speak.talkOver ? TALK_OVER[echo] : null,
 		recall: config.tools.recall && config.provider === 'claude',
 		unasked: unaskedTools(config.tools),
+		routines: config.routines,
 		...config.timing
 	};
 }
@@ -264,6 +272,7 @@ export function parseConfig(raw: unknown): { config: Config; problems: string[] 
 		problems.push(`phone.host: "${merged.phone.host}" is not an address, so phones are off`);
 		merged.phone = { ...merged.phone, host: '', enabled: false };
 	}
+	merged.routines = parseRoutines(merged.routines, problems);
 	return { config: merged, problems };
 }
 
@@ -312,7 +321,8 @@ const WHOLE = new Set([
 	'providers.codex.effort',
 	'providers.antigravity.model',
 	'providers.antigravity.effort',
-	'tools.servers'
+	'tools.servers',
+	'routines'
 ]);
 
 function merge(base: Json, over: unknown, at: string, problems: string[]): Json {

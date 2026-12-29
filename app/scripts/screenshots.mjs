@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { _electron } from 'playwright';
+import { EXAMPLES } from '../../src/core/routines/examples.ts';
 import {
 	SAMPLE_SPEAKERS,
 	SAMPLE_WELCOME,
@@ -24,8 +25,18 @@ const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'lull-sail-shots-'));
 const runtime = process.env.XDG_RUNTIME_DIR || scratch;
 const socket = path.join(runtime, `lull-sail-shots-${process.pid}`, 'daemon.sock');
 const SIZES = { desktop: [1100, 760], phone: [390, 844] };
+/** As narrow as the window goes. */
+const NARROW = { desktop: SIZES.desktop, narrow: [360, 760] };
+
+// Made-up settings of other AI apps. The app looks for them in the home folder, which is not the real one here.
+const home = path.join(scratch, 'home');
+const otherApp = (file, mcpServers) => {
+	fs.mkdirSync(path.dirname(path.join(home, file)), { recursive: true });
+	fs.writeFileSync(path.join(home, file), JSON.stringify({ mcpServers }));
+};
 
 fs.mkdirSync(outDir, { recursive: true });
+fs.mkdirSync(home);
 
 const app = await _electron.launch({
 	executablePath: electron,
@@ -33,6 +44,8 @@ const app = await _electron.launch({
 	env: {
 		...process.env,
 		LULL_SAIL_SOCKET: socket,
+		HOME: home,
+		CLAUDE_CONFIG_DIR: '',
 		// Electron keeps its own profile here, away from a real copy of the app.
 		XDG_CONFIG_HOME: path.join(scratch, 'config')
 	}
@@ -49,13 +62,13 @@ async function resize([width, height]) {
 }
 
 /** Both widths of the current state. fullPage also catches what is below the fold. */
-async function shot(name, { fullPage = false, scrollY } = {}) {
+async function shot(name, { fullPage = false, scrollY, sizes = SIZES } = {}) {
 	// A full page has nothing to scroll, and the scrollbar would leave a strip of the width out.
 	const noScrollbar = fullPage
 		? await page.addStyleTag({ content: 'html { scrollbar-width: none !important; }' })
 		: null;
 	await page.mouse.move(0, 0);
-	for (const [kind, size] of Object.entries(SIZES)) {
+	for (const [kind, size] of Object.entries(sizes)) {
 		await resize(size);
 		// The top bar stays in the window, so a full page is taken from the top.
 		if (fullPage || scrollY !== undefined)
@@ -143,7 +156,7 @@ try {
 	await tab('Home');
 	await page.getByRole('button', { name: 'todo website.md' }).click();
 	await text('Asking Claude');
-	assert.deepEqual(fake.answer, { allow: true, choice: 2 });
+	assert.deepEqual(fake.answer, { allow: true, choice: 2, question: 'q0' });
 	fake.set({
 		question: {
 			id: 'q0b',
@@ -359,7 +372,7 @@ try {
 	await text('Show less');
 	await shot('history-open', { fullPage: true });
 
-	await page.getByRole('button', { name: 'Settings' }).click();
+	await page.getByRole('button', { name: 'Settings', exact: true }).click();
 	await text('Answers come from');
 	const settings = (name) =>
 		page
@@ -433,6 +446,103 @@ try {
 	await page.getByRole('button', { name: 'Tasks from a file' }).click();
 	await text('All tasks.md');
 	assert.deepEqual(await items(), [...SAMPLE_WELCOME.slice(0, 2), `The open tasks in ${picked}`]);
+
+	// The user's own commands: changing one, what is still wrong with it, doing it, and removing it.
+	await settings('Commands');
+	const own = { fullPage: true, sizes: NARROW };
+	const routines = async () =>
+		(await page.evaluate(() => window.lull.call('config'))).config.routines;
+	const press = (name) => page.getByRole('button', { name, exact: true }).click();
+	await shot('commands', own);
+	await press("Do Let's get to work now");
+	await text('Step 1 of 4');
+	await shot('commands-running', own);
+	await press('Stop');
+	await page.getByRole('region', { name: "Let's get to work" }).waitFor({ state: 'detached' });
+
+	// A workout on the first page, by the daemon's own state machine.
+	await tab('Home');
+	const workout = (patch) =>
+		page.evaluate((routines) => window.lull.call('configure', { patch: { routines } }), {
+			Workout: patch
+		});
+	const steer = (how) => page.evaluate((how) => window.lull.call('steerRoutine', { do: how }), how);
+	const home = { sizes: NARROW };
+	await workout(EXAMPLES.Workout);
+	await page.evaluate(() => window.lull.call('runRoutine', { name: 'Workout' }));
+	await steer('next');
+	await text('12 reps');
+	await shot('workout-set', home);
+	await press('Done');
+	await page.getByRole('timer').waitFor();
+	await text('Then Squats, set 2 of 3');
+	await shot('workout-rest', home);
+	await press('Pause');
+	await text('Paused');
+	await shot('workout-paused', home);
+	await press('Go on');
+	while (!fake.status.routine.set?.each.includes('seconds')) await steer('next');
+	await page.waitForFunction(() => /^0:4[0-3]$/.test(document.querySelector('.big')?.innerText));
+	await shot('workout-timed', home);
+	await press('Stop');
+	await text('Sail is listening');
+	await workout(null);
+	await page.getByRole('button', { name: 'Settings', exact: true }).click();
+
+	await press("Change Let's get to work");
+	await shot('command-change', own);
+	await page.getByLabel('Name', { exact: true }).fill('Office');
+	await press('Move step 2 up');
+	await press('Remove step 3');
+	await press('Save');
+	await page.getByRole('checkbox', { name: /^Office/ }).waitFor();
+	const { Office, ...left } = await routines();
+	assert.deepEqual(
+		Office.steps.map((s) => s.do),
+		['music', 'open', 'ask']
+	);
+	assert.deepEqual(Object.keys(left), ['Take a break']);
+	await press('Change Office');
+	await press('Remove');
+	await text('Remove Office?');
+	await shot('command-remove', own);
+	await press('Remove');
+	await page.getByRole('checkbox', { name: /^Office/ }).waitFor({ state: 'detached' });
+
+	await page.getByRole('button', { name: /^Workout/ }).click();
+	await shot('command-example', own);
+	await press('Save');
+	await page.getByRole('checkbox', { name: /^Workout/ }).waitFor();
+	assert.deepEqual((await routines()).Workout, EXAMPLES.Workout);
+
+	await press('Make a command');
+	await shot('command-new', own);
+	await press('Save');
+	await text('Give it a name.');
+	await page.getByLabel('Name', { exact: true }).fill('Every step');
+	await page.getByLabel('Sentence 1').fill('stop');
+	const steps = page.getByRole('group', { name: 'Add a step' });
+	for (const kind of await steps.getByRole('button').allInnerTexts())
+		await steps.getByRole('button', { name: kind, exact: true }).click();
+	await press('Save');
+	await text('Sail needs "stop" itself');
+	await page.getByLabel('Sentence 1').fill('every step');
+	await press('Save');
+	await text('Step 1: write what Sail says.');
+	await shot('command-every-step', own);
+	await press('Cancel');
+
+	// With none yet.
+	await page.evaluate(() =>
+		window.lull.call('configure', { patch: { routines: { Workout: null, 'Take a break': null } } })
+	);
+	await page.reload();
+	await tab('History');
+	await page.getByRole('button', { name: 'Settings', exact: true }).click();
+	await settings('Commands');
+	await text('Examples to start from');
+	await shot('commands-none', own);
+
 	await settings('Tools');
 	await text('All tasks.md');
 	const servers = async () =>
@@ -452,11 +562,126 @@ try {
 	await text('Wants you to sign in');
 	await shot('settings-tools-broken', { fullPage: true });
 
-	// Adding a tool: a key to fill in, a program that stops, and a sign-in in the browser.
+	// Adding a known tool: one click, and a sign-in in the browser.
 	const button = (name) => page.getByRole('button', { name, exact: true });
-	const paste = page.getByLabel('Paste what the page of the tool says');
+	const known = (name) =>
+		page.getByRole('group', { name: 'Known tools' }).getByRole('button', { name });
+	const paste = page.getByLabel('Or paste what the page of another tool says');
+	await app.evaluate(({ shell }) => {
+		globalThis.opened = [];
+		shell.openExternal = async (url) => void globalThis.opened.push(url);
+	});
 	await button('Add a tool').click();
 	await shot('add-tool', { fullPage: true });
+	fake.setCheck('notion', { state: 'signIn' });
+	const release = fake.holdChecks();
+	await known(/^Notion/).click();
+	await text('Connecting to mcp.notion.com');
+	await shot('add-tool-connecting', { fullPage: true });
+	release();
+	await text('Sign in in your browser, and Sail adds it');
+	await shot('add-tool-signing-in', { fullPage: true });
+	fake.finishSignIn();
+	await text('Added. It looks things up without asking, and asks');
+	await shot('add-tool-added', { fullPage: true });
+	assert.deepEqual((await servers()).notion, {
+		type: 'http',
+		url: 'https://mcp.notion.com/mcp',
+		headers: {},
+		enabled: true,
+		allow: ['search_pages', 'read_page'],
+		unasked: [],
+		category: 'notes',
+		about: ''
+	});
+
+	// A sign-in the user stops leaves nothing behind, and a key can take its place.
+	await button('Add a tool').click();
+	fake.setCheck('linear', { state: 'signIn' });
+	await known(/^Linear/).click();
+	await text('Sign in in your browser, and Sail adds it');
+	await button('Use a key').click();
+	await page.getByLabel('Key', { exact: true }).waitFor();
+	await button('Cancel').click();
+	assert.ok(!('linear' in (await servers())));
+
+	// Known tools that want a key, an address or a folder.
+	await button('Add a tool').click();
+	await known(/^GitHub/).click();
+	assert.ok(await button('Add').isDisabled());
+	await button('Make a key in your browser').click();
+	assert.deepEqual(await app.evaluate(() => globalThis.opened), [
+		'https://github.com/settings/personal-access-tokens/new'
+	]);
+	await shot('add-tool-github', { fullPage: true });
+	await page.getByLabel('Key', { exact: true }).fill('made-up');
+	fake.setCheck('github', { state: 'failed', reason: 'It did not accept the key.' });
+	await button('Add').click();
+	await text('It did not accept the key');
+	await shot('add-tool-key-refused', { fullPage: true });
+	await button('Cancel').click();
+	await button('Remove home-assistant').click();
+	await page.getByRole('checkbox', { name: /^home-assistant/ }).waitFor({ state: 'detached' });
+	await button('Add a tool').click();
+	await known(/^Home Assistant/).click();
+	await shot('add-tool-home-assistant', { fullPage: true });
+	fake.setCheck('home-assistant', sampleCheck('home-assistant'));
+	await page.getByLabel('Key', { exact: true }).fill('made-up');
+	await button('Add').click();
+	await page.getByRole('checkbox', { name: /^home-assistant/ }).waitFor();
+	await app.evaluate(({ dialog }) => {
+		dialog.showOpenDialog = async () => ({ canceled: false, filePaths: ['/home/you/Recipes'] });
+	});
+	await button('Add a tool').click();
+	await known(/^A folder/).click();
+	await page.getByRole('checkbox', { name: /^recipes/ }).waitFor();
+	const { recipes } = await servers();
+	assert.deepEqual(recipes.args.slice(1), [
+		'@modelcontextprotocol/server-filesystem',
+		'/home/you/Recipes'
+	]);
+	assert.equal(recipes.about, 'the files in /home/you/Recipes');
+
+	// Taking over a tool from another app, with its key.
+	await button('Add a tool').click();
+	await button('Look in your other apps').click();
+	await text('Found no tools in Claude Code');
+	await shot('add-tool-no-others', { fullPage: true });
+	await button('Cancel').click();
+	const notionThere = { type: 'http', url: 'https://mcp.notion.com/mcp' };
+	otherApp('.claude.json', {
+		notion: notionThere,
+		sentry: {
+			type: 'http',
+			url: 'https://mcp.sentry.dev/mcp',
+			headers: { Authorization: 'Bearer ${SENTRY_TOKEN}' }
+		},
+		books: {
+			command: 'uvx',
+			args: ['book-shelf-mcp', '--library', '/home/you/Books'],
+			env: { SHELF_KEY: 'made-up' }
+		}
+	});
+	otherApp('.gemini/settings.json', { notion: notionThere });
+	await button('Add a tool').click();
+	await button('Look in your other apps').click();
+	await text('Tools in your other apps');
+	assert.ok(await button('Add notion from Claude Code, Gemini CLI').isDisabled());
+	assert.ok(!(await page.content()).includes('made-up'));
+	await shot('add-tool-others', { fullPage: true });
+	await button('Add sentry from Claude Code').click();
+	await page.getByLabel('Key', { exact: true }).waitFor();
+	await shot('add-tool-other-key', { fullPage: true });
+	await button('Cancel').click();
+	await button('Add a tool').click();
+	await button('Look in your other apps').click();
+	await button('Add books from Claude Code').click();
+	await page.getByRole('checkbox', { name: /^books/ }).waitFor();
+	assert.deepEqual((await servers()).books.env, { SHELF_KEY: 'made-up' });
+	await button('Remove books').click();
+
+	// Pasting what the page of another tool says.
+	await button('Add a tool').click();
 	await paste.fill('{ "mcpServers": { "weather": {');
 	await text('Sail cannot read this');
 	await shot('add-tool-unreadable', { fullPage: true });
@@ -476,69 +701,50 @@ try {
 		)
 	);
 	await page.getByLabel('WEATHER_API_KEY').waitFor();
-	await shot('add-tool-key', { fullPage: true });
+	await shot('add-tool-pasted', { fullPage: true });
 	fake.setCheck('weather', {
 		state: 'failed',
 		reason: 'It stopped right away: WEATHER_API_KEY is not set'
 	});
-	await button('Check it').click();
+	await button('Add').click();
 	await text('It stopped right away');
 	await shot('add-tool-failed', { fullPage: true });
-
-	await paste.fill('https://mcp.notion.com/mcp');
-	fake.setCheck('notion', { state: 'wantsKey' });
-	await button('Check it').click();
+	await paste.fill('https://mcp.example.com/mcp');
+	fake.setCheck('example', { state: 'wantsKey' });
+	await button('Add').click();
 	await page.getByLabel('Key', { exact: true }).waitFor();
 	await shot('add-tool-wants-key', { fullPage: true });
-	await paste.fill('https://mcp.notion.com/mcp ');
-	fake.setCheck('notion', { state: 'signIn' });
-	await page.getByRole('button', { name: /^Check it/ }).click();
-	await text('It wants you to sign in');
-	await shot('add-tool-sign-in', { fullPage: true });
-	// A service that takes no sign-in takes a key.
-	await button('Use a key').click();
-	await page.getByLabel('Key', { exact: true }).waitFor();
-	// The same address was checked before, so nothing starts again.
-	await paste.fill('https://mcp.notion.com/mcp');
-	await text('It wants you to sign in');
-	await button('Sign in').click();
-	await text('Sign in in your browser');
-	await shot('add-tool-signing-in', { fullPage: true });
-	fake.finishSignIn();
-	await text('What is it for?');
-	assert.equal(await page.getByRole('radio', { checked: true }).innerText(), 'Notes and tasks');
-	await page.getByLabel('In your own words').fill('recipes and holiday plans');
-	await shot('add-tool-ready', { fullPage: true });
-	await page.getByText('Choose for each one').click();
-	await page.getByRole('checkbox', { name: 'create_page', exact: true }).check();
-	await text('It still asks when you leave out the name');
-	await shot('add-tool-each', { fullPage: true });
-	await button('Add').click();
-	await page.getByRole('checkbox', { name: /^notion/ }).waitFor();
-	const { notion } = await servers();
-	assert.deepEqual(notion, {
-		type: 'http',
-		url: 'https://mcp.notion.com/mcp',
-		headers: {},
-		enabled: true,
-		allow: ['search_pages', 'read_page'],
-		unasked: ['create_page'],
-		category: 'notes',
-		about: 'recipes and holiday plans'
-	});
+	await button('Cancel').click();
 
+	fake.setCheck('home-assistant', {
+		state: 'failed',
+		reason: 'Nothing answers at homeassistant.local:8123.'
+	});
 	await button('Change home-assistant').click();
 	fake.setCheck('home-assistant', sampleCheck('home-assistant'));
 	await text('Nothing answers at');
 	await button('Check it again').click();
 	await text('set_temperature');
 	await shot('change-tool', { fullPage: true });
-	await button('Remove').click();
-	await text('Remove home-assistant?');
-	await shot('change-tool-remove', { fullPage: true });
-	await button('Remove').click();
-	await page.getByRole('checkbox', { name: /^home-assistant/ }).waitFor({ state: 'detached' });
-	assert.deepEqual(Object.keys(await servers()), ['mail', 'notion']);
+	await page.getByText('Choose for each one').click();
+	await page.getByRole('checkbox', { name: 'set_temperature', exact: true }).check();
+	await text('It still asks after Claude read a web page');
+	await shot('change-tool-each', { fullPage: true });
+	await button('Cancel').click();
+
+	// Removing takes one click, and Undo brings back the key.
+	const before = (await servers())['home-assistant'];
+	await button('Remove home-assistant').click();
+	await text('Removed home-assistant');
+	assert.deepEqual(Object.keys(await servers()), ['mail', 'notion', 'recipes']);
+	await page.waitForFunction(() => document.activeElement?.textContent === 'Undo');
+	await shot('remove-tool', { fullPage: true });
+	await page.keyboard.press('Enter');
+	await page.getByRole('checkbox', { name: /^home-assistant/ }).waitFor();
+	assert.deepEqual((await servers())['home-assistant'], before);
+	assert.equal(before.headers.Authorization, 'Bearer made-up');
+	await button('Remove home-assistant').click();
+	await text('Removed home-assistant');
 	await settings('History');
 	await page.getByRole('button', { name: 'Clear history' }).click();
 	await text('This cannot be undone');

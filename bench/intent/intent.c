@@ -9,11 +9,12 @@ typedef short i16;
 
 static float x[MAX * D], y[MAX * D], q[MAX * D], k[MAX * D], v[MAX * D], f[MAX * F];
 static i16 fixed[MAX * F] __attribute__((aligned(16)));
-static float step[MAX], out[LABELS];
+static float step[MAX], out[LABELS], mean[D] __attribute__((aligned(16)));
 static int ids[MAX];
 
 __attribute__((export_name("ids"))) int *ids_at(void) { return ids; }
 __attribute__((export_name("out"))) float *out_at(void) { return out; }
+__attribute__((export_name("mean"))) float *mean_at(void) { return mean; }
 
 static inline float sum4(v128_t a) {
 	return wasm_f32x4_extract_lane(a, 0) + wasm_f32x4_extract_lane(a, 1) +
@@ -151,8 +152,9 @@ static void attend(int n) {
 	}
 }
 
-// `w`: the weights, in the order bench/intent/pack.py writes them. Leaves the scores in `out`.
-__attribute__((export_name("run"))) void run(const i8 *w, int vocab, int n) {
+// `w`: the weights, in the order bench/intent/pack.py writes them. Leaves the scores in `out` and
+// the direction of the sentence, as a vector of length 1, in `mean`. Returns where the weights end.
+__attribute__((export_name("run"))) const i8 *run(const i8 *w, int vocab, int n) {
 	const float *scale = (const float *)w;
 	const i8 *words = w + vocab * 4;
 	w = words + vocab * D;
@@ -172,6 +174,12 @@ __attribute__((export_name("run"))) void run(const i8 *w, int vocab, int n) {
 		w = linear(w, f, n, F, y, D);
 		w = add_norm(w, x, y, n);
 	}
+	__builtin_memset(mean, 0, sizeof mean);
+	for (int i = 0; i < n; i++)
+		for (int j = 0; j < D; j++) mean[j] += x[i * D + j];
+	float length = 1e-12f;
+	for (int j = 0; j < D; j++) length += mean[j] * mean[j];
+	for (int j = 0; j < D; j++) mean[j] /= __builtin_sqrtf(length);
 	w = linear(w, x, 1, D, y, D);
 	for (int j = 0; j < D; j += 4) {
 		// tanh
@@ -179,5 +187,5 @@ __attribute__((export_name("run"))) void run(const i8 *w, int vocab, int n) {
 		v128_t one = wasm_f32x4_splat(1);
 		wasm_v128_store(y + j, wasm_f32x4_div(wasm_f32x4_sub(e, one), wasm_f32x4_add(e, one)));
 	}
-	linear(w, y, 1, D, out, LABELS);
+	return linear(w, y, 1, D, out, LABELS);
 }
