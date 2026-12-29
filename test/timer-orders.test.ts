@@ -59,7 +59,9 @@ function sail() {
 		timers: () => shown(state).timers,
 		async type(text: string) {
 			apply({ type: 'typed', text, route: 'ask' });
+			const taken = state.phase.kind === 'thinking';
 			await Promise.all(work);
+			return taken;
 		}
 	};
 }
@@ -77,6 +79,10 @@ describe('an order about a timer', () => {
 			'set a timer for 8 minutes called "pasta"',
 			'paused the timer "Pasta"'
 		]);
+	});
+
+	it('is a request before it is done, so that whoever typed it can follow it', async () => {
+		expect(await sail().type('set a timer for 8 minutes')).toBe(true);
 	});
 
 	it('goes to the provider when there is more to it, or no such timer', async () => {
