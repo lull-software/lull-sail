@@ -30,7 +30,9 @@ export const WINDOW_METHODS = [
 	'threads',
 	'checkServers',
 	'signIn',
-	'signOut'
+	'signOut',
+	'runRoutine',
+	'steerRoutine'
 ] as const satisfies readonly Method[];
 
 export type WindowMethod = (typeof WINDOW_METHODS)[number];

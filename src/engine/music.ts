@@ -11,6 +11,9 @@ const SOCKET = path.join(process.env.XDG_RUNTIME_DIR ?? '/nonexistent', 'lull-mu
 const LOOK_WITHIN_MS = 500;
 /** Lull Music gives a song five seconds to load. */
 const ACT_WITHIN_MS = 6_000;
+/** It fetches the songs of a vibe or a playlist first, and gives up after 15 seconds. */
+const PLAY_WITHIN_MS = 16_000;
+const START_WITHIN_MS = 15_000;
 
 function call(tool: string, args: Record<string, unknown>, within: number): Promise<string> {
 	return new Promise((resolve, reject) => {
@@ -32,6 +35,45 @@ function call(tool: string, args: Record<string, unknown>, within: number): Prom
 			}
 		});
 	});
+}
+
+const NOT_RUNNING = new Set(['ENOENT', 'ECONNREFUSED']);
+
+/**
+ * Plays a vibe or a playlist by its name, or pauses or resumes. `open` starts Lull Music when it
+ * is not running yet.
+ */
+export async function playNamed(play: string, open: () => Promise<unknown>): Promise<void> {
+	const ready = await call('now_playing', {}, LOOK_WITHIN_MS).catch((e) => {
+		if (!NOT_RUNNING.has((e as NodeJS.ErrnoException).code ?? '')) throw e;
+		return null;
+	});
+	if (ready === null) {
+		// Nothing plays, so there is nothing to pause.
+		if (play === 'pause') return;
+		await open();
+		await answers();
+	}
+	if (play === 'pause' || play === 'resume') return void (await call(play, {}, ACT_WITHIN_MS));
+	const isVibe = (await call('list_vibes', {}, ACT_WITHIN_MS))
+		.split('\n')
+		.some((line) => line.toLowerCase().startsWith(`- ${play.toLowerCase()} (id `));
+	await (isVibe
+		? call('play_vibe', { vibe: play }, PLAY_WITHIN_MS)
+		: call('play_playlist', { playlist: play }, PLAY_WITHIN_MS));
+}
+
+/** Resolves once Lull Music, which was just started, answers. */
+async function answers(): Promise<void> {
+	const until = Date.now() + START_WITHIN_MS;
+	for (;;) {
+		try {
+			return void (await call('now_playing', {}, LOOK_WITHIN_MS));
+		} catch {
+			if (Date.now() > until) throw new Error('Lull Music did not start.');
+			await new Promise((r) => setTimeout(r, 300));
+		}
+	}
 }
 
 /** Whether Lull Music plays right now. */

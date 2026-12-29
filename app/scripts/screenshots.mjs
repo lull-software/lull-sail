@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { _electron } from 'playwright';
+import { EXAMPLES } from '../../src/core/routines/examples.ts';
 import {
 	SAMPLE_SPEAKERS,
 	SAMPLE_WELCOME,
@@ -24,6 +25,8 @@ const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'lull-sail-shots-'));
 const runtime = process.env.XDG_RUNTIME_DIR || scratch;
 const socket = path.join(runtime, `lull-sail-shots-${process.pid}`, 'daemon.sock');
 const SIZES = { desktop: [1100, 760], phone: [390, 844] };
+/** As narrow as the window goes. */
+const NARROW = { desktop: SIZES.desktop, narrow: [360, 760] };
 
 fs.mkdirSync(outDir, { recursive: true });
 
@@ -49,13 +52,13 @@ async function resize([width, height]) {
 }
 
 /** Both widths of the current state. fullPage also catches what is below the fold. */
-async function shot(name, { fullPage = false, scrollY } = {}) {
+async function shot(name, { fullPage = false, scrollY, sizes = SIZES } = {}) {
 	// A full page has nothing to scroll, and the scrollbar would leave a strip of the width out.
 	const noScrollbar = fullPage
 		? await page.addStyleTag({ content: 'html { scrollbar-width: none !important; }' })
 		: null;
 	await page.mouse.move(0, 0);
-	for (const [kind, size] of Object.entries(SIZES)) {
+	for (const [kind, size] of Object.entries(sizes)) {
 		await resize(size);
 		// The top bar stays in the window, so a full page is taken from the top.
 		if (fullPage || scrollY !== undefined)
@@ -359,7 +362,7 @@ try {
 	await text('Show less');
 	await shot('history-open', { fullPage: true });
 
-	await page.getByRole('button', { name: 'Settings' }).click();
+	await page.getByRole('button', { name: 'Settings', exact: true }).click();
 	await text('Answers come from');
 	const settings = (name) =>
 		page
@@ -403,6 +406,103 @@ try {
 	await page.getByRole('button', { name: 'Tasks from a file' }).click();
 	await text('All tasks.md');
 	assert.deepEqual(await items(), [...SAMPLE_WELCOME.slice(0, 2), `The open tasks in ${picked}`]);
+
+	// The user's own commands: changing one, what is still wrong with it, doing it, and removing it.
+	await settings('Commands');
+	const own = { fullPage: true, sizes: NARROW };
+	const routines = async () =>
+		(await page.evaluate(() => window.lull.call('config'))).config.routines;
+	const press = (name) => page.getByRole('button', { name, exact: true }).click();
+	await shot('commands', own);
+	await press("Do Let's get to work now");
+	await text('Step 1 of 4');
+	await shot('commands-running', own);
+	await press('Stop');
+	await page.getByRole('region', { name: "Let's get to work" }).waitFor({ state: 'detached' });
+
+	// A workout on the first page, by the daemon's own state machine.
+	await tab('Home');
+	const workout = (patch) =>
+		page.evaluate((routines) => window.lull.call('configure', { patch: { routines } }), {
+			Workout: patch
+		});
+	const steer = (how) => page.evaluate((how) => window.lull.call('steerRoutine', { do: how }), how);
+	const home = { sizes: NARROW };
+	await workout(EXAMPLES.Workout);
+	await page.evaluate(() => window.lull.call('runRoutine', { name: 'Workout' }));
+	await steer('next');
+	await text('12 reps');
+	await shot('workout-set', home);
+	await press('Done');
+	await page.getByRole('timer').waitFor();
+	await text('Then Squats, set 2 of 3');
+	await shot('workout-rest', home);
+	await press('Pause');
+	await text('Paused');
+	await shot('workout-paused', home);
+	await press('Go on');
+	while (!fake.status.routine.set?.each.includes('seconds')) await steer('next');
+	await page.waitForFunction(() => /^0:4[0-3]$/.test(document.querySelector('.big')?.innerText));
+	await shot('workout-timed', home);
+	await press('Stop');
+	await text('Sail is listening');
+	await workout(null);
+	await page.getByRole('button', { name: 'Settings', exact: true }).click();
+
+	await press("Change Let's get to work");
+	await shot('command-change', own);
+	await page.getByLabel('Name', { exact: true }).fill('Office');
+	await press('Move step 2 up');
+	await press('Remove step 3');
+	await press('Save');
+	await page.getByRole('checkbox', { name: /^Office/ }).waitFor();
+	const { Office, ...left } = await routines();
+	assert.deepEqual(
+		Office.steps.map((s) => s.do),
+		['music', 'open', 'ask']
+	);
+	assert.deepEqual(Object.keys(left), ['Take a break']);
+	await press('Change Office');
+	await press('Remove');
+	await text('Remove Office?');
+	await shot('command-remove', own);
+	await press('Remove');
+	await page.getByRole('checkbox', { name: /^Office/ }).waitFor({ state: 'detached' });
+
+	await page.getByRole('button', { name: /^Workout/ }).click();
+	await shot('command-example', own);
+	await press('Save');
+	await page.getByRole('checkbox', { name: /^Workout/ }).waitFor();
+	assert.deepEqual((await routines()).Workout, EXAMPLES.Workout);
+
+	await press('Make a command');
+	await shot('command-new', own);
+	await press('Save');
+	await text('Give it a name.');
+	await page.getByLabel('Name', { exact: true }).fill('Every step');
+	await page.getByLabel('Sentence 1').fill('stop');
+	const steps = page.getByRole('group', { name: 'Add a step' });
+	for (const kind of await steps.getByRole('button').allInnerTexts())
+		await steps.getByRole('button', { name: kind, exact: true }).click();
+	await press('Save');
+	await text('Sail needs "stop" itself');
+	await page.getByLabel('Sentence 1').fill('every step');
+	await press('Save');
+	await text('Step 1: write what Sail says.');
+	await shot('command-every-step', own);
+	await press('Cancel');
+
+	// With none yet.
+	await page.evaluate(() =>
+		window.lull.call('configure', { patch: { routines: { Workout: null, 'Take a break': null } } })
+	);
+	await page.reload();
+	await tab('History');
+	await page.getByRole('button', { name: 'Settings', exact: true }).click();
+	await settings('Commands');
+	await text('Examples to start from');
+	await shot('commands-none', own);
+
 	await settings('Tools');
 	await text('All tasks.md');
 	const servers = async () =>
