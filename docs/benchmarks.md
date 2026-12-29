@@ -277,6 +277,16 @@ What this does not show: whether the forecast is right, and how people ask in a 
 
 The wrong one sets the right time under another name. A missed order goes to the provider, which carries it out with Claude and takes longer.
 
+These are the rules alone. When they find nothing, the intent model may hear a new timer in other words, such as "noodles just went in, shout in eight minutes". `node bench/timers.ts --model <model folder>` scores both together, one run with `intent-3`:
+
+| Set                                           | Orders carried out | Set under another name | Wrong actions |
+| --------------------------------------------- | ------------------ | ---------------------- | ------------- |
+| `practice.json`, 120, used to write the rules | 62 of 85           | 0                      | 0             |
+| `exam.json`, 120, never read                  | 44 of 85           | 3                      | 3             |
+| `bench/quick/` without the word timer, 789    | none to carry out  | 0                      | 0             |
+
+So on the hard sentences of the exam the model also brings three wrong actions in 120, where the rules had none. A timer under another name still rings in time.
+
 Plainer words do better. In the train part of CLINC150, people wrote 100 ways to ask for a timer. Sail carries out 62, and nearly all of the others give no time ("set a timer for me"), so Claude has to ask. In the test part, which was only counted, it is 17 of 30. Of the 19,370 other sentences in both parts, it took none for a timer.
 
 `node bench/timers.ts --spoken <engine>` has five of Sail's voices say the 20 everyday orders in `bench/timers/spoken.json`, and reads what the speech model makes of them. One run:

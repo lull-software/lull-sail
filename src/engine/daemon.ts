@@ -12,6 +12,8 @@ import {
 	type SpeechConfig
 } from '../core/config.ts';
 import type { McpServer, WebServer } from '../core/servers/server.ts';
+import { requestIn } from '../core/intent.ts';
+import { withoutTheName } from '../core/orders/command.ts';
 import { shortOrder } from '../core/orders/heard.ts';
 import {
 	initialState,
@@ -36,6 +38,7 @@ import {
 import { isWorkout, stepLabel } from '../core/routines/beats.ts';
 import { meantPhrase } from '../core/routines/phrase.ts';
 import { shown } from '../core/machine/shown.ts';
+import { timerHeard } from '../core/timers/heard.ts';
 import { timerOrder } from '../core/timers/order.ts';
 import { timerPlan } from '../core/timers/plan.ts';
 import { MAX_TIMERS, type TimerSteering } from '../core/timers/timers.ts';
@@ -368,7 +371,12 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 	const orders = createOrders({
 		tools: () => config.tools,
 		timerIn(text) {
-			const order = timerOrder(text, state.settings.wake);
+			const { wake } = state.settings;
+			const order =
+				timerOrder(text, wake) ??
+				(intent && requestIn(intent.judge(withoutTheName(text, wake))) === 'timer'
+					? timerHeard(text, wake)
+					: null);
 			return order && timerPlan(order, state.timers, clock.now(), { silent: !config.sounds });
 		},
 		orderIn: (text) => shortOrder(text, state.settings.wake, intent?.judge),

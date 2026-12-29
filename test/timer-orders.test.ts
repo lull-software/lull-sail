@@ -7,6 +7,8 @@ import { step } from '../src/core/machine/machine.ts';
 import { shown } from '../src/core/machine/shown.ts';
 import { initialState, type Event } from '../src/core/machine/state.ts';
 import type { Status } from '../src/core/protocol.ts';
+import { timerHeard } from '../src/core/timers/heard.ts';
+import { wakeWords } from '../src/core/wake-name.ts';
 import { timerOrder } from '../src/core/timers/order.ts';
 import { timerPlan } from '../src/core/timers/plan.ts';
 import { newTimer } from '../src/core/timers/timers.ts';
@@ -153,4 +155,29 @@ describe('timers on this computer', () => {
 		vi.advanceTimersByTime(15_000);
 		expect(ring).toHaveBeenCalledOnce();
 	});
+});
+
+describe('a timer the model hears', () => {
+	const heard = (text: string) => {
+		const order = timerHeard(text, wakeWords(['sail']));
+		return order?.do === 'set' ? [order.seconds, order.name] : null;
+	};
+
+	it.each([
+		['Noodles just went in, shout in eight minutes', 480, 'noodles'],
+		["Tea's in, four minutes", 240, 'tea'],
+		['remind me in twenty minutes to take out the trash', 1200, 'trash'],
+		['Hey Sail, give me a nudge in half an hour', 1800, null],
+		['two minutes for the hair mask, then tell me', 120, 'hair mask']
+	])('reads "%s"', (text, seconds, name) => expect(heard(text)).toEqual([seconds, name]));
+
+	it.each([
+		'set a timer for nine minutes, actually make that seven',
+		'give me three more minutes, then beep',
+		'go back thirty seconds',
+		"i'm lying down, get me up in an hour",
+		'remind me in ten minutes to turn it off',
+		'remind me in ten minutes to email the landlord about the rent',
+		'ping me if she calls in ten minutes'
+	])('leaves "%s" to the provider', (text) => expect(heard(text)).toBeNull());
 });

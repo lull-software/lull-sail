@@ -182,13 +182,14 @@ The app asks for it on Home the first time you open it. Type what you want to he
 | "How long left?", "how much time is left on the pasta timer" | Says what is left                               |
 | "Pause the timer", "resume the timer"                        | Holds it, and lets it go on                     |
 | "Stop the timer", "cancel all timers"                        | Ends it. Sail asks which one when it must       |
+| "Noodles just went in, shout in 8 minutes"                   | Starts a timer called noodles                   |
 | "Zet een timer van een kwartier", "hoe lang nog"             | The same in Dutch                               |
 
 - A timer with a name is also said aloud: "Time is up. Pasta."
 - **Set a timer** on Home starts one with a click, and every timer shows there with what is left, Pause and Stop.
 - Timers go on while Sail is muted, and still ring after a restart. One that ended more than 10 minutes ago, while the computer slept, only shows a notification.
 - The ring is one of Sail's chimes, so it follows their volume and switch in Settings. With sounds off you get the notification only, and Sail says so.
-- Sail reads the plain sentences itself. Anything more, such as "stop the music and set a timer" or "remind me in 10 minutes to call mom", goes to Claude, which can set, pause and stop timers too. Codex and Antigravity cannot.
+- Sail reads the plain sentences itself. In English you can say it your own way: Sail's small model hears that you want a timer, and Sail starts it when it knows every word around the time, except what the timer is for. Anything more, such as "stop the music and set a timer" or "remind me in 10 minutes to call mom about the party", goes to Claude, which can set, pause and stop timers too. Codex and Antigravity cannot.
 
 ## Your own commands
 
