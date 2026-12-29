@@ -26,7 +26,7 @@ const MISSING = [
 /** A pipewire on PATH that keeps its config and runs until stopped, and a pw-link that sees it. */
 function standIn(works = true) {
 	const pipewire = works
-		? `echo $$ > "${dir}/pid"\ncp "$2" "${dir}/seen.conf"\nexec sleep 60`
+		? `cp "$2" "${dir}/seen.conf"\necho $$ > "${dir}/pid"\nexec sleep 60`
 		: `printf '%s\\n' ${MISSING.map((l) => `'${l}'`).join(' ')} >&2\nexit 254`;
 	fs.writeFileSync(path.join(dir, 'pipewire'), `#!/bin/sh\n${pipewire}\n`, { mode: 0o755 });
 	fs.writeFileSync(
