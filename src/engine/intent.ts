@@ -1,49 +1,93 @@
-import fs from 'node:fs';
 import { modelText } from '../core/intent.ts';
 
 // Runs Sail's own small model (bench/intent): a BERT encoder of six layers, 23 MB. The arithmetic
-// is in intent.wasm, built from bench/intent/intent.c.
+// is in intent.wasm, built from bench/intent/intent.c. Nothing here is Node's own, so that a phone
+// can run it too. Node reads the files in intent-files.ts.
 
 const MAX_TOKENS = 40;
+const WIDTH = 384;
+const LABELS = 11;
 const PAGE = 65_536;
+const MAX_PHRASES = 1_000;
 
 export interface IntentModel {
 	/** How likely each of INTENTS is. */
 	judge(text: string): number[];
+	/**
+	 * How likely each phrase means the same as the text, 0 to 1. A model from before intent-2
+	 * cannot tell and says 0. SAME_COMMAND in src/core/intent.ts is how sure it must be.
+	 */
+	alike(text: string, phrases: readonly string[]): number[];
 }
 
 interface Kernel {
 	__heap_base: { value: number };
 	ids(): number;
 	out(): number;
-	run(weights: number, vocab: number, tokens: number): void;
+	mean(): number;
+	run(weights: number, vocab: number, tokens: number): number;
 }
 
-export function loadIntentModel(weightsFile: string, vocabFile: string): IntentModel {
-	const weights = fs.readFileSync(weightsFile);
+export function intentModel(
+	wasm: Uint8Array<ArrayBuffer>,
+	weights: Uint8Array,
+	vocabulary: string
+): IntentModel {
 	const vocab = new Map(
-		fs
-			.readFileSync(vocabFile, 'utf8')
+		vocabulary
 			.trimEnd()
 			.split('\n')
 			.map((piece, id) => [piece, id])
 	);
-	const module = new WebAssembly.Module(fs.readFileSync(new URL('./intent.wasm', import.meta.url)));
 	const memory = new WebAssembly.Memory({ initial: 32 });
-	const kernel = new WebAssembly.Instance(module, { env: { memory } }).exports as unknown as Kernel;
+	const kernel = new WebAssembly.Instance(new WebAssembly.Module(wasm), { env: { memory } })
+		.exports as unknown as Kernel;
 	const at = Math.ceil(kernel.__heap_base.value / 16) * 16;
 	memory.grow(
 		Math.max(0, Math.ceil((at + weights.length) / PAGE) - memory.buffer.byteLength / PAGE)
 	);
 	new Uint8Array(memory.buffer).set(weights, at);
+	const end = kernel.run(at, vocab.size, 1);
+	const line =
+		end < at + weights.length ? new Float32Array(memory.buffer.slice(end, end + 8)) : null;
 	const ids = new Int32Array(memory.buffer, kernel.ids(), MAX_TOKENS);
+	const scores = new Float32Array(memory.buffer, kernel.out(), LABELS);
+	const direction = new Float32Array(memory.buffer, kernel.mean(), WIDTH);
+
+	let inside: string | null = null;
+	/** Leaves what the model makes of the text in `scores` and `direction`. */
+	const read = (text: string) => {
+		if (text === inside) return;
+		const tokens = wordPieces(modelText(text), vocab);
+		ids.set(tokens);
+		kernel.run(at, vocab.size, tokens.length);
+		inside = text;
+	};
+	const saved = new Map<string, Float32Array>();
+	const directionOf = (phrase: string): Float32Array => {
+		let found = saved.get(phrase);
+		if (!found) {
+			read(phrase);
+			found = direction.slice();
+			if (saved.size >= MAX_PHRASES) saved.clear();
+			saved.set(phrase, found);
+		}
+		return found;
+	};
 
 	return {
 		judge(text) {
-			const tokens = wordPieces(modelText(text), vocab);
-			ids.set(tokens);
-			kernel.run(at, vocab.size, tokens.length);
-			return softmax(new Float32Array(memory.buffer, kernel.out(), 11));
+			read(text);
+			return softmax(scores);
+		},
+		alike(text, phrases) {
+			if (!line) return phrases.map(() => 0);
+			const wanted = phrases.map(directionOf);
+			read(text);
+			return wanted.map((phrase) => {
+				const cosine = phrase.reduce((sum, p, i) => sum + p * direction[i]!, 0);
+				return 1 / (1 + Math.exp(-(line[0]! * cosine + line[1]!)));
+			});
 		}
 	};
 }

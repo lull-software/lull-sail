@@ -6,7 +6,8 @@ import { INTENTS, isForSail, modelText, type Intent } from '../src/core/intent.t
 import { orderIn, shortOrder, steersMusic } from '../src/core/orders/heard.ts';
 import { appIn } from '../src/core/orders/open-app.ts';
 import { wakeWords } from '../src/core/wake-name.ts';
-import { loadIntentModel, wordPieces, type IntentModel } from '../src/engine/intent.ts';
+import { loadIntentModel } from '../src/engine/intent-files.ts';
+import { wordPieces, type IntentModel } from '../src/engine/intent.ts';
 
 const chances = (some: Partial<Record<Intent, number>>) => INTENTS.map((i) => some[i] ?? 0);
 
@@ -128,28 +129,66 @@ describe('the text the intent model reads', () => {
 describe('the engine of the intent model', () => {
 	const D = 384;
 	const LABELS = INTENTS.length;
-	const vocab = ['[UNK]', '[CLS]', '[SEP]', 'turn'];
+	const vocab = ['[UNK]', '[CLS]', '[SEP]', 'turn', 'fire'];
 	const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'lull-intent-'));
+	const load = (name: string) =>
+		loadIntentModel(path.join(folder, name), path.join(folder, 'vocab.txt'));
 	let model: IntentModel;
+	let older: IntentModel;
 
-	// Weights of zero, so the answer is the last layer's bias: it is only right when every part of
-	// the file is where the engine looks for it.
+	// Weights of zero, so the labels are the last layer's bias and a sentence is the mean of its
+	// words: both are only right when every part of the file is where the engine looks for it.
 	beforeAll(() => {
 		const linear = (rows: number, width: number) => rows * 4 + rows * width + rows * 4;
 		const norm = 2 * D * 4;
-		const layer = 4 * linear(D, D) + 2 * norm + linear(4 * D, D) + linear(D, 4 * D);
-		const size =
-			vocab.length * (4 + D) + 40 * D * 4 + norm + 6 * layer + linear(D, D) + linear(LABELS, D);
-		const weights = Buffer.alloc(size);
+		const attention = 4 * linear(D, D);
+		const forward = linear(4 * D, D) + linear(D, 4 * D);
+		const layer = attention + forward + 2 * norm;
+		const words = vocab.length * (4 + D);
+		const encoder = words + 40 * D * 4 + norm + 6 * layer;
+		const size = encoder + linear(D, D) + linear(LABELS, D);
+		const weights = Buffer.alloc(size + 8);
+		vocab.forEach((_, id) => weights.writeFloatLE(1, id * 4));
+		for (let i = 0; i < D; i++) {
+			weights.writeInt8(i % 2 ? 1 : -1, vocab.length * 4 + 3 * D + i);
+			weights.writeInt8(i % 4 < 2 ? 1 : -1, vocab.length * 4 + 4 * D + i);
+		}
+		const first = words + 40 * D * 4;
+		const norms = [first];
+		for (let l = 0; l < 6; l++) {
+			const start = first + norm + l * layer;
+			norms.push(start + attention, start + layer - norm);
+		}
+		for (const at of norms) for (let i = 0; i < D; i++) weights.writeFloatLE(1, at + i * 4);
 		INTENTS.forEach((_, i) => weights.writeFloatLE(Math.log(i + 1), size - 4 * (LABELS - i)));
+		weights.writeFloatLE(4, size);
+		weights.writeFloatLE(-2, size + 4);
 		fs.writeFileSync(path.join(folder, 'weights.bin'), weights);
+		fs.writeFileSync(path.join(folder, 'older.bin'), weights.subarray(0, size));
 		fs.writeFileSync(path.join(folder, 'vocab.txt'), vocab.join('\n') + '\n');
-		model = loadIntentModel(path.join(folder, 'weights.bin'), path.join(folder, 'vocab.txt'));
+		model = load('weights.bin');
+		older = load('older.bin');
 	});
 	afterAll(() => fs.rmSync(folder, { recursive: true }));
 
 	it.each(['turn', 'turn turn turn', 'turn '.repeat(60)])('reads the file it is given: %s', (t) => {
 		const sum = (LABELS * (LABELS + 1)) / 2;
-		model.judge(t).forEach((chance, i) => expect(chance).toBeCloseTo((i + 1) / sum, 5));
+		for (const m of [model, older])
+			m.judge(t).forEach((chance, i) => expect(chance).toBeCloseTo((i + 1) / sum, 5));
+	});
+
+	it('tells how close a sentence is to each saved phrase', () => {
+		const chance = (cosine: number) => 1 / (1 + Math.exp(2 - 4 * cosine));
+		const near = (found: number[], cosines: number[]) =>
+			found.forEach((c, i) => expect(c).toBeCloseTo(chance(cosines[i]!), 4));
+		near(model.alike('Turn!', ['turn', 'fire', 'fire turn']), [1, 0, Math.SQRT1_2]);
+		// Also once the phrases are known, and after another sentence.
+		model.judge('fire fire');
+		near(model.alike('fire', ['turn', 'fire', 'fire turn']), [0, 1, Math.SQRT1_2]);
+		expect(model.alike('turn', [])).toEqual([]);
+	});
+
+	it('finds nothing alike with a model that never learned it', () => {
+		expect(older.alike('turn', ['turn', 'fire'])).toEqual([0, 0]);
 	});
 });

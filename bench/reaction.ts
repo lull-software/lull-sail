@@ -11,6 +11,7 @@ import { createServer } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
+import { INTENT_MODEL } from '../src/core/config.ts';
 
 const { values } = parseArgs({
 	options: {
@@ -51,8 +52,8 @@ for (const model of fs.readdirSync(installed)) {
 	fs.symlinkSync(path.join(installed, model), path.join(models, model));
 }
 if (values.intent) {
-	fs.rmSync(path.join(models, 'intent-1'), { force: true });
-	fs.symlinkSync(path.resolve(values.intent), path.join(models, 'intent-1'));
+	fs.rmSync(path.join(models, INTENT_MODEL), { force: true });
+	fs.symlinkSync(path.resolve(values.intent), path.join(models, INTENT_MODEL));
 }
 process.env.XDG_RUNTIME_DIR = dir;
 process.env.LULL_SAIL_SOCKET = path.join(dir, 'daemon.sock');

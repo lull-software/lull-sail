@@ -4,6 +4,7 @@ import {
 	DEFAULT_CONFIG,
 	hearsDutch,
 	INTENT_MODEL,
+	INTENT_MODELS,
 	machineSettings,
 	usesIntent,
 	VOICE_MODEL,
@@ -56,7 +57,8 @@ import { createGateModel, type GateModel } from './gate-model.ts';
 import { createHearing } from './hearing.ts';
 import { createHistory } from './history.ts';
 import { createInput, removesEcho, type AudioInput } from './input.ts';
-import { loadIntentModel, type IntentModel } from './intent.ts';
+import type { IntentModel } from './intent.ts';
+import { loadIntentModel } from './intent-files.ts';
 import { isInstalled, modelFile, type ModelId } from './models.ts';
 import { ideasDir } from './database.ts';
 import { createVoiceCheck } from './my-voice.ts';
@@ -159,15 +161,15 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 			dutch: hearsDutch(listening)
 		});
 	let gateModel: GateModel | null = newGateModel();
-	let intent: IntentModel | null = null;
+	let intent: (IntentModel & { id: ModelId }) | null = null;
 	const loadIntent = () => {
-		const wanted = usesIntent(config) && isInstalled(INTENT_MODEL);
-		if (!wanted) intent = null;
-		else
-			intent ??= loadIntentModel(
-				modelFile(INTENT_MODEL, 'weights.bin'),
-				modelFile(INTENT_MODEL, 'vocab.txt')
-			);
+		const id = usesIntent(config) && INTENT_MODELS.find(isInstalled);
+		if (!id) intent = null;
+		else if (intent?.id !== id)
+			intent = {
+				id,
+				...loadIntentModel(modelFile(id, 'weights.bin'), modelFile(id, 'vocab.txt'))
+			};
 	};
 	loadIntent();
 	let providers = options.provider ? only(options.provider) : createProviders(config);
@@ -518,7 +520,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 			engines: {
 				listen: listen.label,
 				request: request?.label ?? null,
-				gate: [intent && INTENT_MODEL, gateModel?.label].filter(Boolean).join(', ') || null,
+				gate: [intent?.id, gateModel?.label].filter(Boolean).join(', ') || null,
 				voice: state.settings.speak ? (voice?.label ?? null) : null
 			},
 			download: download && { model: download.id, done: download.done, total: download.total },
@@ -566,7 +568,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 		id === VOICE_MODEL
 			? [`${id} voice`, 'shows answers without reading them']
 			: id === INTENT_MODEL
-				? [`${id} model`, 'hears requests only with its name']
+				? [`${id} model`, intent ? `uses ${intent.id}` : 'hears requests only with its name']
 				: id === SPEAKER_MODEL
 					? [`${id} model`, 'cannot tell your voice from others, so it ignores everyone']
 					: [`${id} speech model`, `listens with ${listen.label}`];
