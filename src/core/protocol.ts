@@ -1,6 +1,6 @@
 import type { Config } from './config.ts';
 import type { McpServer } from './servers/server.ts';
-import type { RecentSpeech } from './machine/state.ts';
+import type { RecentSpeech, Steering } from './machine/state.ts';
 import type { ProviderModel } from './provider-models.ts';
 import type { ServerCheck } from './servers/check.ts';
 import type { ProviderId, Question, RouteId, Turn, TurnRecord } from './types.ts';
@@ -56,6 +56,7 @@ export interface Status {
 	/** The turn in progress, or else the last one. */
 	turn: Turn | null;
 	question: Question | null;
+	routine: RunningRoutine | null;
 	myVoice: MyVoice;
 	problems: Problem[];
 	/** voice: the model and voice that read answers aloud, or null when answers are not read. */
@@ -63,6 +64,21 @@ export interface Status {
 	/** A model the daemon is downloading, in bytes: a listening model or the voice. */
 	download: { model: string; done: number; total: number } | null;
 	stats: Stats;
+}
+
+/** One of the user's own commands, while Sail carries it out. */
+export interface RunningRoutine {
+	name: string;
+	/** The step it is at, from 1, out of `steps`. */
+	step: number;
+	steps: number;
+	/** The step in a few words. */
+	label: string;
+	/** When the time of this step is up, in ms since 1970. Null when it has none, or is paused. */
+	endsAt: number | null;
+	paused: boolean;
+	/** It goes on once the user says that they are ready, or with `next`. */
+	waiting: boolean;
 }
 
 /** Whether Sail answers only the user. No sound, no words and no voiceprint, only numbers. */
@@ -125,12 +141,19 @@ export interface Methods {
 	say: { params: { text: string; route?: RouteId; aloud?: boolean }; result: { turnId: string } };
 	/** Says the welcome now, as Sail does once after the computer starts. */
 	welcome: { params: void; result: { turnId: string } };
+	/**
+	 * Starts one of the user's own commands, also one that is off. It ends the one under way. `busy`
+	 * while Sail works on a request.
+	 */
+	runRoutine: { params: { name: string }; result: Status };
+	/** Steers the command under way. Does nothing while there is none. */
+	steerRoutine: { params: { do: Steering }; result: Status };
 	history: { params: { limit?: number } | void; result: TurnRecord[] };
 	clearHistory: { params: void; result: null };
 	config: { params: void; result: ConfigInfo };
 	/**
-	 * Merges settings into the config file and applies them. A server in `tools.servers` replaces
-	 * the one with its name, and null removes it.
+	 * Merges settings into the config file and applies them. A server in `tools.servers` and a
+	 * routine in `routines` replace the one with their name, and null removes it.
 	 */
 	configure: { params: { patch: Record<string, unknown> }; result: ConfigInfo };
 	/** Reads the config file again. */

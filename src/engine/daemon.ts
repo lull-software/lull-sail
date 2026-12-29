@@ -18,7 +18,8 @@ import {
 	workingOn,
 	type Effect,
 	type Event,
-	type RecentSpeech
+	type RecentSpeech,
+	type Steering
 } from '../core/machine/state.ts';
 import { startEffects, step } from '../core/machine/machine.ts';
 import { displayName, findLaterWake, spokenNames } from '../core/wake-name.ts';
@@ -29,6 +30,7 @@ import {
 	outputsNote,
 	welcomeRequest
 } from '../core/prompts.ts';
+import { stepLabel } from '../core/routines/beats.ts';
 import { shown } from '../core/machine/shown.ts';
 import type { ProviderModel } from '../core/provider-models.ts';
 import type { ServerCheck } from '../core/servers/check.ts';
@@ -63,6 +65,7 @@ import { createVoiceCheck } from './my-voice.ts';
 import { createNotes } from './notes.ts';
 import { createOrders } from './orders.ts';
 import { paths } from './paths.ts';
+import { carryOut } from './routine-steps.ts';
 import { createProviders, ProviderError, type Provider } from './providers/index.ts';
 import { checkServers, signIn, signOut } from './servers.ts';
 import { createSpeakerList } from './speakers.ts';
@@ -104,6 +107,9 @@ export interface Daemon {
 	say(text: string, route: RouteId, aloud?: boolean): string | null;
 	/** Says the welcome. Null while Sail is busy. */
 	welcome(): string | null;
+	/** Starts one of the user's own commands. Null while Sail works on a request. */
+	runRoutine(name: string): Status | null;
+	steerRoutine(how: Steering): Status;
 	ask(question: Methods['ask']['params']): Promise<Methods['ask']['result']>;
 	answer(allow: boolean, choice?: number): Status;
 	previewVoice(): Status;
@@ -402,7 +408,21 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 				return talking.resume(effect.id);
 			case 'prepare':
 				return voice?.prepare(effect.text, effect.lang);
+			case 'act':
+				return track(act(effect), 'routine');
 		}
+	}
+
+	async function act({ id, routine, act }: Extract<Effect, { type: 'act' }>) {
+		try {
+			await carryOut(act);
+			setProblem('routine', null);
+		} catch (e) {
+			const message = `"${routine}" could not ${lowerFirst(stepLabel(act))}. ${(e as Error).message}`;
+			setProblem('routine', message);
+			feedback.warn('A step did not work', message);
+		}
+		apply({ type: 'acted', id });
 	}
 
 	// ---- turns ----
@@ -689,7 +709,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 			if (clock.skip) {
 				if (!clock.skip()) break;
 			} else {
-				if (state.phase.kind === 'listening') break;
+				if (state.phase.kind === 'listening' && !state.routine) break;
 				await new Promise((r) => setTimeout(r, 100));
 			}
 		}
@@ -712,7 +732,8 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 		const { enabled, items } = config.welcome;
 		if (!enabled || !items.length) return;
 		const there = await userIsThere();
-		if (there && state.phase.kind === 'listening' && !listener.speaking) return void welcome();
+		const free = state.phase.kind === 'listening' && !state.routine && !listener.speaking;
+		if (there && free) return void welcome();
 		welcomeTimer = setTimeout(welcomeOnceThere, WELCOME_CHECK_MS);
 	}
 
@@ -730,6 +751,16 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 		},
 		say,
 		welcome,
+		runRoutine(name) {
+			if (state.phase.kind === 'capturing' || state.phase.kind === 'thinking') return null;
+			setProblem('routine', null);
+			apply({ type: 'routine', name });
+			return status();
+		},
+		steerRoutine(how) {
+			apply({ type: 'steer', do: how });
+			return status();
+		},
 		ask(question) {
 			const id = crypto.randomUUID();
 			return new Promise((resolve) => {
@@ -815,6 +846,8 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 		}
 	};
 }
+
+const lowerFirst = (text: string) => text[0]!.toLowerCase() + text.slice(1);
 
 function only(provider: Provider): Record<'claude' | 'codex' | 'antigravity', Provider> {
 	return { claude: provider, codex: provider, antigravity: provider };

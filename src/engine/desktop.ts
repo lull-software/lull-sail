@@ -103,6 +103,29 @@ export function launchCommand(app: App, uwsm: boolean): [string, string[]] {
 			];
 }
 
+/** Opens the installed app with this name, and says what it opened. */
+export async function openApp(
+	name: string,
+	run: Run = runCommand,
+	apps: App[] = listApps(),
+	uwsm = onPath('uwsm') !== null
+): Promise<string> {
+	const found = findApp(apps, name);
+	if (Array.isArray(found)) {
+		if (!found.length) throw new Error(`No app is called "${clip(name, 80)}".`);
+		const names = found.slice(0, 8).map((a) => a.name);
+		throw new Error(`More than one app has that name: ${names.join(', ')}. Pick one.`);
+	}
+	await run(...launchCommand(found, uwsm));
+	return `Opened ${found.name}.`;
+}
+
+/** Sets the volume of the default output, which also unmutes it. */
+export async function setLevel(percent: number, run: Run = runCommand): Promise<void> {
+	await run('wpctl', ['set-volume', '-l', '1.0', SINK, (percent / 100).toFixed(2)]);
+	await run('wpctl', ['set-mute', SINK, '0']);
+}
+
 const SINK = '@DEFAULT_AUDIO_SINK@';
 
 export function parseVolume(out: string): { level: number; muted: boolean } | null {
@@ -147,8 +170,7 @@ export async function quickVolume(
 	const to = now && volumeStep(command, now.level);
 	if (to === null || !start()) return null;
 	try {
-		await run('wpctl', ['set-volume', '-l', '1.0', SINK, (to / 100).toFixed(2)]);
-		await run('wpctl', ['set-mute', SINK, '0']);
+		await setLevel(to, run);
 	} catch {
 		return { reply: null, note: `tried to set the volume to ${to}%, but it may not have worked` };
 	}
@@ -210,18 +232,7 @@ export function desktopTools(
 				properties: { name: { type: 'string', description: 'The name of the app.' } },
 				required: ['name']
 			},
-			async call(args) {
-				const name = typeof args.name === 'string' ? args.name : '';
-				const found = findApp(apps(), name);
-				if (Array.isArray(found)) {
-					if (!found.length) throw new Error(`No app is called "${clip(name, 80)}".`);
-					const names = found.slice(0, 8).map((a) => a.name);
-					throw new Error(`More than one app has that name: ${names.join(', ')}. Pick one.`);
-				}
-				const [command, argv] = launchCommand(found, uwsm());
-				await run(command, argv);
-				return `Opened ${found.name}.`;
-			}
+			call: (args) => openApp(typeof args.name === 'string' ? args.name : '', run, apps(), uwsm())
 		},
 		{
 			name: 'set_volume',

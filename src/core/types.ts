@@ -1,3 +1,5 @@
+import type { Begun } from './routines/phrase.ts';
+
 /** What the microphone hears of Sail's voice: nothing on headphones, or what the canceller leaves. */
 export type Echo = 'none' | 'removed' | 'heard';
 
@@ -15,8 +17,8 @@ export interface Utterance {
 	at: number;
 }
 
-/** Which tier of the gate decided: the wake word, a fixed opener phrase, a call such as "wake up, daddy's home", the intent model for a sentence without the name, the local model, or nothing matched. */
-export type GateSource = 'wake' | 'phrase' | 'wakeup' | 'intent' | 'model' | 'none';
+/** Which tier of the gate decided: the wake word, a fixed opener phrase, a call such as "wake up, daddy's home", the intent model for a sentence without the name, the local model, a phrase of the user's own, or nothing matched. */
+export type GateSource = 'routine' | 'wake' | 'phrase' | 'wakeup' | 'intent' | 'model' | 'none';
 
 /** What the room was like just before an utterance. */
 export interface Room {
@@ -33,6 +35,10 @@ export interface GateVerdict {
 	by: GateSource;
 	/** The name came after other talk, which is not part of the request. */
 	call?: { before: string; said: string };
+	/** One of the user's own phrases. */
+	routine?: { routine: string; named: boolean };
+	/** It may be the first half of such a phrase. */
+	begun?: Begun;
 }
 
 export interface TurnError {
