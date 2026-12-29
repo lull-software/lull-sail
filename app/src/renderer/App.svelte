@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { PROVIDER_NAMES } from '../../../src/core/messages.ts';
 	import Chat from './lib/Chat.svelte';
+	import { whereIn } from './lib/format.ts';
 	import History from './lib/History.svelte';
 	import Logo from './lib/Logo.svelte';
 	import Orb, { type OrbState } from './lib/Orb.svelte';
@@ -19,6 +20,7 @@
 	const newestFirst = $derived([...lull.history].reverse());
 	const busy = $derived(status?.phase === 'capturing' || status?.phase === 'thinking');
 	const question = $derived(status?.question ?? null);
+	const routine = $derived(status?.routine ?? null);
 
 	const TABS: { tab: Tab; label: string }[] = [
 		{ tab: 'home', label: 'Home' },
@@ -78,10 +80,11 @@
 						: `${provider} asks before it changes something.`
 			};
 		}
-		if (status.muted)
+		if (status.muted && !routine)
 			return { title: 'Muted', sub: 'The microphone is closed. You can still type.' };
 		switch (status.phase) {
 			case 'listening': {
+				if (routine) return { title: routine.name, sub: whereIn(routine) };
 				const hour = new Date().getHours();
 				const name = status.name || 'Sail';
 				const sub = lull.config?.config.withoutName
@@ -105,6 +108,7 @@
 					sub: `Go on without "Hey ${status.name || 'Sail'}", or say thanks.`
 				};
 			case 'talking':
+				if (routine && !status.route) return { title: routine.name, sub: whereIn(routine) };
 				return {
 					title: status.route ? 'Reading the answer' : 'Trying the voice',
 					sub: 'Say "stop" to cut it short.'
@@ -198,7 +202,11 @@
 						<button class="primary" type="button" onclick={lull.toggleMute}>
 							{status.muted ? 'Unmute' : 'Mute'}
 						</button>
-						{#if status.phase === 'talking'}
+						{#if routine}
+							<button class="ghost" type="button" onclick={() => lull.steerRoutine('stop')}
+								>Stop</button
+							>
+						{:else if status.phase === 'talking'}
 							<button class="ghost" type="button" onclick={lull.cancel}>Stop</button>
 						{:else if busy}
 							<button class="ghost" type="button" onclick={lull.cancel}>Cancel</button>

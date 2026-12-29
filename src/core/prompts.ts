@@ -84,6 +84,13 @@ export const WELCOME_NOTE =
 	'weather. When they want something none of your tools can reach, say so and leave it out. If ' +
 	'they say no to the list, ask what to change.';
 
+export const COMMANDS_NOTE =
+	" set_command saves a command of the user's own: a sentence they say, such as \"wake up, let's " +
+	'get to work", and the steps you then take without them asking again. Use it when they want one ' +
+	'made, changed, turned off or removed. When they have not said what should start it or what ' +
+	'should happen, ask that in one short question. Call list_commands before you change one, ' +
+	'because set_command replaces all of it.';
+
 export function filesNote(files: string[]): string {
 	return (
 		' read_file reads the files the user lets you read' +
