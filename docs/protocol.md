@@ -64,7 +64,7 @@ A `Speaker` is `{"name", "description", "default", "connected"}`. `name` is what
 
 A `ProviderModel` is `{"id", "name", "about", "efforts"}`. `id` and one of `efforts` go in the config as `providers.<provider>.model` and `.effort`. Claude's list is fixed. Codex and Antigravity are asked for theirs, and `models` fails when that CLI does.
 
-`configure` replaces a server in `tools.servers` as a whole, and `null` removes it. The servers the patch does not name stay.
+`configure` replaces a server in `tools.servers` as a whole, and `null` removes it. The servers the patch does not name stay. Five minutes after a server was removed, the daemon forgets the sign-in to it. A client that puts the same server back before that keeps the sign-in.
 
 `checkServers` takes servers in the format of `tools.servers`, or checks the ones that are on when `servers` is missing. It answers within 90 seconds, because `npx` and `uvx` download a server the first time. A `ServerCheck` is one of these:
 

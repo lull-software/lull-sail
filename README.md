@@ -178,6 +178,8 @@ Claude can use MCP servers while it answers, such as one that reads your email. 
 
 Sail starts it and adds it when it works. A new tool looks things up without asking and asks before it changes something. Choose **Change** next to it to let it do more, or to say what it is for. When a server wants you to sign in, your browser opens. Claude Code keeps that sign-in, and Sail never sees it. Claude Code signs in over https only, so a server on `http://` elsewhere in your network needs a key.
 
+**Remove** takes a tool away at once, and its key with it. For five minutes, **Undo** brings it back with its key and its sign-in, as long as the window stays open. After that, Sail tells Claude Code to forget the sign-in.
+
 The app writes to `tools.servers` in the config, where you can also add a server yourself, in the format Claude Code uses, plus a few fields of Sail's own:
 
 ```json

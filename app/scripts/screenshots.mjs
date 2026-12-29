@@ -480,9 +480,7 @@ try {
 	await text('It did not accept the key');
 	await shot('add-tool-key-refused', { fullPage: true });
 	await button('Cancel').click();
-	await button('Change home-assistant').click();
-	await button('Remove').click();
-	await button('Remove').click();
+	await button('Remove home-assistant').click();
 	await page.getByRole('checkbox', { name: /^home-assistant/ }).waitFor({ state: 'detached' });
 	await button('Add a tool').click();
 	await known(/^Home Assistant/).click();
@@ -554,12 +552,21 @@ try {
 	await page.getByRole('checkbox', { name: 'set_temperature', exact: true }).check();
 	await text('It still asks after Claude read a web page');
 	await shot('change-tool-each', { fullPage: true });
-	await button('Remove').click();
-	await text('Remove home-assistant?');
-	await shot('change-tool-remove', { fullPage: true });
-	await button('Remove').click();
-	await page.getByRole('checkbox', { name: /^home-assistant/ }).waitFor({ state: 'detached' });
+	await button('Cancel').click();
+
+	// Removing takes one click, and Undo brings back the key.
+	const before = (await servers())['home-assistant'];
+	await button('Remove home-assistant').click();
+	await text('Removed home-assistant');
 	assert.deepEqual(Object.keys(await servers()), ['mail', 'notion', 'recipes']);
+	await page.waitForFunction(() => document.activeElement?.textContent === 'Undo');
+	await shot('remove-tool', { fullPage: true });
+	await page.keyboard.press('Enter');
+	await page.getByRole('checkbox', { name: /^home-assistant/ }).waitFor();
+	assert.deepEqual((await servers())['home-assistant'], before);
+	assert.equal(before.headers.Authorization, 'Bearer made-up');
+	await button('Remove home-assistant').click();
+	await text('Removed home-assistant');
 	await settings('History');
 	await page.getByRole('button', { name: 'Clear history' }).click();
 	await text('This cannot be undone');

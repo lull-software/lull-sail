@@ -65,6 +65,7 @@ import { createOrders } from './orders.ts';
 import { paths } from './paths.ts';
 import { createProviders, ProviderError, type Provider } from './providers/index.ts';
 import { checkServers, signIn, signOut } from './servers.ts';
+import { signOuts } from './sign-outs.ts';
 import { createSpeakerList } from './speakers.ts';
 import { createTalking } from './talking.ts';
 import { createThreadList } from './t3.ts';
@@ -610,6 +611,12 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 
 	// ---- settings ----
 
+	const forget = signOuts(
+		paths.signOuts,
+		(name) => void signOut(name, config.providers.claude.command)
+	);
+	for (const name of Object.keys(config.tools.servers)) forget.drop(name);
+
 	async function applyConfig(next: Config, nextProblems: string[]) {
 		const before = config;
 		const changed = (pick: (c: Config) => unknown) =>
@@ -653,9 +660,12 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 		// Claude Code keeps the sign-in to a server until it is told to forget it.
 		for (const [name, old] of Object.entries(before.tools.servers)) {
 			const now = next.tools.servers[name];
-			if ('url' in old && !(now && 'url' in now && now.url === old.url)) {
-				void signOut(name, next.providers.claude.command);
-			}
+			if (!('url' in old) || (now && 'url' in now && now.url === old.url)) continue;
+			if (now) void signOut(name, next.providers.claude.command);
+			else forget.later(name, old.url);
+		}
+		for (const [name, now] of Object.entries(next.tools.servers)) {
+			forget.back(name, 'url' in now ? now.url : null);
 		}
 		if (changed((c) => [c.speakers, c.tools.music])) refreshMyOutputs();
 		setProblem('config', nextProblems.length ? nextProblems.join('; ') : null);
@@ -775,11 +785,15 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 				config.providers.claude.command
 			),
 		async signIn(name, server) {
+			forget.drop(name);
 			await signIn(name, server, config.providers.claude.command);
 			// The Claude Code that waits for the next question started without the sign-in.
 			if (config.tools.servers[name] && !options.provider) restartProviders();
 		},
-		signOut: (name) => signOut(name, config.providers.claude.command),
+		signOut(name) {
+			forget.drop(name);
+			return signOut(name, config.providers.claude.command);
+		},
 		recent: () => recentSpeech(state),
 		history: (limit) => history.list(limit),
 		clearHistory: () => history.clear(),
@@ -799,6 +813,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 			cpu.stop();
 			clearTimeout(publishTimer);
 			clearTimeout(welcomeTimer);
+			forget.stop();
 			input.stop();
 			const downloadsStopped = downloads.stop();
 			talking.stop();

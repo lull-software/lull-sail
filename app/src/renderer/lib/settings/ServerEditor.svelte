@@ -31,7 +31,6 @@
 
 	let busy = $state<'check' | 'signIn' | null>(null);
 	let problem = $state<string | null>(null);
-	let removing = $state(false);
 
 	// What was checked, so a change to a key asks for a new check.
 	const key = $derived(JSON.stringify(launch));
@@ -93,11 +92,6 @@
 		await lull.configure({
 			tools: { servers: { [name]: server(start.server.enabled) } }
 		});
-		if (!lull.error) onclose();
-	}
-
-	async function remove() {
-		await lull.configure({ tools: { servers: { [name]: null } } });
 		if (!lull.error) onclose();
 	}
 
@@ -166,42 +160,30 @@
 		<FreeTools {tools} {category} bind:allow bind:unasked />
 	{/if}
 
-	{#if removing}
-		<div class="confirm" role="group" aria-labelledby="remove-question">
-			<p id="remove-question">Remove {name}? Its key and your choices go with it.</p>
-			<div class="buttons">
-				<button class="ghost" type="button" onclick={remove}>Remove</button>
-				<button class="ghost" type="button" onclick={() => (removing = false)}>Keep it</button>
-			</div>
-		</div>
-	{:else}
-		<div class="buttons">
-			{#if check?.state === 'signIn' || busy === 'signIn'}
-				<button class="primary" type="button" disabled={busy !== null} onclick={signIn}
-					>Sign in</button
-				>
-				{#if busy === null}
-					<button class="ghost" type="button" onclick={useKey}>Use a key</button>
-				{/if}
+	<div class="buttons">
+		{#if check?.state === 'signIn' || busy === 'signIn'}
+			<button class="primary" type="button" disabled={busy !== null} onclick={signIn}
+				>Sign in</button
+			>
+			{#if busy === null}
+				<button class="ghost" type="button" onclick={useKey}>Use a key</button>
 			{/if}
-			<button class="primary" type="submit" disabled={busy !== null}>Save</button>
-			{#if !ready && check?.state !== 'signIn'}
-				<button class="ghost" type="button" disabled={busy !== null} onclick={runCheck}
-					>Check it again</button
-				>
-			{/if}
-			{#if check?.state === 'failed' && !host}
-				<button
-					class="ghost"
-					type="button"
-					onclick={() => (fields = [...fields, { key: '', value: '', prefix: '' }])}
-					>Add a key</button
-				>
-			{/if}
-			<button class="ghost" type="button" onclick={cancel}>Cancel</button>
-			<button class="ghost end" type="button" onclick={() => (removing = true)}>Remove</button>
-		</div>
-	{/if}
+		{/if}
+		<button class="primary" type="submit" disabled={busy !== null}>Save</button>
+		{#if !ready && check?.state !== 'signIn'}
+			<button class="ghost" type="button" disabled={busy !== null} onclick={runCheck}
+				>Check it again</button
+			>
+		{/if}
+		{#if check?.state === 'failed' && !host}
+			<button
+				class="ghost"
+				type="button"
+				onclick={() => (fields = [...fields, { key: '', value: '', prefix: '' }])}>Add a key</button
+			>
+		{/if}
+		<button class="ghost" type="button" onclick={cancel}>Cancel</button>
+	</div>
 </form>
 
 <style>
@@ -253,21 +235,10 @@
 		display: none;
 	}
 
-	.confirm {
-		display: grid;
-		gap: 10px;
-		color: var(--lull-silver);
-		font-weight: 500;
-	}
-
 	.buttons {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
 		gap: 8px;
-	}
-
-	.end {
-		margin-left: auto;
 	}
 </style>
