@@ -121,6 +121,42 @@ describe('a workout', () => {
 		expect(r.did()).toEqual([COUNT]);
 	});
 
+	it('pauses when Sail is muted, and goes on once asked to', () => {
+		const r = gym();
+		say(r, 'Next.');
+		r.pass(20);
+		const { left } = (r.apply({ type: 'steer', do: 'pause' }), r.routine!);
+		r.apply({ type: 'steer', do: 'resume' });
+		r.did();
+
+		r.apply({ type: 'mute' });
+		expect(r.routine).toMatchObject({ paused: true, label: 'Rest', left });
+		expect(r.state.muted).toBe(true);
+		r.pass(600);
+		r.apply({ type: 'unmute' });
+		r.pass(600);
+		expect(r.did()).toEqual([]);
+		expect(r.routine).toMatchObject({ paused: true, left });
+
+		say(r, 'Go on.');
+		expect(r.routine).toMatchObject({ paused: false, label: 'Rest' });
+	});
+
+	it('says again what mute cut off, and stays paused when it was', () => {
+		const r = household(config);
+		r.apply({ type: 'routine', name: 'workout' });
+		const [first] = r.did();
+		r.apply({ type: 'mute' });
+		expect(r.state.phase.kind).toBe('listening');
+		r.apply({ type: 'unmute' });
+		r.apply({ type: 'steer', do: 'resume' });
+		expect(r.did()).toEqual([first]);
+		r.spoken();
+		r.apply({ type: 'steer', do: 'pause' });
+		r.apply({ type: 'mute' });
+		expect(r.routine).toMatchObject({ paused: true });
+	});
+
 	it('pauses a set of reps, and says it again after', () => {
 		const r = gym();
 		say(r, 'hold on');

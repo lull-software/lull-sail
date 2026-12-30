@@ -270,6 +270,8 @@ While a workout runs, these work without "Hey Sail", as a sentence of their own:
 | "How long left?"                      | Tells you, also with "Hey Sail" in any command |
 | "Stop", "stop the workout"            | Ends the workout                               |
 
+Muting Sail pauses the workout. Say "go on" once the microphone is open again, or click **Go on**.
+
 In Dutch, say "klaar", "volgende", "sla over", "terug", "pauze", "ga door", "hoe lang nog" or "stop de training". Sail itself speaks English in a workout.
 
 ## Settings
