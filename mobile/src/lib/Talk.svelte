@@ -236,9 +236,6 @@
 		background: radial-gradient(circle at 50% 35%, var(--lull-quiet), var(--lull-elevated) 72%);
 		color: var(--lull-silver);
 		touch-action: none;
-		user-select: none;
-		-webkit-user-select: none;
-		-webkit-touch-callout: none;
 		transition:
 			transform 200ms ease,
 			box-shadow 200ms ease;
