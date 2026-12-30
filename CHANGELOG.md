@@ -2,7 +2,7 @@
 
 ## 0.1.0 (unreleased)
 
-- Timers: "set a timer for 10 minutes", "how long left?" and "stop", at once and without Claude, in English and Dutch. Several run at once, with a name if you like, also while Sail is muted and after a restart.
+- Timers: "set a timer for 10 minutes", "how long left?" and "stop", at once and without Claude, in English and Dutch. Several run at once, with a name if you like, also while Sail is muted and after a restart. **Set a timer** on Home starts one with a click.
 - Your own commands on the phone. A workout runs on the phone itself, also without the PC, and the phone knows a command in other words with the same small model.
 - An app for Android and iOS in `mobile/`: hold a button, talk to Sail on your PC and hear the answer. You build it yourself for now.
 - Pair a phone: `lull-sail phone`, or Settings, Phone, shows a QR code. A paired phone reaches a part of the socket's API over your Wi-Fi or Tailscale, encrypted with TLS 1.3. It is off until you turn it on.

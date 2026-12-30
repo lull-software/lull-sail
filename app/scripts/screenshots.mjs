@@ -487,6 +487,31 @@ try {
 	await press('Stop');
 	await text('Sail is listening');
 	await workout(null);
+
+	// Timers: starting one, one that runs next to one on hold, and one whose time is up.
+	await press('Set a timer');
+	await page.getByLabel('Minutes').fill('8');
+	await page.getByLabel('What for').fill('pasta');
+	await shot('timer-new', home);
+	await press('Start');
+	await page.getByRole('group', { name: 'Pasta' }).waitFor();
+	const timer = (method, params) =>
+		page.evaluate(([method, params]) => window.lull.call(method, params), [method, params]);
+	await timer('setTimer', { seconds: 5400 });
+	await page
+		.getByRole('group', { name: '1 hour and 30 minutes' })
+		.getByRole('button', { name: 'Pause' })
+		.click();
+	await text('Paused');
+	await shot('timers', home);
+	await timer('setTimer', { seconds: 1, name: 'eggs' });
+	await page.getByRole('heading', { name: 'Time is up' }).waitFor();
+	await shot('timer-up', home);
+	await page.getByRole('group', { name: 'Eggs' }).getByRole('button', { name: 'Stop' }).click();
+	await text('Sail is listening');
+	await timer('steerTimer', { do: 'stop' });
+	await page.getByRole('group', { name: 'Pasta' }).waitFor({ state: 'detached' });
+
 	await page.getByRole('button', { name: 'Settings', exact: true }).click();
 
 	await press("Change Let's get to work");

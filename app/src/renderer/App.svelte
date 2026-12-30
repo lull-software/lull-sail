@@ -8,6 +8,7 @@
 	import Running from './lib/Running.svelte';
 	import Settings from './lib/settings/Settings.svelte';
 	import { lull, type Tab, type View } from './lib/state.svelte.ts';
+	import Timers from './lib/Timers.svelte';
 	import Threads from './lib/Threads.svelte';
 	import TurnView from './lib/TurnView.svelte';
 	import Welcome from './lib/Welcome.svelte';
@@ -21,6 +22,8 @@
 	const busy = $derived(status?.phase === 'capturing' || status?.phase === 'thinking');
 	const question = $derived(status?.question ?? null);
 	const routine = $derived(status?.routine ?? null);
+	const timers = $derived(status?.timers ?? []);
+	let addingTimer = $state(false);
 
 	const TABS: { tab: Tab; label: string }[] = [
 		{ tab: 'home', label: 'Home' },
@@ -80,6 +83,13 @@
 						: `${provider} asks before it changes something.`
 			};
 		}
+		if (timers.some((t) => t.ringing) && status.phase === 'listening')
+			return {
+				title: 'Time is up',
+				sub: status.muted
+					? 'The microphone is closed, so stop it below.'
+					: 'Say "stop", or stop it below.'
+			};
 		if (status.muted && !routine)
 			return { title: 'Muted', sub: 'The microphone is closed. You can still type.' };
 		switch (status.phase) {
@@ -207,6 +217,11 @@
 						{:else if busy}
 							<button class="ghost" type="button" onclick={lull.cancel}>Cancel</button>
 						{/if}
+						{#if !addingTimer}
+							<button class="ghost" type="button" onclick={() => (addingTimer = true)}
+								>Set a timer</button
+							>
+						{/if}
 					{:else if connection.state === 'offline' && connection.canStart}
 						<button class="primary" type="button" onclick={lull.start}>Start Lull Sail</button>
 					{/if}
@@ -217,6 +232,7 @@
 					{#if routine}
 						<Running running={routine} />
 					{/if}
+					<Timers {timers} bind:adding={addingTimer} />
 					<Welcome />
 				{/if}
 
