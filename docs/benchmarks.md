@@ -302,6 +302,19 @@ What this does not show: real voices, a noisy kitchen or a microphone across the
 
 What this does not show: Claude wrote the sentences and sorted them, so they are its idea of how people talk. They are text. A speech model that mishears "up" as "down" makes Sail do the wrong thing, as it would with a provider.
 
+### Two things in one sentence
+
+`bench/parts/` holds sentences Claude wrote with two or three things in them, and an equal number that look like it but are for the provider: one thing with "and" in it, a condition, or a part Sail cannot do. `node bench/parts.ts <model folder>` counts the ones Sail does by itself, every part right and in order. One run with `intent-3`:
+
+| Set                                          | Done by itself | Done wrong | For the provider, but Sail did it |
+| -------------------------------------------- | -------------- | ---------- | --------------------------------- |
+| `practice.json`, 63, used to write the rules | 26 of 29       | 0          | 1 of 34                           |
+| `exam.json`, 120, never read                 | 53 of 60       | 0          | 0 of 60                           |
+
+The one in the practice set is "What's the weather and what should I wear?", which reads as the weather twice. The daemon sees that both answers are the same and leaves it to the provider, which this count does not know. The rest goes to the provider whole.
+
+What this does not show: real voices. A pause between the two parts can end the sentence early.
+
 ### How soon an order happens
 
 `node bench/reaction.ts` runs the daemon live and says eight short orders in two of Sail's own voices. A stand-in microphone plays them in real time, and a stand-in Lull Music notes when an order arrives. The time runs from the last sound of the order. Parakeet v3 listens on two threads.

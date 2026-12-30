@@ -8,7 +8,7 @@ const COMMON = list(`
 	can could will would should shall may might must let lets im ive id ill youre were weve
 	please just so um uh er erm hmm ah oh okay ok hey hi well now then again really quick quickly real
 	actually maybe perhaps probably like look looking looks see tell show read give say check know need want
-	wonder wondering curious if whether of on in at to for with about from by and or but not dont
+	wonder wondering curious if whether of on in at to for with about from by or but not dont
 	what whats which how hows when whens where wheres there theres here this that thats these those
 	any anything some something all everything still yet already right exactly currently moment today thanks
 	thank cheers mate quite very much too bit little think out up down go going gonna wait sorry remind hear

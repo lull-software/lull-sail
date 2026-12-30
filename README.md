@@ -34,6 +34,7 @@ On a Ryzen 7 5800X, listening in a quiet room costs 0.22% of one CPU core (media
 - **A sentence of your own**, such as "Wake up! Let's get to work", can open your apps, play your music and say something. See [Your own commands](#your-own-commands).
 - **"Hey Sail, set a timer for 10 minutes"** works at once, without Claude. See [Timers](#timers).
 - **"What time is it in Tokyo?", "will it rain tomorrow?", "what are my tasks for school?"** Sail answers these itself, in a fraction of a second. See [Where to look](#where-to-look).
+- **"Pause the music and set a timer for 10 minutes"** does both, and up to four things in one sentence. Sail does them itself when it knows every one of them. Otherwise the whole sentence goes to Claude, so nothing is done by half.
 - **"Hey Sail, do this"** or **"write that down"** works right after you talked about something, once you turn on [What was just said](#what-was-just-said).
 - **"Hey Sail, set up my welcome"** chooses what Sail tells you when your computer starts. See [The welcome](#the-welcome).
 - **"I got an idea, ..."**, **"note to self, ..."**, **"write down ..."** saves a note in `Ideas/` in your [Lull database](#where-ideas-go), with a soft chime. The provider gives it a title and up to three open questions. If the provider is unavailable, your own words are saved anyway.
@@ -189,7 +190,7 @@ The app asks for it on Home the first time you open it. Type what you want to he
 - **Set a timer** on Home starts one with a click, and every timer shows there with what is left, Pause and Stop.
 - Timers go on while Sail is muted, and still ring after a restart. One that ended more than 10 minutes ago, while the computer slept, only shows a notification.
 - The ring is one of Sail's chimes, so it follows their volume and switch in Settings. With sounds off you get the notification only, and Sail says so.
-- Sail reads the plain sentences itself. In English you can say it your own way: Sail's small model hears that you want a timer, and Sail starts it when it knows every word around the time, except what the timer is for. Anything more, such as "stop the music and set a timer" or "remind me in 10 minutes to call mom about the party", goes to Claude, which can set, pause and stop timers too. Codex and Antigravity cannot.
+- Sail reads the plain sentences itself. In English you can say it your own way: Sail's small model hears that you want a timer, and Sail starts it when it knows every word around the time, except what the timer is for. Anything more, such as "remind me in 10 minutes to call mom about the party", goes to Claude, which can set, pause and stop timers too. Codex and Antigravity cannot.
 
 ## Your own commands
 

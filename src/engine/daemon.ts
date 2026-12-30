@@ -13,8 +13,9 @@ import {
 } from '../core/config.ts';
 import type { McpServer, WebServer } from '../core/servers/server.ts';
 import { requestIn } from '../core/intent.ts';
-import { withoutTheName } from '../core/orders/command.ts';
+import { spokenTo, withoutTheName } from '../core/orders/command.ts';
 import { shortOrder } from '../core/orders/heard.ts';
+import { quickCommand } from '../core/orders/rules.ts';
 import {
 	initialState,
 	recentSpeech,
@@ -380,6 +381,9 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 			return order && timerPlan(order, state.timers, clock.now(), { silent: !config.sounds });
 		},
 		orderIn: (text) => shortOrder(text, state.settings.wake, intent?.judge),
+		isOne: (text) =>
+			(timerOrder(text, state.settings.wake) ?? quickCommand(text, state.settings.wake)) !== null,
+		called: (text) => spokenTo(text, state.settings.wake).called,
 		lookUp: createLookUps({
 			tools: () => config.tools,
 			wake: () => state.settings.wake,
