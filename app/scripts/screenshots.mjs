@@ -481,6 +481,11 @@ try {
 	await text('Paused');
 	await shot('workout-paused', home);
 	await press('Go on');
+	await page.evaluate(() => window.lull.call('mute'));
+	await text('The microphone is closed, so use the buttons.');
+	await shot('workout-muted', home);
+	await page.evaluate(() => window.lull.call('unmute'));
+	await press('Go on');
 	while (!fake.status.routine.set?.each.includes('seconds')) await steer('next');
 	await page.waitForFunction(() => /^0:4[0-3]$/.test(document.querySelector('.big')?.innerText));
 	await shot('workout-timed', home);

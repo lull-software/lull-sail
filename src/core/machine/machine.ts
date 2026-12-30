@@ -30,7 +30,16 @@ import { hushReading, overable, readingFor, setOver } from './reading.ts';
 import { afterTalk, remember, replyDelta, replyDone, replyFailed } from './reply.ts';
 import { alarm, hushRing, ring, rings, setTimer, steerTimer, stopRing } from './timers.ts';
 import { talk } from './talk.ts';
-import { acted, beatOver, goOn, ownsPhase, startRoutine, steer, stopRoutine } from './routine.ts';
+import {
+	acted,
+	beatOver,
+	goOn,
+	holdRoutine,
+	ownsPhase,
+	startRoutine,
+	steer,
+	stopRoutine
+} from './routine.ts';
 import {
 	finish,
 	release,
@@ -75,13 +84,13 @@ function handle(state: State, event: Event, ctx: Ctx): Step {
 	if (held) return held;
 	switch (event.type) {
 		case 'mute':
-			return mute(state);
+			return mute(state, ctx);
 		case 'unmute':
 			return state.muted
 				? { state: { ...state, muted: false }, effects: [mic(true)] }
 				: same(state);
 		case 'toggle':
-			return state.muted ? step(state, { type: 'unmute' }, ctx) : mute(state);
+			return state.muted ? step(state, { type: 'unmute' }, ctx) : mute(state, ctx);
 		case 'settings':
 			return same({
 				...state,
@@ -155,12 +164,12 @@ function mic(on: boolean): Effect {
 	return { type: 'mic', on };
 }
 
-function mute(state: State): Step {
+function mute(state: State, ctx: Ctx): Step {
 	if (state.muted) return same(state);
-	const { phase } = state;
-	const effects: Effect[] = [mic(false)];
 	// With the microphone closed nobody can say "next" or "stop".
-	if (state.routine) effects.push({ type: 'clearTimer', timer: 'routine' });
+	const held = holdRoutine(state, ctx);
+	const { phase } = held.state;
+	const effects: Effect[] = [mic(false), ...held.effects];
 	let next: Phase = phase;
 	if (phase.kind === 'capturing') {
 		effects.push(...dropEarly(phase.draft, 'Sail was muted.'));
@@ -179,7 +188,7 @@ function mute(state: State): Step {
 	}
 	// A turn that is thinking keeps running: muting closes the mic, it does not drop the answer.
 	return {
-		state: { ...state, muted: true, recent: [], lastHeard: null, routine: null, phase: next },
+		state: { ...held.state, muted: true, recent: [], lastHeard: null, phase: next },
 		effects
 	};
 }

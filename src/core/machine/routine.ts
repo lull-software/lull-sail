@@ -113,6 +113,17 @@ export function stopRoutine(state: State, ctx: Ctx): Step {
 	};
 }
 
+/** Nobody can steer it by voice for now: a workout waits, and any other routine ends. */
+export function holdRoutine(state: State, ctx: Ctx): Step {
+	const { routine } = state;
+	if (!routine) return same(state);
+	if (isWorkout(routine.beats)) return steer(state, 'pause', ctx);
+	return {
+		state: { ...state, routine: null },
+		effects: [{ type: 'clearTimer', timer: 'routine' }]
+	};
+}
+
 const to = (state: State, at: number): State => ({
 	...state,
 	routine: { ...state.routine!, at, doing: { kind: 'due' }, voice: null }

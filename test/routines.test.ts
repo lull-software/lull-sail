@@ -226,12 +226,11 @@ describe('a sentence from a phone', () => {
 });
 
 describe('a routine under way', () => {
-	it('stops on "stop", on cancel and on mute', () => {
+	it('stops on "stop" and on cancel', () => {
 		const stops: ((r: ReturnType<typeof household>) => void)[] = [
 			(r) => r.say('Stop.'),
 			(r) => r.say('Sail, stop'),
 			(r) => r.apply({ type: 'cancel' }),
-			(r) => r.apply({ type: 'mute' }),
 			(r) => r.apply({ type: 'steer', do: 'stop' })
 		];
 		for (const stop of stops) {
@@ -247,6 +246,17 @@ describe('a routine under way', () => {
 				expect(r.did()).toEqual([]);
 			}
 		}
+	});
+
+	it('ends on mute when it is not a workout', () => {
+		const r = household();
+		r.apply({ type: 'routine', name: 'work' });
+		expect(r.did()).toEqual(['open Firefox']);
+		r.apply({ type: 'mute' });
+		expect(r.routine).toBeNull();
+		r.acted();
+		r.pass(600);
+		expect(r.did()).toEqual([]);
 	});
 
 	it('waits with its next step until a request of the user is over', () => {

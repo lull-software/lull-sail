@@ -65,7 +65,11 @@
 	</div>
 	{#if running.workout}
 		<p class="dim small">
-			Or say "next", "pause", "go on", "skip", "back", "how long left" or "stop the workout".
+			{#if lull.status?.muted}
+				The microphone is closed, so use the buttons.
+			{:else}
+				Or say "next", "pause", "go on", "skip", "back", "how long left" or "stop the workout".
+			{/if}
 		</p>
 	{/if}
 </section>

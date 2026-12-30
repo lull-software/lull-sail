@@ -360,10 +360,13 @@ export async function startFakeDaemon(
 			case 'status':
 				return current;
 			case 'mute':
+				if (machine) send({ type: 'mute' });
 				return set({ muted: true, speaking: false });
 			case 'unmute':
+				if (machine) send({ type: 'unmute' });
 				return set({ muted: false });
 			case 'toggle':
+				if (machine) send({ type: 'toggle' });
 				return set({ muted: !current.muted, speaking: false });
 			case 'cancel': {
 				const turn =
