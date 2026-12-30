@@ -125,6 +125,10 @@
 			<input class="field" type="number" min="0" max={MAX.rest} bind:value={step.rest} />
 		</label>
 	</div>
+	<span class="dim small">
+		Sail counts the time down. Say "next" after a set, or "pause", "skip", "back" or "how long
+		left".
+	</span>
 {/if}
 
 <style>

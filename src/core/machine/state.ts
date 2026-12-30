@@ -139,6 +139,8 @@ export interface Running {
 	doing:
 		| { kind: 'due' }
 		| { kind: 'voice' }
+		/** Sail says what the time is for. The time starts after it. */
+		| { kind: 'intro' }
 		| { kind: 'act'; id: string }
 		/** `left` is the time that is left while paused. */
 		| { kind: 'timer'; until: number; left: number | null }

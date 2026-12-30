@@ -1,4 +1,3 @@
-import type { RunningRoutine } from '../../../../src/core/protocol.ts';
 import type { Effort } from '../../../../src/core/provider-models.ts';
 
 export const EFFORT_NAMES: Record<Effort, string> = {
@@ -56,6 +55,8 @@ export function blocks(markdown: string): Block[] {
 	return out;
 }
 
-/** Where a command is: "Step 2 of 4. Play Focus". */
-export const whereIn = ({ step, steps, label }: RunningRoutine) =>
-	`Step ${step} of ${steps}. ${label}`;
+/** Time left as "1:05", and an hour as "60:00". A second that has begun still counts. */
+export function clock(ms: number): string {
+	const seconds = Math.ceil(ms / 1000);
+	return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+}

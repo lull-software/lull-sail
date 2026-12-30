@@ -1,9 +1,11 @@
 import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
-import { beatsOf } from '../../src/core/routines/beats.ts';
+import { step } from '../../src/core/machine/machine.ts';
+import { shown } from '../../src/core/machine/shown.ts';
+import { initialState } from '../../src/core/machine/state.ts';
 import { EXAMPLES } from '../../src/core/routines/examples.ts';
-import { DEFAULT_CONFIG, parseConfig } from '../../src/core/config.ts';
+import { DEFAULT_CONFIG, machineSettings, parseConfig } from '../../src/core/config.ts';
 import { CLAUDE_MODELS } from '../../src/core/provider-models.ts';
 import { displayName } from '../../src/core/wake-name.ts';
 import { welcomeRequest } from '../../src/core/prompts.ts';
@@ -394,12 +396,14 @@ export async function startFakeDaemon(
 				signingIn = null;
 				return null;
 			case 'runRoutine': {
-				const steps = config.routines[params.name]?.steps;
-				if (!steps) throw { code: 'bad_request', message: 'No command has that name.' };
-				return showStep(params.name, steps, 0);
+				if (!config.routines[params.name])
+					throw { code: 'bad_request', message: 'No command has that name.' };
+				forget();
+				machine = initialState(machineSettings(config, true), false);
+				return send({ type: 'routine', name: params.name });
 			}
 			case 'steerRoutine':
-				return params.do === 'stop' ? set({ routine: null }) : current;
+				return machine ? send({ type: 'steer', do: params.do }) : current;
 			case 'previewSound':
 				return current;
 			case 'previewVoice': {
@@ -414,15 +418,48 @@ export async function startFakeDaemon(
 		}
 	}
 
-	/** Goes through a command without doing any of it, a few seconds per step. */
-	function showStep(name, steps, i) {
-		if (i === steps.length) return set({ routine: null });
-		const { label } = beatsOf([steps[i]])[0];
-		const at = { step: i + 1, steps: steps.length, endsAt: null, paused: false, waiting: false };
-		const shown = set({ routine: { name, label, ...at } });
-		const { routine } = shown;
-		setTimeout(() => current.routine === routine && showStep(name, steps, i + 1), 2500);
-		return shown;
+	/**
+	 * A command under way, played by the daemon's own state machine. Nothing is opened or said, and
+	 * a sentence takes two seconds.
+	 */
+	let machine = null;
+	const clocks = new Map();
+	function send(event) {
+		const next = step(machine, event, { now: Date.now(), newId: () => String(Math.random()) });
+		machine = next.state;
+		const later = (key, ms, then) => {
+			clearTimeout(clocks.get(key));
+			clocks.set(
+				key,
+				setTimeout(() => machine && send(then), ms)
+			);
+		};
+		for (const e of next.effects) {
+			if (e.type === 'timer')
+				later(e.timer, e.at - Date.now(), { type: 'timeout', timer: e.timer });
+			if (e.type === 'clearTimer') clearTimeout(clocks.get(e.timer));
+			if (e.type === 'act') later('act', 2000, { type: 'acted', id: e.id });
+			if (e.type === 'speak') later('voice', 2000, { type: 'spoken', id: e.id });
+			if (e.type === 'hush') clearTimeout(clocks.get('voice'));
+			if (e.type === 'run') {
+				const done = {
+					type: 'replyDone',
+					turnId: e.turn.id,
+					text: 'Nothing today.',
+					sessionId: null
+				};
+				later('reply', 2000, done);
+			}
+		}
+		const { phase, routine } = shown(machine);
+		if (!routine) forget();
+		return set({ phase: routine ? phase : 'listening', routine });
+	}
+	/** The clocks of a command that is over must not ring for the next one. */
+	function forget() {
+		for (const clock of clocks.values()) clearTimeout(clock);
+		clocks.clear();
+		machine = null;
 	}
 
 	/** Answers a typed request word by word, the way a provider streams. */
@@ -527,6 +564,7 @@ export async function startFakeDaemon(
 		setSpeakers: (list) => (speakers = structuredClone(list)),
 		close: () =>
 			new Promise((resolve) => {
+				forget();
 				for (const s of sockets) s.destroy();
 				server.close(() => resolve());
 			})

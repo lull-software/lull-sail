@@ -416,24 +416,37 @@ try {
 	await shot('commands', own);
 	await press("Do Let's get to work now");
 	await text('Step 1 of 4');
-	const running = (fields) => ({
-		name: "Let's get to work",
-		step: 2,
-		steps: 4,
-		label: 'Play Focus',
-		endsAt: null,
-		paused: false,
-		waiting: false,
-		...fields
-	});
-	fake.set({ routine: running() });
-	await text('Step 2 of 4');
 	await shot('commands-running', own);
+	await press('Stop');
+	await page.getByRole('region', { name: "Let's get to work" }).waitFor({ state: 'detached' });
+
+	// A workout on the first page, by the daemon's own state machine.
 	await tab('Home');
-	await text('Step 2 of 4');
-	await shot('home-command', { sizes: NARROW });
+	const workout = (patch) =>
+		page.evaluate((routines) => window.lull.call('configure', { patch: { routines } }), {
+			Workout: patch
+		});
+	const steer = (how) => page.evaluate((how) => window.lull.call('steerRoutine', { do: how }), how);
+	const home = { sizes: NARROW };
+	await workout(EXAMPLES.Workout);
+	await page.evaluate(() => window.lull.call('runRoutine', { name: 'Workout' }));
+	await steer('next');
+	await text('12 reps');
+	await shot('workout-set', home);
+	await press('Done');
+	await page.getByRole('timer').waitFor();
+	await text('Then Squats, set 2 of 3');
+	await shot('workout-rest', home);
+	await press('Pause');
+	await text('Paused');
+	await shot('workout-paused', home);
+	await press('Go on');
+	while (!fake.status.routine.set?.each.includes('seconds')) await steer('next');
+	await page.waitForFunction(() => /^0:4[0-3]$/.test(document.querySelector('.big')?.innerText));
+	await shot('workout-timed', home);
 	await press('Stop');
 	await text('Sail is listening');
+	await workout(null);
 	await page.getByRole('button', { name: 'Settings', exact: true }).click();
 
 	await press("Change Let's get to work");

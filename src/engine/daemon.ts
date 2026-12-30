@@ -30,7 +30,7 @@ import {
 	outputsNote,
 	welcomeRequest
 } from '../core/prompts.ts';
-import { stepLabel } from '../core/routines/beats.ts';
+import { isWorkout, stepLabel } from '../core/routines/beats.ts';
 import { shown } from '../core/machine/shown.ts';
 import type { ProviderModel } from '../core/provider-models.ts';
 import type { ServerCheck } from '../core/servers/check.ts';
@@ -350,6 +350,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 	function apply(event: Event) {
 		const result = step(state, event, { now: clock.now(), newId: () => crypto.randomUUID() });
 		state = result.state;
+		hearing.listener.forWords(state.routine !== null && isWorkout(state.routine.beats));
 		for (const effect of result.effects) perform(effect);
 		publishSoon();
 	}

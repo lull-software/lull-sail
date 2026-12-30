@@ -1,7 +1,7 @@
 import type { Config } from '../core/config.ts';
 import { NONE, ruleGate } from '../core/gate.ts';
 import { isForSail } from '../core/intent.ts';
-import { phraseIn } from '../core/machine/routine.ts';
+import { guideIn, phraseIn } from '../core/machine/routine.ts';
 import { room, silenceBefore, type Event, type State } from '../core/machine/state.ts';
 import { shortOrder, steersMusic } from '../core/orders/heard.ts';
 import type { Stats } from '../core/protocol.ts';
@@ -180,6 +180,8 @@ export function createHearing(opts: {
 
 	/** The user's own phrases come before everything Sail knows by itself, such as "wake up". */
 	async function gate(text: string, at: number, start: number): Promise<GateVerdict | null> {
+		const guide = guideIn(state(), text);
+		if (guide) return { route: 'ask', complete: true, by: 'routine', steer: guide };
 		const { phase, settings } = state();
 		const listens = phase.kind !== 'thinking' && phase.kind !== 'talking';
 		const over = (phase.kind === 'talking' || opts.talking()) && settings.talkOver;

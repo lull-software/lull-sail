@@ -1,4 +1,5 @@
 import type { Begun } from './routines/phrase.ts';
+import type { Guide } from './routines/steering.ts';
 
 /** What the microphone hears of Sail's voice: nothing on headphones, or what the canceller leaves. */
 export type Echo = 'none' | 'removed' | 'heard';
@@ -37,6 +38,8 @@ export interface GateVerdict {
 	call?: { before: string; said: string };
 	/** One of the user's own phrases. */
 	routine?: { routine: string; named: boolean };
+	/** What it means to the workout that is under way. */
+	steer?: Guide;
 	/** It may be the first half of such a phrase. */
 	begun?: Begun;
 }

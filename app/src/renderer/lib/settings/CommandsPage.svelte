@@ -3,7 +3,7 @@
 	import { stepLabel } from '../../../../../src/core/routines/beats.ts';
 	import { EXAMPLES } from '../../../../../src/core/routines/examples.ts';
 	import type { Routine } from '../../../../../src/core/routines/routine.ts';
-	import { whereIn } from '../format.ts';
+	import Running from '../Running.svelte';
 	import { lull } from '../state.svelte.ts';
 	import Check from './Check.svelte';
 	import CommandEditor from './CommandEditor.svelte';
@@ -44,13 +44,7 @@
 	</p>
 
 	{#if running}
-		<div class="running" role="status">
-			<div class="words">
-				<span class="name">{running.name}</span>
-				<span class="small">{whereIn(running)}</span>
-			</div>
-			<button class="ghost" type="button" onclick={() => lull.steerRoutine('stop')}>Stop</button>
-		</div>
+		<Running {running} />
 	{/if}
 
 	{#each commands as [name, routine] (name)}
@@ -119,25 +113,11 @@
 {/if}
 
 <style>
-	.command,
-	.running {
+	.command {
 		display: flex;
 		align-items: flex-start;
 		justify-content: space-between;
 		gap: 4px 12px;
-	}
-
-	.running {
-		align-items: center;
-		padding: 12px 8px 12px 16px;
-		border-radius: var(--lull-radius);
-		background: var(--lull-surface);
-	}
-
-	.words {
-		display: grid;
-		min-width: 0;
-		overflow-wrap: anywhere;
 	}
 
 	.name {

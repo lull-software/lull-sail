@@ -157,6 +157,23 @@ uv run --with piper-tts --with numpy python -I bench/session.py <piper-voices> r
 
 What this does not show: dinner guests do not work out, and a household has sentences of its own that it says every day. A phrase that the speech model writes down differently than it is saved does not count.
 
+## Words in a workout
+
+`node bench/steering.ts` has Sail's ten voices say every word that steers a workout, once. The daemon's own voice detector cuts each clip, and Sail writes it down and looks it up. The detector cuts the first sound off a short word and drops one under a quarter of a second, so while a workout runs the listener keeps the sound from just before it and takes shorter ones. `--sentences` listens without that:
+
+| Model                       | In a workout | As at other times |
+| --------------------------- | ------------ | ----------------- |
+| Moonshine tiny, English     | 377 of 390   | 257 of 390        |
+| Parakeet, English and Dutch | 568 of 620   | Not run           |
+
+One run each, the first with 39 words and the second with 23 Dutch ones more. The Dutch "vorige" does worst, 2 of 10, so say "terug". "Pause" went from 2 to 10 of 10, "next" from 6 to 10 and "skip" from 0 to 9.
+
+These words count without the name, but only as a whole sentence. In the 49.4 hours of dinner parties above, that happened 92 times, or about twice an hour, mostly "wait", "done" and "ready" (last line of `node bench/routines.ts`). Outside a workout they do nothing.
+
+`bench/workout.json` is a workout in synthetic voices: 9 sentences to Sail and 2 to someone else, such as "The next one is always the hardest". In one replay with Moonshine tiny, Sail did what the 9 asked and nothing on the other 2. Build it as in [Your own commands](#your-own-commands). A woman's voice trains, because Piper's American man says "done" and "skip" so unclearly that both models miss them, also in the whole clip.
+
+What this does not show: someone out of breath, loud music, a microphone across the room, or a workout with `myVoice.only` on, which has to tell the user from one short word.
+
 ## Quick orders
 
 `bench/quick/` holds three sets of sentences that other Claude models wrote without seeing the rules: orders about the music ("Zet de muziek een beetje luider"), and an equal number of sentences close to them that must not run one ("Turn it down, the TV I mean"). `node bench/quick.ts` judges them as text:
