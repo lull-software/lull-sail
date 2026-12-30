@@ -56,8 +56,35 @@ final class SailUITests: XCTestCase {
         tap("Stop")
         gone("Reach for the sky")
 
-        app.webViews.buttons["Hold to talk"].press(forDuration: 0.1)
+        app.webViews.buttons["Talk"].firstMatch.tap()
+        tap("Timer")
+        shot("timer-new")
+        tap("5 min")
         let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let allow = system.alerts.buttons["Allow"]
+        XCTAssert(allow.waitForExistence(timeout: 10), "never asked for notifications")
+        shot("timer-asks-notifications")
+        allow.tap()
+        ask("set a tea timer for 8 seconds")
+        see("Tea, 8 seconds, starting now")
+        shot("timers")
+        see("Time is up")
+        shot("timer-up")
+        ask("stop")
+        gone("Time is up")
+        ask("set an egg timer for 20 seconds")
+        XCUIDevice.shared.press(.home)
+        let egg = system.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS 'Time is up'")).firstMatch
+        XCTAssert(egg.waitForExistence(timeout: 40), "no notification with the app away")
+        shot("timer-away")
+        app.activate()
+        see("Egg")
+        ask("stop")
+        ask("cancel all timers")
+        gone("5 minutes")
+
+        app.webViews.buttons["Hold to talk"].press(forDuration: 0.1)
         let refuse = system.alerts.buttons.element(boundBy: 0)
         XCTAssert(refuse.waitForExistence(timeout: 10), "never asked for the microphone")
         shot("talk-asks-microphone")
@@ -137,6 +164,8 @@ final class SailUITests: XCTestCase {
     private func ask(_ text: String) {
         tap("Type")
         type(text + "\n", into: 0)
+        // The buttons move down with the keyboard, and a tap on the way misses them.
+        XCTAssert(app.keyboards.firstMatch.waitForNonExistence(timeout: 10), "the keyboard stays")
         app.webViews.buttons["Talk"].firstMatch.tap()
     }
 

@@ -5,6 +5,7 @@ class SailViewController: CAPBridgeViewController {
     override open func capacitorDidLoad() {
         bridge?.registerPluginInstance(LinkPlugin())
         bridge?.registerPluginInstance(VoicePlugin())
+        bridge?.registerPluginInstance(TimerPlugin())
     }
 }
 

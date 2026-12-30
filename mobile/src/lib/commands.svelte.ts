@@ -106,14 +106,15 @@ export class Commands {
 		this.model = this.#intent ? 'phone' : 'pc';
 	}
 
-	get #wake() {
+	/** What Sail is called. */
+	get wake() {
 		return wakeWords(this.#known.names);
 	}
 
 	/** The command a sentence means, asking the PC when this phone cannot tell. */
 	async meant(text: string, pc: boolean): Promise<string | null> {
 		if (!this.list.length) return null;
-		const found = meantPhrase(text, this.#known.routines, this.#wake, this.#intent?.alike);
+		const found = meantPhrase(text, this.#known.routines, this.wake, this.#intent?.alike);
 		if (found || this.#intent || !pc) return found;
 		return (await call('whichCommand', { text })).name;
 	}
@@ -125,13 +126,13 @@ export class Commands {
 
 	/** What a sentence such as "next" or "pause" does to the command under way. */
 	guide = (text: string): Guide | null =>
-		guideWord(text, this.#wake)?.guide ?? (isHush(text, this.#wake) ? 'stop' : null);
+		guideWord(text, this.wake)?.guide ?? (isHush(text, this.wake) ? 'stop' : null);
 
 	run(name: string) {
 		const config = { ...DEFAULT_CONFIG, routines: this.#known.routines };
 		this.stop();
 		this.#state = initialState(
-			{ ...machineSettings(config, this.#voice.on()), wake: this.#wake },
+			{ ...machineSettings(config, this.#voice.on()), wake: this.wake },
 			false
 		);
 		this.#apply({ type: 'routine', name });

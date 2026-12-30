@@ -72,7 +72,7 @@ export const stopRing = (state: State): State => ({
 });
 
 /** What clients see of them, the one that is up first at the top. */
-export function shownTimers({ timers }: State): Status['timers'] {
+export function shownTimers({ timers }: Pick<State, 'timers'>): Status['timers'] {
 	return timers
 		.map(({ id, name, seconds, until, left, ringing }) => ({
 			...{ id, name, seconds, left },

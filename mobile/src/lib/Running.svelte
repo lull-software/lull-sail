@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { clock } from '../../../app/src/renderer/lib/format.ts';
+	import { leftOf, ticking } from '../../../app/src/renderer/lib/time-left.svelte.ts';
 	import type { RunningRoutine } from '../../../src/core/protocol.ts';
 	import { sail } from './sail.svelte.ts';
 
@@ -7,25 +8,15 @@
 
 	let { running }: { running: RunningRoutine & { here: boolean } } = $props();
 
-	let now = $state(Date.now());
-	$effect(() => {
-		if (running.endsAt === null) return;
-		now = Date.now();
-		const tick = setInterval(() => (now = Date.now()), 200);
-		return () => clearInterval(tick);
-	});
-
-	const total = $derived((running.seconds ?? 0) * 1000);
-	const left = $derived(
-		running.endsAt === null ? running.left : Math.max(0, Math.min(running.endsAt - now, total))
-	);
-	const big = $derived(total ? clock(left ?? total) : (running.set?.each ?? null));
+	const time = ticking(() => running.endsAt !== null);
+	const left = $derived(leftOf(running, time.now));
+	const big = $derived(left === null ? (running.set?.each ?? null) : clock(left));
 </script>
 
 <section aria-label={running.name}>
 	<p class="soft">{running.name}{running.here ? '' : `, on ${sail.pcName}`}</p>
 	<h1>{running.label}</h1>
-	{#if big}<p class="big" role={total ? 'timer' : undefined}>{big}</p>{/if}
+	{#if big}<p class="big" role={left === null ? undefined : 'timer'}>{big}</p>{/if}
 	<p class="soft">
 		{#if running.paused}Paused.{/if}
 		{#if running.set && running.set.of > 1}

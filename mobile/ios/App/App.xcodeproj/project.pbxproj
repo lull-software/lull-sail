@@ -11,7 +11,9 @@
 		5A11000000000000000001A2 /* PcSocket.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A11000000000000000000A2 /* PcSocket.swift */; };
 		5A11000000000000000001A3 /* LinkPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A11000000000000000000A3 /* LinkPlugin.swift */; };
 		5A11000000000000000001A4 /* VoicePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A11000000000000000000A4 /* VoicePlugin.swift */; };
+		5A11000000000000000001A5 /* TimerPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A11000000000000000000A5 /* TimerPlugin.swift */; };
 		5A11000000000000000001B1 /* SailUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A11000000000000000000B1 /* SailUITests.swift */; };
+		5A11000000000000000000F1 /* ring.wav in Resources */ = {isa = PBXBuildFile; fileRef = 5A11000000000000000000F2 /* ring.wav */; };
 		2FAD9763203C412B000D30F8 /* config.xml in Resources */ = {isa = PBXBuildFile; fileRef = 2FAD9762203C412B000D30F8 /* config.xml */; };
 		4D22ABE92AF431CB00220026 /* CapApp-SPM in Frameworks */ = {isa = PBXBuildFile; productRef = 4D22ABE82AF431CB00220026 /* CapApp-SPM */; };
 		50379B232058CBB4000EE86E /* capacitor.config.json in Resources */ = {isa = PBXBuildFile; fileRef = 50379B222058CBB4000EE86E /* capacitor.config.json */; };
@@ -47,8 +49,10 @@
 		5A11000000000000000000A2 /* PcSocket.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PcSocket.swift; sourceTree = "<group>"; };
 		5A11000000000000000000A3 /* LinkPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LinkPlugin.swift; sourceTree = "<group>"; };
 		5A11000000000000000000A4 /* VoicePlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoicePlugin.swift; sourceTree = "<group>"; };
+		5A11000000000000000000A5 /* TimerPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimerPlugin.swift; sourceTree = "<group>"; };
 		5A11000000000000000000B1 /* SailUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SailUITests.swift; sourceTree = "<group>"; };
 		5A11000000000000000000B2 /* AppUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = AppUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		5A11000000000000000000F2 /* ring.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = ring.wav; sourceTree = "<group>"; };
 		2FAD9762203C412B000D30F8 /* config.xml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = config.xml; sourceTree = "<group>"; };
 		50379B222058CBB4000EE86E /* capacitor.config.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = capacitor.config.json; sourceTree = "<group>"; };
 		504EC3041FED79650016851F /* App.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = App.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -100,6 +104,7 @@
 				5A11000000000000000000A2 /* PcSocket.swift */,
 				5A11000000000000000000A3 /* LinkPlugin.swift */,
 				5A11000000000000000000A4 /* VoicePlugin.swift */,
+				5A11000000000000000000A5 /* TimerPlugin.swift */,
 				9575E844302683A6004C1ED7 /* App.swift */,
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
 				504EC3071FED79650016851F /* AppDelegate.swift */,
@@ -109,6 +114,7 @@
 				504EC3131FED79650016851F /* Info.plist */,
 				2FAD9762203C412B000D30F8 /* config.xml */,
 				50B271D01FEDC1A000F3C39B /* public */,
+				5A11000000000000000000F2 /* ring.wav */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -209,6 +215,7 @@
 			files = (
 				504EC3121FED79650016851F /* LaunchScreen.storyboard in Resources */,
 				50B271D11FEDC1A000F3C39B /* public in Resources */,
+				5A11000000000000000000F1 /* ring.wav in Resources */,
 				504EC30F1FED79650016851F /* Assets.xcassets in Resources */,
 				50379B232058CBB4000EE86E /* capacitor.config.json in Resources */,
 				2FAD9763203C412B000D30F8 /* config.xml in Resources */,
@@ -229,6 +236,7 @@
 				5A11000000000000000001A2 /* PcSocket.swift in Sources */,
 				5A11000000000000000001A3 /* LinkPlugin.swift in Sources */,
 				5A11000000000000000001A4 /* VoicePlugin.swift in Sources */,
+				5A11000000000000000001A5 /* TimerPlugin.swift in Sources */,
 				9575E849302683D7004C1ED7 /* SceneDelegate.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

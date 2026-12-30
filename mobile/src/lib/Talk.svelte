@@ -3,10 +3,12 @@
 	import { isWelcomeRequest } from '../../../src/core/prompts.ts';
 	import { quietReply } from '../../../src/core/spoken.ts';
 	import Answer from './Answer.svelte';
+	import NewTimer from './NewTimer.svelte';
 	import Running from './Running.svelte';
 	import { sail } from './sail.svelte.ts';
+	import Timers from './Timers.svelte';
 
-	let typing = $state(false);
+	let below = $state<'hold' | 'type' | 'timer'>('hold');
 	let text = $state('');
 
 	const away = $derived(sail.connection === 'away');
@@ -42,6 +44,7 @@
 
 <div class="talk">
 	<div class="said" aria-live="polite">
+		{#if sail.timerList.length && sail.button === 'idle'}<Timers />{/if}
 		{#if sail.button !== 'idle'}
 			<h1>{sail.heard || (sail.button === 'held' ? 'Listening' : '')}</h1>
 		{:else if sail.running && !sail.question}
@@ -49,9 +52,10 @@
 		{:else if away}
 			<h1>Cannot reach {sail.pcName}</h1>
 			<p class="soft">Is it on, and on the same Wi-Fi or Tailscale? Sail keeps trying.</p>
-			{#if sail.canTalk}
-				<p class="soft">Your commands that run on this phone still work.</p>
-			{/if}
+			<p class="soft">
+				Timers{sail.commands.list.some((c) => c.here) ? ' and the commands of this phone' : ''} still
+				work.
+			</p>
 			<div><button class="plain try" type="button" onclick={sail.connect}>Try now</button></div>
 		{:else if sail.question}
 			<p class="soft small">{PROVIDER_NAMES[sail.status!.provider]} wants to</p>
@@ -93,12 +97,14 @@
 	</div>
 
 	<div class="bottom">
-		{#if denied && !typing && !away}
+		{#if denied && below === 'hold' && !away}
 			<p class="notice">Sail may not use the microphone.</p>
 			<button class="primary" type="button" onclick={sail.openSettings}>Open settings</button>
 		{:else}
 			<p class="notice" role="status">{sail.notice}</p>
-			{#if typing}
+			{#if below === 'timer'}
+				<NewTimer done={() => (below = 'hold')} />
+			{:else if below === 'type'}
 				<form onsubmit={send}>
 					<input
 						class="field"
@@ -145,9 +151,12 @@
 			{/if}
 		{/if}
 		<div class="row">
-			<button class="plain" type="button" onclick={() => (typing = !typing)}
-				>{typing ? 'Talk' : 'Type'}</button
-			>
+			{#if below === 'hold'}
+				<button class="plain" type="button" onclick={() => (below = 'type')}>Type</button>
+				<button class="plain" type="button" onclick={() => (below = 'timer')}>Timer</button>
+			{:else}
+				<button class="plain" type="button" onclick={() => (below = 'hold')}>Talk</button>
+			{/if}
 			{#if sail.speaking}
 				<button class="plain" type="button" onclick={sail.hush}>Quiet</button>
 			{:else if sail.busy && !away}

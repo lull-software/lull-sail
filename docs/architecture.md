@@ -100,6 +100,8 @@ On speakers, the microphone records through PipeWire's echo canceller (`src/engi
 
 `commands.svelte.ts` keeps what the PC's `commands` said last, so it is there while the PC is away. It finds the command with `meantPhrase`, and leads the ones that fit a phone with the same `step()` as the daemon: timers are `setTimeout`, and `speak` is the phone's own voice. `model.ts` fetches the intent model in parts, keeps it in the web view's database and runs it with `src/engine/intent.ts`. When that fails, `whichCommand` asks the PC.
 
+`timers.svelte.ts` keeps the phone's own timers with the reducers in `src/core/timers/`, not with `step()`, because every command starts that afresh. `TimerPlugin` plans each running one with the system, which rings when the app is away or closed and after a restart. On Android that is an alarm of its own (`TimerReceiver.java`), because only a notification marked as an alarm rings on a silent phone. It rings over the open app too. On iOS, and without the permission, the open app plays the ring itself. `scripts/ring.ts` makes both sounds from the PC's chime during the build.
+
 ## Threat model of the phone link
 
 What is at stake: whoever gets in can spend the user's subscription, read the history and say yes to a tool. The network is taken to be hostile, such as a shared Wi-Fi where someone can listen, change, repeat and redirect everything.
