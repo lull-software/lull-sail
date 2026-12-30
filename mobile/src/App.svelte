@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Commands from './lib/Commands.svelte';
 	import History from './lib/History.svelte';
 	import Pair from './lib/Pair.svelte';
 	import { sail, type Tab } from './lib/sail.svelte.ts';
@@ -7,6 +8,7 @@
 
 	const TABS: { id: Tab; name: string }[] = [
 		{ id: 'talk', name: 'Talk' },
+		{ id: 'commands', name: 'Commands' },
 		{ id: 'history', name: 'History' },
 		{ id: 'settings', name: 'Settings' }
 	];
@@ -32,6 +34,8 @@
 		<main>
 			{#if sail.tab === 'talk'}
 				<Talk />
+			{:else if sail.tab === 'commands'}
+				<Commands />
 			{:else if sail.tab === 'history'}
 				<History />
 			{:else}
@@ -67,11 +71,12 @@
 
 	nav {
 		display: grid;
-		grid-template-columns: repeat(3, 1fr);
+		grid-template-columns: repeat(4, 1fr);
 		border-top: 1px solid var(--lull-elevated);
 	}
 
 	nav .plain {
+		padding: 0;
 		color: var(--lull-dim);
 		font-size: 15px;
 	}

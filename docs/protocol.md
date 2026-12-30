@@ -51,6 +51,9 @@ Both sides send JSON objects, one per line, each line at most 256 KB. The types 
 | `signIn`                   | `{"name", "server"}`                                 | `null`, once the user signed in to the server in the browser                     |
 | `signOut`                  | `{"name"}`                                           | `null`. Forgets that sign-in, or stops one under way                             |
 | `transcribe`               | `{"audio", "more"}`                                  | `{"text"}`. Writes down sound, in parts                                          |
+| `commands`                 |                                                      | `PhoneCommands`. What a phone needs to start the user's own commands             |
+| `whichCommand`             | `{"text"}`                                           | `{"name"}`, the command a sentence means, or `null`                              |
+| `modelFile`                | `{"model", "file", "from"}`                          | `{"size", "data"}`. A part of the intent model                                   |
 | `phones`                   |                                                      | `Phone[]`, the paired phones                                                     |
 | `pairPhone`                |                                                      | `PairingInvite`. Starts pairing one phone. Needs `phone.enabled`                 |
 | `removePhone`              | `{"id"}`                                             | `null`. Cuts the phone off at once                                               |
@@ -89,6 +92,8 @@ A `RecentSpeech` is `{"secondsBefore", "text"}`, oldest first, for the two minut
 
 `transcribe` is for a client that cannot write down speech itself, such as a phone without a recognizer of its own. `audio` is base64 of 16 kHz mono signed 16-bit little-endian sound. A line has a limit, so send a longer one in parts, in order, with `"more": true` on every part but the last. Those answer `{"text": null}`, and the last one the words. At most 60 seconds go together. The parts belong to the connection, and are dropped when it closes, after an error, or when the next part takes 30 seconds. The sound is dropped once it is written down, and neither the sound nor the words are kept, logged or sent on. To ask it, call `say`.
 
+`PhoneCommands` is `{"routines", "names", "model", "now"}`: the routines that are on, as in the config, what Sail is called, the id of the intent model in use or `null`, and the PC's clock in ms, which `endsAt` of a running routine follows. A phone runs a routine of only `say`, `wait` and `exercise` steps itself, and asks for the others with `runRoutine`, which works on the PC, its voice included. To know a command in other words it runs the same model: `modelFile` gives `weights.bin` and `vocab.txt` in base64 parts of 384 KB, starting at the byte `from`, until `size` bytes are there. It fails with `bad_request` once the PC uses another model. `whichCommand` does it for a phone that cannot run the model.
+
 A `Phone` is `{"id", "name", "addedAt", "connected"}`. A `PairingInvite` is `{"code", "qr", "hosts", "port", "expiresAt", "firewall"}`: `qr` is the text for the QR code, `code` and one of `hosts` are for typing by hand, and `firewall` is the command that opens the port when ufw is on without a rule for it, else `null`. The code pairs one phone, once, for five minutes. A new one replaces it.
 
 With `"aloud": true`, optional, `say` starts a new conversation as if the request was spoken: Sail reads the answer aloud and listens for a follow-up, and the turn has `"typed": false`. `welcome` fails with `bad_request` while `welcome.items` in the config is empty. Once after each start of the computer the daemon makes that request itself.
@@ -108,7 +113,7 @@ A connection starts with one of these, within 5 seconds and in at most 1 KB:
 | `pair`  | `{"code", "name"}` | As `hello`, with `key`, which the phone keeps. `code` is the 8 characters of the secret |
 | `hello` | `{"key"}`          | `{"pc", "protocol", "port", "hosts"}`: the PC's name and where it can be reached now    |
 
-After that the phone may call `status`, `subscribe`, `say`, `cancel`, `mute`, `unmute`, `answer`, `history` and `transcribe`. Anything else answers `not_allowed`. `say` ignores `aloud`, so a phone never makes the PC talk, and `history` gives at most 100 turns. A phone may send 10 requests a second, or 40 at once, and gets `too_fast` beyond that. One connection counts per phone, and a new one ends the last. A phone that says nothing for a minute is dropped, so ask for the `status` now and then.
+After that the phone may call `status`, `subscribe`, `say`, `cancel`, `mute`, `unmute`, `answer`, `history`, `transcribe`, `commands`, `whichCommand`, `modelFile`, `runRoutine` and `steerRoutine`. Anything else answers `not_allowed`. `say` ignores `aloud`, so an answer to a phone is not read aloud on the PC, and `history` gives at most 100 turns. A phone may send 10 requests a second, or 40 at once, and gets `too_fast` beyond that. One connection counts per phone, and a new one ends the last. A phone that says nothing for a minute is dropped, so ask for the `status` now and then.
 
 Other error codes: `not_paired`, `wrong_code`, `no_pairing` (no code is waiting, or it is too old) and `too_many`. The daemon hangs up after each of these.
 

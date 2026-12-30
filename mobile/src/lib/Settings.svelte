@@ -54,6 +54,16 @@
 			(on) => void sail.setMuted(!on),
 			!connected
 		)}
+		{#if sail.commands.list.length}
+			<p class="pc">
+				<span>Commands in other words</span>
+				<span class="small dim">
+					{#if sail.commands.model === 'phone'}Understood here
+					{:else if sail.commands.model === 'loading'}Fetching the model
+					{:else}Asks your PC{/if}
+				</span>
+			</p>
+		{/if}
 		{#if removing}
 			<p>Forget {sail.pcName}? You can pair again with a new code.</p>
 			<div class="row">

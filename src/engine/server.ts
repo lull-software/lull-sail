@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
-import type { Method } from '../core/protocol.ts';
+import { MODEL_FILES, type Method } from '../core/protocol.ts';
 import { parseConfig } from '../core/config.ts';
 import { STEERING, type Steering } from '../core/machine/state.ts';
 import { SERVER_NAME, type McpServer } from '../core/servers/server.ts';
@@ -204,6 +204,22 @@ export async function serve(daemon: Daemon, socketPath: string, log: (line: stri
 			}
 			case 'transcribe':
 				return { text: await dictation.add(p.audio, p.more === true) };
+			case 'commands':
+				return daemon.commands();
+			case 'whichCommand':
+				if (typeof p.text !== 'string' || p.text.length > MAX_SAY) {
+					throw new BadRequest('bad_request', `text must be at most ${MAX_SAY} characters.`);
+				}
+				return { name: daemon.whichCommand(p.text) };
+			case 'modelFile': {
+				const file = MODEL_FILES.find((f) => f === p.file);
+				if (!file || !Number.isSafeInteger(p.from) || (p.from as number) < 0) {
+					throw new BadRequest('bad_request', 'Say which file, and from which byte.');
+				}
+				const part = await daemon.modelPart(p.model, file, p.from as number);
+				if (!part) throw new BadRequest('bad_request', 'Sail does not use that model now.');
+				return part;
+			}
 			case 'phones':
 				return daemon.phones.list();
 			case 'pairPhone':

@@ -50,6 +50,10 @@ export const ROUTINE_LIMITS = {
 	rest: 900
 } as const;
 
+/** Only talk, time and exercises: a phone can lead the user through it without the PC. */
+export const fitsPhone = ({ steps }: Routine): boolean =>
+	steps.every((s) => s.do === 'say' || s.do === 'wait' || s.do === 'exercise');
+
 /** A phrase as it is compared with what was heard. */
 export const plainPhrase = (phrase: string): string => nameWords(phrase).join(' ');
 

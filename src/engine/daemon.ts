@@ -32,6 +32,7 @@ import {
 	welcomeRequest
 } from '../core/prompts.ts';
 import { isWorkout, stepLabel } from '../core/routines/beats.ts';
+import { meantPhrase } from '../core/routines/phrase.ts';
 import { shown } from '../core/machine/shown.ts';
 import type { ProviderModel } from '../core/provider-models.ts';
 import type { ServerCheck } from '../core/servers/check.ts';
@@ -40,6 +41,8 @@ import {
 	PROTOCOL_VERSION,
 	type ConfigInfo,
 	type Methods,
+	type ModelFile,
+	type PhoneCommands,
 	type Problem,
 	type ServerEvent,
 	type Speaker,
@@ -94,6 +97,8 @@ import { firstStart, userIsThere } from './welcome.ts';
 
 const FRAME_MS = (FRAME / SAMPLE_RATE) * 1000;
 const WELCOME_CHECK_MS = 2000;
+/** Bytes of the model in one answer to a phone. Small, so that others are not kept waiting. */
+const MODEL_PART = 384 * 1024;
 
 export interface DaemonOptions {
 	input: AudioInput;
@@ -130,6 +135,14 @@ export interface Daemon {
 	recent(): RecentSpeech[] | null;
 	/** Writes down sound from a phone's button. It is not kept. */
 	transcribe(samples: Float32Array): Promise<string>;
+	commands(): PhoneCommands;
+	whichCommand(text: string): string | null;
+	/** Null when Sail uses another model by now. */
+	modelPart(
+		model: unknown,
+		file: ModelFile,
+		from: number
+	): Promise<Methods['modelFile']['result'] | null>;
 	readonly phones: PhoneLink;
 	history(limit?: number): TurnRecord[];
 	clearHistory(): void;
@@ -842,6 +855,31 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 		},
 		recent: () => recentSpeech(state),
 		transcribe: (samples) => (request ?? listen).transcribe(samples),
+		commands: () => ({
+			routines: Object.fromEntries(
+				Object.entries(config.routines).filter(([, routine]) => routine.enabled)
+			),
+			names: config.wakeWords,
+			model: intent?.id ?? null,
+			now: Date.now()
+		}),
+		whichCommand: (text) => meantPhrase(text, config.routines, state.settings.wake, intent?.alike),
+		async modelPart(model, file, from) {
+			if (!intent || intent.id !== model) return null;
+			const handle = await fs.promises.open(modelFile(intent.id, file));
+			try {
+				const { size } = await handle.stat();
+				const { buffer, bytesRead } = await handle.read(
+					Buffer.alloc(MODEL_PART),
+					0,
+					MODEL_PART,
+					from
+				);
+				return { size, data: buffer.toString('base64', 0, bytesRead) };
+			} finally {
+				await handle.close();
+			}
+		},
 		phones,
 		history: (limit) => history.list(limit),
 		clearHistory: () => history.clear(),

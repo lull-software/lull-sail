@@ -18,7 +18,8 @@ class VoicePlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizerDelegate {
         CAPPluginMethod(#selector(stop(_:))),
         CAPPluginMethod(#selector(drop(_:))),
         CAPPluginMethod(#selector(speak(_:))),
-        CAPPluginMethod(#selector(hush(_:)))
+        CAPPluginMethod(#selector(hush(_:))),
+        CAPPluginMethod(#selector(awake(_:)))
     ]
 
     private let audio = AVAudioSession.sharedInstance()
@@ -61,6 +62,15 @@ class VoicePlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizerDelegate {
                 else { return call.resolve(["state": self.state]) }
                 SFSpeechRecognizer.requestAuthorization { _ in call.resolve(["state": self.state]) }
             }
+        }
+    }
+
+    /// Keeps the screen on while the app shows, for a workout.
+    @objc func awake(_ call: CAPPluginCall) {
+        let on = call.getBool("on") ?? false
+        DispatchQueue.main.async {
+            UIApplication.shared.isIdleTimerDisabled = on
+            call.resolve()
         }
     }
 

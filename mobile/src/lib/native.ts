@@ -38,6 +38,8 @@ export interface VoicePlugin {
 	drop(): Promise<void>;
 	speak(options: { text: string; lang: string }): Promise<void>;
 	hush(): Promise<void>;
+	/** Keeps the screen on, for a workout. */
+	awake(options: { on: boolean }): Promise<void>;
 	addListener(
 		event: 'heard',
 		listener: (data: { text: string }) => void

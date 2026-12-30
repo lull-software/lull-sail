@@ -45,6 +45,37 @@ export type Phrase = { routine: string; named: boolean } | { begun: Begun };
 /** How likely each phrase means the same as the text: the intent model's `alike`. */
 export type Alike = (text: string, phrases: readonly string[]) => number[];
 
+/**
+ * The routine that a whole sentence to Sail means. For a phone, where holding the button takes the
+ * place of the name and letting go says that nothing follows.
+ */
+export function meantPhrase(
+	text: string,
+	routines: Routines,
+	wake: WakeWords,
+	alike?: Alike
+): string | null {
+	const phrases = phrasesOf(routines);
+	const said = [...new Set([plainPhrase(text), ...spokenTo(text, wake)])].filter(Boolean);
+	const exact = phrases.find((p) => said.includes(p.plain));
+	if (exact) return exact.routine;
+	if (!phrases.length || !alike || !modelKnows(text, wake)) return null;
+	for (const words of said) {
+		const found = closest(words, phrases, alike);
+		if (found) return found.routine;
+	}
+	return null;
+}
+
+const phrasesOf = (routines: Routines) =>
+	Object.entries(routines).flatMap(([routine, r]) =>
+		r.enabled ? r.phrases.map((p) => ({ routine, plain: plainPhrase(p) })) : []
+	);
+
+/** The model learned English only, and a short order for the music means just that. */
+const modelKnows = (text: string, wake: WakeWords) =>
+	languageOf(text) !== 'nl' && !quickCommand(text, wake);
+
 /** The routine a sentence starts, or the phrase it may be the beginning of. */
 export function heardPhrase(
 	said: Said,
@@ -52,9 +83,7 @@ export function heardPhrase(
 	wake: WakeWords,
 	alike?: Alike
 ): Phrase | null {
-	const phrases = Object.entries(routines).flatMap(([routine, r]) =>
-		r.enabled ? r.phrases.map((p) => ({ routine, plain: plainPhrase(p) })) : []
-	);
+	const phrases = phrasesOf(routines);
 	if (!phrases.length) return null;
 	const { before } = said;
 	const joined = before && { ...before, text: `${before.text} ${said.text}` };
@@ -77,8 +106,7 @@ export function heardPhrase(
 	if (!alike) return null;
 	const long = phrases.filter((p) => !needsName(p.plain));
 	for (const { text, plain, toSail, silenceMs } of heard) {
-		// The model learned English only, and a short order for the music means just that.
-		if (languageOf(text) === 'nl' || quickCommand(text, wake)) continue;
+		if (!modelKnows(text, wake)) continue;
 		for (const words of new Set(toSail.filter(Boolean))) {
 			const called = closest(words, phrases, alike);
 			if (called) return { routine: called.routine, named: true };

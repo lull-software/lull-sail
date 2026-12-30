@@ -3,6 +3,7 @@
 	import { isWelcomeRequest } from '../../../src/core/prompts.ts';
 	import { quietReply } from '../../../src/core/spoken.ts';
 	import Answer from './Answer.svelte';
+	import Running from './Running.svelte';
 	import { sail } from './sail.svelte.ts';
 
 	let typing = $state(false);
@@ -41,12 +42,17 @@
 
 <div class="talk">
 	<div class="said" aria-live="polite">
-		{#if away}
+		{#if sail.button !== 'idle'}
+			<h1>{sail.heard || (sail.button === 'held' ? 'Listening' : '')}</h1>
+		{:else if sail.running && !sail.question}
+			<Running running={sail.running} />
+		{:else if away}
 			<h1>Cannot reach {sail.pcName}</h1>
 			<p class="soft">Is it on, and on the same Wi-Fi or Tailscale? Sail keeps trying.</p>
+			{#if sail.canTalk}
+				<p class="soft">Your commands that run on this phone still work.</p>
+			{/if}
 			<div><button class="plain try" type="button" onclick={sail.connect}>Try now</button></div>
-		{:else if sail.button !== 'idle'}
-			<h1>{sail.heard || (sail.button === 'held' ? 'Listening' : '')}</h1>
 		{:else if sail.question}
 			<p class="soft small">{PROVIDER_NAMES[sail.status!.provider]} wants to</p>
 			<h1>{sail.question.title}</h1>
@@ -103,14 +109,16 @@
 						enterkeyhint="send"
 						autocomplete="off"
 					/>
-					<button class="primary" type="submit" disabled={!ready || !text.trim()}>Send</button>
+					<button class="primary" type="submit" disabled={!sail.canTalk || !text.trim()}
+						>Send</button
+					>
 				</form>
 			{:else}
 				<button
 					class="hold {sail.button}"
 					type="button"
 					aria-label={label}
-					disabled={!ready || sail.button === 'writing'}
+					disabled={!sail.canTalk || sail.button === 'writing'}
 					onpointerdown={down}
 					onpointerup={sail.release}
 					onpointercancel={sail.release}

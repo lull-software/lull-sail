@@ -15,7 +15,12 @@ export const PHONE_METHODS = [
 	'unmute',
 	'answer',
 	'history',
-	'transcribe'
+	'transcribe',
+	'commands',
+	'whichCommand',
+	'modelFile',
+	'runRoutine',
+	'steerRoutine'
 ] as const satisfies readonly Method[];
 export type PhoneMethod = (typeof PHONE_METHODS)[number];
 

@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_CONFIG, parseConfig } from '../src/core/config.ts';
 import { shown } from '../src/core/machine/shown.ts';
 import type { MachineSettings } from '../src/core/machine/state.ts';
-import type { Routine } from '../src/core/routines/routine.ts';
+import { meantPhrase, type Alike } from '../src/core/routines/phrase.ts';
+import { fitsPhone, type Routine } from '../src/core/routines/routine.ts';
+import { wakeWords } from '../src/core/wake-name.ts';
 import { mergePatch } from '../src/engine/config-file.ts';
 import { household as roomWith } from './household.ts';
 
@@ -194,6 +196,32 @@ describe('the phrase of a routine', () => {
 		expect(r.state.phase.kind).toBe('followup');
 		r.say("Wake up, let's get to work");
 		expect(r.did()).toEqual(['open Firefox']);
+	});
+});
+
+describe('a sentence from a phone', () => {
+	const wake = wakeWords(['Sail']);
+	const meant = (text: string, alike?: Alike) => meantPhrase(text, config.routines, wake, alike);
+	const surelyWork: Alike = (_, phrases) => phrases.map((p) => (p === 'focus time' ? 0.9 : 0.1));
+
+	it('needs no name, because the button was held', () => {
+		expect(meant('Focus time.')).toBe('work');
+		expect(meant('Hey Sail, start my workout please')).toBe('workout');
+		expect(meant('Wake up')).toBeNull();
+		expect(meant('This one is turned off')).toBeNull();
+	});
+
+	it('may be in other words, when the model is there and sure', () => {
+		expect(meant('I need to concentrate now')).toBeNull();
+		expect(meant('I need to concentrate now', surelyWork)).toBe('work');
+		expect(meant('I need to concentrate now', (_, all) => all.map(() => 0.6))).toBeNull();
+		expect(meant('Ik wil me nu even goed concentreren', surelyWork)).toBeNull();
+		expect(meant('Pause the music', surelyWork)).toBeNull();
+	});
+
+	it('runs there when it is only talk, time and exercises', () => {
+		expect(fitsPhone(config.routines.workout!)).toBe(true);
+		for (const name of ['work', 'news']) expect(fitsPhone(config.routines[name]!)).toBe(false);
 	});
 });
 
