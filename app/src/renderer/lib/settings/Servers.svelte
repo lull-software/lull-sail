@@ -9,6 +9,9 @@
 	import ServerEditor from './ServerEditor.svelte';
 
 	const servers = $derived(Object.entries(lull.config?.config.tools.servers ?? {}));
+	const removed = $derived(
+		Object.keys(lull.removed).filter((name) => !lull.config?.config.tools.servers[name])
+	);
 	const on = $derived(JSON.stringify(servers.filter(([, s]) => s.enabled)));
 
 	/** The tool being changed. */
@@ -20,6 +23,25 @@
 	$effect(() => {
 		if (on !== '[]') void lull.checkServers().catch(() => {});
 	});
+
+	/** The button that takes the place of the one just pressed, so the keyboard stays in the list. */
+	let next = '';
+	const focusNext = (id: string) => (button: HTMLButtonElement) => {
+		if (next !== id) return;
+		next = '';
+		button.focus();
+	};
+
+	function remove(name: string, server: McpServer) {
+		next = `undo ${name}`;
+		added = null;
+		void lull.removeServer(name, server);
+	}
+
+	function undo(name: string) {
+		next = `change ${name}`;
+		void lull.undoRemove(name);
+	}
 
 	const setEnabled = (name: string, server: McpServer, enabled: boolean) =>
 		lull.configure({ tools: { servers: { [name]: { ...server, enabled } } } });
@@ -61,14 +83,35 @@
 						<span class="small block" role="status">{whatItDoes(server, lull.checks[name])}</span>
 					{/if}
 				</Check>
-				<button
-					class="ghost"
-					type="button"
-					aria-label={`Change ${name}`}
-					onclick={() => (open = name)}>Change</button
-				>
+				<div class="buttons">
+					<button
+						class="ghost"
+						type="button"
+						aria-label={`Change ${name}`}
+						onclick={() => (open = name)}
+						{@attach focusNext(`change ${name}`)}>Change</button
+					>
+					<button
+						class="ghost"
+						type="button"
+						aria-label={`Remove ${name}`}
+						onclick={() => remove(name, server)}>Remove</button
+					>
+				</div>
 			</div>
 		{/if}
+	{/each}
+	{#each removed as name (name)}
+		<div class="removed">
+			<span role="status">Removed {name}. You can undo this for five minutes.</span>
+			<button
+				class="ghost"
+				type="button"
+				aria-label={`Undo removing ${name}`}
+				onclick={() => undo(name)}
+				{@attach focusNext(`undo ${name}`)}>Undo</button
+			>
+		</div>
 	{/each}
 	{#if adding}
 		<AddServer
@@ -106,7 +149,32 @@
 		font-weight: 500;
 	}
 
-	.server .ghost {
+	.buttons {
+		display: flex;
+		flex: none;
 		margin-top: -6px;
+	}
+
+	.removed {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		padding: 4px 0 4px 16px;
+		border-radius: var(--lull-radius);
+		background: var(--lull-surface);
+		overflow-wrap: anywhere;
+	}
+
+	/* Below the words, or a problem would run over many short lines. */
+	@media (max-width: 640px) {
+		.server {
+			display: grid;
+			gap: 0;
+		}
+
+		.buttons {
+			margin: 0 0 0 14px;
+		}
 	}
 </style>

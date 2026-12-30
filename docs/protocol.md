@@ -66,7 +66,9 @@ A `Speaker` is `{"name", "description", "default", "connected"}`. `name` is what
 
 A `ProviderModel` is `{"id", "name", "about", "efforts"}`. `id` and one of `efforts` go in the config as `providers.<provider>.model` and `.effort`. Claude's list is fixed. Codex and Antigravity are asked for theirs, and `models` fails when that CLI does.
 
-`configure` replaces a server in `tools.servers` as a whole, and `null` removes it. The servers the patch does not name stay. The user's own commands in `routines` work the same way: `{"patch": {"routines": {"Bedtime": {"phrases": ["good night everyone"], "steps": [{"do": "volume", "percent": 20}]}}}}` adds or replaces one, and `{"patch": {"routines": {"Bedtime": null}}}` removes it.
+`configure` replaces a server in `tools.servers` as a whole, and `null` removes it. The servers the patch does not name stay. Five minutes after a server was removed, the daemon forgets the sign-in to it. A client that puts the same server back before that keeps the sign-in.
+
+The user's own commands in `routines` are replaced and removed the same way: `{"patch": {"routines": {"Bedtime": {"phrases": ["good night everyone"], "steps": [{"do": "volume", "percent": 20}]}}}}` adds or replaces one, and `{"patch": {"routines": {"Bedtime": null}}}` removes it.
 
 `runRoutine` ends the command that is under way and starts the new one. It fails with `busy` while Sail takes down or works on a request, and with `bad_request` when no command has that name. It also works while Sail is muted: the command then says nothing. `next` ends the step that goes on, `back` goes to the one before it and never repeats a step that opened or asked something. `steerRoutine` changes nothing while no command runs. `cancel` stops a command too, but first a request the user made meanwhile, and so does `mute`. The steps are described in the [README](../README.md#your-own-commands).
 

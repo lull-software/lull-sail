@@ -1,4 +1,4 @@
-import type { McpServer } from '../../../../src/core/servers/server.ts';
+import { UNDO_MS, type McpServer } from '../../../../src/core/servers/server.ts';
 import type { ConfigInfo, Speaker, Status, T3Thread } from '../../../../src/core/protocol.ts';
 import type { ProviderModel } from '../../../../src/core/provider-models.ts';
 import type { ServerCheck } from '../../../../src/core/servers/check.ts';
@@ -46,6 +46,8 @@ class Lull {
 	threadsError = $state<string | null>(null);
 	/** What came of starting the user's own tools, by name, read when Settings shows them. */
 	checks = $state<Record<string, ServerCheck>>({});
+	/** The tools removed a moment ago, with their keys, for Undo. */
+	removed = $state<Record<string, McpServer>>({});
 
 	constructor() {
 		api.onConnection((c) => this.#setConnection(c));
@@ -126,6 +128,19 @@ class Lull {
 		const found = await api.call('checkServers', { servers: $state.snapshot(servers) });
 		this.checks = { ...this.checks, ...found };
 		return found;
+	};
+	removeServer = async (name: string, server: McpServer) => {
+		await this.configure({ tools: { servers: { [name]: null } } });
+		if (this.error) return;
+		this.removed[name] = server;
+		const kept = this.removed[name];
+		setTimeout(() => {
+			if (this.removed[name] === kept) delete this.removed[name];
+		}, UNDO_MS);
+	};
+	undoRemove = async (name: string) => {
+		await this.configure({ tools: { servers: { [name]: this.removed[name] } } });
+		if (!this.error) delete this.removed[name];
 	};
 	signIn = (name: string, server: McpServer) =>
 		api.call('signIn', { name, server: $state.snapshot(server) });

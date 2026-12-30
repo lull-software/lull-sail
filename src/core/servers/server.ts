@@ -34,6 +34,9 @@ export interface ServerRules {
 /** The longest `about` of an MCP server. Claude reads it with every question. */
 export const ABOUT_MAX = 200;
 
+/** How long a removed server can come back as it was, with its key and its sign-in. */
+export const UNDO_MS = 5 * 60_000;
+
 /** Sail's own server, and the one of `tools.music`. */
 export const LULL_SERVER = 'lull';
 export const MUSIC_SERVER = 'lull-music';
