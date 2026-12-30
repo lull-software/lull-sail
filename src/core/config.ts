@@ -32,7 +32,9 @@ export type VoiceId = (typeof VOICES)[number];
 
 export const VOICE_MODEL = 'supertonic-3';
 /** Sail's own model, which tells what is for it (bench/intent). */
-export const INTENT_MODEL = 'intent-1';
+export const INTENT_MODEL = 'intent-2';
+/** The best first. An older one works until the new one is downloaded. */
+export const INTENT_MODELS = [INTENT_MODEL, 'intent-1'] as const;
 const SPEED_RANGE = { min: 0.85, max: 1.3 } as const;
 const MATCH_RANGE = { min: 0.3, max: 0.9 } as const;
 

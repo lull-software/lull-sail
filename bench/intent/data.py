@@ -41,6 +41,12 @@ massive = [json.loads(l) for l in lines(glob.glob(f"{DATA}/massive/**/en-US.json
 dutch = read(f"{BENCH}/corpus-nl.json")
 held = {unnamed(x["utt"]) for x in massive if x["partition"] == "test"}
 held |= {norm(i["text"]) for f in ("exam", "exam-orders") for i in read(f"{HERE}/sentences/{f}.json")}
+held |= {
+    norm(t)
+    for f in ("alike-exam", "alike-practice")
+    for i in read(f"{HERE}/sentences/{f}.json")
+    for t in (i["saved"], *i["same"], *i["not"])
+}
 held |= {norm(i["text"]) for f in ("practice", "first", "second") for i in read(f"{BENCH}/quick/{f}.json")}
 held |= {norm(i["text"]) for i in (dutch if isinstance(dutch, list) else dutch["items"])}
 
