@@ -15,6 +15,8 @@ import { Timers } from './timers.svelte.ts';
 
 const RETRY_MS = 3000;
 const ALIVE_MS = 15_000;
+/** The native side gives up before this. A call it never answers ends here. */
+const CONNECT_MS = 15_000;
 /** A shorter press is a tap by someone who does not know to hold it. */
 const TAP_MS = 350;
 const MAX_PRESS_MS = 60_000;
@@ -85,6 +87,8 @@ class Sail {
 	/** The request this phone sent. Only its answer is read out here. */
 	#mine: string | null = null;
 	#retry: ReturnType<typeof setTimeout> | undefined;
+	/** The attempt to connect that is under way. */
+	#attempt: Promise<void> | null = null;
 	#alive: ReturnType<typeof setInterval> | undefined;
 	#release: ReturnType<typeof setTimeout> | undefined;
 	#opening: Promise<boolean> | null = null;
@@ -131,7 +135,7 @@ class Sail {
 
 	async #back() {
 		void this.timers.back();
-		this.microphone = (await SailVoice.microphone()).state;
+		void SailVoice.microphone().then(({ state }) => (this.microphone = state));
 		if (this.connection !== 'unpaired' && this.connection !== 'removed') await this.connect();
 	}
 
@@ -143,13 +147,36 @@ class Sail {
 	connect = async () => {
 		this.#stopTrying();
 		if (this.connection !== 'away') this.connection = 'connecting';
+		const mine = (this.#attempt = this.#reach());
 		try {
-			await this.#connected(await SailLink.connect());
+			await mine;
 		} catch (e) {
-			if (codeOf(e) === 'not_paired') return this.#removed();
-			this.#lost();
+			// A later attempt goes on.
+			if (this.#attempt !== mine) return;
+			if (codeOf(e) === 'not_paired') this.#removed();
+			else this.#lost();
+		} finally {
+			if (this.#attempt === mine) this.#attempt = null;
 		}
 	};
+
+	async #reach() {
+		let limit: ReturnType<typeof setTimeout> | undefined;
+		const stuck = new Promise<never>((_, reject) => {
+			limit = setTimeout(() => reject(new Error('No answer.')), CONNECT_MS);
+		});
+		const pc = await Promise.race([SailLink.connect(), stuck]).finally(() => clearTimeout(limit));
+		await this.#connected(pc);
+	}
+
+	/** Whether the PC is there, once an attempt that is under way has ended. */
+	async #isThere(): Promise<boolean> {
+		if (this.connection === 'connecting') {
+			this.notice = `Connecting to ${this.pcName}.`;
+			await (this.#attempt?.catch(() => {}) ?? this.connect());
+		}
+		return this.connection === 'connected';
+	}
 
 	async #connected({ pc: name }: { pc: string }) {
 		this.pcName = name;
@@ -303,7 +330,7 @@ class Sail {
 		this.notice = '';
 		this.tab = 'talk';
 		if (this.commands.fits(name)) return this.commands.run(name);
-		if (this.connection === 'connected') return this.#try(pc.call('runRoutine', { name }));
+		if (await this.#isThere()) return this.#try(pc.call('runRoutine', { name }));
 		this.notice = `"${name}" needs ${this.pcName}, and that is away.`;
 	};
 
@@ -342,8 +369,9 @@ class Sail {
 	said = async (text: string) => {
 		this.notice = '';
 		if (this.#ringStopped(text) || this.#guided(text)) return;
-		const connected = this.connection === 'connected';
-		const command = await this.commands.meant(text, connected).catch(() => null);
+		const command = await this.commands
+			.meant(text, this.connection === 'connected')
+			.catch(() => null);
 		if (command !== null) return this.run(command);
 		const timer = this.timers.order(text, this.commands.wake);
 		if (timer) {
@@ -353,7 +381,7 @@ class Sail {
 				void this.#say(timer.reply, languageOf(timer.reply, this.lang));
 			return;
 		}
-		if (!connected) {
+		if (!(await this.#isThere())) {
 			this.notice = `That needs ${this.pcName}, and that is away.`;
 			throw new pc.PcError('away', this.notice);
 		}
