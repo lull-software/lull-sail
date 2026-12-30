@@ -252,6 +252,19 @@ An order here counts when Sail knows which one it is. An app also has to be inst
 
 `node bench/quick.ts <file> --show` lists the orders it finds in plain text, one sentence a line.
 
+## Looking things up
+
+`bench/asks/` holds 600 sentences Claude wrote, each with what it asks for: the time, the weather, the tasks, something for the provider, or nothing at all. `node bench/asks.ts <model folder>` counts what Sail answers without the provider, and whether it read the moment, the town and the heading right. One run with `intent-3`:
+
+| Set                                           | Time     | Weather  | Tasks    | Read wrong | Other requests answered | Talk answered |
+| --------------------------------------------- | -------- | -------- | -------- | ---------- | ----------------------- | ------------- |
+| `practice.json`, 300, used to write the rules | 28 of 35 | 35 of 45 | 27 of 45 | 0          | 0 of 145                | 0 of 30       |
+| `exam.json`, 300, never read                  | 22 of 35 | 24 of 45 | 14 of 45 | 0          | 0 of 145                | 0 of 30       |
+
+A question it does not answer goes to the provider, with what Sail could find. Tasks score low because most of those questions want a choice ("what should I be working on"), a date, or words that are in no heading.
+
+What this does not show: whether the forecast is right, and how people ask in a real room. One model wrote both sets.
+
 ## Timers
 
 `bench/timers/` holds 240 sentences another Claude model wrote without seeing the rules. It was asked to make every sentence different in structure, so many do not even say "timer": "Dumplings in, four minutes from now tell me". `node bench/timers.ts` judges them as text, one run:

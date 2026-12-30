@@ -27,6 +27,7 @@ import { rings } from '../core/machine/timers.ts';
 import { displayName, findLaterWake, spokenNames } from '../core/wake-name.ts';
 import {
 	afterQuick,
+	withFound,
 	instructionsFor,
 	maybeNotForSail,
 	outputsNote,
@@ -72,7 +73,9 @@ import { isInstalled, modelFile, type ModelId } from './models.ts';
 import { ideasDir } from './database.ts';
 import { createVoiceCheck } from './my-voice.ts';
 import { createNotes } from './notes.ts';
+import { createLookUps } from './lookups.ts';
 import { createOrders } from './orders.ts';
+import { weatherService } from './weather.ts';
 import { paths } from './paths.ts';
 import { createPhoneLink, type PhoneLink } from './phones/link.ts';
 import { carryOut } from './routine-steps.ts';
@@ -367,6 +370,13 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 			return order && timerPlan(order, state.timers, clock.now(), { silent: !config.sounds });
 		},
 		orderIn: (text) => shortOrder(text, state.settings.wake, intent?.judge),
+		lookUp: createLookUps({
+			tools: () => config.tools,
+			wake: () => state.settings.wake,
+			judge: () => intent?.judge ?? null,
+			weather: weatherService(),
+			now: () => new Date()
+		}).lookUp,
 		worksOn: thinkingAbout,
 		apply
 	});
@@ -506,7 +516,8 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 		const { turn, utteranceIds, resume } = effect;
 		let text = turn.request ?? turn.heard;
 		const { parts, called } = hearing.recorded(utteranceIds);
-		if (await orders.carryOut(turn)) {
+		const { done, found } = await orders.carryOut(turn);
+		if (done) {
 			stats.turns++;
 			return;
 		}
@@ -533,7 +544,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 		const untold = orders.untold(turn.conversationId);
 		const run = providers[turn.provider].run(
 			{
-				prompt: afterQuick(untold, effect.unnamed ? maybeNotForSail(text) : text),
+				prompt: afterQuick(untold, withFound(found, effect.unnamed ? maybeNotForSail(text) : text)),
 				instructions: instructions(turn.route),
 				resume,
 				cwd: paths.workspace,
