@@ -72,11 +72,12 @@ final class SailUITests: XCTestCase {
         shot("timer-up")
         ask("stop")
         gone("Time is up")
-        ask("set an egg timer for 20 seconds")
+        // A busy simulator can take 20 seconds to leave the app, and it only notifies when away.
+        ask("set an egg timer for 60 seconds")
         XCUIDevice.shared.press(.home)
         let egg = system.descendants(matching: .any)
             .matching(NSPredicate(format: "label CONTAINS 'Time is up'")).firstMatch
-        XCTAssert(egg.waitForExistence(timeout: 40), "no notification with the app away")
+        XCTAssert(egg.waitForExistence(timeout: 90), "no notification with the app away")
         shot("timer-away")
         app.activate()
         see("Egg")
