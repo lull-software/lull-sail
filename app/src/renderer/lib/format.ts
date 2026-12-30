@@ -1,3 +1,4 @@
+import type { RunningRoutine } from '../../../../src/core/protocol.ts';
 import type { Effort } from '../../../../src/core/provider-models.ts';
 
 export const EFFORT_NAMES: Record<Effort, string> = {
@@ -54,3 +55,7 @@ export function blocks(markdown: string): Block[] {
 	if (draft) endDraft();
 	return out;
 }
+
+/** Where a command is: "Step 2 of 4. Play Focus". */
+export const whereIn = ({ step, steps, label }: RunningRoutine) =>
+	`Step ${step} of ${steps}. ${label}`;

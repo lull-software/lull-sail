@@ -52,8 +52,13 @@ export function beatsOf(steps: readonly RoutineStep[]): Beat[] {
 	return beats;
 }
 
-/** A step in a few words. */
+/** A step in a few words, for while it goes on. */
 export function stepLabel(s: RoutineStep): string {
+	return s.do === 'exercise' ? s.name : describeStep(s);
+}
+
+/** All there is to a step, for the user to read before they save it. */
+export function describeStep(s: RoutineStep): string {
 	switch (s.do) {
 		case 'say':
 			return `Say "${s.text}"`;
@@ -67,8 +72,20 @@ export function stepLabel(s: RoutineStep): string {
 		case 'ask':
 			return `Ask "${s.request}"`;
 		case 'wait':
-			return `Wait ${s.seconds} seconds`;
-		case 'exercise':
-			return s.name;
+			return `Wait ${duration(s.seconds)}`;
+		case 'exercise': {
+			const each = s.reps ? many(s.reps, 'rep') : duration(s.seconds!);
+			const sets = s.sets > 1 ? `${s.sets} sets of ${each}` : each;
+			return `${s.name}, ${sets}${s.rest ? `, ${duration(s.rest)} of rest` : ''}`;
+		}
 	}
+}
+
+const many = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
+
+export function duration(seconds: number): string {
+	const minutes = Math.floor(seconds / 60);
+	const rest = seconds % 60;
+	if (!minutes || (rest && seconds < 120)) return many(seconds, 'second');
+	return many(minutes, 'minute') + (rest ? ` and ${many(rest, 'second')}` : '');
 }

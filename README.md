@@ -133,7 +133,11 @@ The app asks for it on Home the first time you open it. Type what you want to he
 
 ## Your own commands
 
-Make a command of your own: a sentence you say, and the steps Sail then takes. They live under `routines` in `~/.config/lull-sail/config.json`:
+Make a command of your own: a sentence you say, and the steps Sail then takes. Open **Settings**, then **Commands**, and choose **Make a command** or one of the examples. **Do it now** carries out every step for real, so you can try it.
+
+With Claude you can also ask for one: "Hey Sail, make a command for when I start work". Sail then shows every sentence and every step, and saves it only after your yes.
+
+Commands live under `routines` in `~/.config/lull-sail/config.json`:
 
 ```json
 {

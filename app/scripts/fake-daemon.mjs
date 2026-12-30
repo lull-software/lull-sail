@@ -1,6 +1,8 @@
 import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
+import { beatsOf } from '../../src/core/routines/beats.ts';
+import { EXAMPLES } from '../../src/core/routines/examples.ts';
 import { DEFAULT_CONFIG, parseConfig } from '../../src/core/config.ts';
 import { CLAUDE_MODELS } from '../../src/core/provider-models.ts';
 import { displayName } from '../../src/core/wake-name.ts';
@@ -94,6 +96,20 @@ export const SAMPLE_WELCOME = [
 	'Unread emails that need an answer',
 	'The open tasks in ~/Notes/todo.md'
 ];
+
+/** Two commands of the user's own, of which one is off. */
+export const SAMPLE_ROUTINES = {
+	"Let's get to work": {
+		phrases: ["Wake up! Let's get to work", 'Work time'],
+		steps: [
+			{ do: 'open', app: 'Firefox' },
+			{ do: 'music', play: 'Focus' },
+			{ do: 'volume', percent: 40 },
+			{ do: 'ask', request: 'What is in my calendar today?' }
+		]
+	},
+	'Take a break': { ...EXAMPLES['Take a break'], enabled: false }
+};
 
 const WELCOME_REPLY =
 	'Good morning. Antwerp gets light rain and 9 degrees, so take a coat. Nora asks if the venue on Friday is fine, and she needs to know before noon. Two tasks are open: call the plumber and return the ladder.';
@@ -224,6 +240,7 @@ export function sampleStatus(now = Date.now()) {
 		draft: null,
 		turn: null,
 		question: null,
+		routine: null,
 		problems: [],
 		engines: {
 			listen: 'moonshine-tiny-en',
@@ -263,7 +280,8 @@ export async function startFakeDaemon(
 		history = [],
 		status = sampleStatus(),
 		threads = sampleThreads(),
-		welcome = SAMPLE_WELCOME
+		welcome = SAMPLE_WELCOME,
+		routines = SAMPLE_ROUTINES
 	} = {}
 ) {
 	let answer = null;
@@ -274,6 +292,7 @@ export async function startFakeDaemon(
 	let turns = structuredClone(history);
 	let config = merge(DEFAULT_CONFIG, {
 		welcome: { enabled: true, items: welcome },
+		routines,
 		tools: {
 			servers: SAMPLE_SERVERS,
 			files: ['~/Notes/todo.md'],
@@ -374,6 +393,13 @@ export async function startFakeDaemon(
 				signingIn?.reject(new Error('The sign-in did not finish. Try it again.'));
 				signingIn = null;
 				return null;
+			case 'runRoutine': {
+				const steps = config.routines[params.name]?.steps;
+				if (!steps) throw { code: 'bad_request', message: 'No command has that name.' };
+				return showStep(params.name, steps, 0);
+			}
+			case 'steerRoutine':
+				return params.do === 'stop' ? set({ routine: null }) : current;
 			case 'previewSound':
 				return current;
 			case 'previewVoice': {
@@ -386,6 +412,17 @@ export async function startFakeDaemon(
 			default:
 				throw { code: 'unknown_method', message: `Unknown method ${method}.` };
 		}
+	}
+
+	/** Goes through a command without doing any of it, a few seconds per step. */
+	function showStep(name, steps, i) {
+		if (i === steps.length) return set({ routine: null });
+		const { label } = beatsOf([steps[i]])[0];
+		const at = { step: i + 1, steps: steps.length, endsAt: null, paused: false, waiting: false };
+		const shown = set({ routine: { name, label, ...at } });
+		const { routine } = shown;
+		setTimeout(() => current.routine === routine && showStep(name, steps, i + 1), 2500);
+		return shown;
 	}
 
 	/** Answers a typed request word by word, the way a provider streams. */
