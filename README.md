@@ -137,6 +137,8 @@ Make a command of your own: a sentence you say, and the steps Sail then takes. O
 
 With Claude you can also ask for one: "Hey Sail, make a command for when I start work". Sail then shows every sentence and every step, and saves it only after your yes.
 
+Your own sentence always works. In English, Sail's own model also understands other ways to say it, such as "okay, let's do my workout" for "Start my workout", but not every way ([benchmarks](docs/benchmarks.md#in-other-words)). Add two or three sentences to help it.
+
 Commands live under `routines` in `~/.config/lull-sail/config.json`:
 
 ```json

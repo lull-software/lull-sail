@@ -42,6 +42,17 @@ const { config, problems } = parseConfig({
 
 const household = (settings: Partial<MachineSettings> = {}) => roomWith(config, settings);
 
+/** A stand-in for the intent model, which finds these alike. */
+const LIKE: Record<string, string> = {
+	'okay lets do my workout': 'start my workout',
+	'time to work now': 'wake up lets get to work',
+	'wake up time to work': 'wake up lets get to work',
+	'i want to focus now': 'focus time',
+	'pause the music': 'focus time'
+};
+const alike = (text: string, phrases: readonly string[]) =>
+	phrases.map((p) => (LIKE[text] === p ? 0.9 : 0.5));
+
 const talked = (r: ReturnType<typeof household>) => {
 	r.say('We were just talking about dinner.');
 	r.pass(1);
@@ -125,6 +136,34 @@ describe('the phrase of a routine', () => {
 		r.pass(4);
 		r.say('Start my workout.');
 		expect(r.did()).toEqual(['say Squats, set 1 of 2. 10 reps. Say "next" when you are done.']);
+	});
+
+	it('counts in other words when the model finds them alike', () => {
+		const starts = (said: string, model: typeof alike | null = alike) => {
+			const r = roomWith(config, {}, model ?? undefined);
+			talked(r);
+			r.pass(4);
+			r.say(said);
+			return r.did()[0];
+		};
+		expect(starts("Okay, let's do my workout.")).toMatch(/^say Squats/);
+		expect(starts("Hey Sail, okay, let's do my workout.")).toMatch(/^say Squats/);
+		expect(starts("Okay, let's do my workout.", null)).toBeUndefined();
+		expect(starts('My workout was hard today.')).toBeUndefined();
+		// The saved phrase is too short to count without the name.
+		expect(starts('I want to focus now.')).toBeUndefined();
+		expect(starts('Hey Sail, I want to focus now.')).toBe('open Firefox');
+		// An order for the music means just that.
+		expect(starts('Hey Sail, pause the music.')).not.toBe('open Firefox');
+	});
+
+	it('counts in other words across a pause', () => {
+		const r = roomWith(config, {}, alike);
+		talked(r);
+		r.say('Wake up!');
+		r.pass(2);
+		r.say('Time to work!');
+		expect(r.did()).toEqual(['open Firefox']);
 	});
 
 	it('does not count inside other words, or when the routine is off', () => {
