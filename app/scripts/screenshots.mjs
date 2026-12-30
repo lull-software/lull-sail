@@ -28,7 +28,15 @@ const SIZES = { desktop: [1100, 760], phone: [390, 844] };
 /** As narrow as the window goes. */
 const NARROW = { desktop: SIZES.desktop, narrow: [360, 760] };
 
+// Made-up settings of other AI apps. The app looks for them in the home folder, which is not the real one here.
+const home = path.join(scratch, 'home');
+const otherApp = (file, mcpServers) => {
+	fs.mkdirSync(path.dirname(path.join(home, file)), { recursive: true });
+	fs.writeFileSync(path.join(home, file), JSON.stringify({ mcpServers }));
+};
+
 fs.mkdirSync(outDir, { recursive: true });
+fs.mkdirSync(home);
 
 const app = await _electron.launch({
 	executablePath: electron,
@@ -36,6 +44,8 @@ const app = await _electron.launch({
 	env: {
 		...process.env,
 		LULL_SAIL_SOCKET: socket,
+		HOME: home,
+		CLAUDE_CONFIG_DIR: '',
 		// Electron keeps its own profile here, away from a real copy of the app.
 		XDG_CONFIG_HOME: path.join(scratch, 'config')
 	}
@@ -601,6 +611,44 @@ try {
 		'/home/you/Recipes'
 	]);
 	assert.equal(recipes.about, 'the files in /home/you/Recipes');
+
+	// Taking over a tool from another app, with its key.
+	await button('Add a tool').click();
+	await button('Look in your other apps').click();
+	await text('Found no tools in Claude Code');
+	await shot('add-tool-no-others', { fullPage: true });
+	await button('Cancel').click();
+	const notionThere = { type: 'http', url: 'https://mcp.notion.com/mcp' };
+	otherApp('.claude.json', {
+		notion: notionThere,
+		sentry: {
+			type: 'http',
+			url: 'https://mcp.sentry.dev/mcp',
+			headers: { Authorization: 'Bearer ${SENTRY_TOKEN}' }
+		},
+		books: {
+			command: 'uvx',
+			args: ['book-shelf-mcp', '--library', '/home/you/Books'],
+			env: { SHELF_KEY: 'made-up' }
+		}
+	});
+	otherApp('.gemini/settings.json', { notion: notionThere });
+	await button('Add a tool').click();
+	await button('Look in your other apps').click();
+	await text('Tools in your other apps');
+	assert.ok(await button('Add notion from Claude Code, Gemini CLI').isDisabled());
+	assert.ok(!(await page.content()).includes('made-up'));
+	await shot('add-tool-others', { fullPage: true });
+	await button('Add sentry from Claude Code').click();
+	await page.getByLabel('Key', { exact: true }).waitFor();
+	await shot('add-tool-other-key', { fullPage: true });
+	await button('Cancel').click();
+	await button('Add a tool').click();
+	await button('Look in your other apps').click();
+	await button('Add books from Claude Code').click();
+	await page.getByRole('checkbox', { name: /^books/ }).waitFor();
+	assert.deepEqual((await servers()).books.env, { SHELF_KEY: 'made-up' });
+	await button('Remove books').click();
 
 	// Pasting what the page of another tool says.
 	await button('Add a tool').click();

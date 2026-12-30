@@ -166,6 +166,7 @@ class Lull {
 		await this.#try(async () => (folder = await api.chooseFolder()));
 		return folder as string | null;
 	};
+	otherServers = () => api.otherServers();
 	start = () => this.#try(() => api.startDaemon());
 	open = (path: string) => this.#try(() => api.openPath(path));
 	openLink = (url: string) => this.#try(() => api.openLink(url));

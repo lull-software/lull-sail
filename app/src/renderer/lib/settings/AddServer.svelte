@@ -14,9 +14,11 @@
 	} from '../../../../../src/core/servers/pasted.ts';
 	import {
 		ABOUT_MAX,
+		launchOf,
 		type McpServer,
 		type ServerLaunch
 	} from '../../../../../src/core/servers/server.ts';
+	import type { FoundServer } from '../../../../../src/engine/other-apps.ts';
 	import { lull, reason } from '../state.svelte.ts';
 	import KeyFields from './KeyFields.svelte';
 
@@ -32,10 +34,13 @@
 	let known = $state.raw<KnownServer | null>(null);
 	let address = $state('');
 	let folder = $state('');
+	/** The tools of other apps, once the user asked for them, and the one picked. */
+	let others = $state.raw<FoundServer[] | null>(null);
+	let other = $state.raw<FoundServer | null>(null);
 	let pasted = $state('');
 	let pick = $state(0);
 	const options = $derived(readPasted(pasted));
-	const chosen = $derived(options[pick] ?? null);
+	const chosen = $derived(other ?? options[pick] ?? null);
 
 	let name = $state('');
 	let fields = $state<Field[]>([]);
@@ -93,6 +98,29 @@
 		const wantsKey = server.asks === 'key' || server.asks === 'address';
 		fields = wantsKey ? [{ ...KEY_FIELD }] : [];
 		if (!wantsKey) void add();
+	}
+
+	const starts = (launch: ServerLaunch) =>
+		'url' in launch ? launch.url : [launch.command, ...launch.args].join(' ');
+	/** With its keys, because a second account is the same program with another key. */
+	const same = (launch: ServerLaunch) => JSON.stringify(launch);
+	const have = $derived(
+		Object.values(lull.config?.config.tools.servers ?? {}).map((server) => same(launchOf(server)))
+	);
+
+	async function lookAround() {
+		problem = null;
+		try {
+			others = await lull.otherServers();
+		} catch (e) {
+			problem = reason(e);
+		}
+	}
+
+	function takeOver(server: FoundServer) {
+		other = server;
+		read(0);
+		if (complete && fields.every((f) => f.value)) void add();
 	}
 
 	/** Goes up when the user stops, so what still runs does nothing more. */
@@ -186,6 +214,9 @@
 				<input class="field" bind:value={address} disabled={step !== 'fill'} spellcheck="false" />
 			</label>
 		{/if}
+	{:else if other}
+		<p class="title" tabindex="-1" {@attach (title) => title.focus()}>{other.name}</p>
+		<p class="dim small command">{starts(other.launch)}</p>
 	{:else}
 		<div class="known" role="group" aria-label="Known tools">
 			{#each KNOWN_SERVERS as server, i (server.label)}
@@ -258,6 +289,45 @@
 				{/if}
 			</label>
 		{/if}
+		{#if !chosen}
+			<div class="text">
+				{#if others?.length}
+					<span id="others">Tools in your other apps</span>
+					<ul aria-labelledby="others">
+						{#each others as server (server)}
+							{@const added = have.includes(same(withFields(server.launch, server.fields)))}
+							<li>
+								<span>
+									{server.name}
+									<span class="dim small block">{server.from.join(', ')}</span>
+									<span class="dim small block command">{starts(server.launch)}</span>
+								</span>
+								<button
+									class="ghost"
+									type="button"
+									aria-label={`Add ${server.name} from ${server.from.join(', ')}`}
+									disabled={added}
+									onclick={() => takeOver(server)}>{added ? 'Added' : 'Add'}</button
+								>
+							</li>
+						{/each}
+					</ul>
+				{:else if others}
+					<p class="small" role="status">
+						Found no tools in Claude Code, Claude, Gemini CLI or Antigravity.
+					</p>
+				{:else}
+					<div>
+						<button class="voice" type="button" onclick={lookAround}>Look in your other apps</button
+						>
+					</div>
+					<span class="dim small">
+						Reads the tools you set up in Claude Code, Claude, Gemini CLI and Antigravity on this
+						computer, with their keys. They stay here until you add one.
+					</span>
+				{/if}
+			</div>
+		{/if}
 	{/if}
 
 	{#if launch && step === 'fill'}
@@ -271,7 +341,9 @@
 		{/if}
 		{#if !known && chosen?.blanks.length}
 			<p class="wrong small" role="status">
-				First replace {chosen.blanks.join(' and ')} in the text above with your own.
+				{other
+					? `Sail does not know what ${chosen.blanks.join(' and ')} stands for. Paste it with your own instead.`
+					: `First replace ${chosen.blanks.join(' and ')} in the text above with your own.`}
 			</p>
 		{/if}
 	{/if}
@@ -374,6 +446,28 @@
 
 	.status:empty {
 		display: none;
+	}
+
+	ul {
+		display: grid;
+		gap: 4px;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	li {
+		display: flex;
+		align-items: flex-start;
+		justify-content: space-between;
+		gap: 12px;
+		padding: 8px 0 8px 12px;
+		border-radius: var(--lull-radius);
+		background: var(--lull-elevated);
+	}
+
+	.command {
+		overflow-wrap: anywhere;
 	}
 
 	.buttons {

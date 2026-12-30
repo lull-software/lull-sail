@@ -1,3 +1,4 @@
+import type { FoundServer } from '../../src/engine/other-apps.ts';
 import type { Method, Methods, ServerEvent } from '../../src/core/protocol.ts';
 
 // What the window may ask of the main process. The main process holds the socket; the window
@@ -52,6 +53,8 @@ export interface LullApi {
 	chooseFile(): Promise<string | null>;
 	/** Asks for a folder: its whole path, or null when the user picks none. */
 	chooseFolder(): Promise<string | null>;
+	/** The MCP servers the user set up in other apps on this computer, keys included. */
+	otherServers(): Promise<FoundServer[]>;
 	/** Opens a link in the browser, such as a T3 Code thread. */
 	openLink(url: string): Promise<void>;
 }

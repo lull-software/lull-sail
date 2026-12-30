@@ -256,6 +256,8 @@ Whisper on the GPU needs `whisper-server` from [whisper.cpp](https://github.com/
 
 Claude can use MCP servers while it answers, such as one that reads your email. To add one, open **Settings**, then **Tools**, and choose **Add a tool**. Notion, Todoist and Linear take one click and a sign-in in your browser. GitHub takes a key, Home Assistant its address and a key, and a folder on your computer takes picking it. For anything else, paste what the page of the server says: its link, its command or its JSON for Claude, Cursor or VS Code.
 
+**Look in your other apps** lists the servers you set up in Claude Code, Claude, Gemini CLI and Antigravity, so you add one with its key in one click. Sail reads those settings only when you press it, on this computer, and takes nothing but the servers. A server you signed in to there asks for a sign-in of Sail's own.
+
 Sail starts it and adds it when it works. A new tool looks things up without asking and asks before it changes something. Choose **Change** next to it to let it do more, or to say what it is for. When a server wants you to sign in, your browser opens. Claude Code keeps that sign-in, and Sail never sees it. Claude Code signs in over https only, so a server on `http://` elsewhere in your network needs a key.
 
 **Remove** takes a tool away at once, and its key with it. For five minutes, **Undo** brings it back with its key and its sign-in, as long as the window stays open. After that, Sail tells Claude Code to forget the sign-in.
