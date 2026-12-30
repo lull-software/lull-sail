@@ -5,6 +5,7 @@
 	import CommandsPage from './CommandsPage.svelte';
 	import HistoryPage from './HistoryPage.svelte';
 	import ListeningPage from './ListeningPage.svelte';
+	import PhonePage from './PhonePage.svelte';
 	import SoundPage from './SoundPage.svelte';
 	import StatusPage from './StatusPage.svelte';
 	import ToolsPage from './ToolsPage.svelte';
@@ -20,6 +21,7 @@
 		voice: { label: 'Voice', Page: VoicePage },
 		sound: { label: 'Sound', Page: SoundPage },
 		tools: { label: 'Tools', Page: ToolsPage },
+		phone: { label: 'Phone', Page: PhonePage },
 		history: { label: 'History', Page: HistoryPage },
 		status: { label: 'Status', Page: StatusPage }
 	};

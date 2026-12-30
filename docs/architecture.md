@@ -90,6 +90,25 @@ On speakers, the microphone records through PipeWire's echo canceller (`src/engi
 
 **Server** (`src/engine/server.ts`). The socket API in [protocol.md](protocol.md).
 
+**Phone link** (`src/engine/phones/`). Lets phones the user paired reach a part of that API over the network, while `phone.enabled` is on. Node's own TLS 1.3 does the encryption, and native code in the phone app opens the connection, because a web view cannot check a self-signed certificate. `lines.ts` reads the requests, the same as on the Unix socket, and `dictation.ts` collects the sound of one press of the button for the speech model.
+
+## Threat model of the phone link
+
+What is at stake: whoever gets in can spend the user's subscription, read the history and say yes to a tool. The network is taken to be hostile, such as a shared Wi-Fi where someone can listen, change, repeat and redirect everything.
+
+| Someone who                        | Is stopped by                                                                                                                                                             |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Listens in                         | TLS 1.3 with a fresh key for each connection. A key stolen later does not open what was recorded                                                                          |
+| Pretends to be the PC              | The phone knows 100 bits of the PC's key from the pairing code, and all of it after pairing. It sends nothing before the handshake proved that key                        |
+| Pretends to be the phone           | Each phone has a random 256-bit key of its own, which it only sends inside that connection. The PC keeps its SHA-256                                                      |
+| Repeats or changes what was sent   | TLS refuses a repeated or changed record and the connection ends. A recorded connection does not open again, and the daemon takes no 0-RTT data                           |
+| Guesses the pairing code           | It holds 40 random bits for the secret, works once, for five minutes, and ends after ten wrong guesses                                                                    |
+| Floods the port                    | A stranger gets 1 KB and 5 seconds, 6 connections for each address and 32 in all. Enough of them can keep phones out, but never the PC's own clients                      |
+| Reaches the port from the internet | The daemon hangs up on every address that is not a home network, Tailscale or this computer                                                                               |
+| Found or took a paired phone       | Removing it, which closes its connection and forgets its key. Until then it can do what a phone may do, which is never a setting, a sign-in, the config or ambient speech |
+
+It does not protect against someone who photographs the pairing code and uses it first (the phone the user holds is then refused, and the other one is in the list), against a program that runs as the user on the PC, or against a phone that is itself broken into.
+
 ## Why a daemon and not the Electron app
 
 The daemon has to run all day. Electron costs a browser's memory and wakes up for rendering; the bar widget and the CLI need no window at all. So the daemon is plain Node, and the app and the bar widget are clients that can come and go. The daemon has no UI dependencies.

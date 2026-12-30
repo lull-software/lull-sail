@@ -67,6 +67,7 @@ import { createVoiceCheck } from './my-voice.ts';
 import { createNotes } from './notes.ts';
 import { createOrders } from './orders.ts';
 import { paths } from './paths.ts';
+import { createPhoneLink, type PhoneLink } from './phones/link.ts';
 import { carryOut } from './routine-steps.ts';
 import { createProviders, ProviderError, type Provider } from './providers/index.ts';
 import { checkServers, signIn, signOut } from './servers.ts';
@@ -114,7 +115,7 @@ export interface Daemon {
 	runRoutine(name: string): Status | null;
 	steerRoutine(how: Steering): Status;
 	ask(question: Methods['ask']['params']): Promise<Methods['ask']['result']>;
-	answer(allow: boolean, choice?: number): Status;
+	answer(allow: boolean, choice?: number, question?: string): Status;
 	previewVoice(): Status;
 	previewSound(): Status;
 	teachVoice(who: Speaking): Promise<Status>;
@@ -127,6 +128,9 @@ export interface Daemon {
 	signIn(name: string, server: WebServer): Promise<void>;
 	signOut(name: string): Promise<void>;
 	recent(): RecentSpeech[] | null;
+	/** Writes down sound from a phone's button. It is not kept. */
+	transcribe(samples: Float32Array): Promise<string>;
+	readonly phones: PhoneLink;
 	history(limit?: number): TurnRecord[];
 	clearHistory(): void;
 	config(): ConfigInfo;
@@ -292,6 +296,12 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 	const voices = createVoiceCheck({
 		settings: () => config.myVoice,
 		setProblem: (message) => setProblem('myVoice', message),
+		changed: publishSoon
+	});
+	const phones = createPhoneLink({
+		settings: () => config.phone,
+		file: paths.phones,
+		setProblem: (message) => setProblem('phones', message),
 		changed: publishSoon
 	});
 	const hearing = createHearing({
@@ -538,6 +548,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 			...shown(state),
 			speaking: !state.muted && listener.speaking,
 			myVoice: voices.status(),
+			phones: phones.count(),
 			problems: [...problems.values()],
 			engines: {
 				listen: listen.label,
@@ -693,6 +704,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 		if (changed((c) => [c.speakers, c.tools.music])) refreshMyOutputs();
 		setProblem('config', nextProblems.length ? nextProblems.join('; ') : null);
 		applySettings();
+		await phones.refresh();
 		if (changed((c) => [c.microphone, removesEcho(c) && c.speakers])) input.renew();
 	}
 
@@ -781,8 +793,8 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 				apply({ type: 'ask', id, ...question });
 			});
 		},
-		answer(allow, choice) {
-			apply({ type: 'answer', allow, choice });
+		answer(allow, choice, question) {
+			apply({ type: 'answer', allow, choice, question });
 			return status();
 		},
 		previewVoice() {
@@ -829,6 +841,8 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 			return signOut(name, config.providers.claude.command);
 		},
 		recent: () => recentSpeech(state),
+		transcribe: (samples) => (request ?? listen).transcribe(samples),
+		phones,
 		history: (limit) => history.list(limit),
 		clearHistory: () => history.clear(),
 		config: configInfo,
@@ -849,6 +863,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 			clearTimeout(welcomeTimer);
 			forget.stop();
 			input.stop();
+			await phones.stop();
 			const downloadsStopped = downloads.stop();
 			talking.stop();
 			voices.stopLesson('Sail stopped.');

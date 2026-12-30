@@ -242,6 +242,18 @@ describe('a question before a tool changes something', () => {
 		});
 	});
 
+	it('keeps a late yes for one question away from the next', () => {
+		const asked = run([
+			[0, typed],
+			[100, ask()]
+		]).state;
+		const late = run([[1, { type: 'answer', allow: true, question: 'q0' }]], asked);
+		expect(answers(late.effects)).toEqual([]);
+		expect(late.state.phase.kind === 'thinking' && late.state.phase.question).toBeTruthy();
+		const seen: Event = { type: 'answer', allow: true, question: 'q1' };
+		expect(answers(run([[1, seen]], asked).effects)[0]).toMatchObject({ id: 'q1', allow: true });
+	});
+
 	it('waits for a pick when there are choices, by voice or in an app', () => {
 		const choices = ['~/All TODOs.md', '~/Work/todo.md'];
 		const asked = run([

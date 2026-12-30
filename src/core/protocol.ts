@@ -58,6 +58,8 @@ export interface Status {
 	question: Question | null;
 	routine: RunningRoutine | null;
 	myVoice: MyVoice;
+	/** How many phones are paired, and how many are connected now. */
+	phones: { paired: number; connected: number };
 	problems: Problem[];
 	/** voice: the model and voice that read answers aloud, or null when answers are not read. */
 	engines: { listen: string; request: string | null; gate: string | null; voice: string | null };
@@ -136,6 +138,28 @@ export interface T3Thread {
 	link: string | null;
 }
 
+/** A phone that may reach Sail over the network. */
+export interface Phone {
+	id: string;
+	name: string;
+	/** In ms since 1970. */
+	addedAt: number;
+	connected: boolean;
+}
+
+/** What pairs one phone, once, until `expiresAt`. Show it to nobody else. */
+export interface PairingInvite {
+	/** To type by hand, with one of `hosts`. */
+	code: string;
+	/** What the QR code holds: the code and every address. */
+	qr: string;
+	hosts: string[];
+	port: number;
+	expiresAt: number;
+	/** The command that opens the port, when the firewall looks closed. */
+	firewall: string | null;
+}
+
 export interface Methods {
 	status: { params: void; result: Status };
 	/** Answers with the status, then sends events on the same connection. */
@@ -174,7 +198,8 @@ export interface Methods {
 		/** `choice` is the one the user picked, counted from 1. */
 		result: { allow: boolean; reason: string; choice?: number };
 	};
-	answer: { params: { allow: boolean; choice?: number }; result: Status };
+	/** `question` is the id of the one the user saw, so a late answer never lands on the next. */
+	answer: { params: { allow: boolean; choice?: number; question?: string }; result: Status };
 	/** Says a sample sentence in the configured voice. `cancel` stops it. */
 	previewVoice: { params: void; result: Status };
 	/** Plays the listening chime at `soundVolume`. Silent while `sounds` is off. */
@@ -209,6 +234,16 @@ export interface Methods {
 	 * request Sail works on. Fails while it works on none.
 	 */
 	recent: { params: void; result: RecentSpeech[] };
+	/**
+	 * Writes down one press of the button on a phone: base64 of 16 kHz mono 16-bit sound, at most
+	 * 60 seconds, in parts. `more` says another part follows, and only the last answers with text.
+	 */
+	transcribe: { params: { audio: string; more?: boolean }; result: { text: string | null } };
+	phones: { params: void; result: Phone[] };
+	/** Starts pairing one phone. Needs `phone.enabled`. A new code replaces the last. */
+	pairPhone: { params: void; result: PairingInvite };
+	/** Lets a phone in no longer and cuts it off at once. */
+	removePhone: { params: { id: string }; result: null };
 }
 
 export type Method = keyof Methods;

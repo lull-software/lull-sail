@@ -2,6 +2,8 @@
 
 ## 0.1.0 (unreleased)
 
+- Pair a phone: `lull-sail phone`, or Settings, Phone, shows a QR code. A paired phone reaches a part of the socket's API over your Wi-Fi or Tailscale, encrypted with TLS 1.3. It is off until you turn it on.
+- The socket can write down sound for a client that cannot (`transcribe`).
 - Take over a tool you already set up in Claude Code, Claude, Gemini CLI or Antigravity, with its key: **Look in your other apps**, under Add a tool.
 - Remove a tool with one click in the list. Undo brings it back for five minutes, with its key and its sign-in.
 - Adding a tool takes fewer steps: Notion, Todoist and Linear with one click and a sign-in, and GitHub, Home Assistant and a folder from the same list. What you paste is checked and added at once. A new tool looks things up on its own and asks before it changes something, and Change next to it lets it do more.

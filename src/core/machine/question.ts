@@ -68,6 +68,9 @@ export function ask(before: State, event: Extract<Event, { type: 'ask' }>, ctx: 
 	};
 }
 
+export const isWaiting = ({ phase }: State, question: string): boolean =>
+	phase.kind === 'thinking' && phase.question?.id === question;
+
 export function answer(state: State, allow: boolean, reason: string, choice?: number): Step {
 	const { phase } = state;
 	if (phase.kind !== 'thinking' || !phase.question) return same(state);

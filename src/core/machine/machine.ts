@@ -25,7 +25,7 @@ import {
 	typed,
 	withSource
 } from './capture.ts';
-import { answer, ask } from './question.ts';
+import { answer, ask, isWaiting } from './question.ts';
 import { hushReading, overable, readingFor, setOver } from './reading.ts';
 import { afterTalk, remember, replyDelta, replyDone, replyFailed } from './reply.ts';
 import { acted, beatOver, goOn, ownsPhase, startRoutine, steer, stopRoutine } from './routine.ts';
@@ -126,6 +126,7 @@ function handle(state: State, event: Event, ctx: Ctx): Step {
 			return same({ ...state, phase: { ...phase, read: started(phase.read, event.name, state) } });
 		}
 		case 'answer':
+			if (event.question !== undefined && !isWaiting(state, event.question)) return same(state);
 			return answer(state, event.allow, event.allow ? '' : 'The user said no.', event.choice);
 		case 'cancel':
 			return ownsPhase(state) ? stopRoutine(state, ctx) : cancel(state, ctx);

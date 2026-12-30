@@ -6,6 +6,8 @@ Lull Sail listens to a microphone all day, so mistakes here matter. Please repor
 
 - Audio and transcripts of speech the gate drops stay in the daemon's memory and are released as soon as the gate has decided, which takes well under a second. They are never written to disk, logged, sent over the socket or sent to a provider.
 - Only the user who runs the daemon can open its socket (folder mode 700, socket 600).
+- Nothing listens on the network until you turn on phones. Then only phones you paired get in, over TLS 1.3, and only for the methods in [the protocol](docs/protocol.md#from-a-phone). [The threat model](docs/architecture.md#threat-model-of-the-phone-link) says how.
+- The sound of a phone's button stays in memory and is dropped once it is written down.
 - Sail never reads or stores provider credentials. It starts the provider's own CLI.
 - The provider CLIs run without tools that edit files or run commands: Claude with `--restricted` and only the configured tools, Codex in a read-only sandbox with approvals off, Antigravity sandboxed and without auto-approval. They run in an empty folder.
 - Text from a provider is escaped before it goes into a desktop notification.
@@ -15,4 +17,5 @@ Lull Sail listens to a microphone all day, so mistakes here matter. Please repor
 
 - Anyone who can speak near the microphone, or play audio through a speaker it hears, can send a request to your provider as you. Muting closes the microphone.
 - A request goes to the provider you chose and is handled under that provider's terms.
+- Someone who holds your unlocked phone can ask Sail anything you can, read the history and say yes to a tool. Remove the phone in Settings, or with `lull-sail phone remove`.
 - Other programs running as your user can connect to the socket and read your request history, as they can read your files.

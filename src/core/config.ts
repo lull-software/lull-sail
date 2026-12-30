@@ -5,6 +5,7 @@ import { normalize } from './text.ts';
 import { wakeWords } from './wake-name.ts';
 import { EFFORTS, type Effort } from './provider-models.ts';
 import { parseServers, type McpServer } from './servers/server.ts';
+import { isHost, isPort, PHONE_PORT } from './phones.ts';
 import { unaskedTools } from './tools.ts';
 import { PROVIDERS, type Echo, type ProviderId } from './types.ts';
 
@@ -110,6 +111,13 @@ export interface Config {
 		/** One thing each, in the user's words, such as "The weather in Antwerp". */
 		items: string[];
 	};
+	/** Lets phones the user paired reach Sail over the network. Nothing listens while it is off. */
+	phone: {
+		enabled: boolean;
+		port: number;
+		/** The one address to listen on. Empty listens on every network, for near addresses only. */
+		host: string;
+	};
 	/** The user's own commands by name: a phrase, and the steps Sail then takes. */
 	routines: Routines;
 	tools: {
@@ -171,6 +179,7 @@ export const DEFAULT_CONFIG: Config = {
 	speakers: [],
 	startMuted: false,
 	welcome: { enabled: true, items: [] },
+	phone: { enabled: false, port: PHONE_PORT, host: '' },
 	routines: {},
 	tools: { servers: {}, files: [], t3: false, desktop: false, music: false, recall: false }
 };
@@ -253,6 +262,15 @@ export function parseConfig(raw: unknown): { config: Config; problems: string[] 
 	if (items.length > 12 || !items.every(isItem)) {
 		problems.push('welcome.items: at most 12 lines of text, each at most 300 characters');
 		merged.welcome.items = [];
+	}
+	if (!isPort(merged.phone.port)) {
+		problems.push(`phone.port: ${merged.phone.port} is not between 1024 and 65535`);
+		merged.phone.port = DEFAULT_CONFIG.phone.port;
+	}
+	// Falling back to every network would open more than was asked for.
+	if (merged.phone.host && !isHost(merged.phone.host)) {
+		problems.push(`phone.host: "${merged.phone.host}" is not an address, so phones are off`);
+		merged.phone = { ...merged.phone, host: '', enabled: false };
 	}
 	merged.routines = parseRoutines(merged.routines, problems);
 	return { config: merged, problems };

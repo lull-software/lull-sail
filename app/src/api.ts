@@ -32,6 +32,9 @@ export const WINDOW_METHODS = [
 	'checkServers',
 	'signIn',
 	'signOut',
+	'phones',
+	'pairPhone',
+	'removePhone',
 	'runRoutine',
 	'steerRoutine'
 ] as const satisfies readonly Method[];
