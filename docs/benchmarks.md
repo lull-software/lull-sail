@@ -238,6 +238,31 @@ An order here counts when Sail knows which one it is. An app also has to be inst
 
 `node bench/quick.ts <file> --show` lists the orders it finds in plain text, one sentence a line.
 
+## Timers
+
+`bench/timers/` holds 240 sentences another Claude model wrote without seeing the rules. It was asked to make every sentence different in structure, so many do not even say "timer": "Dumplings in, four minutes from now tell me". `node bench/timers.ts` judges them as text, one run:
+
+| Set                                           | Orders carried out | Wrong actions |
+| --------------------------------------------- | ------------------ | ------------- |
+| `practice.json`, 120, used to write the rules | 54 of 85           | 0             |
+| `exam.json`, 120, never read                  | 33 of 85           | 1             |
+| `bench/quick/` without the word timer, 789    | none to carry out  | 0             |
+
+The wrong one sets the right time under another name. A missed order goes to the provider, which carries it out with Claude and takes longer.
+
+Plainer words do better. In the train part of CLINC150, people wrote 100 ways to ask for a timer. Sail carries out 62, and nearly all of the others give no time ("set a timer for me"), so Claude has to ask. In the test part, which was only counted, it is 17 of 30. Of the 19,370 other sentences in both parts, it took none for a timer.
+
+`node bench/timers.ts --spoken <engine>` has five of Sail's voices say the 20 everyday orders in `bench/timers/spoken.json`, and reads what the speech model makes of them. One run:
+
+| Speech model                          | Right     | Another timer | Not understood |
+| ------------------------------------- | --------- | ------------- | -------------- |
+| Parakeet v3, English and Dutch        | 93 of 100 | 0             | 7              |
+| Moonshine tiny, the 14 English orders | 49 of 70  | 0             | 21             |
+
+In nearly all of the last column the model misheard "Hey Sail" ("Pay sale, set a timer"). The word "timer" is spelled for the Dutch voices, which read it as "teemer" otherwise.
+
+What this does not show: real voices, a noisy kitchen or a microphone across the room. One model wrote the first set.
+
 What this does not show: Claude wrote the sentences and sorted them, so they are its idea of how people talk. They are text. A speech model that mishears "up" as "down" makes Sail do the wrong thing, as it would with a provider.
 
 ### How soon an order happens

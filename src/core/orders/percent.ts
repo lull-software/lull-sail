@@ -10,22 +10,26 @@ const ONES: Record<string, number> = {
 	...{ one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9 },
 	...{ een: 1, twee: 2, drie: 3, vier: 4, vijf: 5, zes: 6, zeven: 7, acht: 8, negen: 9 }
 };
-const NUMBERS = new Map<string, number>([...Object.entries(TENS), ...Object.entries(ONES)]);
+/** Every whole ten up to 100 and what is between them. Not 11 to 19, except 15. */
+export const SPOKEN_NUMBERS = new Map<string, number>([
+	...Object.entries(TENS),
+	...Object.entries(ONES)
+]);
 for (const [ten, t] of Object.entries(TENS)) {
 	if (t % 10 || t > 90) continue;
 	for (const [one, o] of Object.entries(ONES)) {
-		NUMBERS.set(`${ten} ${one}`, t + o).set(`${one}en${ten}`, t + o);
+		SPOKEN_NUMBERS.set(`${ten} ${one}`, t + o).set(`${one}en${ten}`, t + o);
 	}
 }
 const NUMBER = new RegExp(
-	`^(\\d{1,3}|${[...NUMBERS.keys()].sort((a, b) => b.length - a.length).join('|')})( percent| procent)?(?= |$)`
+	`^(\\d{1,3}|${[...SPOKEN_NUMBERS.keys()].sort((a, b) => b.length - a.length).join('|')})( percent| procent)?(?= |$)`
 );
 
 /** A bare number up to 10 may be meant out of ten, so that one is for the provider. */
 export function readPercent(n: string): { percent: number; length: number } | null {
 	const hit = NUMBER.exec(n);
 	if (!hit) return null;
-	const percent = NUMBERS.get(hit[1]!) ?? Number(hit[1]);
+	const percent = SPOKEN_NUMBERS.get(hit[1]!) ?? Number(hit[1]);
 	return percent <= 100 && (hit[2] || percent > 10) ? { percent, length: hit[0].length } : null;
 }
 

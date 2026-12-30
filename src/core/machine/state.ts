@@ -2,6 +2,9 @@ import type { Beat, Act } from '../routines/beats.ts';
 import type { Begun } from '../routines/phrase.ts';
 import type { Routines } from '../routines/routine.ts';
 import type { Lang } from '../spoken.ts';
+import type { Countdown } from '../timers/countdown.ts';
+import type { TimerChange } from '../timers/plan.ts';
+import type { Timer } from '../timers/timers.ts';
 import type { Unasked } from '../tools.ts';
 import type {
 	GateVerdict,
@@ -142,8 +145,7 @@ export interface Running {
 		/** Sail says what the time is for. The time starts after it. */
 		| { kind: 'intro' }
 		| { kind: 'act'; id: string }
-		/** `left` is the time that is left while paused. */
-		| { kind: 'timer'; until: number; left: number | null }
+		| ({ kind: 'timer' } & Countdown)
 		| { kind: 'user' };
 	/** What the routine says, or the conversation of what it asks. */
 	voice: string | null;
@@ -167,11 +169,14 @@ export interface State {
 	lastHeard: { at: number; call: string; begun: Begun | null } | null;
 	/** The routine under way. It only takes a step while the phase is `listening`. */
 	routine: Running | null;
+	/** The user's own timers. They go on whatever the phase is. */
+	timers: Timer[];
 	settings: MachineSettings;
 }
 
-export type TimerName = 'capture' | 'followup' | 'question' | 'resume' | 'recall' | 'routine';
-export type Sound = 'wake' | 'done' | 'error' | 'cancel';
+export type TimerName =
+	'capture' | 'followup' | 'question' | 'resume' | 'recall' | 'routine' | 'timers';
+export type Sound = 'wake' | 'done' | 'error' | 'cancel' | 'ring';
 
 export type Event =
 	| { type: 'mute' }
@@ -201,6 +206,7 @@ export type Event =
 	/** Start a routine, as if its phrase was said. */
 	| { type: 'routine'; name: string }
 	| { type: 'steer'; do: Steering }
+	| TimerChange
 	/** A step the daemon carried out is over, also when it failed. */
 	| { type: 'acted'; id: string }
 	/** Sail finished saying something, or could not say it. */
@@ -226,6 +232,8 @@ export type Effect =
 	| { type: 'act'; id: string; routine: string; act: Act }
 	/** A turn ended (done, failed or cancelled): record it, save the note, notify. */
 	| { type: 'finished'; turn: Turn }
+	/** The time of a timer is up: tell the user. Its ring is a sound. */
+	| { type: 'timeUp'; timer: Timer }
 	/** The daemon may drop the audio of these utterances. */
 	| { type: 'release'; utteranceIds: number[] }
 	| { type: 'asked'; question: Question }
@@ -253,7 +261,11 @@ export interface Step {
 	effects: Effect[];
 }
 
-export function initialState(settings: MachineSettings, muted: boolean): State {
+export function initialState(
+	settings: MachineSettings,
+	muted: boolean,
+	timers: Timer[] = []
+): State {
 	return {
 		muted,
 		phase: { kind: 'listening' },
@@ -262,6 +274,7 @@ export function initialState(settings: MachineSettings, muted: boolean): State {
 		recent: [],
 		lastHeard: null,
 		routine: null,
+		timers,
 		settings
 	};
 }

@@ -32,7 +32,8 @@ describe('what clients see', () => {
 			draft: null,
 			turn: null,
 			question: null,
-			routine: null
+			routine: null,
+			timers: []
 		});
 	});
 

@@ -2,7 +2,6 @@ import type { Status } from '../protocol.ts';
 import {
 	beatsOf,
 	beatTitle,
-	duration,
 	HOW_TO_GO_ON,
 	isWorkout,
 	type Beat,
@@ -10,9 +9,10 @@ import {
 } from '../routines/beats.ts';
 import { heardPhrase, type Alike, type Phrase } from '../routines/phrase.ts';
 import { guideWord, saidBySail, type Guide } from '../routines/steering.ts';
-import { languageOf } from '../spoken.ts';
+import { countdown, duration, held, msLeft } from '../timers/countdown.ts';
 import { TALK } from '../tools.ts';
 import { cancel, drop } from './cancel.ts';
+import { talk } from './talk.ts';
 import { typed, withSource } from './capture.ts';
 import {
 	HALVES_MS,
@@ -143,11 +143,12 @@ function alarm({ beats, at }: Running, until: number, ctx: Ctx): number {
 
 function startTime(state: State, ms: number, ctx: Ctx): Step {
 	const routine = state.routine!;
-	const until = ctx.now + ms;
+	const time = countdown(ms, ctx.now);
+	const { until } = time;
 	const voiced = state.settings.speak && !state.muted;
 	const at = alarm(routine, until, ctx);
 	return {
-		state: { ...state, routine: { ...routine, doing: { kind: 'timer', until, left: null } } },
+		state: { ...state, routine: { ...routine, doing: { kind: 'timer', ...time } } },
 		effects: [
 			{ type: 'timer', timer: 'routine', at },
 			...(voiced && at < until ? [{ type: 'prepare', text: COUNTDOWN, lang: 'en' } as const] : [])
@@ -227,7 +228,7 @@ function tellLeft(state: State, ctx: Ctx): Step {
 	const quiet = talks && doing.kind !== 'intro' ? drop(state, ctx) : same(state);
 	if (quiet.state.phase.kind !== 'listening') return same(state);
 	if (doing.kind === 'timer') {
-		const left = Math.ceil((doing.left ?? doing.until - ctx.now) / 1000);
+		const left = Math.ceil(msLeft(doing, ctx.now) / 1000);
 		return left > 0 ? then(quiet, (s) => say(s, `${duration(left)} left.`, ctx)) : same(state);
 	}
 	if (doing.kind !== 'user') return same(state);
@@ -256,9 +257,9 @@ function pause(state: State, routine: Running, ctx: Ctx, aloud: boolean): Step {
 	const talks = state.phase.kind === 'talking' && state.phase.id === routine.voice;
 	const quiet = talks ? drop(state, ctx) : same(state);
 	const { doing } = routine;
-	const held: Running =
+	const stopped: Running =
 		doing.kind === 'timer'
-			? { ...routine, doing: { ...doing, left: Math.max(0, doing.until - ctx.now) } }
+			? { ...routine, doing: { kind: 'timer', ...held(doing, ctx.now) } }
 			: // A sentence that was cut off is said again.
 				(doing.kind === 'voice' || doing.kind === 'intro') && talks
 				? { ...routine, doing: { kind: 'due' } }
@@ -266,7 +267,7 @@ function pause(state: State, routine: Running, ctx: Ctx, aloud: boolean): Step {
 	const effects: Effect[] =
 		doing.kind === 'timer' ? [{ type: 'clearTimer', timer: 'routine' }] : [];
 	const paused: Step = {
-		state: { ...quiet.state, routine: { ...held, paused: true } },
+		state: { ...quiet.state, routine: { ...stopped, paused: true } },
 		effects: [...quiet.effects, ...effects]
 	};
 	const free = aloud && paused.state.phase.kind === 'listening';
@@ -362,15 +363,8 @@ function wait(state: State, beat: Wait, ctx: Ctx): Step {
 /** Says something of the routine's own, unless Sail has no voice now. */
 function say(state: State, text: string, ctx: Ctx): Step {
 	if (state.muted || !state.settings.speak) return same(state);
-	const id = ctx.newId();
-	return {
-		state: {
-			...state,
-			routine: { ...state.routine!, voice: id },
-			phase: { kind: 'talking', id, conversation: null, said: text, paused: false, misses: 0 }
-		},
-		effects: [{ type: 'speak', id, text, more: false, lang: languageOf(text) }]
-	};
+	const { id, state: talking, effects } = talk(state, text, ctx);
+	return { state: { ...talking, routine: { ...state.routine!, voice: id } }, effects };
 }
 
 /** What clients see of it. */

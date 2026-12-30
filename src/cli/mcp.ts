@@ -2,6 +2,7 @@ import { describeTool } from '../core/tools.ts';
 import { commandTools, describeCommand } from '../engine/commands.ts';
 import { fileTools } from '../engine/files.ts';
 import { approveTool, askDaemon, serveMcp, type Described, type Tool } from '../engine/mcp.ts';
+import { timerTools } from '../engine/timer-tools.ts';
 import { VERSION } from '../engine/version.ts';
 import { describeWelcome, welcomeTool } from '../engine/welcome.ts';
 
@@ -14,7 +15,7 @@ type Describe = (
 /** Sail's own MCP server. The daemon sets a variable for each group of tools that is on. */
 export async function mcpCommand() {
 	const files = fileTools();
-	const tools: Tool[] = [welcomeTool(), ...commandTools(), ...files.tools];
+	const tools: Tool[] = [welcomeTool(), ...commandTools(), ...timerTools(), ...files.tools];
 	const describers: Describe[] = [describeWelcome, describeCommand(), files.describe];
 	if (process.env.LULL_T3 === '1') {
 		const { describeT3, t3Tools } = await import('../engine/t3.ts');

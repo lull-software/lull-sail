@@ -3,6 +3,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Sound } from '../core/machine/state.ts';
 import { notification } from '../core/messages.ts';
+import { duration } from '../core/timers/countdown.ts';
+import { timerTitle } from '../core/timers/plan.ts';
+import type { Timer } from '../core/timers/timers.ts';
 import type { Question, TurnRecord } from '../core/types.ts';
 import { encodeWav } from './audio.ts';
 import { onPath } from './proc.ts';
@@ -11,7 +14,7 @@ import { playOn } from './speakers.ts';
 // Short tones instead of speech: a chime when Sail starts listening, another when the answer
 // is in. They are generated once into the cache, so nothing ships as a binary asset.
 
-const RATE = 24_000;
+export const RATE = 24_000;
 
 /** Notes as [frequency Hz, start s, length s]. */
 const TONES: Record<Sound, [number, number, number][]> = {
@@ -30,11 +33,20 @@ const TONES: Record<Sound, [number, number, number][]> = {
 	error: [
 		[392, 0, 0.12],
 		[311.13, 0.14, 0.22]
-	]
+	],
+	ring: [0, 0.75].flatMap((at) => [
+		[1046.5, at, 0.2],
+		[1318.5, at + 0.14, 0.2],
+		[1567.98, at + 0.28, 0.5]
+	])
 };
 
 /** In decibels, so every step of the slider sounds as big: 0.4 dB each, and 100 is the loudest. */
 const gain = (volume: number) => 0.154 * 10 ** ((volume - 100) / 50);
+
+/** The sound itself, at `RATE` samples a second. */
+export const samplesOf = (sound: Sound, volume: number): Float32Array =>
+	render(TONES[sound], gain(volume));
 
 function render(notes: [number, number, number][], loudness: number): Float32Array {
 	const length = Math.max(...notes.map(([, start, len]) => start + len)) + 0.05;
@@ -76,7 +88,7 @@ export function createFeedback(
 		const f = path.join(dir, `${sound}-${volume}.wav`);
 		if (!fs.existsSync(f)) {
 			fs.mkdirSync(dir, { recursive: true });
-			fs.writeFileSync(f, encodeWav(render(TONES[sound], gain(volume)), RATE));
+			fs.writeFileSync(f, encodeWav(samplesOf(sound, volume), RATE));
 		}
 		return f;
 	};
@@ -87,7 +99,13 @@ export function createFeedback(
 		child.unref();
 	};
 
+	const warn = (title: string, body: string) => {
+		if (!settings().notifications || !notifier) return;
+		run(notifier, ['--app-name=Lull Sail', '--urgency=normal', escape(title), escape(body)]);
+	};
+
 	return {
+		warn,
 		play(sound: Sound) {
 			const { sounds, soundVolume } = settings();
 			if (!sounds || !player) return;
@@ -111,9 +129,11 @@ export function createFeedback(
 				escape(message.body)
 			]);
 		},
-		warn(title: string, body: string) {
-			if (!settings().notifications || !notifier) return;
-			run(notifier, ['--app-name=Lull Sail', '--urgency=normal', escape(title), escape(body)]);
+		timeUp(timer: Timer) {
+			const time = duration(timer.seconds);
+			const what = timer.name ? `${timerTitle(timer)}, ${time}` : time;
+			const ago = Math.round((Date.now() - timer.until) / 60_000);
+			warn('Time is up', ago > 1 ? `${what}, ${duration(ago * 60)} ago` : what);
 		},
 		ask(question: Question) {
 			if (!settings().notifications || !notifier) return;

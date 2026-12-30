@@ -1,6 +1,7 @@
 import type { Config } from './config.ts';
 import type { McpServer } from './servers/server.ts';
 import type { RecentSpeech, Steering } from './machine/state.ts';
+import type { TimerSteering } from './timers/timers.ts';
 import type { Routines } from './routines/routine.ts';
 import type { ProviderModel } from './provider-models.ts';
 import type { ServerCheck } from './servers/check.ts';
@@ -58,6 +59,8 @@ export interface Status {
 	turn: Turn | null;
 	question: Question | null;
 	routine: RunningRoutine | null;
+	/** The user's timers, the one that is up first at the top. */
+	timers: RunningTimer[];
 	myVoice: MyVoice;
 	/** How many phones are paired, and how many are connected now. */
 	phones: { paired: number; connected: number };
@@ -92,6 +95,21 @@ export interface RunningRoutine {
 	set: { at: number; of: number; each: string } | null;
 	/** What comes after this in a few words, or null when this is the end. */
 	next: string | null;
+}
+
+/** A timer the user set. */
+export interface RunningTimer {
+	id: string;
+	/** What it is for, or null. */
+	name: string | null;
+	/** What it was set to. */
+	seconds: number;
+	/** When its time is up, in ms since 1970. Null while it is paused. */
+	endsAt: number | null;
+	/** How much time is left while it is paused, in ms. Null when it is not. */
+	left: number | null;
+	/** Its time is up, and it rings until it is stopped or for a minute. */
+	ringing: boolean;
 }
 
 /** Whether Sail answers only the user. No sound, no words and no voiceprint, only numbers. */
@@ -197,6 +215,10 @@ export interface Methods {
 	runRoutine: { params: { name: string }; result: Status };
 	/** Steers the command under way. Does nothing while there is none. */
 	steerRoutine: { params: { do: Steering }; result: Status };
+	/** Starts a timer of 1 second to 24 hours. `busy` when 20 run already. */
+	setTimer: { params: { seconds: number; name?: string }; result: Status };
+	/** Pauses a timer, lets it go on or ends it. Without `id`, all of them. */
+	steerTimer: { params: { do: TimerSteering; id?: string }; result: Status };
 	history: { params: { limit?: number } | void; result: TurnRecord[] };
 	clearHistory: { params: void; result: null };
 	config: { params: void; result: ConfigInfo };

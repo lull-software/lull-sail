@@ -6,6 +6,12 @@ import { parseConfig } from '../core/config.ts';
 import { STEERING, type Steering } from '../core/machine/state.ts';
 import { SERVER_NAME, type McpServer } from '../core/servers/server.ts';
 import { ROUTES, type RouteId } from '../core/types.ts';
+import {
+	isTimerTime,
+	MAX_TIMER_NAME,
+	TIMER_STEERING,
+	type TimerSteering
+} from '../core/timers/timers.ts';
 import type { Daemon } from './daemon.ts';
 import { createDictation, type Dictation } from './dictation.ts';
 import { answerLines, BadRequest } from './lines.ts';
@@ -104,6 +110,26 @@ export async function serve(daemon: Daemon, socketPath: string, log: (line: stri
 					throw new BadRequest('bad_request', `do must be one of ${STEERING.join(', ')}.`);
 				}
 				return daemon.steerRoutine(p.do as Steering);
+			case 'setTimer': {
+				const name = typeof p.name === 'string' ? p.name.replace(/\s+/g, ' ').trim() : '';
+				if (!isTimerTime(p.seconds)) {
+					throw new BadRequest('bad_request', 'seconds must be a whole number from 1 to 86400.');
+				}
+				if (name.length > MAX_TIMER_NAME) {
+					throw new BadRequest('bad_request', `name must be at most ${MAX_TIMER_NAME} characters.`);
+				}
+				const status = daemon.setTimer(p.seconds, name || null);
+				if (!status) throw new BadRequest('busy', 'Too many timers run already. Stop one first.');
+				return status;
+			}
+			case 'steerTimer':
+				if (!TIMER_STEERING.includes(p.do as TimerSteering)) {
+					throw new BadRequest('bad_request', `do must be one of ${TIMER_STEERING.join(', ')}.`);
+				}
+				if (p.id !== undefined && typeof p.id !== 'string') {
+					throw new BadRequest('bad_request', 'id must be a text.');
+				}
+				return daemon.steerTimer(p.do as TimerSteering, p.id);
 			case 'history': {
 				const limit = typeof p.limit === 'number' && p.limit > 0 ? Math.min(p.limit, 1000) : 50;
 				return daemon.history(limit);

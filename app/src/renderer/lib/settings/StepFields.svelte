@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { PROVIDER_NAMES } from '../../../../../src/core/messages.ts';
-	import { duration } from '../../../../../src/core/routines/beats.ts';
+	import { duration } from '../../../../../src/core/timers/countdown.ts';
 	import {
 		ROUTINE_LIMITS as MAX,
 		type RoutineStep

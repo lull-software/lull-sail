@@ -31,6 +31,7 @@ describe('Lull Music', () => {
 			[
 				'mcp__lull__read_file',
 				'mcp__lull__list_commands',
+				'mcp__lull__list_timers',
 				...['now_playing', 'list_vibes', 'list_playlists', 'list_outputs'].map(tool)
 			].join(',')
 		);

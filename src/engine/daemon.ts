@@ -23,6 +23,7 @@ import {
 	type Steering
 } from '../core/machine/state.ts';
 import { startEffects, step } from '../core/machine/machine.ts';
+import { rings } from '../core/machine/timers.ts';
 import { displayName, findLaterWake, spokenNames } from '../core/wake-name.ts';
 import {
 	afterQuick,
@@ -34,6 +35,9 @@ import {
 import { isWorkout, stepLabel } from '../core/routines/beats.ts';
 import { meantPhrase } from '../core/routines/phrase.ts';
 import { shown } from '../core/machine/shown.ts';
+import { timerOrder } from '../core/timers/order.ts';
+import { timerPlan } from '../core/timers/plan.ts';
+import { MAX_TIMERS, type TimerSteering } from '../core/timers/timers.ts';
 import type { ProviderModel } from '../core/provider-models.ts';
 import type { ServerCheck } from '../core/servers/check.ts';
 import { VOICE_SAMPLE } from '../core/spoken.ts';
@@ -78,6 +82,7 @@ import { signOuts } from './sign-outs.ts';
 import { createSpeakerList } from './speakers.ts';
 import { createTalking } from './talking.ts';
 import { createThreadList } from './t3.ts';
+import { readTimers, saveTimers } from './timer-file.ts';
 import type { ProviderRun } from './providers/provider.ts';
 import {
 	MissingModelError,
@@ -119,6 +124,10 @@ export interface Daemon {
 	/** Starts one of the user's own commands. Null while Sail works on a request. */
 	runRoutine(name: string): Status | null;
 	steerRoutine(how: Steering): Status;
+	/** Null when too many run already. */
+	setTimer(seconds: number, name: string | null): Status | null;
+	/** Without an id, all of them. */
+	steerTimer(how: TimerSteering, id?: string): Status;
 	ask(question: Methods['ask']['params']): Promise<Methods['ask']['result']>;
 	answer(allow: boolean, choice?: number, question?: string): Status;
 	previewVoice(): Status;
@@ -265,7 +274,11 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 	const fileMode = options.input.kind === 'file';
 	/** What the microphone heard of the last talk. */
 	let echo: Echo = 'heard';
-	let state = initialState(machineSettings(config, canSpeak(), echo), config.startMuted);
+	let state = initialState(
+		machineSettings(config, canSpeak(), echo),
+		config.startMuted,
+		fileMode ? [] : readTimers(paths.timers)
+	);
 
 	const stats: Stats = {
 		startedAt: Date.now(),
@@ -349,6 +362,10 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 	});
 	const orders = createOrders({
 		tools: () => config.tools,
+		timerIn(text) {
+			const order = timerOrder(text, state.settings.wake);
+			return order && timerPlan(order, state.timers, clock.now(), { silent: !config.sounds });
+		},
 		orderIn: (text) => shortOrder(text, state.settings.wake, intent?.judge),
 		worksOn: thinkingAbout,
 		apply
@@ -375,10 +392,24 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 
 	function apply(event: Event) {
 		const result = step(state, event, { now: clock.now(), newId: () => crypto.randomUUID() });
+		const { timers } = state;
 		state = result.state;
-		hearing.listener.forWords(state.routine !== null && isWorkout(state.routine.beats));
+		hearing.listener.forWords(
+			rings(state) || (state.routine !== null && isWorkout(state.routine.beats))
+		);
+		if (state.timers !== timers) keepTimers();
 		for (const effect of result.effects) perform(effect);
 		publishSoon();
+	}
+
+	function keepTimers() {
+		if (fileMode) return;
+		try {
+			saveTimers(paths.timers, state.timers);
+			setProblem('timers', null);
+		} catch (e) {
+			setProblem('timers', `The timers would not survive a restart: ${(e as Error).message}`);
+		}
 	}
 
 	const applySettings = () =>
@@ -413,6 +444,8 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 				refreshMyOutputs();
 				orders.ended(effect.turn);
 				return record(effect.turn);
+			case 'timeUp':
+				return feedback.timeUp(effect.timer);
 			case 'release':
 				return hearing.release(effect.utteranceIds);
 			case 'asked':
@@ -797,6 +830,16 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 		},
 		steerRoutine(how) {
 			apply({ type: 'steer', do: how });
+			return status();
+		},
+		setTimer(seconds, name) {
+			if (state.timers.length >= MAX_TIMERS) return null;
+			apply({ type: 'setTimer', seconds, name });
+			return status();
+		},
+		steerTimer(how, id) {
+			const ids = id === undefined ? state.timers.map((t) => t.id) : [id];
+			apply({ type: 'steerTimer', do: how, ids });
 			return status();
 		},
 		ask(question) {

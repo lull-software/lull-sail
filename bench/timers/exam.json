@@ -1,0 +1,356 @@
+[
+	{ "text": "Play jazz and stop the music after thirty minutes.", "do": "claude", "lang": "en" },
+	{ "text": "Hoe lang nog voor hij afgaat?", "do": "left", "lang": "nl" },
+	{
+		"text": "Timer for a minute and twenty seconds, please.",
+		"do": "set",
+		"lang": "en",
+		"seconds": 80
+	},
+	{ "text": "Schakel het alarmsysteem in over tien minuten.", "do": "claude", "lang": "nl" },
+	{
+		"text": "Haal de timer van tien minuten van pauze.",
+		"do": "resume",
+		"lang": "nl",
+		"seconds": 600
+	},
+	{ "text": "Timer on pause.", "do": "pause", "lang": "en" },
+	{ "text": "Take two minutes off the bread countdown.", "do": "claude", "lang": "en" },
+	{
+		"text": "Start timing an hour and a half for the roast.",
+		"do": "set",
+		"lang": "en",
+		"seconds": 5400,
+		"name": "roast"
+	},
+	{ "text": "Anderhalve minuut graag.", "do": "set", "lang": "nl", "seconds": 90 },
+	{ "text": "Okay, that's enough, stop beeping.", "do": "stop", "lang": "en" },
+	{
+		"text": "I'd like to be warned in eighteen minutes, the pizza's in.",
+		"do": "set",
+		"lang": "en",
+		"seconds": 1080,
+		"name": "pizza"
+	},
+	{ "text": "Let the 3 minute timer run again.", "do": "resume", "lang": "en", "seconds": 180 },
+	{ "text": "Geef me een seintje over 20 minuten.", "do": "set", "lang": "nl", "seconds": 1200 },
+	{
+		"text": "Hoelang moeten de aardappelen nog op de timer?",
+		"do": "left",
+		"lang": "nl",
+		"name": "aardappelen"
+	},
+	{ "text": "Continue the pasta countdown.", "do": "resume", "lang": "en", "name": "pasta" },
+	{
+		"text": "Een timertje van acht minuten voor de spruitjes, aub.",
+		"do": "set",
+		"lang": "nl",
+		"seconds": 480,
+		"name": "spruitjes"
+	},
+	{ "text": "Put the twenty minute timer on hold.", "do": "pause", "lang": "en", "seconds": 1200 },
+	{
+		"text": "Kwartier voor de rijst, alsjeblieft.",
+		"do": "set",
+		"lang": "nl",
+		"seconds": 900,
+		"name": "rijst"
+	},
+	{
+		"text": "Set the potatoes going for twenty two minutes.",
+		"do": "set",
+		"lang": "en",
+		"seconds": 1320,
+		"name": "potatoes"
+	},
+	{ "text": "I set a timer for ten minutes already.", "do": "claude", "lang": "en" },
+	{ "text": "How long is the drive to Ghent?", "do": "claude", "lang": "en" },
+	{
+		"text": "Put on one hour twenty minutes for the bread dough",
+		"do": "set",
+		"lang": "en",
+		"seconds": 4800,
+		"name": "bread dough"
+	},
+	{ "text": "Pause the timer.", "do": "pause", "lang": "en" },
+	{ "text": "timer 3 minutes", "do": "set", "lang": "en", "seconds": 180 },
+	{ "text": "Delete the countdown.", "do": "stop", "lang": "en" },
+	{ "text": "Get rid of the ten minute timer.", "do": "stop", "lang": "en", "seconds": 600 },
+	{ "text": "Stop de timer maar.", "do": "stop", "lang": "nl" },
+	{ "text": "Je mag verder aftellen.", "do": "resume", "lang": "nl" },
+	{
+		"text": "I need a timer for the eggs, six minutes.",
+		"do": "set",
+		"lang": "en",
+		"seconds": 360,
+		"name": "eggs"
+	},
+	{ "text": "Abort the 45 second countdown.", "do": "stop", "lang": "en", "seconds": 45 },
+	{
+		"text": "Zet de wekker van de oven eens juist, die loopt achter.",
+		"do": "claude",
+		"lang": "nl"
+	},
+	{ "text": "Put a timer on for the pasta.", "do": "claude", "lang": "en" },
+	{
+		"text": "Over een kwartier vertrek ik, zet de verwarming dan lager.",
+		"do": "claude",
+		"lang": "nl"
+	},
+	{
+		"text": "I want a countdown of 2 minutes and 30 seconds.",
+		"do": "set",
+		"lang": "en",
+		"seconds": 150
+	},
+	{ "text": "Buzz me after 50 minutes.", "do": "set", "lang": "en", "seconds": 3000 },
+	{ "text": "Piep elk halfuur zodat ik water drink.", "do": "claude", "lang": "nl" },
+	{ "text": "Verander de timer van de soep naar twintig minuten.", "do": "claude", "lang": "nl" },
+	{
+		"text": "Let's do 16 minutes for the quiche.",
+		"do": "set",
+		"lang": "en",
+		"seconds": 960,
+		"name": "quiche"
+	},
+	{ "text": "The timer on my microwave is broken.", "do": "claude", "lang": "en" },
+	{ "text": "Halt the 3 minute one temporarily.", "do": "pause", "lang": "en", "seconds": 180 },
+	{
+		"text": "Maak een timer aan die soep heet, veertig minuten.",
+		"do": "set",
+		"lang": "nl",
+		"seconds": 2400,
+		"name": "soep"
+	},
+	{ "text": "Stop the timer.", "do": "stop", "lang": "en" },
+	{
+		"text": "Laat de thee drie minuten trekken en zeg het dan.",
+		"do": "set",
+		"lang": "nl",
+		"seconds": 180,
+		"name": "thee"
+	},
+	{ "text": "Wake me at seven.", "do": "claude", "lang": "en" },
+	{
+		"text": "Pizza staat erin, elf minuten.",
+		"do": "set",
+		"lang": "nl",
+		"seconds": 660,
+		"name": "pizza"
+	},
+	{ "text": "Give me a status on the half hour one.", "do": "left", "lang": "en", "seconds": 1800 },
+	{ "text": "Geef me een seintje als de was klaar is.", "do": "claude", "lang": "nl" },
+	{ "text": "Has my timer got long to go?", "do": "left", "lang": "en" },
+	{
+		"text": "Read out the remaining time on the cookie timer.",
+		"do": "left",
+		"lang": "en",
+		"name": "cookie"
+	},
+	{ "text": "Over een uur moet je even piepen.", "do": "set", "lang": "nl", "seconds": 3600 },
+	{
+		"text": "Ik ga even een dutje doen, wek me over twintig minuutjes.",
+		"do": "set",
+		"lang": "nl",
+		"seconds": 1200,
+		"name": "dutje"
+	},
+	{ "text": "Fifteen minutes, go.", "do": "set", "lang": "en", "seconds": 900 },
+	{
+		"text": "Ik wil graag over drie kwartier gewaarschuwd worden.",
+		"do": "set",
+		"lang": "nl",
+		"seconds": 2700
+	},
+	{
+		"text": "I'm going to nap, set a timer for 45 minutes.",
+		"do": "set",
+		"lang": "en",
+		"seconds": 2700,
+		"name": "nap"
+	},
+	{ "text": "Cancel the timer and set a new one for eight minutes.", "do": "claude", "lang": "en" },
+	{ "text": "Please dismiss the roast timer.", "do": "stop", "lang": "en", "name": "roast" },
+	{ "text": "Turn off the pasta timer.", "do": "stop", "lang": "en", "name": "pasta" },
+	{
+		"text": "Pasta timer, nine minutes please",
+		"do": "set",
+		"lang": "en",
+		"seconds": 540,
+		"name": "pasta"
+	},
+	{
+		"text": "Kookwekker op 12 minuten voor de aardappelen",
+		"do": "set",
+		"lang": "nl",
+		"seconds": 720,
+		"name": "aardappelen"
+	},
+	{ "text": "Could you end the half hour timer?", "do": "stop", "lang": "en", "seconds": 1800 },
+	{
+		"text": "Once the pasta timer ends, start another one for the sauce of five minutes.",
+		"do": "claude",
+		"lang": "en"
+	},
+	{ "text": "Hoe zet je een timer op een iPhone?", "do": "claude", "lang": "nl" },
+	{ "text": "Ten minutes before the match starts, give me a shout.", "do": "claude", "lang": "en" },
+	{ "text": "Set a forty second timer.", "do": "set", "lang": "en", "seconds": 40 },
+	{ "text": "Hoeveel tijd is er nog?", "do": "left", "lang": "nl" },
+	{
+		"text": "If the oven is still on in twenty minutes, send me a message.",
+		"do": "claude",
+		"lang": "en"
+	},
+	{ "text": "Laat de timer weer lopen.", "do": "resume", "lang": "nl" },
+	{ "text": "an hour and three quarters on the timer", "do": "set", "lang": "en", "seconds": 6300 },
+	{ "text": "Mag ik een timer van negentig seconden?", "do": "set", "lang": "nl", "seconds": 90 },
+	{
+		"text": "Een kwartiertje timer voor de ovenschotel.",
+		"do": "set",
+		"lang": "nl",
+		"seconds": 900,
+		"name": "ovenschotel"
+	},
+	{ "text": "Remind me at noon to call the dentist.", "do": "claude", "lang": "en" },
+	{
+		"text": "We have eight minutes until the noodles are done, keep track.",
+		"do": "set",
+		"lang": "en",
+		"seconds": 480,
+		"name": "noodles"
+	},
+	{ "text": "Set two six minute timers.", "do": "claude", "lang": "en" },
+	{
+		"text": "Could you count twelve and a half minutes for the muffins?",
+		"do": "set",
+		"lang": "en",
+		"seconds": 750,
+		"name": "muffins"
+	},
+	{
+		"text": "Could you please start a five minute countdown?",
+		"do": "set",
+		"lang": "en",
+		"seconds": 300
+	},
+	{ "text": "Set a timer for ten minutes.", "do": "set", "lang": "en", "seconds": 600 },
+	{ "text": "Countdown, two and a half hours.", "do": "set", "lang": "en", "seconds": 9000 },
+	{
+		"text": "Give the cookies eleven minutes.",
+		"do": "set",
+		"lang": "en",
+		"seconds": 660,
+		"name": "cookies"
+	},
+	{
+		"text": "Kun je de timer van vijf minuten uitzetten?",
+		"do": "stop",
+		"lang": "nl",
+		"seconds": 300
+	},
+	{
+		"text": "She told me to set the timer for an hour, can you believe it?",
+		"do": "claude",
+		"lang": "en"
+	},
+	{ "text": "On the 45 minute timer, what remains?", "do": "left", "lang": "en", "seconds": 2700 },
+	{ "text": "In half an hour give me a beep.", "do": "set", "lang": "en", "seconds": 1800 },
+	{
+		"text": "Tea is steeping, tell me after three and a half minutes.",
+		"do": "set",
+		"lang": "en",
+		"seconds": 210,
+		"name": "tea"
+	},
+	{ "text": "Set a sleep timer on the speaker for an hour.", "do": "claude", "lang": "en" },
+	{ "text": "Een minuut of vijf à zes, zoiets.", "do": "claude", "lang": "nl" },
+	{ "text": "never mind the timer, scrap it", "do": "stop", "lang": "en" },
+	{ "text": "Three rounds of 30 seconds work and 10 seconds rest.", "do": "claude", "lang": "en" },
+	{ "text": "One hour timer.", "do": "set", "lang": "en", "seconds": 3600 },
+	{
+		"text": "Voor het brooddeeg: twee uur.",
+		"do": "set",
+		"lang": "nl",
+		"seconds": 7200,
+		"name": "brooddeeg"
+	},
+	{ "text": "Timer off.", "do": "stop", "lang": "en" },
+	{
+		"text": "Would you be so kind as to time thirteen minutes?",
+		"do": "set",
+		"lang": "en",
+		"seconds": 780
+	},
+	{ "text": "How many minutes does it take to hard boil an egg?", "do": "claude", "lang": "en" },
+	{
+		"text": "Uh, give me forty five seconds on the clock.",
+		"do": "set",
+		"lang": "en",
+		"seconds": 45
+	},
+	{ "text": "Herinner me er om vijf uur aan dat de oven uit moet.", "do": "claude", "lang": "nl" },
+	{ "text": "Are we nearly there with that countdown?", "do": "left", "lang": "en" },
+	{
+		"text": "Hey, set up a timer of 1 hour and 5 minutes.",
+		"do": "set",
+		"lang": "en",
+		"seconds": 3900
+	},
+	{ "text": "Hervat die van de soep.", "do": "resume", "lang": "nl", "name": "soep" },
+	{
+		"text": "I no longer need the laundry one, remove it.",
+		"do": "stop",
+		"lang": "en",
+		"name": "laundry"
+	},
+	{ "text": "Hoelang is het rijden naar Antwerpen?", "do": "claude", "lang": "nl" },
+	{ "text": "Pause the one for the bread, please.", "do": "pause", "lang": "en", "name": "bread" },
+	{
+		"text": "You can kill the egg timer, they're done.",
+		"do": "stop",
+		"lang": "en",
+		"name": "egg"
+	},
+	{
+		"text": "Boiled egg, five and a half minutes",
+		"do": "set",
+		"lang": "en",
+		"seconds": 330,
+		"name": "egg"
+	},
+	{
+		"text": "Right, the chicken needs an hour and fifteen minutes, time that.",
+		"do": "set",
+		"lang": "en",
+		"seconds": 4500,
+		"name": "chicken"
+	},
+	{
+		"text": "remind me in twelve minutes to check the oven",
+		"do": "set",
+		"lang": "en",
+		"seconds": 720,
+		"name": "oven"
+	},
+	{ "text": "Start een timer van drie minuten en eentje van acht.", "do": "claude", "lang": "nl" },
+	{ "text": "Timer van tweeënhalve minuut", "do": "set", "lang": "nl", "seconds": 150 },
+	{ "text": "Can you make timers louder?", "do": "claude", "lang": "en" },
+	{ "text": "Wait, stop counting for a second, I'll be back.", "do": "pause", "lang": "en" },
+	{ "text": "Stop de timer niet.", "do": "claude", "lang": "nl" },
+	{ "text": "Let me know when 20 minutes are up.", "do": "set", "lang": "en", "seconds": 1200 },
+	{ "text": "Take the timer off hold.", "do": "resume", "lang": "en" },
+	{
+		"text": "Kijk even naar de soeptimer, hoever zit die?",
+		"do": "left",
+		"lang": "nl",
+		"name": "soep"
+	},
+	{ "text": "Kun je de tijd opnemen terwijl ik loop?", "do": "claude", "lang": "nl" },
+	{ "text": "Set a timer for a few minutes.", "do": "claude", "lang": "en" },
+	{ "text": "Set a timer.", "do": "claude", "lang": "en" },
+	{ "text": "Turn off the lights in a quarter of an hour.", "do": "claude", "lang": "en" },
+	{ "text": "Cancel my timer please", "do": "stop", "lang": "en" },
+	{ "text": "When the timer goes off, play some music.", "do": "claude", "lang": "en" },
+	{ "text": "Eieren, zes minuutjes.", "do": "set", "lang": "nl", "seconds": 360, "name": "eieren" },
+	{ "text": "I can't see it from here, how long until it goes off?", "do": "left", "lang": "en" }
+]

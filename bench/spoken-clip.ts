@@ -14,8 +14,9 @@ const noise = () => ((seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5) * 
 /** The sentence at 16 kHz with a second of quiet room before and after it. */
 export async function clip(text: string, lang: string, sid: number): Promise<Float32Array> {
 	const generationConfig = { sid, speed: 1, numSteps: STEPS, extra: { lang } };
-	// Dutch voices read "Sail" by Dutch spelling rules, as in bench/stt/clips.py.
-	const spoken = lang === 'nl' ? text.replaceAll('Sail', 'Seel') : text;
+	// Dutch voices read "Sail" and "timer" by Dutch spelling rules, as in bench/stt/clips.py.
+	const spoken =
+		lang === 'nl' ? text.replaceAll('Sail', 'Seel').replaceAll('timer', 'taaimer') : text;
 	const said = await (
 		await (tts ??= loadVoice(4))
 	).generateAsync({ text: spoken, sid, speed: 1, generationConfig });

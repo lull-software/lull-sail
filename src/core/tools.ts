@@ -69,10 +69,14 @@ const MUSIC = [
 	'set_repeat'
 ].map((t) => `mcp__${MUSIC_SERVER}__${t}`);
 
+/** Neither do the timers: at worst, one rings that the user did not set. */
+const TIMERS = ['set_timer', 'change_timer'].map((t) => `mcp__${LULL_SERVER}__${t}`);
+const NEVER_ASK = [...MUSIC, ...TIMERS];
+
 /** `read`: the sources the conversation has read so far. */
 export function runsUnasked(tool: string, read: string[], unasked: Unasked): boolean {
 	const fine = unasked[tool];
-	return MUSIC.includes(tool) || (!!fine && read.every((source) => fine.includes(source)));
+	return NEVER_ASK.includes(tool) || (!!fine && read.every((source) => fine.includes(source)));
 }
 
 const OUTSIDE = ['read_file', 'recent_speech'].map((t) => `mcp__${LULL_SERVER}__${t}`);
@@ -91,6 +95,7 @@ export function allowedTools(tools: Config['tools']): string[] {
 	const mine = [
 		'read_file',
 		'list_commands',
+		'list_timers',
 		...(tools.t3 ? T3_READ_TOOLS : []),
 		...(tools.desktop ? DESKTOP_READ_TOOLS : []),
 		...(tools.recall ? ['recent_speech'] : [])

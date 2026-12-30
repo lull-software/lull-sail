@@ -82,7 +82,11 @@ export function household(config: Config, settings: Partial<MachineSettings> = {
 						? [`say ${e.text}`]
 						: e.type === 'run'
 							? [`ask ${e.turn.heard}`]
-							: []
+							: e.type === 'timeUp'
+								? [`time up ${e.timer.seconds}`]
+								: e.type === 'sound' && e.sound === 'ring'
+									? ['ring']
+									: []
 			);
 		},
 		acted() {
