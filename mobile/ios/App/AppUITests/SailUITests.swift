@@ -12,7 +12,8 @@ final class SailUITests: XCTestCase {
     func testPairAskAndLoseThePc() throws {
         let code = try XCTUnwrap(ProcessInfo.processInfo.environment["SAIL_CODE"])
         app.launch()
-        see("Pair with your PC", 60)
+        // The first start on a fresh simulator took 8 to over 60 seconds on the Macs of GitHub.
+        see("Pair with your PC", 180)
         shot("pair-start")
 
         tap("Type it")
@@ -62,7 +63,7 @@ final class SailUITests: XCTestCase {
         tap("5 min")
         let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let allow = system.alerts.buttons["Allow"]
-        XCTAssert(allow.waitForExistence(timeout: 10), "never asked for notifications")
+        XCTAssert(allow.waitForExistence(timeout: 30), "never asked for notifications")
         shot("timer-asks-notifications")
         allow.tap()
         ask("set a tea timer for 8 seconds")
@@ -72,11 +73,12 @@ final class SailUITests: XCTestCase {
         shot("timer-up")
         ask("stop")
         gone("Time is up")
-        ask("set an egg timer for 20 seconds")
+        // A busy simulator can take 20 seconds to leave the app, and it only notifies when away.
+        ask("set an egg timer for 60 seconds")
         XCUIDevice.shared.press(.home)
         let egg = system.descendants(matching: .any)
             .matching(NSPredicate(format: "label CONTAINS 'Time is up'")).firstMatch
-        XCTAssert(egg.waitForExistence(timeout: 40), "no notification with the app away")
+        XCTAssert(egg.waitForExistence(timeout: 90), "no notification with the app away")
         shot("timer-away")
         app.activate()
         see("Egg")
@@ -86,7 +88,7 @@ final class SailUITests: XCTestCase {
 
         app.webViews.buttons["Hold to talk"].press(forDuration: 0.1)
         let refuse = system.alerts.buttons.element(boundBy: 0)
-        XCTAssert(refuse.waitForExistence(timeout: 10), "never asked for the microphone")
+        XCTAssert(refuse.waitForExistence(timeout: 30), "never asked for the microphone")
         shot("talk-asks-microphone")
         refuse.tap()
         see("Sail may not use the microphone.")
@@ -106,20 +108,20 @@ final class SailUITests: XCTestCase {
         ready()
 
         ask("go away")
-        see("Cannot reach", 20)
+        see("Cannot reach", 40)
         shot("talk-away")
         ask("Time to stretch")
         see("Neck rolls")
         shot("running-away")
         tap("Stop")
-        ready(40)
+        ready(60)
 
         ask("remove me")
-        see("Your PC removed this phone", 20)
+        see("Your PC removed this phone", 40)
         shot("pair-removed")
         app.terminate()
         app.launch()
-        see("Pair with your PC", 30)
+        see("Pair with your PC", 60)
     }
 
     private func element(_ text: String) -> XCUIElement {
@@ -127,29 +129,29 @@ final class SailUITests: XCTestCase {
             .matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
     }
 
-    private func see(_ text: String, _ seconds: Double = 15) {
+    private func see(_ text: String, _ seconds: Double = 40) {
         XCTAssert(element(text).waitForExistence(timeout: seconds), "never saw \(text)")
     }
 
-    private func gone(_ text: String, _ seconds: Double = 10) {
+    private func gone(_ text: String, _ seconds: Double = 30) {
         let left = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: element(text))
         wait(for: [left], timeout: seconds)
     }
 
     /// Connected again, with the last answer on screen.
-    private func ready(_ seconds: Double = 30) {
+    private func ready(_ seconds: Double = 60) {
         see("This made-up answer comes from the demo daemon", seconds)
     }
 
     private func tap(_ name: String) {
         let button = app.webViews.buttons[name].firstMatch
-        XCTAssert(button.waitForExistence(timeout: 10), "no button \(name)")
+        XCTAssert(button.waitForExistence(timeout: 30), "no button \(name)")
         button.tap()
     }
 
     private func type(_ text: String, into field: Int) {
         let box = app.webViews.textFields.element(boundBy: field)
-        XCTAssert(box.waitForExistence(timeout: 10))
+        XCTAssert(box.waitForExistence(timeout: 30))
         box.tap()
         box.typeText(text)
     }
@@ -165,7 +167,7 @@ final class SailUITests: XCTestCase {
         tap("Type")
         type(text + "\n", into: 0)
         // The buttons move down with the keyboard, and a tap on the way misses them.
-        XCTAssert(app.keyboards.firstMatch.waitForNonExistence(timeout: 10), "the keyboard stays")
+        XCTAssert(app.keyboards.firstMatch.waitForNonExistence(timeout: 30), "the keyboard stays")
         app.webViews.buttons["Talk"].firstMatch.tap()
     }
 

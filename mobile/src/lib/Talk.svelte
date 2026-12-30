@@ -10,6 +10,7 @@
 
 	let below = $state<'hold' | 'type' | 'timer'>('hold');
 	let text = $state('');
+	let sending = $state(false);
 
 	const away = $derived(sail.connection === 'away');
 	const ready = $derived(sail.connection === 'connected');
@@ -26,13 +27,15 @@
 
 	async function send(event: Event) {
 		event.preventDefault();
-		if (!text.trim()) return;
+		if (sending || !text.trim()) return;
 		// Closes the keyboard, which lies over the answer.
 		(document.activeElement as HTMLElement | null)?.blur();
+		sending = true;
 		await sail.said(text.trim()).then(
 			() => (text = ''),
 			() => {}
 		);
+		sending = false;
 	}
 
 	/** Keeps the button held while the finger slides off it. */
@@ -115,9 +118,7 @@
 						enterkeyhint="send"
 						autocomplete="off"
 					/>
-					<button class="primary" type="submit" disabled={!sail.canTalk || !text.trim()}
-						>Send</button
-					>
+					<button class="primary" type="submit" disabled={sending || !text.trim()}>Send</button>
 				</form>
 			{:else}
 				<button
@@ -235,9 +236,6 @@
 		background: radial-gradient(circle at 50% 35%, var(--lull-quiet), var(--lull-elevated) 72%);
 		color: var(--lull-silver);
 		touch-action: none;
-		user-select: none;
-		-webkit-user-select: none;
-		-webkit-touch-callout: none;
 		transition:
 			transform 200ms ease,
 			box-shadow 200ms ease;

@@ -51,6 +51,13 @@ input {
 	color: inherit;
 }
 
+/* A press that lasts a little too long still presses, and does not select the word. */
+button {
+	user-select: none;
+	-webkit-user-select: none;
+	-webkit-touch-callout: none;
+}
+
 :focus-visible {
 	outline: 2px solid var(--lull-mid);
 	outline-offset: 2px;
