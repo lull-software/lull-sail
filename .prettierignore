@@ -3,5 +3,6 @@ package-lock.json
 *.py
 bench/corpus.json
 app/
+mobile/
 manifest.json
 omarchy/

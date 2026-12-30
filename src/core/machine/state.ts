@@ -192,8 +192,10 @@ export type Event =
 	| { type: 'replyFailed'; turnId: string; error: TurnError }
 	| { type: 'ask'; id: string; title: string; detail: string; tool?: string; choices?: string[] }
 	| { type: 'toolUsed'; turnId: string; name: string }
-	/** `choice` counts from 1. */
-	/** `question`: the one the user saw. When another waits by now, the answer changes nothing. */
+	/**
+	 * `choice` counts from 1. `question` is the id of the one the user saw: when another waits by
+	 * now, the answer changes nothing.
+	 */
 	| { type: 'answer'; allow: boolean; choice?: number; question?: string }
 	| { type: 'cancel' }
 	/** Start a routine, as if its phrase was said. */

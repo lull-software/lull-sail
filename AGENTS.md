@@ -47,6 +47,9 @@ docs/                architecture, protocol, benchmarks
 app/                 the Electron app: src/main holds the socket, src/renderer is Svelte 5 with the
                      lull-brand tokens (lib/settings/ has one component per page of the settings),
                      scripts/fake-daemon.mjs serves made-up data for the demo and screenshots
+mobile/              the phone app: Capacitor with Svelte 5, one web view for both systems. src/lib/native.ts is what the native
+                     half offers: the pinned connection (LinkPlugin), the microphone and the voice (VoicePlugin), in Java and in Swift.
+                     scripts/fake-pc.ts is a PC to try it with, and the iOS workflow drives the app against it in a simulator
 omarchy/             the Omarchy bar widget (QML), with its own AGENTS.md; manifest.json at the root
 ```
 
@@ -55,6 +58,7 @@ omarchy/             the Omarchy bar widget (QML), with its own AGENTS.md; manif
 ```sh
 npm test && npm run check && npm run lint
 cd app && npm run check && npm run lint && npm run screenshots
+cd mobile && npm run check && npm run lint
 ```
 
 `npm run screenshots` runs Electron on Chromium's headless platform against the fake daemon. Look at every image after a change to the window.

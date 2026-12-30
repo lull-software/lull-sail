@@ -2,6 +2,7 @@
 
 ## 0.1.0 (unreleased)
 
+- An app for Android and iOS in `mobile/`: hold a button, talk to Sail on your PC and hear the answer. You build it yourself for now.
 - Pair a phone: `lull-sail phone`, or Settings, Phone, shows a QR code. A paired phone reaches a part of the socket's API over your Wi-Fi or Tailscale, encrypted with TLS 1.3. It is off until you turn it on.
 - The socket can write down sound for a client that cannot (`transcribe`).
 - Take over a tool you already set up in Claude Code, Claude, Gemini CLI or Antigravity, with its key: **Look in your other apps**, under Add a tool.
