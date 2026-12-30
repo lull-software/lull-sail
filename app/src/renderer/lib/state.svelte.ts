@@ -114,6 +114,13 @@ class Lull {
 		}
 	};
 
+	/** Towns by that name. Null when it could not look. */
+	findTowns = async (name: string) => {
+		let towns: string[] | null = null;
+		await this.#try(async () => (towns = await api.call('towns', { name })));
+		return towns as string[] | null;
+	};
+
 	listModels = async (provider: ProviderId) => {
 		const current = () => this.config?.config.provider === provider;
 		this.models = this.modelsError = null;

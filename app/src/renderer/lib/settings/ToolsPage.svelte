@@ -2,6 +2,7 @@
 	import type { Config } from '../../../../../src/core/config.ts';
 	import { lull } from '../state.svelte.ts';
 	import Check from './Check.svelte';
+	import Places from './Places.svelte';
 	import Section from './Section.svelte';
 	import Servers from './Servers.svelte';
 
@@ -34,9 +35,17 @@
 		}
 	];
 
+	/** Sail may no longer read it, so it is no place to look either. */
 	const forget = (file: string) =>
-		lull.configure({ tools: { files: config.tools.files.filter((f) => f !== file) } });
+		lull.configure({
+			tools: {
+				files: config.tools.files.filter((f) => f !== file),
+				sources: config.tools.sources.filter((s) => s.in !== file)
+			}
+		});
 </script>
+
+<Places {config} />
 
 <Section id="tools" title="Tools">
 	{#each TOOLS as { id, title, about } (id)}

@@ -355,7 +355,7 @@ The app writes to `tools.servers` in the config, where you can also add a server
 
 ### Where to look
 
-Tell Sail once where to find something, and it looks there from then on. Say "Hey Sail, I live in Ghent" or "my school tasks are in school.md", and say yes when it asks. When you ask for the weather and no town is set, Sail asks which one. The places are in the config:
+Tell Sail once where to find something, and it looks there from then on. Say "Hey Sail, I live in Ghent" or "my school tasks are in school.md", and say yes when it asks. When you ask for the weather and no town is set, Sail asks which one. Or set the places in **Settings**, under **Tools**. They are in the config too:
 
 ```json
 {

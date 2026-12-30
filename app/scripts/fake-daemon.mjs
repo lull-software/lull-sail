@@ -401,6 +401,10 @@ export async function startFakeDaemon(
 			case 'speakers':
 				if (!speakers) throw { code: 'failed', message: 'Sail needs PipeWire (pw-dump).' };
 				return speakers;
+			case 'towns':
+				return ['Flanders, Belgium', 'Ohio, United States', 'New York, United States']
+					.map((where) => `Antwerp, ${where}`)
+					.filter((town) => town.toLowerCase().startsWith(params.name.toLowerCase()));
 			case 'models':
 				return config.provider === 'claude' ? CLAUDE_MODELS : OTHER_MODELS;
 			case 'threads':

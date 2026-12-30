@@ -138,6 +138,7 @@ export interface Daemon {
 	teachVoice(who: Speaking): Promise<Status>;
 	forgetVoice(): Promise<Status>;
 	speakers(): Promise<Speaker[]>;
+	towns(name: string): Promise<string[]>;
 	models(): Promise<ProviderModel[]>;
 	threads(): Promise<T3Thread[]>;
 	/** Without `servers`, the ones that are on in the config. */
@@ -363,6 +364,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 		spoken: (id) => apply({ type: 'spoken', id }),
 		setProblem: (message) => setProblem('voice', message)
 	});
+	const weather = weatherService();
 	const orders = createOrders({
 		tools: () => config.tools,
 		timerIn(text) {
@@ -374,7 +376,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 			tools: () => config.tools,
 			wake: () => state.settings.wake,
 			judge: () => intent?.judge ?? null,
-			weather: weatherService(),
+			weather,
 			now: () => new Date()
 		}).lookUp,
 		worksOn: thinkingAbout,
@@ -887,6 +889,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 			return status();
 		},
 		speakers: () => speakers(config.speakers),
+		towns: async (name) => (await weather.towns(name)).map((t) => t.label),
 		models: () => providers[config.provider].models(),
 		threads: () =>
 			config.tools.t3

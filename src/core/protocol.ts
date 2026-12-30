@@ -250,6 +250,8 @@ export interface Methods {
 	forgetVoice: { params: void; result: Status };
 	/** The output devices connected now and the picked ones that are not, by description. */
 	speakers: { params: void; result: Speaker[] };
+	/** Towns by that name for the weather in `tools.sources`, the best known first. */
+	towns: { params: { name: string }; result: string[] };
 	/** The models the provider in use offers, for `providers.<provider>.model`. */
 	models: { params: void; result: ProviderModel[] };
 	/** The T3 Code threads that changed in the last week, newest first. Needs `tools.t3`. */

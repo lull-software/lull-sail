@@ -570,6 +570,40 @@ try {
 
 	await settings('Tools');
 	await text('All tasks.md');
+
+	// Where Sail looks something up: a town, a file, a server or a page.
+	const places = page.getByRole('region', { name: 'Where to look' });
+	const place = (name) => places.getByRole('button', { name, exact: true });
+	const sources = async () =>
+		(await page.evaluate(() => window.lull.call('config'))).config.tools.sources;
+	await places.scrollIntoViewIfNeeded();
+	await shot('places-none');
+	await place('Set town, Weather').click();
+	await places.getByLabel('Your town').fill('Nowhere');
+	await place('Find').click();
+	await text('No town is called that');
+	await places.getByLabel('Your town').fill('Antwerp');
+	await place('Find').click();
+	await place('Antwerp, Ohio, United States').waitFor();
+	await shot('places-town');
+	await place('Antwerp, Flanders, Belgium').click();
+	await place('Add, Tasks').click();
+	assert.equal(await place('Save').isDisabled(), true);
+	await place('Pick a file').click();
+	await shot('places-tasks');
+	await place('Save').click();
+	await place('Add, Anything else').click();
+	await places.getByLabel('What you find there').fill('the opening hours of my gym');
+	await places.getByLabel('Address of a web page').fill('https://gym.example/hours');
+	await shot('places-other');
+	await place('Save').click();
+	await place('Remove the opening hours of my gym: https://gym.example/hours').waitFor();
+	assert.deepEqual(
+		(await sources()).map((s) => s.for),
+		['weather', 'tasks', 'other']
+	);
+	await shot('places', { fullPage: true });
+
 	const servers = async () =>
 		(await page.evaluate(() => window.lull.call('config'))).config.tools.servers;
 	await page.getByRole('checkbox', { name: /^mail/ }).uncheck();
