@@ -16,7 +16,7 @@ import { Timers } from './timers.svelte.ts';
 const RETRY_MS = 3000;
 const ALIVE_MS = 15_000;
 /** The native side gives up before this. A call it never answers ends here. */
-const CONNECT_MS = 15_000;
+const CONNECT_MS = 20_000;
 /** A shorter press is a tap by someone who does not know to hold it. */
 const TAP_MS = 350;
 const MAX_PRESS_MS = 60_000;
@@ -172,7 +172,7 @@ class Sail {
 	/** Whether the PC is there, once an attempt that is under way has ended. */
 	async #isThere(): Promise<boolean> {
 		if (this.connection === 'connecting') {
-			this.notice = `Connecting to ${this.pcName}.`;
+			this.notice = `Waiting for ${this.pcName}.`;
 			await (this.#attempt?.catch(() => {}) ?? this.connect());
 		}
 		return this.connection === 'connected';
