@@ -3,7 +3,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { parseConfig } from '../src/core/config.ts';
-import { readsByName } from '../src/core/servers/check.ts';
+import { firstRules, readsByName } from '../src/core/servers/check.ts';
+import { KNOWN_SERVERS } from '../src/core/servers/known.ts';
 import { readConfig, writeConfig } from '../src/engine/config-file.ts';
 
 // A stand-in for Claude Code 2.1.357. It answers `mcp_status` as that one does for each kind of
@@ -47,7 +48,7 @@ const status = (name) => {
 	if (name === 'noapps') return failed('Incompatible auth server: does not support dynamic client registration');
 	if (name === 'nohost') return failed('ECONNREFUSED: Unable to connect.');
 	const isSigned = () => fs.existsSync(signed) && fs.readFileSync(signed, 'utf8') === mcpServers[name].url;
-	if (name === 'pages' && !isSigned()) return { name, status: 'needs-auth' };
+	if (name === 'lan' || (name === 'pages' && !isSigned())) return { name, status: 'needs-auth' };
 	const tools = [
 		{ name: 'peek', annotations: { readOnly: true } },
 		{ name: 'get_and_wipe', annotations: { destructive: true } },
@@ -170,6 +171,13 @@ describe('signing in to a tool server', () => {
 		expect(fs.readFileSync(own, 'utf8')).toBe(web('pages').url);
 	});
 
+	it('is not offered over plain http, where Claude Code refuses to sign in', async () => {
+		const { lan } = parsed({ lan: { url: 'http://homeassistant.local:8123/api/mcp' } });
+		const local = parsed({ pages: { url: 'http://127.0.0.1:8123/mcp' } }).pages!;
+		const checks = await servers.checkServers({ lan: lan!, pages: local }, claude);
+		expect(checks).toEqual({ lan: { state: 'wantsKey' }, pages: { state: 'signIn' } });
+	});
+
 	it('says so when the service only takes a key', async () => {
 		const signingIn = servers.signIn('noapps', web('noapps'), claude);
 		await expect(signingIn).rejects.toThrow('Use a key instead');
@@ -206,6 +214,27 @@ describe('which tools only look things up', () => {
 		];
 		for (const name of looks) expect(readsByName(name), name).toBe(true);
 		for (const name of changes) expect(readsByName(name), name).toBe(false);
+	});
+});
+
+describe('what a new tool may do', () => {
+	it('is looking things up, and everything else asks first', () => {
+		const tools = [
+			{ name: 'search_mail', reads: true },
+			{ name: 'send_mail', reads: false }
+		];
+		const rules = { enabled: true, allow: ['search_mail'], unasked: [], about: '' };
+		expect(firstRules('work', tools)).toEqual({ ...rules, category: 'email' });
+		expect(firstRules('work', tools, 'notes')).toEqual({ ...rules, category: 'notes' });
+	});
+});
+
+describe('the known tools', () => {
+	it('are all servers the config takes, each with a name and an address of its own', () => {
+		const list = Object.fromEntries(KNOWN_SERVERS.map((s) => [s.name, s.launch]));
+		const { config, problems } = parseConfig({ tools: { servers: list } });
+		expect(problems).toEqual([]);
+		expect(Object.keys(config.tools.servers)).toHaveLength(KNOWN_SERVERS.length);
 	});
 });
 

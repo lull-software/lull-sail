@@ -3,74 +3,45 @@
 	import {
 		CATEGORIES,
 		CATEGORY_IDS,
-		guessCategory,
 		type CategoryId
 	} from '../../../../../src/core/servers/categories.ts';
 	import { ABOUT_MAX, launchOf, type McpServer } from '../../../../../src/core/servers/server.ts';
-	import {
-		readPasted,
-		serverName,
-		toFields,
-		withFields,
-		type Field
-	} from '../../../../../src/core/servers/pasted.ts';
+	import { KEY_FIELD } from '../../../../../src/core/servers/known.ts';
+	import { toFields, withFields, type Field } from '../../../../../src/core/servers/pasted.ts';
 	import type { ServerCheck } from '../../../../../src/core/servers/check.ts';
 	import { lull, reason } from '../state.svelte.ts';
 	import FreeTools from './FreeTools.svelte';
+	import KeyFields from './KeyFields.svelte';
 
-	let {
-		saved = null,
-		onclose
-	}: { saved?: { name: string; server: McpServer } | null; onclose: () => void } = $props();
+	let { saved, onclose }: { saved: { name: string; server: McpServer }; onclose: () => void } =
+		$props();
 
 	// The editor opens for one tool and closes after it, so it copies what is saved once.
 	const start = untrack(() => $state.snapshot(saved)) as typeof saved;
-	const taken = $derived(Object.keys(lull.config?.config.tools.servers ?? {}));
+	const { name } = start;
 
-	let pasted = $state('');
-	let pick = $state(0);
-	const options = $derived(readPasted(pasted));
-	const chosen = $derived(options[pick] ?? null);
+	let fields = $state<Field[]>(toFields(start.server));
+	let category = $state<CategoryId>(start.server.category);
+	let about = $state(start.server.about);
+	let allow = $state<string[]>(start.server.allow);
+	let unasked = $state<string[]>(start.server.unasked);
 
-	let name = $state(start?.name ?? '');
-	let fields = $state<Field[]>(start ? toFields(start.server) : []);
-	let category = $state<CategoryId>(start?.server.category ?? 'other');
-	let about = $state(start?.server.about ?? '');
-	let allow = $state<string[]>(start?.server.allow ?? []);
-	let unasked = $state<string[]>(start?.server.unasked ?? []);
-
-	const base = $derived(start ? launchOf(start.server) : (chosen?.launch ?? null));
-	const launch = $derived(base && withFields(base, fields));
-	const nameTaken = $derived(!start && taken.includes(name));
+	const base = launchOf(start.server);
+	const launch = $derived(withFields(base, fields));
 
 	let busy = $state<'check' | 'signIn' | null>(null);
 	let problem = $state<string | null>(null);
 	let removing = $state(false);
-	/** The sign-in to forget when a new tool is not added after all. */
-	let signedIn: string | null = null;
 
-	// What was checked, so a change to the name, the address or a key asks for a new check.
-	const key = $derived(JSON.stringify([name, launch]));
+	// What was checked, so a change to a key asks for a new check.
+	const key = $derived(JSON.stringify(launch));
 	let found = $state<{ key: string; check: ServerCheck } | null>(null);
 	const check = $derived(found?.key === key ? found.check : null);
 	const tools = $derived(check?.state === 'ready' ? check.tools : []);
 	const ready = $derived(check?.state === 'ready');
 
-	const freeName = (wanted: string) => {
-		let free = wanted;
-		for (let n = 2; taken.includes(free); n++) free = `${wanted}-${n}`;
-		return free;
-	};
-
-	function read(option: number) {
-		pick = option;
-		problem = null;
-		name = chosen ? freeName(chosen.name) : '';
-		fields = chosen?.fields ?? [];
-	}
-
 	const server = (enabled: boolean): McpServer => ({
-		...launch!,
+		...launch,
 		enabled,
 		allow,
 		unasked,
@@ -80,11 +51,10 @@
 
 	function useKey() {
 		problem = null;
-		fields = [{ key: 'Authorization', value: '', prefix: 'Bearer ' }];
+		fields = [{ ...KEY_FIELD }];
 	}
 
 	async function runCheck() {
-		if (!launch) return;
 		const mine = key;
 		busy = 'check';
 		problem = null;
@@ -93,24 +63,17 @@
 			if (mine !== key) return;
 			found = { key: mine, check: result };
 			if (result.state === 'wantsKey' && !fields.length) useKey();
-			if (result.state === 'ready' && !start) {
-				const names = result.tools.map((t) => t.name);
-				category = guessCategory(name, names);
-				allow = result.tools.filter((t) => t.reads).map((t) => t.name);
-				unasked = [];
-			}
 		} catch (e) {
 			problem = reason(e);
 		} finally {
 			busy = null;
 		}
 	}
-	if (start) void runCheck();
+	void runCheck();
 
 	async function signIn() {
 		busy = 'signIn';
 		problem = null;
-		signedIn = name;
 		try {
 			await lull.signIn(name, server(true));
 		} catch (e) {
@@ -122,13 +85,13 @@
 	}
 
 	function cancel() {
-		if (signedIn && (busy === 'signIn' || !start)) void lull.signOut(signedIn);
+		if (busy === 'signIn') void lull.signOut(name);
 		onclose();
 	}
 
 	async function save() {
 		await lull.configure({
-			tools: { servers: { [name]: server(start?.server.enabled ?? true) } }
+			tools: { servers: { [name]: server(start.server.enabled) } }
 		});
 		if (!lull.error) onclose();
 	}
@@ -138,111 +101,25 @@
 		if (!lull.error) onclose();
 	}
 
-	const host = $derived(launch && 'url' in launch ? URL.parse(launch.url)?.host : null);
+	const host = $derived('url' in launch ? URL.parse(launch.url)?.host : null);
 </script>
 
 <form
 	class="editor"
-	aria-label={start ? `Change ${start.name}` : 'Add a tool'}
+	aria-label={`Change ${name}`}
 	onsubmit={(e) => {
 		e.preventDefault();
-		if (busy) return;
-		if (ready || start) void save();
-		else void runCheck();
+		if (!busy) void save();
 	}}
 >
-	{#if start}
-		<p class="title">{start.name}</p>
-	{:else}
-		<label class="text">
-			<span>Paste what the page of the tool says</span>
-			<textarea
-				class="field"
-				bind:value={pasted}
-				oninput={() => read(0)}
-				placeholder="https://mcp.example.com/mcp"
-				rows="3"
-				spellcheck="false"
-				aria-describedby="paste-help"
-				{@attach (field) => field.focus()}
-			></textarea>
-			<span id="paste-help" class="dim small">
-				Its link, its command or its JSON. Look for "MCP server" or "Claude Code" on that page.
-			</span>
-		</label>
-		{#if pasted.trim() && !chosen}
-			<p class="wrong small" role="status">
-				Sail cannot read this. Copy the whole piece, with every bracket.
-			</p>
-		{/if}
-		{#if options.length > 1}
-			<div class="text">
-				<span id="which">Which one?</span>
-				<div class="row" role="radiogroup" aria-labelledby="which">
-					{#each options as option, i (i)}
-						<button
-							type="button"
-							class="voice"
-							role="radio"
-							aria-checked={pick === i}
-							onclick={() => read(i)}>{option.name}</button
-						>
-					{/each}
-				</div>
-			</div>
-		{/if}
-		{#if chosen}
-			<label class="text">
-				<span>Name</span>
-				<input
-					class="field"
-					bind:value={name}
-					onchange={() => (name = serverName(name))}
-					maxlength="40"
-					spellcheck="false"
-				/>
-				{#if nameTaken}
-					<span class="wrong small">You already have a tool with this name.</span>
-				{/if}
-			</label>
-		{/if}
-	{/if}
-
-	{#if launch}
-		{#each fields as field, i (i)}
-			<div class="text">
-				{#if base && 'command' in base && !(field.key in base.env) && !chosen?.fields.some((f) => f.key === field.key)}
-					<label class="text">
-						<span>Name of the key</span>
-						<input class="field" bind:value={field.key} placeholder="API_KEY" spellcheck="false" />
-					</label>
-				{/if}
-				<label class="text">
-					<span>{field.key === 'Authorization' || !field.key ? 'Key' : field.key}</span>
-					<input
-						class="field"
-						type="password"
-						bind:value={field.value}
-						autocomplete="off"
-						spellcheck="false"
-					/>
-				</label>
-			</div>
-		{/each}
-		{#if chosen?.blanks.length}
-			<p class="wrong small" role="status">
-				First replace {chosen.blanks.join(' and ')} in the text above with your own.
-			</p>
-		{/if}
-	{/if}
+	<p class="title">{name}</p>
+	<KeyFields bind:fields named={toFields(start.server).map((f) => f.key)} />
 
 	<div class="status" aria-live="polite">
 		{#if problem}
 			<p class="wrong small">{problem}</p>
 		{:else if busy === 'check'}
-			<p class="small">
-				{start ? 'Looking at what it can do.' : 'Starting it. The first time can take a minute.'}
-			</p>
+			<p class="small">Looking at what it can do.</p>
 		{:else if busy === 'signIn'}
 			<p class="small">Sign in in your browser. This page goes on when you are done.</p>
 		{:else if check?.state === 'signIn'}
@@ -254,44 +131,36 @@
 			<p class="wrong small">It wants a key. The page of the tool says how to get one.</p>
 		{:else if check?.state === 'failed'}
 			<p class="wrong small">{check.reason}</p>
-		{:else if launch && !ready}
-			<p class="dim small">
-				{host
-					? `Sail connects to ${host}. What you ask of this tool goes there.`
-					: 'Sail starts this program on your computer. Only add one you trust.'}
-			</p>
 		{/if}
 	</div>
 
-	{#if ready || start}
-		<div class="text">
-			<span id="kind">What is it for?</span>
-			<div class="row" role="radiogroup" aria-labelledby="kind">
-				{#each CATEGORY_IDS as id (id)}
-					<button
-						type="button"
-						class="voice"
-						role="radio"
-						aria-checked={category === id}
-						onclick={() => (category = id)}>{CATEGORIES[id].label}</button
-					>
-				{/each}
-			</div>
+	<div class="text">
+		<span id="kind">What is it for?</span>
+		<div class="row" role="radiogroup" aria-labelledby="kind">
+			{#each CATEGORY_IDS as id (id)}
+				<button
+					type="button"
+					class="voice"
+					role="radio"
+					aria-checked={category === id}
+					onclick={() => (category = id)}>{CATEGORIES[id].label}</button
+				>
+			{/each}
 		</div>
-		<label class="text">
-			<span>In your own words</span>
-			<input
-				class="field"
-				bind:value={about}
-				maxlength={ABOUT_MAX}
-				placeholder="My mail at work"
-				aria-describedby="about-help"
-			/>
-			<span id="about-help" class="dim small">
-				Claude reads this with every question, so it knows at once when to use the tool.
-			</span>
-		</label>
-	{/if}
+	</div>
+	<label class="text">
+		<span>In your own words</span>
+		<input
+			class="field"
+			bind:value={about}
+			maxlength={ABOUT_MAX}
+			placeholder="My mail at work"
+			aria-describedby="about-help"
+		/>
+		<span id="about-help" class="dim small">
+			Claude reads this with every question, so it knows at once when to use the tool.
+		</span>
+	</label>
 
 	{#if tools.length}
 		<FreeTools {tools} {category} bind:allow bind:unasked />
@@ -315,19 +184,8 @@
 					<button class="ghost" type="button" onclick={useKey}>Use a key</button>
 				{/if}
 			{/if}
-			{#if start || ready}
-				<button class="primary" type="submit" disabled={busy !== null || nameTaken}
-					>{start ? 'Save' : 'Add'}</button
-				>
-			{:else if check?.state !== 'signIn' && busy !== 'signIn'}
-				<button
-					class="primary"
-					type="submit"
-					disabled={!launch || !name || nameTaken || !!chosen?.blanks.length || busy !== null}
-					>{check ? 'Check it again' : 'Check it'}</button
-				>
-			{/if}
-			{#if start && !ready && check?.state !== 'signIn'}
+			<button class="primary" type="submit" disabled={busy !== null}>Save</button>
+			{#if !ready && check?.state !== 'signIn'}
 				<button class="ghost" type="button" disabled={busy !== null} onclick={runCheck}
 					>Check it again</button
 				>
@@ -341,9 +199,7 @@
 				>
 			{/if}
 			<button class="ghost" type="button" onclick={cancel}>Cancel</button>
-			{#if start}
-				<button class="ghost end" type="button" onclick={() => (removing = true)}>Remove</button>
-			{/if}
+			<button class="ghost end" type="button" onclick={() => (removing = true)}>Remove</button>
 		</div>
 	{/if}
 </form>
@@ -366,15 +222,6 @@
 	.text {
 		display: grid;
 		gap: 6px;
-	}
-
-	textarea {
-		height: auto;
-		max-height: 260px;
-		padding: 10px 14px;
-		resize: none;
-		field-sizing: content;
-		overflow-wrap: anywhere;
 	}
 
 	.row {

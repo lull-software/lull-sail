@@ -52,7 +52,7 @@ export const SAMPLE_SERVERS = {
 		about: 'my mail at work'
 	},
 	'home-assistant': {
-		url: 'http://homeassistant.local:8123/mcp',
+		url: 'http://homeassistant.local:8123/api/mcp',
 		headers: { Authorization: 'Bearer made-up' },
 		allow: ['get_live_state'],
 		unasked: ['turn_on', 'turn_off'],
@@ -273,7 +273,7 @@ const merge = (base, patch) => parseConfig(mergePatch(base, patch)).config;
  * Serves the fake daemon on socketPath. The returned handle changes what it reports:
  * set() merges into the status, finish() records a turn, failNext() makes the next call of a
  * method fail, setSpeakers() changes the output devices (null: PipeWire cannot list them),
- * setCheck() says what comes of starting an MCP server, finishSignIn() ends a sign-in in the browser,
+ * setCheck() says what comes of starting an MCP server, holdChecks() makes that wait, finishSignIn() ends a sign-in in the browser,
  * answer holds the last answer to a question, close() stops it as if the daemon quit.
  */
 export async function startFakeDaemon(
@@ -306,6 +306,8 @@ export async function startFakeDaemon(
 	});
 	let speakers = structuredClone(SAMPLE_SPEAKERS);
 	const checks = structuredClone(SAMPLE_CHECKS);
+	/** Holds the answers of checkServers back until the release, to show the wait. */
+	let held = null;
 	/** The sign-in that waits for the browser. */
 	let signingIn = null;
 	const failures = new Map();
@@ -327,7 +329,7 @@ export async function startFakeDaemon(
 	};
 	const configInfo = () => ({ path: '~/.config/lull-sail/config.json', config, problems: [] });
 
-	function handle(method, params = {}) {
+	async function handle(method, params = {}) {
 		const failure = failures.get(method);
 		if (failure) {
 			failures.delete(method);
@@ -385,6 +387,7 @@ export async function startFakeDaemon(
 			case 'checkServers': {
 				const all = params.servers ?? config.tools.servers;
 				const names = Object.keys(all).filter((name) => all[name].enabled);
+				await held?.promise;
 				return Object.fromEntries(names.map((name) => [name, checks[name] ?? PAGES]));
 			}
 			case 'signIn':
@@ -556,6 +559,13 @@ export async function startFakeDaemon(
 		finish,
 		failNext: (method, code, message) => failures.set(method, { code, message }),
 		setCheck: (name, check) => (checks[name] = check),
+		holdChecks() {
+			held = Promise.withResolvers();
+			return () => {
+				held.resolve();
+				held = null;
+			};
+		},
 		finishSignIn(check = PAGES) {
 			checks[signingIn.name] = check;
 			signingIn.resolve(null);

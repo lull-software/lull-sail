@@ -3,6 +3,7 @@
 	import type { McpServer } from '../../../../../src/core/servers/server.ts';
 	import type { ServerCheck } from '../../../../../src/core/servers/check.ts';
 	import { lull } from '../state.svelte.ts';
+	import AddServer from './AddServer.svelte';
 	import Check from './Check.svelte';
 	import Section from './Section.svelte';
 	import ServerEditor from './ServerEditor.svelte';
@@ -10,8 +11,10 @@
 	const servers = $derived(Object.entries(lull.config?.config.tools.servers ?? {}));
 	const on = $derived(JSON.stringify(servers.filter(([, s]) => s.enabled)));
 
-	/** The tool being changed, or "" for a new one. */
+	/** The tool being changed. */
 	let open = $state<string | null>(null);
+	let adding = $state(false);
+	let added = $state<string | null>(null);
 
 	// A sign-in runs out and a program moves, so each look at this page finds out what works.
 	$effect(() => {
@@ -20,6 +23,13 @@
 
 	const setEnabled = (name: string, server: McpServer, enabled: boolean) =>
 		lull.configure({ tools: { servers: { [name]: { ...server, enabled } } } });
+
+	function whatItDoes({ allow }: McpServer, check: ServerCheck | undefined): string {
+		const changes = check?.state === 'ready' && check.tools.length > allow.length;
+		if (!allow.length) return 'Added. It asks you each time. Choose Change to let it do more.';
+		if (!changes) return 'Added. It looks things up without asking.';
+		return 'Added. It looks things up without asking, and asks before it changes something.';
+	}
 
 	function trouble(check: ServerCheck | undefined): string | null {
 		if (check?.state === 'failed') return `Does not work now. ${check.reason}`;
@@ -47,6 +57,8 @@
 				>
 					{#if wrong}
 						<span class="wrong small block">{wrong}</span>
+					{:else if added === name}
+						<span class="small block" role="status">{whatItDoes(server, lull.checks[name])}</span>
 					{/if}
 				</Check>
 				<button
@@ -58,11 +70,24 @@
 			</div>
 		{/if}
 	{/each}
-	{#if open === ''}
-		<ServerEditor onclose={() => (open = null)} />
+	{#if adding}
+		<AddServer
+			onadded={(name) => {
+				adding = false;
+				added = name;
+			}}
+			onclose={() => (adding = false)}
+		/>
 	{:else}
 		<div>
-			<button class="voice" type="button" onclick={() => (open = '')}>Add a tool</button>
+			<button
+				class="voice"
+				type="button"
+				onclick={() => {
+					adding = true;
+					added = null;
+				}}>Add a tool</button
+			>
 		</div>
 	{/if}
 </Section>

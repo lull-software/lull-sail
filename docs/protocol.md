@@ -74,7 +74,7 @@ A `ProviderModel` is `{"id", "name", "about", "efforts"}`. `id` and one of `effo
 
 - `{"state": "ready", "tools": [{"name", "reads"}]}`. `reads` is true for a tool that only looks things up: the server says so, or its name does when the server says nothing.
 - `{"state": "signIn"}`: call `signIn` first. Claude Code opens the browser and keeps the token. Sail never sees it.
-- `{"state": "wantsKey"}`: the server wants a key in `headers`.
+- `{"state": "wantsKey"}`: the server wants a key in `headers`. Also for a server that wants a sign-in on a plain `http://` address elsewhere in the network, because Claude Code signs in over https only.
 - `{"state": "failed", "reason"}`, with a reason to show the user.
 
 A `T3Thread` is `{"id", "title", "project", "status", "waitingForInput", "settled", "snoozed", "updatedAt", "link"}`, newest first. `status` is T3 Code's own word, such as `running`, `completed` or `failed`. `settled` means the user marked it done, `updatedAt` is in ms and `link` opens the thread in T3 Code. The daemon asks `t3` for the threads of each project that changed in the last week, 8 projects at a time, and keeps the answer for a minute.

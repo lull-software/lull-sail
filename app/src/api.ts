@@ -50,6 +50,8 @@ export interface LullApi {
 	openPath(path: string): Promise<void>;
 	/** Asks for a Markdown or text file: ~/Notes/todo.md, or null when the user picks none. */
 	chooseFile(): Promise<string | null>;
-	/** Opens a T3 Code thread's link in the browser. */
+	/** Asks for a folder: its whole path, or null when the user picks none. */
+	chooseFolder(): Promise<string | null>;
+	/** Opens a link in the browser, such as a T3 Code thread. */
 	openLink(url: string): Promise<void>;
 }

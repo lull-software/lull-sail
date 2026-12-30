@@ -522,11 +522,90 @@ try {
 	await text('Wants you to sign in');
 	await shot('settings-tools-broken', { fullPage: true });
 
-	// Adding a tool: a key to fill in, a program that stops, and a sign-in in the browser.
+	// Adding a known tool: one click, and a sign-in in the browser.
 	const button = (name) => page.getByRole('button', { name, exact: true });
-	const paste = page.getByLabel('Paste what the page of the tool says');
+	const known = (name) =>
+		page.getByRole('group', { name: 'Known tools' }).getByRole('button', { name });
+	const paste = page.getByLabel('Or paste what the page of another tool says');
+	await app.evaluate(({ shell }) => {
+		globalThis.opened = [];
+		shell.openExternal = async (url) => void globalThis.opened.push(url);
+	});
 	await button('Add a tool').click();
 	await shot('add-tool', { fullPage: true });
+	fake.setCheck('notion', { state: 'signIn' });
+	const release = fake.holdChecks();
+	await known(/^Notion/).click();
+	await text('Connecting to mcp.notion.com');
+	await shot('add-tool-connecting', { fullPage: true });
+	release();
+	await text('Sign in in your browser, and Sail adds it');
+	await shot('add-tool-signing-in', { fullPage: true });
+	fake.finishSignIn();
+	await text('Added. It looks things up without asking, and asks');
+	await shot('add-tool-added', { fullPage: true });
+	assert.deepEqual((await servers()).notion, {
+		type: 'http',
+		url: 'https://mcp.notion.com/mcp',
+		headers: {},
+		enabled: true,
+		allow: ['search_pages', 'read_page'],
+		unasked: [],
+		category: 'notes',
+		about: ''
+	});
+
+	// A sign-in the user stops leaves nothing behind, and a key can take its place.
+	await button('Add a tool').click();
+	fake.setCheck('linear', { state: 'signIn' });
+	await known(/^Linear/).click();
+	await text('Sign in in your browser, and Sail adds it');
+	await button('Use a key').click();
+	await page.getByLabel('Key', { exact: true }).waitFor();
+	await button('Cancel').click();
+	assert.ok(!('linear' in (await servers())));
+
+	// Known tools that want a key, an address or a folder.
+	await button('Add a tool').click();
+	await known(/^GitHub/).click();
+	assert.ok(await button('Add').isDisabled());
+	await button('Make a key in your browser').click();
+	assert.deepEqual(await app.evaluate(() => globalThis.opened), [
+		'https://github.com/settings/personal-access-tokens/new'
+	]);
+	await shot('add-tool-github', { fullPage: true });
+	await page.getByLabel('Key', { exact: true }).fill('made-up');
+	fake.setCheck('github', { state: 'failed', reason: 'It did not accept the key.' });
+	await button('Add').click();
+	await text('It did not accept the key');
+	await shot('add-tool-key-refused', { fullPage: true });
+	await button('Cancel').click();
+	await button('Change home-assistant').click();
+	await button('Remove').click();
+	await button('Remove').click();
+	await page.getByRole('checkbox', { name: /^home-assistant/ }).waitFor({ state: 'detached' });
+	await button('Add a tool').click();
+	await known(/^Home Assistant/).click();
+	await shot('add-tool-home-assistant', { fullPage: true });
+	fake.setCheck('home-assistant', sampleCheck('home-assistant'));
+	await page.getByLabel('Key', { exact: true }).fill('made-up');
+	await button('Add').click();
+	await page.getByRole('checkbox', { name: /^home-assistant/ }).waitFor();
+	await app.evaluate(({ dialog }) => {
+		dialog.showOpenDialog = async () => ({ canceled: false, filePaths: ['/home/you/Recipes'] });
+	});
+	await button('Add a tool').click();
+	await known(/^A folder/).click();
+	await page.getByRole('checkbox', { name: /^recipes/ }).waitFor();
+	const { recipes } = await servers();
+	assert.deepEqual(recipes.args.slice(1), [
+		'@modelcontextprotocol/server-filesystem',
+		'/home/you/Recipes'
+	]);
+	assert.equal(recipes.about, 'the files in /home/you/Recipes');
+
+	// Pasting what the page of another tool says.
+	await button('Add a tool').click();
 	await paste.fill('{ "mcpServers": { "weather": {');
 	await text('Sail cannot read this');
 	await shot('add-tool-unreadable', { fullPage: true });
@@ -546,69 +625,41 @@ try {
 		)
 	);
 	await page.getByLabel('WEATHER_API_KEY').waitFor();
-	await shot('add-tool-key', { fullPage: true });
+	await shot('add-tool-pasted', { fullPage: true });
 	fake.setCheck('weather', {
 		state: 'failed',
 		reason: 'It stopped right away: WEATHER_API_KEY is not set'
 	});
-	await button('Check it').click();
+	await button('Add').click();
 	await text('It stopped right away');
 	await shot('add-tool-failed', { fullPage: true });
-
-	await paste.fill('https://mcp.notion.com/mcp');
-	fake.setCheck('notion', { state: 'wantsKey' });
-	await button('Check it').click();
+	await paste.fill('https://mcp.example.com/mcp');
+	fake.setCheck('example', { state: 'wantsKey' });
+	await button('Add').click();
 	await page.getByLabel('Key', { exact: true }).waitFor();
 	await shot('add-tool-wants-key', { fullPage: true });
-	await paste.fill('https://mcp.notion.com/mcp ');
-	fake.setCheck('notion', { state: 'signIn' });
-	await page.getByRole('button', { name: /^Check it/ }).click();
-	await text('It wants you to sign in');
-	await shot('add-tool-sign-in', { fullPage: true });
-	// A service that takes no sign-in takes a key.
-	await button('Use a key').click();
-	await page.getByLabel('Key', { exact: true }).waitFor();
-	// The same address was checked before, so nothing starts again.
-	await paste.fill('https://mcp.notion.com/mcp');
-	await text('It wants you to sign in');
-	await button('Sign in').click();
-	await text('Sign in in your browser');
-	await shot('add-tool-signing-in', { fullPage: true });
-	fake.finishSignIn();
-	await text('What is it for?');
-	assert.equal(await page.getByRole('radio', { checked: true }).innerText(), 'Notes and tasks');
-	await page.getByLabel('In your own words').fill('recipes and holiday plans');
-	await shot('add-tool-ready', { fullPage: true });
-	await page.getByText('Choose for each one').click();
-	await page.getByRole('checkbox', { name: 'create_page', exact: true }).check();
-	await text('It still asks when you leave out the name');
-	await shot('add-tool-each', { fullPage: true });
-	await button('Add').click();
-	await page.getByRole('checkbox', { name: /^notion/ }).waitFor();
-	const { notion } = await servers();
-	assert.deepEqual(notion, {
-		type: 'http',
-		url: 'https://mcp.notion.com/mcp',
-		headers: {},
-		enabled: true,
-		allow: ['search_pages', 'read_page'],
-		unasked: ['create_page'],
-		category: 'notes',
-		about: 'recipes and holiday plans'
-	});
+	await button('Cancel').click();
 
+	fake.setCheck('home-assistant', {
+		state: 'failed',
+		reason: 'Nothing answers at homeassistant.local:8123.'
+	});
 	await button('Change home-assistant').click();
 	fake.setCheck('home-assistant', sampleCheck('home-assistant'));
 	await text('Nothing answers at');
 	await button('Check it again').click();
 	await text('set_temperature');
 	await shot('change-tool', { fullPage: true });
+	await page.getByText('Choose for each one').click();
+	await page.getByRole('checkbox', { name: 'set_temperature', exact: true }).check();
+	await text('It still asks after Claude read a web page');
+	await shot('change-tool-each', { fullPage: true });
 	await button('Remove').click();
 	await text('Remove home-assistant?');
 	await shot('change-tool-remove', { fullPage: true });
 	await button('Remove').click();
 	await page.getByRole('checkbox', { name: /^home-assistant/ }).waitFor({ state: 'detached' });
-	assert.deepEqual(Object.keys(await servers()), ['mail', 'notion']);
+	assert.deepEqual(Object.keys(await servers()), ['mail', 'notion', 'recipes']);
 	await settings('History');
 	await page.getByRole('button', { name: 'Clear history' }).click();
 	await text('This cannot be undone');

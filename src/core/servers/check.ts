@@ -1,4 +1,5 @@
-import { wordsIn } from './categories.ts';
+import { guessCategory, wordsIn, type CategoryId } from './categories.ts';
+import type { ServerRules } from './server.ts';
 
 /** A tool an MCP server offers. */
 export interface ServerTool {
@@ -31,4 +32,20 @@ const CHANGES = (
 export function readsByName(name: string): boolean {
 	const words = wordsIn(name);
 	return words.some((w) => LOOKS.includes(w)) && !words.some((w) => CHANGES.includes(w));
+}
+
+/** What a new server may do until the user says otherwise: look things up, and ask before the rest. */
+export function firstRules(name: string, tools: ServerTool[], category?: CategoryId): ServerRules {
+	return {
+		enabled: true,
+		allow: tools.filter((t) => t.reads).map((t) => t.name),
+		unasked: [],
+		category:
+			category ??
+			guessCategory(
+				name,
+				tools.map((t) => t.name)
+			),
+		about: ''
+	};
 }
