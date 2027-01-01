@@ -1,0 +1,257 @@
+// Reads what the page of an MCP server tells people to copy: a link, a command, or a piece of JSON for Claude, Cursor, VS Code and the like.
+use ../fields { shown }
+use ../pattern { pattern }
+use ../text { word_list }
+use ./server { Http, Launch, Local, Online, Sse, is_taken }
+use json
+use json { Json, Many, Things }
+
+/// An environment variable, or a header for a server on the web. Mostly a key.
+type Field {
+  key: text
+  /// Empty when the page left it for the user to fill in.
+  value: text
+  /// "Bearer " in front of the key in a header, so the user needs to paste only the key.
+  prefix = ""
+}
+type PastedServer {
+  name: text
+  launch: Launch
+  fields: [Field]
+  /// Parts of the command or the link that the user has to replace first, such as /path/to/folder.
+  blanks: [text]
+}
+
+let _fence = pattern("^\\s*```\\w*\\n?|```\\s*$")
+let _prompt = pattern(`^\\s*\\$ `)
+let _link = pattern("^https?://\\S+$")
+
+/// The servers in a text, or none when it holds nothing Sail can read.
+fn read_pasted(pasted: text): [PastedServer] {
+  let source = _prompt.replace(_fence.replace(pasted, hit => ""), hit => "").trim
+  if source == "" { return [] }
+  if "\"\{[".has(source.cut(0, 1)) { return _from_json(source) }
+  if _link.fits(source) { return _found(none, source, [], none, [:], [:]) }
+  _from_command(source)
+}
+
+// ---- JSON ----
+let _remark = pattern("^\\s*//.*$", lines: true)
+let _last_comma = pattern(`,(\\s*[}\\]])`)
+let _comma_at_end = pattern(",\\s*$")
+fn _from_json(source: text): [PastedServer] {
+  let loose = _last_comma.replace(_remark.replace(source, hit => ""), hit => hit.group(1) ?? "")
+  // A page may show only the part inside the braces.
+  for one in [loose, "\{{_comma_at_end.replace(loose, hit => "")}\}"] {
+    let value = try { json.read(one) } else { continue }
+    match value { Things(all) => return _from_object(value), else => {} }
+  }
+  []
+}
+
+let _lists = ["mcpServers", "servers", "mcp", "context_servers"]
+let _addresses = ["url", "serverUrl", "httpUrl"]
+fn _is_server(value: Json): bool = (["command"] + _addresses).any(key => match value.things()[key] ?? json.Nothing {
+  Words(t) => true
+  Many(list) => true
+  else => false
+})
+fn _from_object(value: Json): [PastedServer] {
+  let all = value.things()
+  if _is_server(value) { return _from_server(all["name"]?.words(), value) }
+  for name in _lists {
+    if let list = all[name] { match list { Things(inside) => return _from_object(list), else => {} } }
+  }
+  all.keys.filter(name => _is_server(all[name] ?? json.Nothing)).map(name => _from_server(name, all[name] ?? json.Nothing)).flat
+}
+fn _from_server(name: text?, value: Json): [PastedServer] {
+  let all = value.things()
+  let url = _addresses.map(key => all[key]?.words()).pick(one => one != none)
+  let words: [text] = []
+  for key in ["command", "args"] {
+    match all[key] ?? json.Nothing {
+      Words(t) => words.add(t)
+      Many(list) => { for one in list { if let t = one.words() { words.add(t) } } }
+      else => {}
+    }
+  }
+  let env = if _is_things(all["env"]) { all["env"] } else { all["environment"] }
+  _found(name, url ?? none, words, all["type"]?.words(), _as_text(all["headers"]), _as_text(env))
+}
+fn _is_things(value: Json?): bool = match value ?? json.Nothing { Things(all) => true, else => false }
+fn _as_text(value: Json?): [text: text] {
+  let out: [text: text] = [:]
+  for name, one in value?.things() ?? [:] { out[name] = shown(one) }
+  out
+}
+
+/// The servers under `mcpServers` in the settings of another app.
+fn read_servers(list: Json): [PastedServer] {
+  if !_is_things(list) { return [] }
+  _from_object(Things(["mcpServers": list])).filter(s => match s.launch {
+    Online(kind, url, headers) => _is_link(url)
+    else => true
+  })
+}
+fn _is_link(t: text) = t.starts("https://") || t.starts("http://")
+
+// ---- commands ----
+let _shell_word = pattern(`(?:"(?:\\\\.|[^"\\\\])*"|'[^']*'|\\\\.|[^\\s"'\\\\])+`)
+let _quoted = pattern(`"((?:\\\\.|[^"\\\\])*)"|'([^']*)'|\\\\(.)`)
+let _escaped = pattern("\\\\([\"\\\\$`])")
+/// Splits a command as a shell does, without running anything.
+fn _shell_words(line: text): [text] =
+  _shell_word.all(line).map(hit => _quoted.replace(hit.whole, part =>
+    if let double = part.group(1) { _escaped.replace(double, one => one.group(1) ?? "") } else { part.group(2) ?? part.group(3) ?? "" }
+  ))
+
+let _line_goes_on = pattern("\\\\\\r?\\n")
+let _sets_env = pattern("^[A-Z_][A-Z0-9_]*=")
+/// The options of `claude mcp add` and its likes that take a value.
+let _take_a_value = word_list("-t --transport -s --scope -e --env -H --header --callback-port --client-id")
+let _first_space = pattern("^\\s+")
+/// Takes "KEY=value" or "Name: value" apart.
+fn _set(into: [text: text], word: text, between: text) {
+  let at = word.find(between) ?? return
+  if at > 0 { into[word.cut(0, at)] = if between == ":" { _first_space.replace(word.cut(at + 1), hit => "") } else { word.cut(at + 1) } }
+}
+fn _from_command(source: text): [PastedServer] {
+  let line = _line_goes_on.replace(source, hit => " ").split("\n").pick(l => l.trim != "" && !l.trim.starts("#")) ?? ""
+  var words = _shell_words(line)
+  let env: [text: text] = [:]
+  while !words.empty && _sets_env.fits(words[0]) {
+    _set(env, words[0], "=")
+    words = words.cut(1)
+  }
+  if words.empty { return [] }
+  let adds = words.at(2)
+  if words.at(1) != "mcp" || adds != "add" && adds != "add-json" { return _found(none, none, words, none, [:], env) }
+  let rest = words.cut(3)
+  if adds == "add-json" {
+    let settings = rest.pick(w => w.starts("\{")) ?? return []
+    let at = rest.find(settings) ?? 0
+    return _from_json(settings).map(s => PastedServer(server_name(if at > 0 { rest[at - 1] } else { s.name }), s.launch, s.fields, s.blanks))
+  }
+  let headers: [text: text] = [:]
+  var plain: [text] = []
+  var kind: text? = none
+  var i = 0
+  while i < rest.size {
+    let word = rest[i]
+    i += 1
+    // What comes after the command is its own.
+    if word == "--" { plain = plain + rest.cut(i); break }
+    if plain.size > 1 { plain = plain + rest.cut(i - 1); break }
+    if _take_a_value.has(word) {
+      let value = rest.at(i) ?? ""
+      i += 1
+      if word == "-t" || word == "--transport" { kind = value }
+      if word == "-e" || word == "--env" { _set(env, value, "=") }
+      if word == "-H" || word == "--header" { _set(headers, value, ":") }
+    } else if !word.starts("-") { plain.add(word) }
+  }
+  if plain.size < 2 { return [] }
+  let target = plain[1]
+  if _is_link(target) { _found(plain[0], target, [], kind, headers, [:]) } else { _found(plain[0], none, plain.cut(1), none, [:], env) }
+}
+
+// ---- both ----
+let _blank = pattern(
+  `<[^<>]+>|\\$\\{[^}]*\\}|\\{\\{[^}]*\\}\\}|\\byour[-_ ]\\w[\\w-]*|/path/to/[^\\s"']*|\\.\\.\\.|x{4,}`, fold: true,
+)
+let _scheme = pattern("^((?:Bearer|Token|Basic)\\s+)?([\\s\\S]*)$", fold: true)
+fn _fields(values: [text: text]): [Field] {
+  let out: [Field] = []
+  for key, value in values {
+    let hit = _scheme.find(value)
+    let rest = hit?.group(2) ?? ""
+    out.add(Field(key, if rest.trim == "" || _blank.fits(rest) { "" } else { rest }, hit?.group(1) ?? ""))
+  }
+  out
+}
+
+let _ends_in_sse = pattern("/sse/?$")
+let _plain_name = pattern("^\\w+$")
+fn _found(name: text?, url: text?, words: [text], kind: text?, headers: [text: text], env: [text: text]): [PastedServer] {
+  if url == none && words.empty { return [] }
+  let args = words.cut(1)
+  let launch: Launch =
+    if let address = url { Online(if kind == "sse" || _ends_in_sse.fits(address) { Sse } else { Http }, address, [:]) }
+    else { Local(words[0], args, [:]) }
+  // `docker run -e KEY` hands KEY on from the environment, so the user has to give it.
+  let wanted: [text: text] = [:]
+  for i in 1..max(1, args.size) { if (args[i - 1] == "-e" || args[i - 1] == "--env") && _plain_name.fits(args[i]) { wanted[args[i]] = "" } }
+  for key, value in env { wanted[key] = value }
+  let blanks = ([url ?? ""] + words).map(w => _blank.all(w).map(hit => hit.whole)).flat
+  [PastedServer(server_name(name ?? _name_from(launch)), launch, _fields(if url != none { headers } else { wanted }), blanks)]
+}
+
+/// The launch with what the user filled in. A field left empty is left out.
+fn with_fields(launch: Launch, fields: [Field]): Launch {
+  let values: [text: text] = [:]
+  for f in fields {
+    let own = f.value.trim
+    if f.key.trim == "" || own == "" { continue }
+    values[f.key.trim] = if own.lower.starts(f.prefix.lower) { own } else { f.prefix + own }
+  }
+  match launch {
+    Online(kind, url, headers) => Online(kind, url, values)
+    Local(command, args, env) => Local(command, args, values)
+  }
+}
+fn to_fields(launch: Launch): [Field] {
+  let values = match launch { Online(kind, url, headers) => headers, Local(command, args, env) => env }
+  let out: [Field] = []
+  for key, value in values { out.add(Field(key, value)) }
+  out
+}
+
+// ---- names ----
+let _not_in_a_name = pattern("[^a-z0-9]+")
+let _ends_of_a_name = pattern("^[^a-z]+|-+$")
+fn server_name(name: text): text {
+  let clean = _ends_of_a_name.replace(_not_in_a_name.replace(name.lower, hit => "-"), hit => "").cut(0, 40)
+  let whole = _ends_of_a_name.replace(clean, hit => "")
+  if whole == "" { "my-tool" } else if is_taken(whole) { "my-{whole}" } else { whole }
+}
+
+/// Words that say nothing about what the server is.
+let _dull = word_list("mcp server servers api www app the latest index main dist build src bin run local")
+let _between = pattern("[^A-Za-z0-9]+")
+fn _telling(t: text): [text] = _between.split(t).filter(w => w != "" && !_dull.has(w.lower))
+
+let _number_host = pattern(`^[\\d.]+$|^\\[|^localhost$`)
+let _no_host = pattern("[\\s#/<>?@\\[\\\\\\]^|%]")
+/// The name of the site in an address. Empty when it cannot be one.
+fn _host(url: text): text {
+  let after = url.cut((url.find("://") ?? return "") + 3)
+  let site = after.cut(0, pattern("[/?#\\\\]").find(after)?.from ?? after.size)
+  let host = pattern("^[\\s\\S]*@").replace(site, hit => "").lower
+  if host.starts("[") { return host }
+  let plain = pattern(":\\d*$").replace(host, hit => "")
+  if _no_host.fits(plain) || plain.has(":") { "" } else { plain }
+}
+let _verbs = word_list("run exec dlx x tool start")
+let _is_script = pattern("\\.(m|c)?[jt]s$|\\.py$")
+let _version = pattern("(?<=.)[@:][\\w.-]*$")
+let _ending = pattern("\\.\\w+$")
+fn _name_from(launch: Launch): text {
+  match launch {
+    Online(kind, url, headers) => {
+      let host = _host(url)
+      if _number_host.fits(host) { return "my-tool" }
+      let labels = host.split(".")
+      var best = ""
+      for word in labels.cut(0, labels.size - 1).map(_telling).flat { if word.size > best.size { best = word } }
+      if best == "" { "my-tool" } else { best }
+    }
+    Local(command, args, env) => {
+      let words = args.filter(a => !a.starts("-") && !_verbs.has(a))
+      // "@scope/name@1.2" is a package, and the last word of `docker run` with a slash an image.
+      let contained = command.has("docker") || command.has("podman")
+      let from = words.pick(a => _is_script.fits(a)) ?? if contained { words.filter(a => a.has("/")).last } else { words.first } ?? command
+      let parts = _ending.replace(_version.replace(from, hit => ""), hit => "").split("/").map(_telling)
+      parts.filter(p => !p.empty).last?.join("-") ?? "my-tool"
+    }
+  }
+}

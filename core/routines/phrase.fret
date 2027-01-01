@@ -1,0 +1,118 @@
+// Whether what was heard is one of the user's own phrases, whole or cut in two by a pause, or means the same as one.
+use ../intent { same_command }
+use ../orders/rules { quick_command }
+use ../pattern { pattern }
+use ../spoken { Dutch, language_of }
+use ../wake_name { WakeWords, find_later_wake, find_wake, greetings, is_name, name_words }
+use ./routine { OwnCommand, plain_phrase }
+
+/// Without the name, a phrase needs at least three words, and 3 s of silence before it when it has no more than that. Measured on 49 hours
+/// of dinner talk (docs/benchmarks.md, "Your own commands").
+fn _stands_alone(plain: text, silence: num): bool {
+  let size = plain.split(" ").size
+  size >= 4 || size >= 3 && silence >= 3000
+}
+/// Too short to count without the name.
+fn needs_name(phrase: text) = plain_phrase(phrase).split(" ").size < 3
+
+/// The first words of a phrase, of which the rest may follow after a pause.
+type Begun {
+  text: text
+  /// How long nobody had spoken before them, in ms.
+  silence: num
+}
+type Phrase =
+  /// `named`: it was said to Sail by its name.
+  Whole(routine: text, named: bool) |
+  Half(begun: Begun)
+
+type _Own { routine: text, plain: text }
+fn _phrases_of(routines: [text: OwnCommand]): [_Own] {
+  let out: [_Own] = []
+  for name, one in routines { if one.enabled { for p in one.phrases { out.add(_Own(name, plain_phrase(p))) } } }
+  out
+}
+
+/// The routine that a whole sentence to Sail means. For a phone, where holding the button takes the place of the name and letting go says
+/// that nothing follows. `alike` is how likely each phrase means the same as the text: the intent model's answer.
+fn meant_phrase(t: text, routines: [text: OwnCommand], wake: WakeWords, alike: ((text, [text]) => [num])? = none): text? {
+  let phrases = _phrases_of(routines)
+  let said = _each_once([plain_phrase(t)] + _spoken_to(t, wake))
+  if let exact = phrases.pick(p => said.has(p.plain)) { return exact.routine }
+  let model = alike ?? return none
+  if phrases.empty || !_model_knows(t, wake) { return none }
+  for words in said { if let found = _closest(words, phrases, model) { return found.routine } }
+  none
+}
+/// The model learned English only, and a short order for the music means just that.
+fn _model_knows(t: text, wake: WakeWords) = language_of(t) != Dutch && quick_command(t, wake) == none
+fn _each_once(all: [text]): [text] {
+  let out: [text] = []
+  for t in all { if t != "" && !out.has(t) { out.add(t) } }
+  out
+}
+
+type _Heard { text: text, silence: num, plain: text, to_sail: [text] }
+/// The routine a sentence starts, or the phrase it may be the beginning of. `before` is what was said just before and may belong to it:
+/// "Hey Sail", or the start of a phrase.
+fn heard_phrase(
+  said: Begun, before: Begun?, routines: [text: OwnCommand], wake: WakeWords, alike: ((text, [text]) => [num])? = none,
+): Phrase? {
+  let phrases = _phrases_of(routines)
+  if phrases.empty { return none }
+  let parts = if let first = before { [Begun("{first.text} {said.text}", first.silence), said] } else { [said] }
+  let heard = parts.map(b => _Heard(b.text, b.silence, plain_phrase(b.text), _spoken_to(b.text, wake)))
+  for h in heard {
+    if let called = phrases.pick(p => h.to_sail.has(p.plain)) { return Whole(called.routine, true) }
+    if !_stands_alone(h.plain, h.silence) { continue }
+    if let hit = phrases.pick(p => p.plain == h.plain) { return Whole(hit.routine, false) }
+  }
+  for h in heard {
+    if ([h.plain] + h.to_sail).any(s => s != "" && phrases.any(p => p.plain.starts("{s} "))) { return Half(Begun(h.text, h.silence)) }
+  }
+  let model = alike ?? return none
+  let long = phrases.filter(p => !needs_name(p.plain))
+  for h in heard {
+    if !_model_knows(h.text, wake) { continue }
+    for words in _each_once(h.to_sail) { if let called = _closest(words, phrases, model) { return Whole(called.routine, true) } }
+    if !_stands_alone(h.plain, h.silence) { continue }
+    if let hit = _closest(h.plain, long, model) { return Whole(hit.routine, false) }
+  }
+  none
+}
+
+fn _closest(t: text, phrases: [_Own], alike: (text, [text]) => [num]): _Own? {
+  var best = same_command
+  var found: _Own? = none
+  for chance, i in alike(t, phrases.map(p => p.plain)) {
+    if chance > best || chance == best && found == none { best = chance; found = phrases[i] }
+  }
+  found
+}
+
+let _polite = pattern("^(?:please|now|and) | (?:please|now)$")
+/// What was said to Sail by its name, also without a "please" around it.
+fn _spoken_to(t: text, wake: WakeWords): [text] {
+  let all = name_words(t)
+  let found: [[text]] = []
+  if let rest = find_wake(t, wake) { found.add(rest) }
+  if let later = find_later_wake(t, wake) { found.add(later.rest) }
+  // "Sail, wake up" and "let's get to work, Sail": next to a whole phrase any spelling will do.
+  var first = 0
+  while first < all.size && greetings.has(all[first]) { first++ }
+  if first < all.size {
+    for less in 0..wake.longest {
+      let n = wake.longest - less
+      if is_name(all.cut(first, first + n).join(" "), wake) { found.add(all.cut(first + n)) }
+      let end = max(all.size - n, 0)
+      if is_name(all.cut(end).join(" "), wake) { found.add(all.cut(0, end)) }
+    }
+  }
+  let out: [text] = []
+  for rest in found {
+    let plain = rest.join(" ")
+    out.add(plain)
+    out.add(_polite.replace(plain, hit => ""))
+  }
+  out
+}

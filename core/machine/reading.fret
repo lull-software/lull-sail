@@ -1,0 +1,63 @@
+// Reading an answer aloud while it streams in, and what stops or pauses that.
+use ../spoken { language_of, readable }
+use ../types { Ask, Turn }
+use ./state { Hush, Never, Reading, Speak, State, Talking, Thinking, Work }
+
+/// A spoken question has its answer read aloud as it streams in.
+fn reading_for(s: State, turn: Turn): Reading? = if s.settings.speak && !turn.typed && !s.muted && turn.route == Ask { Reading() } else { none }
+
+/// Hands the voice the sentences of the reply that are ready. A reply that does not go on from the text before it is the provider's next
+/// message, after a tool call, so the end of the one before is ready too. `work.turn` still holds the reply before this one.
+fn read_on(s: State, work: Work, reply: text, done: bool) {
+  let reading = work.reading ?? return
+  if reading.hushed { return }
+  if s.muted || !s.settings.speak {
+    hush_talk(s, work)
+    work.reading = none
+    return
+  }
+  let before = work.turn.reply
+  let now = readable(reply, done)
+  let next_message =
+    if !done { !reply.starts(before) }
+    else if reading.said.empty { !reply.trim.starts(before.trim) }
+    else { now.cut(0, reading.said.size) != reading.said }
+  let tail = if next_message { readable(before, true).cut(reading.said.size) } else { [] }
+  let said = if next_message { [] } else { reading.said }
+  let words = tail + now.cut(said.size)
+  reading.said = if now.size >= said.size { now } else { said }
+  if words.empty && !(done && reading.talk != none) { return }
+  let talk = reading.talk ?? s.new_id()
+  reading.talk = talk
+  s.tell(Speak(talk, words.join(" "), !done, language_of(reply, language_of(work.turn.request ?? work.turn.heard))))
+}
+
+fn hush_talk(s: State, work: Work) { if let talk = work.reading?.talk { s.tell(Hush(talk, false)) } }
+
+/// The user stopped the voice while the answer streams in: the turn goes on without it.
+fn hush_reading(s: State, work: Work, utterances: [int]) {
+  hush_talk(s, work)
+  s.release(utterances)
+  if let reading = work.reading { reading.talk = none; reading.hushed = true; reading.paused = false }
+}
+
+/// The voice that the user can talk over now.
+type Over { id: text, paused: bool, misses: int, said: text }
+fn overable(s: State): Over? {
+  if s.settings.talk_over == Never || s.muted { return none }
+  match s.phase {
+    Talking(talk) => Over(talk.id, talk.paused, talk.misses, talk.said)
+    Thinking(work) => {
+      let reading = work.reading ?? return none
+      if work.question != none { none } else { Over(reading.talk ?? return none, reading.paused, reading.misses, reading.said.join(" ")) }
+    }
+    else => none
+  }
+}
+fn set_over(s: State, paused: bool, misses: int) {
+  match s.phase {
+    Talking(talk) => { talk.paused = paused; talk.misses = misses }
+    Thinking(work) => { if let reading = work.reading { reading.paused = paused; reading.misses = misses } }
+    else => {}
+  }
+}

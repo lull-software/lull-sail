@@ -1,0 +1,421 @@
+// The assistant as a state machine: `step` changes the state and gives what the daemon then must do, such as opening the microphone,
+// playing a sound or asking a provider. Nothing in here touches sound, processes, files or clocks.
+use ../pattern { pattern }
+use ../phrases { ends_in_hush, ends_with_send, is_cancel, is_closer, is_echo, is_hush, is_listening, is_no, is_yes, picked_choice }
+use ../routines/steering as steering
+use ../spoken { language_of, quiet_reply, readable }
+use ../text { normalize, words }
+use ../timers/timers { Timer }
+use ../tools { source_of }
+use ../types { Ask, Cancelled, Guides, Intent, OwnPhrase, Utterance, Verdict }
+use ../wakeup { is_wake_up }
+use ./cancel { cancel, drop }
+use ./capture { dispatch, drop_draft, drop_early, send_early, start_capture, typed, wait_for_more, with_source }
+use ./question { answer, ask }
+use ./reading { hush_reading, hush_talk, overable, reading_for, set_over }
+use ./reply { after_talk, remember, reply_done, reply_failed, reply_grows, work_on }
+use ./routine { acted, beat_over, go_on, hold_routine, owns_phase, start_routine, steer, stop_routine }
+use ./state { Abort, Acted, Answers, Asks, Cancel, Capturing, CaptureEnd, CancelSound, Changed, Draft, Early, Effect, Event, Finished, FollowUp, FollowUpEnd, Forget, GoOn, Heard, Hush, LastHeard, Listening, Microphone, Mute, NoWake, Pause, Play, Prepare, Preview, QuestionEnd, Quick, Rang, ReplyDone, ReplyFailed, ReplyGrows, RoutineTime, SetTimer, Settings, SpeechStarts, Spoken, StartRoutine, State, SteerRoutine, SteerTimers, Stranger, Talked, Talking, Thinking, TimerTime, Toggle, ToolUsed, Transcribed, Typed, Unmute, VoiceBack, Wake, WakeSound, WithName, WithWords, Work }
+use ./talk { talk }
+use ./timers { hush_ring, ring, rings, set_alarm, set_timer, steer_timer, stop_ring }
+
+/// Speech that started gets this long to be written down before the end of a wait may end the request.
+let _hearing = 20000
+/// After this many pauses for its own voice, an answer no longer pauses: the echo is not removed.
+let _most_misses = 2
+/// How long `recall` keeps what was said.
+let _recall = 120000
+
+/// What brings the world in line with a state that just started.
+fn start_effects(s: State): [Effect] {
+  s.effects = []
+  s.tell(Microphone(!s.muted))
+  if !s.timers.empty { set_alarm(s) }
+  s.effects
+}
+
+fn step(s: State, event: Event, now: num): [Effect] {
+  s.now = now
+  s.effects = []
+  s.timers_changed = false
+  _take(s, event)
+  if s.timers_changed { set_alarm(s) }
+  s.effects
+}
+/// A routine goes on as soon as nothing else does.
+fn _take(s: State, event: Event) {
+  if !_take_early(s, event) { _handle(s, event) }
+  go_on(s)
+}
+
+fn _handle(s: State, event: Event) {
+  match event {
+    Mute => _mute(s)
+    Unmute => _unmute(s)
+    Toggle => if s.muted { _unmute(s) } else { _mute(s) }
+    Changed(settings) => {
+      s.settings = settings
+      if !settings.recall { s.recent = [] }
+    }
+    SpeechStarts => _speech_starts(s)
+    Heard(utterance, verdict) => {
+      _overhear(s, utterance, verdict)
+      s.last_heard = _last_heard(s, utterance, verdict)
+    }
+    // Like a sound without words, but someone did talk: what follows did not break a silence.
+    Stranger(id, at) => {
+      _heard(s, Utterance(id, "", at), none)
+      s.last_heard = LastHeard(at, "", none)
+    }
+    Typed(said, route, aloud) => typed(s, said, route, aloud)
+    Rang(alarm) => match alarm {
+      CaptureEnd => _capture_ends(s)
+      FollowUpEnd => match s.phase { FollowUp(conversation, route, until) => s.phase = Listening, else => {} }
+      QuestionEnd => answer(s, false, "The user did not answer in time.")
+      Forget => _forget(s)
+      RoutineTime => beat_over(s)
+      TimerTime => ring(s)
+      VoiceBack => _talk_on(s)
+    }
+    Transcribed(turn, said) => if let work = work_on(s, turn) {
+      work.turn = work.turn.with_request(said)
+      s.last_turn = work.turn
+    }
+    Quick(turn) => {}
+    ReplyGrows(turn, reply, session) => reply_grows(s, turn, reply, session)
+    ReplyDone(turn, reply, session) => reply_done(s, turn, reply, session)
+    ReplyFailed(turn, why) => reply_failed(s, turn, why)
+    Asks(id, title, detail, tool, choices) => ask(s, id, title, detail, tool, choices)
+    ToolUsed(turn, name) => if let work = work_on(s, turn) { work.read = _read_more(s, work.read, name) }
+    Answers(allow, choice, question) => {
+      if question == none || s.phase.work?.question?.id == question { answer(s, allow, if allow { "" } else { "The user said no." }, choice) }
+    }
+    Cancel => if rings(s) && s.phase == Listening { stop_ring(s) } else if owns_phase(s) { stop_routine(s) } else { cancel(s) }
+    StartRoutine(name) => start_routine(s, name, false)
+    SteerRoutine(how) => steer(s, steering.Steer(how))
+    SetTimer(seconds, name) => set_timer(s, seconds, name)
+    SteerTimers(how, ids) => steer_timer(s, how, ids)
+    Acted(id) => acted(s, id)
+    Spoken(id) => _spoken(s, id)
+    Preview(said) => _preview(s, said)
+  }
+}
+
+fn _unmute(s: State) {
+  if !s.muted { return }
+  s.muted = false
+  s.tell(Microphone(true))
+}
+/// A turn that is thinking goes on: muting closes the microphone, it does not drop the answer.
+fn _mute(s: State) {
+  if s.muted { return }
+  s.tell(Microphone(false))
+  // With the microphone closed nobody can say "next" or "stop".
+  hold_routine(s)
+  match s.phase {
+    Listening => {}
+    Capturing(draft) => {
+      drop_draft(s, draft, "Sail was muted.")
+      s.phase = Listening
+    }
+    FollowUp(conversation, route, until) => {
+      s.tell(NoWake(FollowUpEnd))
+      s.phase = Listening
+    }
+    Talking(talk) => {
+      s.tell(Hush(talk.id, false))
+      s.phase = Listening
+    }
+    Thinking(work) => {
+      hush_talk(s, work)
+      work.reading = none
+    }
+  }
+  s.muted = true
+  s.recent = []
+  s.last_heard = none
+}
+
+fn _speech_starts(s: State) {
+  let over = overable(s)
+  if over != none && s.settings.talk_over == WithWords && !over.paused && over.misses < _most_misses {
+    set_over(s, true, over.misses)
+    s.tell(Pause(over.id))
+    s.tell(Wake(VoiceBack, s.now + _hearing))
+    return
+  }
+  match s.phase {
+    // Hold off sending while the user is still talking, but never past the longest request.
+    Capturing(draft) => s.tell(Wake(CaptureEnd, min(s.now + _hearing, draft.started_at + s.settings.max_capture)))
+    FollowUp(conversation, route, until) => {
+      let at = max(until, s.now + _hearing)
+      s.phase = FollowUp(conversation, route, at)
+      s.tell(Wake(FollowUpEnd, at))
+    }
+    else => {}
+  }
+}
+
+// ---- what was heard ----
+fn _last_heard(s: State, u: Utterance, verdict: Verdict?): LastHeard? {
+  if u.text.trim == "" { return s.last_heard }
+  let passed = verdict != none && verdict.route == none
+  let half = passed && s.settings.wake_up && is_wake_up(u.text, s.settings.wake, true)
+  LastHeard(u.at, if half { u.text } else { "" }, if passed { verdict?.begun } else { none })
+}
+
+/// Keeps what was said around Sail, when the user wants that.
+fn _overhear(s: State, u: Utterance, verdict: Verdict?) {
+  // While Sail talks, the microphone may hear it.
+  let aside = match s.phase { Listening => true, Thinking(work) => work.reading?.talk == none, else => false }
+  let said = verdict?.call?.before ?? if aside && verdict?.route == none { u.text.trim } else { "" }
+  if !s.settings.recall || s.muted || said == "" {
+    _heard(s, u, verdict)
+    return
+  }
+  s.recent = s.recent + [Utterance(u.id, said, u.at)]
+  _keep_recent(s)
+  let wake = s.recent.first?.at
+  _heard(s, u, verdict)
+  if wake != none { s.tell(Wake(Forget, wake + _recall)) }
+}
+/// Drops what was said over two minutes ago.
+fn _keep_recent(s: State) {
+  s.recent = s.recent.filter(u => u.at > s.now - _recall)
+}
+/// Comes back when the next words are that old.
+fn _forget(s: State) {
+  _keep_recent(s)
+  if let next = s.recent.first { s.tell(Wake(Forget, next.at + _recall)) }
+}
+
+let _back = pattern(`\\b(?:this|that|it|dit|dat|het)(?: down| op)?$`)
+/// "Write that down" is the whole request when there is something to write down.
+fn _points_back(s: State, t: text) = !s.recent.empty && _back.fits(normalize(t))
+
+fn _heard(s: State, heard: Utterance, verdict: Verdict?) {
+  let u = if let call = verdict?.call { Utterance(heard.id, call.said, heard.at) } else { heard }
+  let wake = s.settings.wake
+  let t = u.text.trim
+  if s.muted || hush_ring(s, t) {
+    s.release([u.id])
+    return
+  }
+  match verdict {
+    OwnPhrase(routine, named) => {
+      s.tell(Play(WakeSound))
+      start_routine(s, routine, !named)
+      s.release([u.id])
+      return
+    }
+    Guides(guide) => {
+      // "Hey Sail" was a request that had yet to come.
+      if s.phase.draft != none { drop(s) }
+      steer(s, guide, true)
+      _talk_on(s)
+      s.release([u.id])
+      return
+    }
+    else => {}
+  }
+  let talk = s.phase.talk
+  if owns_phase(s) && (is_hush(t, wake) || talk != none && _hushed_over(s, t, talk.said)) {
+    stop_routine(s)
+    s.release([u.id])
+    return
+  }
+  match s.phase {
+    Listening => _begin_request(s, u, verdict)
+    Capturing(draft) => _take_down(s, draft, u, verdict)
+    Thinking(work) => _heard_at_work(s, work, u, verdict)
+    FollowUp(conversation, route, until) => _follow_up(s, Talked(conversation, route), u, verdict)
+    Talking(talk) => {
+      if is_hush(t, wake) || _hushed_over(s, t, talk.said) {
+        s.phase = Listening
+        s.tell(Hush(talk.id, false))
+        s.release([u.id])
+      } else if overable(s) != none { _talked_over(s, u, verdict) } else {
+        // Without talking over, Sail hears itself while it talks, and only "stop" counts.
+        s.release([u.id])
+      }
+    }
+  }
+}
+fn _hushed_over(s: State, t: text, said: text) = s.settings.talk_over != WithWords && ends_in_hush(t, said)
+
+fn _begin_request(s: State, u: Utterance, verdict: Verdict?) {
+  if let route = verdict?.route {
+    start_capture(s, route, u, verdict?.complete ?? false || _points_back(s, u.text), none, verdict?.by == Intent, verdict?.begun)
+  } else { s.release([u.id]) }
+}
+
+fn _take_down(s: State, draft: Draft, u: Utterance, verdict: Verdict?) {
+  let t = u.text.trim
+  if t == "" {
+    wait_for_more(s, draft)
+    s.release([u.id])
+    return
+  }
+  if is_cancel(t, s.settings.wake) {
+    cancel(s, [u.id])
+    return
+  }
+  draft.utterances.add(u)
+  draft.has_content = true
+  draft.begun = verdict?.begun
+  if ends_with_send(t) { dispatch(s, draft) } else {
+    wait_for_more(s, draft)
+    send_early(s, draft)
+  }
+}
+
+fn _heard_at_work(s: State, work: Work, u: Utterance, verdict: Verdict?) {
+  let wake = s.settings.wake
+  let t = u.text.trim
+  let talks = work.reading?.talk != none
+  // On speakers Sail may hear itself ask, and what is left of its voice can sound like "yeah".
+  if work.question != none && (!talks || s.settings.talk_over == WithWords) {
+    let choice = picked_choice(t, wake)
+    let no = is_no(t, wake)
+    if choice != none || no || is_yes(t, wake) {
+      answer(s, !no, if no { "The user said no." } else { "" }, choice)
+      s.release([u.id])
+      return
+    }
+  }
+  if talks && (is_hush(t, wake) || _hushed_over(s, t, work.reading?.said.join(" ") ?? "")) { hush_reading(s, work, [u.id]) }
+  else if talks && overable(s) != none { _talked_over(s, u, verdict) }
+  else if !talks && t != "" && is_cancel(t, wake) { cancel(s, [u.id]) }
+  else { s.release([u.id]) }
+}
+
+/// Speech goes on with the conversation without the name, unless the gate heard the other route, or the user just says thanks.
+fn _follow_up(s: State, talked: Talked, u: Utterance, verdict: Verdict?) {
+  let t = u.text.trim
+  if t == "" {
+    s.release([u.id])
+    return
+  }
+  s.tell(NoWake(FollowUpEnd))
+  if is_closer(t, s.settings.wake) || is_cancel(t, s.settings.wake) {
+    s.phase = Listening
+    s.release([u.id])
+    return
+  }
+  let route = verdict?.route ?? talked.route
+  if route != talked.route { start_capture(s, route, u, verdict?.complete ?? false, none, begun: verdict?.begun) }
+  else { start_capture(s, route, u, true, talked.id, begun: verdict?.begun) }
+}
+
+/// On speakers, and with follow-ups off, talking over Sail takes the name.
+fn _talked_over(s: State, u: Utterance, verdict: Verdict?) {
+  let over = overable(s) ?? return
+  let t = u.text.trim
+  let named = verdict?.route != none
+  let listening = is_listening(t, s.settings.wake)
+  // One word without the name is most often noise the speech model made a word of.
+  let miss = t == "" || is_echo(t, over.said) || !named && !listening && words(t).size < 2
+  // What a routine says is no conversation, so talk over it is only for Sail with the name.
+  let alone = if let talk = s.phase.talk { talk.conversation == none } else { false }
+  let needs_name = s.settings.talk_over == WithName || s.settings.follow_up <= 0 || alone
+  if miss || listening || !named && needs_name {
+    set_over(s, false, over.misses + if miss && over.paused { 1 } else { 0 })
+    if over.paused {
+      s.tell(NoWake(VoiceBack))
+      s.tell(GoOn(over.id))
+    }
+    s.release([u.id])
+    return
+  }
+
+  s.tell(NoWake(VoiceBack))
+  s.tell(Hush(over.id, true))
+  var from = s.phase.talk?.conversation
+  if let work = s.phase.work {
+    // The answer is cut short: the turn ends with what came, and its session goes on.
+    let turn = work.turn.ended(Cancelled(s.now))
+    remember(s, turn, none, work)
+    s.last_turn = turn
+    from = Talked(turn.conversation, turn.route)
+    s.tell(Abort(turn.id))
+    s.tell(Finished(turn))
+  }
+  let route = verdict?.route ?? from?.route ?? Ask
+  start_capture(s, route, u, if named { verdict?.complete ?? false } else { true }, if from?.route == route { from?.id } else { none })
+}
+
+/// The voice that paused for the user goes on.
+fn _talk_on(s: State) {
+  let over = overable(s) ?? return
+  if !over.paused { return }
+  set_over(s, false, over.misses)
+  s.tell(GoOn(over.id))
+}
+
+// ---- a request that the provider works on while the user may still go on ----
+
+/// Says whether the event was about that one.
+fn _take_early(s: State, event: Event): bool {
+  let draft = s.phase.draft ?? return false
+  let run = draft.early ?? return false
+  let mine = (turn: text) => turn == run.turn.id
+  match event {
+    Asks(id, title, detail, tool, choices) => run.held.add(event)
+    ReplyDone(turn, reply, session) => if mine(turn) { run.held.add(event) } else { return false }
+    ReplyFailed(turn, why) => if mine(turn) { run.held.add(event) } else { return false }
+    Transcribed(turn, said) => if mine(turn) { run.turn = run.turn.with_request(said) } else { return false }
+    ToolUsed(turn, name) => if mine(turn) { run.read = _read_more(s, run.read, name) } else { return false }
+    Quick(turn) => if mine(turn) { _commit(s, draft, run, draft.unnamed) } else { return false }
+    ReplyGrows(turn, reply, session) => if mine(turn) { _grow_early(s, run, reply, session) } else { return false }
+    else => return false
+  }
+  true
+}
+/// Lets the voice make the sentences that are there ahead.
+fn _grow_early(s: State, run: Early, reply: text, session: text?) {
+  if !reply.starts(run.reply) { run.prepared = 0 }
+  run.reply = reply
+  run.session = session ?? run.session
+  let ready = if quiet_reply(reply) == none { readable(reply, false) } else { [] }
+  if reading_for(s, run.turn) == none || ready.size <= run.prepared { return }
+  let new = ready.cut(run.prepared).join(" ")
+  run.prepared = ready.size
+  s.tell(Prepare(new, language_of(reply, language_of(run.turn.request ?? run.turn.heard))))
+}
+/// The user is done: what the provider did meanwhile counts now.
+fn _commit(s: State, draft: Draft, run: Early, no_follow_up = false) {
+  s.phase = Thinking(Work(run.turn, reading: reading_for(s, run.turn), session: run.session, read: run.read, no_follow_up: no_follow_up))
+  s.last_turn = run.turn
+  s.tell(NoWake(CaptureEnd))
+  s.release(draft.utterances.map(u => u.id))
+  if run.reply != "" { _take(s, ReplyGrows(run.turn.id, run.reply, run.session)) }
+  for event in run.held { _take(s, event) }
+}
+fn _capture_ends(s: State) {
+  let draft = s.phase.draft ?? return
+  if let run = draft.early { _commit(s, draft, run) } else if draft.has_content { dispatch(s, draft) } else {
+    // Only an opener was heard and nothing followed.
+    s.phase = Listening
+    s.tell(Play(CancelSound))
+    s.release(draft.utterances.map(u => u.id))
+  }
+}
+
+/// A tool that needs no yes counts as read once it runs, or it would stop itself.
+fn _read_more(s: State, read: [text], tool: text) = if s.settings.unasked.has(tool) { read } else { with_source(read, source_of(tool)) }
+
+// ---- the voice ----
+fn _preview(s: State, said: text) {
+  if said.trim == "" || s.phase.draft != none || s.phase.work != none { return }
+  drop(s)
+  talk(s, said)
+}
+fn _spoken(s: State, id: text) {
+  match s.phase {
+    Talking(talk) => { if talk.id == id { after_talk(s, talk) } }
+    Thinking(work) => {
+      if let reading = work.reading { if reading.talk == id { reading.talk = none; reading.paused = false } }
+    }
+    else => {}
+  }
+}

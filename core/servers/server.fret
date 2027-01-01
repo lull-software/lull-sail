@@ -1,0 +1,115 @@
+// An MCP server the user added: how to reach it, what it may do, and how the config holds it.
+use ../fields { all_words, is_object, name_of, object, one_of, text_map, texts, words_in }
+use ../text { is_digit, is_letter, is_space, on_one_line, units }
+use ./categories { Category, Other, categories, guess_category }
+use json { Json, Nothing, Things, Words, Yes }
+
+/// How Claude Code reaches an MCP server: a command it starts, or an address on the web.
+type Launch =
+  Local(command: text, args: [text], env: [text: text]) |
+  Online(kind: WebKind, url: text, headers: [text: text]) {
+  fn online = match self { Online(kind, url, headers) => true, else => false }
+  fn fields: [text: Json?] = match self {
+    Local(command, args, env) => ["command": Words(command), "args": all_words(args), "env": words_in(env)]
+    Online(kind, url, headers) => ["type": Words(name_of(web_kinds, kind)), "url": Words(url), "headers": words_in(headers)]
+  }
+  /// Without Sail's own fields, as Claude Code takes it.
+  fn json: Json = object(fields())
+}
+type WebKind = Http | Sse
+let web_kinds: [text: WebKind] = ["http": Http, "sse": Sse]
+
+/// What a server may do.
+type Rules {
+  enabled = true
+  /// Tools that only read. They run at once, also while the user still talks.
+  allow: [text] = []
+  /// Tools that change something and need no yes. Every tool in neither list asks first.
+  unasked: [text] = []
+  /// What it is for. Guessed from its name and tools when the config does not say.
+  category: Category = Other
+  /// What it is for in the user's own words, such as "my mail at work".
+  about = ""
+}
+/// An MCP server Claude may use when it answers.
+type McpServer {
+  launch: Launch
+  rules: Rules
+  fn json: Json {
+    let all = launch.fields()
+    all["enabled"] = Yes(rules.enabled)
+    all["allow"] = all_words(rules.allow)
+    all["unasked"] = all_words(rules.unasked)
+    all["category"] = Words(name_of(categories, rules.category))
+    all["about"] = Words(rules.about)
+    object(all)
+  }
+}
+fn servers_json(servers: [text: McpServer]): Json {
+  let out: [text: Json] = [:]
+  for name, server in servers { out[name] = server.json }
+  Things(out)
+}
+
+/// The longest `about` of a server. Claude reads it with every question.
+let longest_about = 200
+/// How long a removed server can come back as it was, with its key and its sign-in, in ms.
+let undo_for = 5 * 60000
+/// Sail's own server, and the one of `tools.music`.
+let lull_server = "lull"
+let music_server = "lull-music"
+fn is_taken(name: text) = name == lull_server || name == music_server
+
+/// Claude Code names tools mcp__<server>__<tool>, so a name has no "__" past its first letter.
+fn is_server_name(name: text): bool {
+  if name == "" || name.size > 48 || !is_letter(name.code) || name.cut(1).has("__") { return false }
+  for c in name { if !is_letter(c.code) && !is_digit(c.code) && c != "_" && c != "-" { return false } }
+  true
+}
+
+/// The servers of a config. One that is wrong is left out as a whole, and `problems` says why.
+fn servers_of(value: Json, problems: [text]): [text: McpServer] {
+  if !is_object(value) { problems.add("tools.servers: expected an object") }
+  let out: [text: McpServer] = [:]
+  for name, one in value.things() {
+    let at = "tools.servers.{name}"
+    if !is_server_name(name) || is_taken(name) {
+      problems.add("{at}: use lower case letters, digits, - and _ (\"lull\" and \"lull-music\" are taken)")
+      continue
+    }
+    let launch = try _launch(one) catch why { problems.add("{at}: {why}"); continue }
+    let set = one.things()
+    let allow = _texts(set["allow"])
+    let unasked = _texts(set["unasked"])
+    if allow == none || unasked == none { problems.add("{at}: allow and unasked must be lists of text"); continue }
+    let known = one_of(categories, set["category"])
+    if set.has("category") && known == none { problems.add("{at}.category: use one of {categories.keys.join(", ")}") }
+    let about = on_one_line(one.words("about") ?? "")
+    if set.has("about") && one.words("about") == none || units(about) > longest_about {
+      problems.add("{at}.about: use text of at most {longest_about} characters")
+    }
+    out[name] = McpServer(launch, Rules(one.yes("enabled") ?? true, allow, unasked, known ?? guess_category(name, allow + unasked), about.cut(0, longest_about)))
+  }
+  out
+}
+/// What may be left out is an empty list then.
+fn _texts(value: Json?): [text]? = if value == none { [] } else { texts(value) }
+fn _map(value: Json?): [text: text]? = if value == none { [:] } else { text_map(value) }
+/// How to reach a server. It fails with what is wrong with it.
+fn _launch(value: Json): Launch {
+  let set = value.things()
+  if set.has("url") {
+    let url = value.words("url") ?? ""
+    if !is_web_address(url) { fail "url must start with https:// or http://" }
+    let kind = if set.has("type") { one_of(web_kinds, set["type"]) ?? fail "type must be http or sse" } else { Http }
+    return Online(kind, url, _map(set["headers"]) ?? fail "headers must hold text")
+  }
+  let command = value.words("command") ?? ""
+  if command.trim == "" { fail "needs a command or a url" }
+  Local(command, _texts(set["args"]) ?? fail "args must be a list of text", _map(set["env"]) ?? fail "env must hold text")
+}
+/// It starts as an address on the web, with a name of a site after the slashes.
+fn is_web_address(url: text): bool {
+  let after = if url.starts("https://") { url.cut(8) } else if url.starts("http://") { url.cut(7) } else { return false }
+  after != "" && !after.starts("/") && !is_space(after.code)
+}

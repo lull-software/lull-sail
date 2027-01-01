@@ -1,0 +1,32 @@
+use ../core/pattern { codes_of, pattern }
+
+fn first(source: text, t: text) = pattern(source).find(t)?.whole
+test "what a pattern finds" {
+  check(first("b+", "abbbc") == "bbb")
+  check(first("b+?", "abbbc") == "b")
+  check(first("^b", "ab") == none)
+  check(first("(?:a|ab)(?:c|bcd)", "abcd") == "abcd")
+  check(first(`\\d{1,3}(?:,\\d{3})+`, "it is 1,250,000 now") == "1,250,000")
+  check(first(`[^\\s:]+$`, "a b:cd") == "cd")
+  check(first("is(?! not)", "is not is") == "is")
+  check(first(`(?<=\\S)\\*`, "* a*") == "*")
+  check(first(`\\b(\\w+(?: \\w+)?)(?: \\1\\b)+`, "turn up turn up the") == "turn up turn up")
+  check(first("", "abc") == "")
+}
+test "groups" {
+  let shape = pattern("^(a)?(b)(?:-(.*))?$")
+  let hit = shape.find("b-more") ?? fail "it does not fit"
+  check(hit.group(1) == none && hit.group(2) == "b" && hit.group(3) == "more")
+  check(shape.find("b")?.group(3) == none)
+}
+test "replacing and splitting" {
+  check(pattern(`\\s+`).replace(" a  b ", h => "-") == "-a-b-")
+  check(pattern("(a)(b)?").replace("ab a", h => "{h.group(2) ?? "?"}{h.group(1) ?? ""}") == "ba ?a")
+  check(pattern("[.,]+ *").split("a, b. c") == ["a", "b", "c"])
+}
+test "case and lines" {
+  check(pattern("sail", fold: true).fits("Hey SAIL"))
+  check(pattern("[a-c]+", fold: true).find("xABCd")?.whole == "ABC")
+  check(pattern("^b$", lines: true).fits("a\nb\nc"))
+  check(!pattern("^b$").fits("a\nb\nc"))
+}

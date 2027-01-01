@@ -1,0 +1,37 @@
+// Short orders that Sail carries out itself instead of asking the provider: the volume, the music, opening an app. This is what one looks
+// like, and what was said to Sail without its name.
+use ../pattern { pattern }
+use ../spoken { Lang }
+use ../text { normalize }
+use ../wake_name { WakeWords, find_later_wake, find_wake }
+
+type Amount = Bit | Normal | Lot
+type Order = VolumeUp(amount: Amount) | VolumeDown(amount: Amount) | VolumeSet(percent: int) | Pause | Resume | Next | Previous | Song
+type QuickCommand {
+  order: Order
+  lang: Lang
+  /// It names Sail or the music. "Louder" alone, after an answer, may be about Sail's voice.
+  sure: bool
+}
+/// What a sentence for Sail comes down to, when Sail knows it.
+type ShortOrder = Quick(command: QuickCommand) | OpenApp
+
+type SpokenTo {
+  clauses: [text]
+  /// It calls Sail by its name.
+  called: bool
+}
+let _clause_end = pattern("[.,;:!?]+")
+/// The clauses of what was said to Sail, without its name.
+fn spoken_to(t: text, wake: WakeWords): SpokenTo {
+  let spelled = t.replace("%", " percent")
+  let said = find_later_wake(spelled, wake)?.said ?? spelled
+  let clauses = _clause_end.split(said).map(c => if let rest = find_wake(c, wake) { rest.join(" ") } else { normalize(c) }).filter(c => c != "")
+  SpokenTo(clauses, find_wake(said, wake) != none)
+}
+/// What was said to Sail, for the intent model.
+fn without_the_name(t: text, wake: WakeWords): text = join(spoken_to(t, wake).clauses)
+
+let _stammer = pattern(`\\b(\\w+(?: \\w+)?)(?: \\1\\b)+`)
+/// Speech models write a stammer down: "turn turn up the, the volume".
+fn join(clauses: [text]): text = _stammer.replace(clauses.join(" "), hit => hit.group(1) ?? "")

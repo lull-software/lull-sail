@@ -1,0 +1,112 @@
+// People also wake an assistant without its name, as in "wake up, daddy's home". Small language models cannot tell that from "wake up,
+// sweetie, you'll be late", so this has two judges of its own (docs/benchmarks.md). A sentence made only of the parts below counts at any
+// time. A small classifier takes the rest, and only after a quiet while, because it is wrong more often.
+use ./pattern { Pattern, codes_of, pattern }
+use ./text { normalize }
+use ./wake_name { WakeWords }
+use ./wakeup_weights { bias, scale, weights }
+
+type _Part = Wake | Home | There | Work | Filler | Greeting | Name
+type _Shape { part: _Part, fits: Pattern }
+fn _parts(all: text) = pattern("(?:{all})(?= |$)")
+// "Wakker wordt" and "wakker woord" are spellings a speech model makes of "wakker worden".
+let _shapes = [
+  _Shape(Wake, _parts(
+    "(?:its )?(?:time to )?(?:wake up|get up|boot up|power up|start up)|wakey(?: wakey)?|" +
+      "rise and shine|look alive|systems? (?:up|online)|" +
+      "(?:tijd om )?(?:wakker (?:te )?worden|op te staan)|word (?:eens |maar )?wakker|" +
+      "wakker ?(?:wordt?|woord)|wakker|opstaan|sta op",
+  )),
+  _Shape(Home, _parts(
+    "(?:(?:im|i am|were|we are) |(?:daddy|dad|papa|mommy|mom|mama|the boss|your boss)(?:s| is) )" +
+      "(?:finally |already )?(?:back home|home|back|here|in)(?: at my desk| from work)?(?: early)?(?: again| today| now)*|" +
+      "(?:ik ben|we zijn|(?:papa|mama|de baas) is) (?:eindelijk |al |weer |terug )*" +
+      "(?:thuisgekomen|thuis|terug|er|hier|daar)(?: weer| terug| van het werk)*",
+  )),
+  _Shape(There, _parts(
+    "(?:are )?you (?:still |already )?(?:awake|there|up|alive)(?: in there)?(?: yet| already)?|" +
+      "(?:is )?any(?:body|one) (?:there|home|awake)|did you miss me|" +
+      "(?:ben|zijt|bent) (?:je|ge|gij|u) (?:(?:er|daar|al|nog|wakker)(?: |$))\{1,3\}|" +
+      "is (?:daar|er) iemand(?: thuis)?|iemand (?:daar|thuis)|heb je me gemist",
+  )),
+  _Shape(Work, _parts(
+    "(?:its )?time (?:to|for) (?:get (?:back )?to )?(?:work|start|begin|get started|go)|" +
+      "lets (?:get (?:back )?(?:to (?:work|it)|started|going)|go|start|begin)|get to work|" +
+      "(?:we|i) ?(?:ve|have)? ?(?:got )?(?:a lot(?: of)?|some|lots of|a long day)? ?(?:work|things|stuff)?(?: to do| ahead)|" +
+      "theres work to do|(?:are )?you ready|" +
+      "(?:kom |we gaan |laten we |tijd om )?(?:er ?aan |te )?(?:beginnen|starten)|" +
+      "(?:we hebben|er is) (?:veel |nog )*werk(?: te doen| aan de winkel)?|aan (?:het werk|de slag)|" +
+      "(?:ben|zijt|bent) (?:je|ge|gij|u) (?:er )?klaar(?: voor)?",
+  )),
+  _Shape(Filler, _parts(
+    "hey|hi|hello|yo|okay|ok|alright|all right|now|then|please|again|and|so|come on|shall we|" +
+      "honey|buddy|pal|my friend|old friend|" +
+      "he|hallo|hoi|oke|komaan|kom op|allez|nu|en|maar|maatje|vriend|schat",
+  )),
+  _Shape(Greeting, _parts(
+    "good (?:morning|afternoon|evening|day)|morning|evening|dag|" +
+      "(?:goei?en?|goede?n?) ?(?:morgen|middag|avond|dag)",
+  )),
+]
+
+/// The parts a sentence is made of. None when it holds anything else.
+fn _parts_of(t: text, wake: WakeWords): [_Part]? {
+  let n = normalize(t)
+  let codes = codes_of(n)
+  let found: [_Part] = []
+  var i = 0
+  while i < codes.size {
+    var longest = 0
+    var part = Filler
+    for shape in _shapes {
+      let to = shape.fits.end_at(codes, i) ?? continue
+      let length = n.cut(i, to).trim.size
+      if length > longest { longest = length; part = shape.part }
+    }
+    if longest == 0 {
+      let word = n.cut(i).split(" ")[0]
+      if word != "sail" && word != "sale" && !wake.names.has(word) { return none }
+      longest = word.size
+      part = Name
+    }
+    found.add(part)
+    i += longest + 1
+  }
+  found
+}
+
+let _weights = from_base64(weights)
+
+/// The words, word pairs, triples and letter groups of a sentence, each as a place in the weights. The same as in bench/wakeup/train.py.
+fn _places(n: text): [int] {
+  let all = n.split(" ")
+  let marked = ["<"] + all + [">"]
+  let found = ["n{min(all.size, 14)}"]
+  for k in 1..4 { for i in 0..max(marked.size - k + 1, 0) { found.add("w{marked.cut(i, i + k).join(" ")}") } }
+  for word in all { for k in 3..5 { for i in 0..max(word.size + 3 - k, 0) { found.add("c{" {word} ".cut(i, i + k)}") } } }
+  let out: [int: bool] = [:]
+  for one in found { out[_hash(one)] = true }
+  out.keys
+}
+/// FNV-1a.
+fn _hash(t: text): int {
+  var h = 2166136261
+  for c in t { h = (h ^ c.code) * 16777619 % 4294967296 }
+  h % _weights.size
+}
+fn _sounds_like_a_call(t: text): bool {
+  let n = normalize(t)
+  if n == "" { return false }
+  let places = _places(n)
+  let sum = places.sum(p => if _weights[p] > 127 { _weights[p] - 256 } else { _weights[p] })
+  sum * scale / sqrt(places.size) + bias >= 0
+}
+
+/// `quiet`: nobody has spoken for a while, as when someone walks in.
+fn is_wake_up(t: text, wake: WakeWords, quiet: bool): bool {
+  let parts = _parts_of(t, wake) ?? []
+  let has = (some: [_Part]) => some.any(p => parts.has(p))
+  if has([Name]) { return has([Wake, Home, There, Greeting]) }
+  if has([Wake]) && has([Home, There, Work]) { return true }
+  quiet && (has([Wake, Home, There]) || _sounds_like_a_call(t))
+}

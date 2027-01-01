@@ -1,0 +1,185 @@
+// "Do I need a coat tomorrow?" in words, and the answer from a forecast by the hour. The answer is the same short forecast for every such
+// question, so nothing hangs on "will it rain" or "will it stay dry".
+use ../calendar { capital, date_of, day_of, days, weekday }
+use ../orders/percent { spoken_numbers }
+use ../pattern { pattern }
+use ../text { word_list, words }
+use ./words { hour_of, is_common, name_in }
+
+type PartOfDay = Morning | Afternoon | Evening | Night {
+  fn word = match self { Morning => "morning", Afternoon => "afternoon", Evening => "evening", Night => "night" }
+  fn from = match self { Morning => 6, Afternoon => 12, Evening => 18, Night => 21 }
+  fn to = match self { Morning => 12, Afternoon => 18, Evening => 24, Night => 30 }
+}
+type When = Now | Today | Tonight | Tomorrow | Weekend | /// From 0 for Sunday.
+  OnDay(weekday: int)
+type WeatherAsk {
+  when: When
+  part: PartOfDay?
+  /// Another town than the user's, as said.
+  place: text?
+}
+
+/// One hour, in the time of the place itself.
+type Hour {
+  /// 2026-12-30T14:00
+  time: text
+  temperature: num
+  /// Of rain or snow, in percent.
+  chance: num
+  /// In mm.
+  rain: num
+  /// WMO's weather code.
+  code: int
+  /// In km/h.
+  wind: num
+  fn day = day_of(time.cut(0, 10)) ?? 0
+  fn hour = time.cut(11, 13).int ?? 0
+}
+type RightNow { time: text, temperature: num, feels: num, code: int, wind: num }
+type Forecast {
+  now: RightNow
+  hours: [Hour]
+  fn today = day_of(now.time.cut(0, 10)) ?? 0
+  fn hour = now.time.cut(11, 13).int ?? 0
+}
+
+let _weather = word_list(
+  "weather forecast rain raining rainy rains rained snow snowing snowy snows sun sunny sunshine cloud clouds cloudy overcast wind " +
+    "windy breezy storm storms stormy thunder thunderstorm hail fog foggy mist ice icy freeze freezing frost cold warm hot heat cool " +
+    "chilly mild temperature temperatures temp degrees celsius dry wet damp soaked drenched umbrella umbrellas coat jacket raincoat " +
+    "gloves scarf hat shorts sunscreen sunglasses boots sweater jumper hoodie layers wear wearing dress bring take grab outside " +
+    "outdoors out stop stopped nice good bad great awful lovely decent fine ok pleasant bike biking cycle cycling walk walking hike " +
+    "hiking run running jog beach barbecue bbq picnic terrace laundry washing hang garden camping trip office work conditions report " +
+    "update chance chances likely expect expecting expected stay stays staying hold come coming pour pouring drizzle shower showers " +
+    "get gets getting turn turning wise enough idea plan plans planning stupid safe fall today tonight tomorrow weekend the over " +
+    "during through morning afternoon evening night type kind sort heavy light warmly skies sky clear window windows need needed " +
+    "bother day tonights tomorrows todays todays weekends",
+)
+fn _known(w: text) = is_common(w) || _weather.has(w) || days.has(w) || w.ends("s") && days.has(w.cut(0, -1))
+
+/// "In two hours" and "at five o'clock" name no town.
+let _no_town = pattern(
+  "\\d|(?:^| )(?:{spoken_numbers.keys.join("|")}|half|hours?|minutes?|oclock|days?|weeks?|months?|years?|summer|winter|spring|autumn)(?: |$)",
+)
+
+/// When and where a question about the weather means. None when it asks something else.
+fn weather_ask(t: text): WeatherAsk? {
+  let said = words(t)
+  var place: text? = none
+  if !said.all(_known) {
+    let name = name_in(said, _known, 3) ?? return none
+    if !["in", "for", "at"].has(name.before) || _no_town.fits(name.name) { return none }
+    place = name.name
+  }
+  let has = (word: text) => said.has(word) || said.has("{word}s")
+  let named: [When] = []
+  for day, i in days { if has(day) { named.add(OnDay(i)) } }
+  if has("tonight") { named.add(Tonight) }
+  if has("tomorrow") { named.add(Tomorrow) }
+  if has("weekend") { named.add(Weekend) }
+  if named.size + (if has("today") { 1 } else { 0 }) > 1 { return none }
+  let parts = [Morning, Afternoon, Evening, Night].filter(p => said.has(p.word))
+  if parts.size > 1 { return none }
+  let part = parts.first
+  let when = named.first ?? if has("today") || part != none { Today } else { Now }
+  if when == Weekend && part != none { return none }
+  WeatherAsk(when, part, place)
+}
+
+/// From an hour up to another one, counted from midnight of the day. Over 24 is the next day.
+fn _between(forecast: Forecast, day: int, from: int, to: int): [Hour] {
+  let now = forecast.today * 24 + forecast.hour
+  forecast.hours.filter(h => {
+    let hour = (h.day - day) * 24 + h.hour
+    hour >= from && hour < to && h.day * 24 + h.hour >= now
+  })
+}
+
+fn _sky(codes: [int]): text {
+  let most = codes.sum(c => min(c, 3)) / codes.size
+  if most < 1 { "mostly clear" } else if most < 2.2 { "partly cloudy" } else { "mostly cloudy" }
+}
+/// What falls from the sky at one moment, for "it is raining now".
+fn _falling(code: int): text? {
+  if code >= 95 { return "a thunderstorm" }
+  if code >= 71 && code <= 77 || code == 85 || code == 86 { return "snow" }
+  if code >= 51 && code <= 57 { return "drizzle" }
+  if code >= 61 { return if code == 61 || code == 80 { "light rain" } else { "rain" } }
+  if code == 45 || code == 48 { "fog" } else { none }
+}
+
+fn _rain_in(hours: [Hour]): text {
+  var wettest = hours[0]
+  for h in hours { if h.chance > wettest.chance || h.chance == wettest.chance && h.rain > wettest.rain { wettest = h } }
+  let chance = wettest.chance
+  if chance < 20 { return "It stays dry." }
+  let what = if hours.any(h => _falling(h.code) == "snow") { "snow" } else { "rain" }
+  let around = "around {hour_of(wettest.hour)}"
+  if chance < 50 { return "There is a small chance of {what}, {chance}%, {around}." }
+  let wet = hours.count(h => h.chance >= 50)
+  let when = if hours.size >= 4 && wet >= hours.size * 0.6 { "for most of it" } else { around }
+  let total = hours.sum(h => h.rain).round
+  let much = if total >= 1 { ", about {total} {if total == 1 { "millimetre" } else { "millimetres" }} in all" } else { "" }
+  let thunder = if hours.any(h => h.code >= 95) { " There may be thunder." } else { "" }
+  "{capital(what)} is likely {when}, {chance}%{much}.{thunder}"
+}
+fn _summary(hours: [Hour]): text {
+  let degrees = hours.map(h => h.temperature.round).sort()
+  let wind = hours.map(h => h.wind).sort()[-1].round
+  let range = if degrees[0] == degrees[-1] { "{degrees[0]}" } else { "{degrees[0]} to {degrees[-1]}" }
+  "{range} degrees and {_sky(hours.map(h => h.code))}. {_rain_in(hours)}{if wind >= 40 { " Wind up to {wind} kilometres an hour." }}"
+}
+
+/// None when the forecast does not reach that far.
+fn weather_reply(ask: WeatherAsk, forecast: Forecast, town: text): text? {
+  let today = forecast.today
+  let hour = forecast.hour
+  let say = (label: text, day: int, from: int, to: int) => {
+    let hours = _between(forecast, day, from, to)
+    if hours.empty { none } else { "{label}: {_summary(hours)}" }
+  }
+  let from = ask.part?.from ?? 7
+  let to = ask.part?.to ?? 23
+  let partly = if let part = ask.part { " {part.word}" } else { "" }
+  match ask.when {
+    Now => _now(forecast, town)
+    Tonight => if hour < 5 { say("Tonight in {town}", today, 0, 6) } else { say("Tonight in {town}", today, 18, 30) }
+    Today => {
+      let label = if ask.part == Night { "Tonight" } else if let part = ask.part { "This {part.word}" } else { "Today" }
+      say("{label} in {town}", today, from, ask.part?.to ?? 24)
+    }
+    Tomorrow => say("Tomorrow{partly} in {town}", today + 1, from, to)
+    Weekend => {
+      if weekday(today) == 0 { return say("Today in {town}", today, 7, 24) }
+      let both = [say("Saturday in {town}", _next(today, 6), 7, 23), say("Sunday", _next(today, 0), 7, 23)].filter(s => s != none)
+      if both.empty { none } else { both.join(" ") }
+    }
+    // "Monday" on a Monday may be a week from now.
+    OnDay(day) => if day == weekday(today) { none } else { say("{capital(days[day])}{partly} in {town}", _next(today, day), from, to) }
+  }
+}
+fn _next(today: int, day: int) = today + (day - weekday(today) + 7) % 7
+
+fn _now(forecast: Forecast, town: text): text {
+  let now = forecast.now
+  let temperature = now.temperature.round
+  let feels = now.feels.round
+  let like = if (temperature - feels).abs >= 3 { ", and it feels like {feels}" } else { "" }
+  let sky = match _sky([now.code]) { "mostly clear" => "a clear sky", "partly cloudy" => "some clouds", else => "a cloudy sky" }
+  // Late in the evening the rest of the day is too short to say anything about.
+  let late = forecast.hour >= 20
+  let rest = _between(forecast, forecast.today, forecast.hour + 1, if late { 30 } else { 24 })
+  let after = if rest.empty { "" } else { " {if late { "Tonight" } else { "The rest of the day" }}: {_summary(rest)}" }
+  "It's {temperature} degrees in {town}{like}, with {_falling(now.code) ?? sky}.{after}"
+}
+
+/// The forecast in lines, for the provider to answer from.
+fn forecast_lines(forecast: Forecast): text {
+  let now = forecast.today * 24 + forecast.hour
+  let soon = forecast.today + 2
+  forecast.hours.filter(h => h.day * 24 + h.hour >= now && h.hour % (if h.day < soon { 3 } else { 6 }) == 0).map(h => {
+    let sky = _falling(h.code) ?? _sky([h.code])
+    "{h.time.replace("T", " ")} {h.temperature.round}°C, {h.chance}% {sky}, {h.rain} mm, wind {h.wind.round} km/h"
+  }).join("\n")
+}

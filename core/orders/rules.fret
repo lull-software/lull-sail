@@ -1,0 +1,100 @@
+// Reads an order by fixed rules. A sentence counts only when it is made of the parts in words.fret and nothing else, so "turn it up in the
+// kitchen", "don't pause it" and "next song, and open Firefox" are not for here: one word that is not in the list sends the whole
+// sentence on.
+use ../pattern { pattern }
+use ../spoken { Dutch, language_of }
+use ../text { units }
+use ../wake_name { WakeWords }
+use ./command { Bit as ABit, Lot as ALot, Next as NextSong, Normal, Order, Pause as PauseMusic, Previous as SongBefore, QuickCommand, Resume as PlayOn, Song as WhichSong, VolumeDown, VolumeSet, VolumeUp, join, spoken_to }
+use ./song { about_music, asks_song }
+use ./words { Back, Bit, Blast, Bump, Disliked, Down, Drop, Filler, Go, GoOn, Hold, Is, It, Last, Liked, Lot, Louder, Music, Next, Off, On, Over, Part, Pause, Playing, Previous, Quieter, Resume, Skip, Sla, Some, Song, Start, Stop, To, TooLoud, TooQuiet, Turn, Up, Verb, Volume, parts_of }
+
+let _dutch = pattern("(?:^| )(?:zet|doe|maak|speel|sla|muziek|nummer|liedje|lied|geluid|harder|luider|zachter|stiller|omhoog|omlaag|hoger|lager|volgende?|vorige?|pauze|pauzeer|hervat|verder|keihard|procent|wie|wat|welke?|graag)(?: |$)")
+let _never_mind = pattern("(?:^| )laat maar(?: zitten)?$")
+
+/// What to do at once, or none when the request is for the provider.
+fn quick_command(t: text, wake: WakeWords): QuickCommand? {
+  let said = spoken_to(t, wake)
+  let whole = join(said.clauses)
+  if whole == "" || units(whole) > 160 || _never_mind.fits(whole) { return none }
+  let order = _read(whole, wake) ?? _without_reasons(said.clauses, wake) ?? return none
+  QuickCommand(order, if _dutch.fits(whole) { Dutch } else { language_of(whole) }, said.called || about_music(whole))
+}
+fn _read(n: text, wake: WakeWords): Order? = if asks_song(n) { WhichSong } else { _decide(n, wake) }
+
+let _statement = pattern("^(?:i|im|ive|ill|we|were|my|the|this|this ones|that|thats|its|it|someone|someones|somebody|somebodys|he|hes|she|shes|they|theyre|theres|ik|we|wij|de|het|mijn|dit|dat|er|hij|zij|ze|iemand|onze|ons) (?=\\w+ ?\\w*)")
+/// Words with which a clause may change the order, add one, or say what it is about.
+let _changes = pattern(
+  "(?:^| )(?:" +
+    "not|dont|doesnt|didnt|wasnt|isnt|cant|wont|no|never|but|except|only|if|when|once|until|till|after|before|then|and|or|also|too|" +
+    "instead|want|need|wanted|should|would|could|can|may|might|will|ill|please|said|say|saying|mean|meant|asked|later|soon|" +
+    "tomorrow|tonight|minutes?|hours?|seconds?|oclock|turn|set|put|make|play|open|start|stop|skip|next|previous|pause|resume|tell|" +
+    "show|find|call me|remind|tv|telly|television|lights?|lamps?|heating|heater|thermostat|screen|alarm|timer|video|movie|film|" +
+    "game|radio|podcast|headphones?|earbuds|speakers?|computer|laptop|monitor|microphone|mic|kitchen|bedroom|bathroom|living|room|" +
+    "fan|niet|geen|nooit|maar|behalve|alleen|als|wanneer|zodra|tot|na|voor|dan|en|of|ook|liever|wil|wilde|moet|moest|zou|kun|kan|" +
+    "mag|zal|zei|zeg|zeggen|wou|bedoel|vroeg|straks|later|morgen|vanavond|minuten|minuut|uur|seconden|zet|doe|maak|speel|stop|" +
+    "volgende?|vorige?|pauze|vertel|zoek|bel me|herinner|licht|lichten|lamp|lampen|verwarming|scherm|wekker|filmpje|spel|" +
+    "koptelefoon|oortjes|boxen|box|luidsprekers?|keuken|slaapkamer|badkamer|woonkamer|living|kamer|dampkap" +
+    ")(?: |$)|\\d",
+)
+let _first_sigh = pattern("^(?:(?:oh|ooh|okay|ok|oke|ja|yeah|uh|um|euh|sorry|man) )+")
+let _a_thing = pattern("^(?:the|my|that|this|de|het|mijn|die|dat|onze|ons) ")
+
+fn _without_reasons(clauses: [text], wake: WakeWords): Order? {
+  let order = join(clauses.filter(c => !_is_reason(c)))
+  // "The oven is too hot, turn it down": what comes first can say what "it" is.
+  if _a_thing.fits(clauses[0]) && _is_reason(clauses[0]) && !about_music(order) { return none }
+  if order == "play" || order == "speel" { none } else { _read(order, wake) }
+}
+/// "I'm on the phone", next to an order. It says why, so the order stands by itself.
+fn _is_reason(clause: text): bool {
+  let said = _first_sigh.replace(clause, hit => "")
+  _statement.fits(said) && !_changes.fits(said) && said.split(" ").size <= 9
+}
+
+let _per_cent = pattern(" (?:percent|procent)(?: |$)")
+let _lowers = pattern("drop|reduce|verlaag")
+fn _decide(n: text, wake: WakeWords): Order? {
+  let made = parts_of(n, wake) ?? return none
+  let has = (part: Part) => made.parts.has(part)
+  let any = (some: [Part]) => some.any(p => made.parts.has(p))
+  // At least one of `some`, and besides those only what `rest` allows.
+  let only = (some: [Part], rest: [Part]) => any(some) && made.parts.all(p => some.has(p) || p == Filler || rest.has(p))
+  let named = has(Music) || has(Volume)
+
+  let up = [Up, Louder, Blast, Bump, TooQuiet]
+  let down = [Down, Quieter, TooLoud]
+  let verbs = [Turn, Verb]
+  let steered = any(up) || any(down)
+  if let percent = made.percent {
+    // "Up by 20" is a step and "up 20" may be one. "Up to 20" is not.
+    let placed = has(To) || has(On) || named && !steered
+    let about = named || has(It) && (steered || _per_cent.fits(n))
+    let fits = only([Volume, Music, It], verbs + [Drop, To, On, Back] + up + down)
+    return if placed && about && fits { VolumeSet(percent) } else { none }
+  }
+  let amount = if has(Lot) || has(Blast) { ALot } else if has(Bit) || has(Bump) { ABit } else { Normal }
+  // "Turn it up" is the volume. "Put it down" and "set it up" are not.
+  let target = named || has(It) && (any([Turn, Bump, Blast]) || has(Verb) && amount != Normal)
+  let around = verbs + [Some, Volume, Music, It, Bit, Lot, Is]
+  if only(up, around) && (!has(Is) || has(TooQuiet)) {
+    return if has(Louder) || has(TooQuiet) || target || n == "keihard" { VolumeUp(amount) } else { none }
+  }
+  if only(down, around) && (!has(Is) || has(TooLoud)) {
+    return if has(Quieter) || has(TooLoud) || target { VolumeDown(amount) } else { none }
+  }
+  if only([Drop], [Volume, Music, Bit, Lot]) && named { return if _lowers.fits(n) { VolumeDown(amount) } else { VolumeUp(amount) } }
+  let which = [Music, Song, It]
+  if only([Pause], verbs + [Bit] + which) { return PauseMusic }
+  if only([Stop, Off, Hold], verbs + [Bit, Playing] + which) && any([Music, Song, Playing]) { return PauseMusic }
+  if only([Resume], verbs + [Back, Go] + which) { return PlayOn }
+  if only([GoOn], verbs + [Start, On, Go] + which) && any([Music, Song, Start]) { return PlayOn }
+  if only([Start], [Music, Back, On]) && (has(Music) || n == "play" || n == "speel") { return PlayOn }
+  if only([On], verbs + [Music, Back]) && has(Music) && has(Back) { return PlayOn }
+  // "Skip the next song" is about the one after this. "Sla hem" without "over" is "hit him".
+  if any([Skip, Sla]) && has(Next) || has(Sla) != has(Over) { return none }
+  if only([Next, Skip, Sla], verbs + [Go, On, Start, Over, Disliked] + which) { return NextSong }
+  if only([Previous], verbs + [Song, It, Go, Back, On, Start, Liked]) { return SongBefore }
+  if only([Last], verbs + [Start, Back, Liked]) && has(Back) { return SongBefore }
+  none
+}

@@ -1,94 +1,78 @@
-use ../engine/models
-use ../engine/my_voice { Comparing, read_voiceprint, save_voiceprint, Settings, voice_check, VoiceCheck, Voiceprint }
-use ../engine/paths
-use ../engine/speaker
-use ../engine/speaker { parts_of, speaker_model, SpeakerModel }
-use ./kit/stand_ins { new_folder, tone, why }
-use files
-use system
+// Sail answers only the user: what someone else says, and the numbers that tell them apart.
+use ../core/config as config
+use ../core/gate { rule_gate }
+use ../core/machine/state { Answered, Asks, Effect, GoOn, Heard, Hush, Listening, Release, Spoken, State, Stranger }
+use ../core/types { NoEcho, Utterance }
+use ../core/voiceprint { average, same_speaker, score, unit, voiceprint_of }
+use ./common/story { At, Story, follows_until, fresh, replied, run, silent, talks }
+use json
 
-fn _comparing(): Comparing {
-  let alike = (a: [num], b: [num]) => a[0] * b[0] + a[1] * b[1]
-  Comparing(vectors => vectors[0], (parts, mine, other) => alike(parts[0], mine), (samples, least) => samples.all(s => alike(s, samples[0]) >= least))
-}
-/// A loud voice is the user's, a soft one somebody else's.
-fn _model() = SpeakerModel(sound => if sound[1] > 20 { [[1.0, 0.0]] } else { [[0.0, 1.0]] })
-fn _me() = tone(0.5, 32000)
-fn _brother() = tone(0.1, 32000)
-fn _check(problems: [text?]): VoiceCheck = voice_check(() => Settings(true, 0.6), _comparing(), p => problems.add(p), () => {})
+let _all = config.read(json.read(`{"tools": {"recall": true}}`)).config
+let _room = fresh(config.machine_settings(_all, true, NoEcho))
+fn _user(second: num, words: text) =
+  At(second * 1000, Heard(Utterance(1, words, second * 1000), rule_gate(words, _room.settings.wake, false) ?? fail "no model here"))
+fn _brother(second: num) = At(second * 1000, Stranger(2, second * 1000))
 
-test "only the user can read the voiceprint" {
-  let path = "{new_folder()}/sub/voiceprint.json"
-  save_voiceprint(Voiceprint(speaker_model, [1.0, 0.0]), path)
-  check(system.run("stat -c %a {path}").out.trim == "600")
-  check(read_voiceprint(path)?.mine == [1.0, 0.0])
-  save_voiceprint(Voiceprint("older", [1.0, 0.0]), path)
-  check(read_voiceprint(path) == none)
-  for broken in ["\{", "\{\"model\":\"{speaker_model}\",\"mine\":[]}", "\{\"model\":\"{speaker_model}\",\"mine\":[1,0],\"other\":[1]}"] {
-    files.write(path, broken)
-    check(read_voiceprint(path) == none)
-  }
+test "someone else does not wake Sail" {
+  let s = run([_brother(0), _brother(5)], _room)
+  check(s.after.phase == Listening && s.effects == [Release([2]), Release([2])])
 }
-test "reads the file the TypeScript version writes" {
-  let path = "{new_folder()}/voiceprint.json"
-  files.write(path, "\{\"model\":\"{speaker_model}\",\"mine\":[0.6,0.8],\"other\":null}")
-  check(read_voiceprint(path)?.mine == [0.6, 0.8])
+test "someone else adds nothing to a request of the user" {
+  let s = run([_user(0, "Hey Sail, what is on my list"), _brother(1), silent(3000)], _room)
+  check(s.runs().size == 1 && s.after.phase.work?.turn?.heard == "Hey Sail, what is on my list")
 }
-test "the parts of a sentence cover all of it, and the last one is as long as the others" {
-  let lengths = (s: int) => parts_of(new_bytes(s * 32000)).map(p => div(p.size, 32000))
-  check(lengths(1) == [1])
-  check(lengths(2) == [2])
-  check(lengths(5) == [2, 2, 2])
+test "someone else does not say yes to a tool, and the user still can" {
+  let asked = run([
+    _user(0, "Hey Sail, mail Tom that I am late"), silent(2000), At(3000, Asks("q", "Send the mail", "", none, none)), _brother(4), _brother(5),
+  ], _room)
+  check(asked.after.phase.work?.question?.id == "q")
+  check(run([_user(6, "yes")], asked.after).effects.has(Answered("q", true, "", none)))
 }
-test "nobody is the user while Sail cannot tell" {
-  let path = "{new_folder()}/voiceprint.json"
-  swap paths.voiceprint with () => path
-  let problems: [text?] = []
-  let c = _check(problems)
-  check((problems[0] ?? "").has("lull-sail my-voice teach"))
-  check(!c.is_user(_me()))
-  // There is a voice, but no model.
-  save_voiceprint(Voiceprint(speaker_model, [1.0, 0.0]))
-  check(!_check(problems).is_user(_me()))
-  // The model fails.
-  swap models.is_installed with _ => true
-  swap speaker.load_speaker_model with () => SpeakerModel(_ => fail "broken")
-  check(!_check(problems).is_user(_me()))
-  check((problems.last ?? none) == "Sail could not compare voices (broken).")
+test "someone else cannot stop the answer, talk over it or follow up on it" {
+  let asked = run([_user(0, "Hey Sail, what is the capital of Australia"), silent(2000)], _room)
+  let over = run([
+    replied(3000, "It is Canberra.", "s", asked.ran().turn.id), talks(3500), _brother(4), talks(4500), _brother(5),
+  ], asked.after, "more")
+  let talk = over.after.phase.talk?.id ?? fail "Sail stopped talking"
+  check(!over.effects.any(e => match e { Hush(id, by) => true, else => false }))
+  check(over.effects.cut(-2, over.effects.size) == [GoOn(talk), Release([2])])
+  let quiet = run([At(6000, Spoken(talk)), _brother(7)], over.after)
+  check(follows_until(quiet.after) != none && quiet.runs().empty)
+  check(run([_user(8, "and what about New Zealand")], quiet.after, "last").runs().size == 1)
 }
-test "learns a voice and then tells it from another" {
-  let path = "{new_folder()}/voiceprint.json"
-  swap paths.voiceprint with () => path
-  swap models.is_installed with _ => true
-  swap models.install with _ => {}
-  swap speaker.load_speaker_model with () => _model()
-  let c = _check([])
-  check(why(() => c.teach("other")) == "Teach Sail your own voice first.")
-  let lesson = start c.teach("me")
-  sleep(1)
-  c.learn(tone(0.5, 16000))
-  for _ in 0..8 { c.learn(_me()) }
-  lesson.wait
-  check(read_voiceprint()?.mine == [1.0, 0.0])
-  check(c.is_user(_me()) && c.last?.score == 1)
-  check(!c.is_user(_brother()) && c.last?.is_match == false)
-  c.forget()
-  check(!files.exists(path) && !c.is_user(_me()))
+test "someone else is not kept for \"do this\", but counts as talk in the room" {
+  let s = run([_brother(0)], _room).after
+  check(s.silence_before(2000) == 2000)
+  check(run([_user(3, "Hey Sail, do this")], s).after.recent_speech() == [])
 }
-test "a lesson that hears two people, or is stopped, saves nothing" {
-  let path = "{new_folder()}/voiceprint.json"
-  swap paths.voiceprint with () => path
-  swap models.install with _ => {}
-  swap speaker.load_speaker_model with () => _model()
-  let c = _check([])
-  let mixed = start why(() => c.teach("me"))
-  sleep(1)
-  for _ in 0..7 { c.learn(_me()) }
-  c.learn(_brother())
-  check(mixed.wait.has("did not all sound like one person"))
-  let stopped = start why(() => c.teach("me"))
-  sleep(1)
-  c.stop_lesson("Stopped.")
-  check(stopped.wait == "Stopped.")
-  check(!files.exists(path) && c.lesson == none)
+test "someone else cannot give the first half of a call" {
+  let s = run([_user(0, "We were just talking"), _brother(1)], _room).after
+  check(s.last_heard?.at == 1000 && s.last_heard?.call == "" && s.last_heard?.begun == none)
+}
+
+// ---- the voiceprint ----
+let _mine = unit([1, 0, 0])
+fn _like(x: num) = unit([x, sqrt(1 - x * x), 0])
+fn _near(a: num, b: num) = (a - b).abs < 0.005
+
+test "scores a sentence, and a part that is someone else brings it down" {
+  check(_near(score([_like(0.8)], _mine, none), 0.8) && score([_like(0.9), _like(0.2)], _mine, none) < 0.4)
+}
+test "never takes speech that is more like the other voice" {
+  let other = _like(0.7)
+  check(_near(score([_like(0.75)], _mine, none), 0.75) && score([_like(0.75)], _mine, other) == 0)
+  check(_near(score([_mine], _mine, other), 1) && score([_mine, _mine, other], _mine, other) == 0)
+}
+test "notices a second voice among the samples" {
+  let user = [_like(0.99), _like(0.98), _like(0.97)]
+  check(same_speaker(user, 0.5) && !same_speaker(user + [unit([0, 0, 1])], 0.5) && average([_mine, _mine]) == _mine)
+}
+test "a voiceprint is read back only when it is whole" {
+  check(voiceprint_of(json.read(`{"model": "x", "mine": [1, 0], "other": null}`))?.mine == [1, 0])
+  check([`{"model": "x", "mine": [1, "a"]}`, `{"model": "x", "mine": [1, 0], "other": [1]}`, "null"].filter(t => voiceprint_of(json.read(t)) != none) == [])
+}
+test "is off until the user turns it on, and its threshold stays in range" {
+  check(!_all.my_voice.only && _all.my_voice.match_at == 0.6)
+  let r = config.read(json.read(`{"myVoice": {"only": true, "match": 0}}`))
+  check(r.config.my_voice.only && r.config.my_voice.match_at == 0.6 && r.problems[0].has("myVoice.match"))
 }

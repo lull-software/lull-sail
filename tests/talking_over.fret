@@ -1,0 +1,108 @@
+// Talking while Sail talks: on headphones with any words, and on speakers with its name.
+use ../core/machine/state { Abort, Asks, DoneSound, GoOn, Hush, Listening, NoWake, Pause, Play, Quick, Rang, Release, ReplyFailed, Speak, State, VoiceBack, Wake, WithName, WithWords }
+use ../core/spoken { English }
+use ../core/types { TurnError }
+use ./common/story { At, Story, ambient, asks, follows_until, for_sail, grows, heard, only_called, replied, run, speaking, talks }
+
+let _full = "Canberra is the capital of Australia. About 470 thousand people live there."
+let _request = asks("hey sail what is the capital of australia")
+let _asked = _request + [replied(3000, _full, "s1")]
+let _streaming = _request + [grows(2000, "{_full} And", session: "s1")]
+let _over = Hush("id3", true)
+fn _paused(s: Story) = s.effects.any(e => match e { Pause(id) => true, else => false })
+
+test "goes quiet as soon as someone talks, and goes on after \"mhm\", a cough or its own voice" {
+  let talking = run(_asked, speaking(WithWords))
+  let quiet = run([talks(4000)], talking.after)
+  check(quiet.effects == [Pause("id3"), Wake(VoiceBack, 24000)] && quiet.after.phase.talk?.paused == true)
+  check(run([talks(4100)], quiet.after).effects.empty)
+  for words in ["Mhm.", "M Hm.", "Okay, okay.", "", "about 470 thousand people", "No."] {
+    let s = run([heard(5000, words)], quiet.after)
+    check(s.effects == [NoWake(VoiceBack), GoOn("id3"), Release([1])] && s.after.phase.talk?.paused == false)
+  }
+}
+test "stops pausing once its own voice paused it twice, and still takes a request" {
+  let paused_by = (said: [text]) => {
+    let events = _asked
+    run(events + said.map((words, i) => [talks(4000 + i * 2000), heard(4500 + i * 2000, words)]).flat, speaking(WithWords)).after
+  }
+  check(run([talks(11000)], paused_by(["Mhm.", "Mhm.", "Mhm."])).effects.has(Pause("id3")))
+  let deaf = run([talks(9000)], paused_by(["about 470 thousand people", "Nature."]))
+  check(deaf.effects.empty)
+  let cut = run([heard(9500, "and how far is it from Sydney")], deaf.after, "next")
+  check(cut.effects.has(_over) && cut.after.phase.draft != none)
+}
+test "takes anything else said over it as the next request in the same conversation" {
+  let quiet = run(_asked + [talks(4000)], speaking(WithWords))
+  let cut = run([heard(5000, "and how far is it from Sydney")], quiet.after, "next")
+  check(cut.effects.has(_over) && !cut.effects.has(GoOn("id3")))
+  check(cut.after.phase.draft?.has_content == true)
+  check(cut.ran().resume == "s1" && cut.ran().turn.heard == "and how far is it from Sydney")
+}
+test "cuts an answer that is still coming in short, and keeps its session" {
+  let reading = run(_streaming + [talks(4000)], speaking(WithWords))
+  check(reading.effects.has(Speak("id3", _full, true, English)) && reading.effects.has(Pause("id3")))
+  let cut = run([heard(5000, "no, I meant Austria")], reading.after, "next")
+  check(cut.effects.has(Abort("id1")) && cut.effects.has(_over) && cut.ran().resume == "s1")
+  check(cut.after.last_turn?.status?.word == "cancelled" && cut.after.last_turn?.reply == "{_full} And")
+  check(run([At(6300, ReplyFailed("id1", TurnError("aborted", "Cancelled.")))], cut.after).effects.empty)
+}
+test "still stops on \"stop\", and goes on by itself if nothing is heard" {
+  let quiet = run(_asked + [talks(4000)], speaking(WithWords))
+  let stopped = run([heard(5000, "Sail, stop.")], quiet.after)
+  check(stopped.after.phase == Listening && stopped.effects.has(Hush("id3", false)))
+  check(run([At(24000, Rang(VoiceBack))], quiet.after).effects == [GoOn("id3")])
+  check(run([At(24000, Rang(VoiceBack))], stopped.after).effects.empty)
+}
+test "needs the name with follow-ups off" {
+  let quiet = run(_asked + [talks(4000)], speaking(WithWords, follow_up: 0))
+  check(run([heard(5000, "did you hear that", ambient)], quiet.after).effects.has(GoOn("id3")))
+  check(run([heard(5000, "Sail, and Sydney?", for_sail)], quiet.after).after.phase.draft != none)
+}
+test "does none of this where the voice reaches the microphone" {
+  let talking = run(_asked + [talks(4000)], speaking())
+  check(!_paused(talking))
+  check(run([heard(5000, "and how far is it from Sydney")], talking.after).after.phase.talk != none)
+}
+
+// ---- on speakers, where some of its voice gets past the echo canceller ----
+fn _leaky(events: [At] = _asked): State = run(events, speaking(WithName)).after
+
+test "talks on through whatever it hears without its name" {
+  let s = run([
+    talks(4000), heard(5000, "Yeah."), talks(6000), heard(7000, "You do."), heard(8000, "The capital some people leaf there and more", ambient),
+  ], _leaky())
+  check(s.after.phase.talk?.id == "id3" && s.effects == [Release([1]), Release([1]), Release([1])])
+}
+test "takes a request with its name, unless Sail said that itself" {
+  check(run([heard(5000, "sale capital of Australia", for_sail)], _leaky()).after.phase.talk != none)
+  let cut = run([heard(5000, "Sail, how far is it from Sydney", for_sail)], _leaky(), "next")
+  check(cut.effects.has(_over) && cut.ran().resume == "s1")
+}
+test "stops on a \"stop\" that comes with a piece of its own voice" {
+  for events in [_asked, _streaming] {
+    check(run([heard(5000, "You mean I like that. Stop stop stop stop")], _leaky(events)).effects.has(Hush("id3", false)))
+  }
+  let bus = run([heard(5000, "off at the last stop")], _leaky(_request + [replied(3000, "Get off at the last stop.", "s1")]))
+  check(bus.after.phase.talk != none)
+}
+test "never takes its own voice for a yes" {
+  let s = run(_request + [At(2100, Asks("q1", "Send mail", "To Bob", none, none)), heard(2300, "Yeah.")], speaking(WithName))
+  check(!s.answered() && s.after.phase.work?.question?.id == "q1")
+}
+
+// ---- what Sail carries out itself ----
+test "ends a request that Sail carries out itself at once, with one chime" {
+  let first = run([heard(0, "Hey Sail, turn it up", for_sail)])
+  let turn = first.ran().turn
+  let over = run([At(10, Quick(turn.id)), replied(20, "✓ Music at 50%.", turn: turn.id)], first.after)
+  check(over.finished().size == 1 && !over.effects.has(Play(DoneSound)) && over.effects.has(Release([1])))
+  check(over.after.last_turn?.reply == "Music at 50%." && over.after.last_turn?.status?.word == "done")
+  check(follows_until(over.after) != none)
+  check(run([heard(900, "and play some jazz")], over.after, "more").ran().turn.conversation == turn.conversation)
+}
+test "chimes when it carried out a request a while after the wake chime" {
+  let first = run([heard(0, "Hey Sail", only_called), heard(2000, "turn it up")])
+  let turn = first.ran().turn
+  check(run([At(2010, Quick(turn.id)), replied(2020, "✓ Music at 50%.", turn: turn.id)], first.after).effects.has(Play(DoneSound)))
+}

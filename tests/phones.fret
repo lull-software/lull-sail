@@ -1,0 +1,33 @@
+// The code that pairs a phone, and what a paired phone may ask.
+use ../core/config as config
+use ../core/phones { Address, Invite, PairingCode, address_of, code_of, code_text, invite_of, invite_text, phone_params }
+use json
+
+let _code = PairingCode("1e7514f0c20a8acd61dc33a1c", "7QK2M9XA")
+
+test "the code survives being read out and typed" {
+  let t = code_text(_code)
+  check(t.size == 34 && t.split("-").map(part => part.size) == [4, 4, 4, 4, 4, 4, 4])
+  check(code_of(t) == _code && code_of(t.lower.replace("-", " ").replace("0", "o")) == _code)
+  check(code_of(t.cut(1)) == none && code_of(t.cut(0, t.size - 1) + "U") == none)
+}
+test "the code comes back from the QR code with every address" {
+  let invite = Invite(_code, 47800, ["192.168.1.20", "100.80.1.2", "desk.local"])
+  check(invite_of(invite_text(invite)) == invite)
+  check(["https://lull.software", "lull-sail:", "lull-sail:{code_text(_code)}?p=1&h=x"].filter(t => invite_of(t) != none) == [])
+}
+test "takes a typed address with or without a port" {
+  check(address_of(" 192.168.1.20 ") == Address("192.168.1.20", 47800) && address_of("desk.local:5000") == Address("desk.local", 5000))
+  check(["", "a b", "desk:80", "-x", "http://desk"].filter(t => address_of(t) != none) == [])
+}
+test "a phone cannot set everything that the other clients can" {
+  let asks = (method: text, params: text) => phone_params(method, json.read(params))
+  check(asks("say", `{"text": "hi", "route": "ask", "aloud": true}`) == json.read(`{"text": "hi", "route": "ask"}`))
+  check(asks("history", `{"limit": 1000}`) == json.read(`{"limit": 100}`))
+  check(asks("answer", `{"allow": true, "question": "q1"}`) == json.read(`{"allow": true, "question": "q1"}`))
+  check(asks("answer", `{"allow": true}`) == json.read(`{"allow": true, "question": ""}`))
+}
+test "phones stay off when the address to listen on is wrong" {
+  let r = config.read(json.read(`{"phone": {"enabled": true, "host": "not an address"}}`))
+  check(!r.config.phone.enabled && r.config.phone.host == "" && r.problems.size == 1 && !config.Config().phone.enabled)
+}

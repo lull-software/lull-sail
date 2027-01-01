@@ -1,0 +1,65 @@
+// Whether speech comes from the user, from what a speaker model makes of it: a row of numbers per part of a sentence, compared with the
+// average of the sentences the user read out to teach Sail.
+use ./fields { object }
+use json { Json, Many, Nothing, Number, Words }
+
+type Voiceprint {
+  /// What two different models make of a voice can't be compared.
+  model: text
+  mine: [num]
+  /// Someone who sounds like the user, such as a brother. Speech more like theirs never counts.
+  other: [num]?
+  fn json: Json = object(["model": Words(model), "mine": _numbers(mine), "other": if let theirs = other { _numbers(theirs) } else { Nothing }])
+}
+fn _numbers(row: [num]): Json = Many(row.map(n => Number(n)))
+
+/// How much less than the whole sentence its least alike part may match.
+let part_slack = 0.12
+/// Sentences the user reads out, and the shortest one that counts, in seconds.
+let samples_to_learn = 8
+let shortest_sample = 1.5
+
+/// The same direction, with a length of 1.
+fn unit(row: [num]): [num] {
+  let length = sqrt(row.sum(x => x * x))
+  if length == 0 { row } else { row.map(x => x / length) }
+}
+fn average(rows: [[num]]): [num] = unit(rows[0].map((_, i) => rows.sum(row => row[i])))
+fn _likeness(a: [num], b: [num]): num {
+  var sum = 0.0
+  for x, i in a { sum += x * b[i] }
+  sum
+}
+
+/// How much a sentence sounds like the user, up to 1. Someone who talks right after the user ends up in the same stretch of speech, so one
+/// part that is not the user brings the score down.
+fn score(parts: [[num]], mine: [num], other: [num]?): num {
+  let whole = average(parts)
+  var weakest = infinity
+  for part in parts { weakest = min(weakest, _likeness(part, mine)) }
+  let own = min(_likeness(whole, mine), weakest + part_slack)
+  let theirs = other ?? return own
+  if ([whole] + parts).any(p => _likeness(p, theirs) >= _likeness(p, mine)) { min(own, 0) } else { own }
+}
+
+/// Every sample must match the others, or someone else talked while Sail learned the voice.
+fn same_speaker(samples: [[num]], threshold: num): bool {
+  for sample, i in samples {
+    let others = samples.filter((_, other) => other != i)
+    if others.empty || _likeness(sample, average(others)) < threshold { return false }
+  }
+  true
+}
+
+fn _row(value: Json?): [num]? {
+  let out: [num] = []
+  for one in value?.list() ?? [] { out.add(one.number() ?? return none) }
+  if out.empty { none } else { out }
+}
+fn voiceprint_of(value: Json): Voiceprint? {
+  let model = value.words("model") ?? return none
+  let mine = _row(value.at("mine")) ?? return none
+  if value.at("other") == Nothing { return Voiceprint(model, mine, none) }
+  let other = _row(value.at("other")) ?? return none
+  if other.size == mine.size { Voiceprint(model, mine, other) } else { none }
+}

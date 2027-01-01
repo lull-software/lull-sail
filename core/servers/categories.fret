@@ -1,0 +1,68 @@
+// What an MCP server the user added is for. Claude reads it with every question, so it goes to the right server at once, also when the
+// server's own name and tools say little.
+
+use ../text { is_letter }
+
+type Category = Email | Calendar | Messages | Notes | Files | Home | Media | Code | Design | Web | Money | Other
+type Kind {
+  name: text
+  category: Category
+  label: text
+  /// Completes "for ..." in Claude's instructions.
+  use_for: text
+  /// Words in the names of a server or its tools that give this category away.
+  words: [text]
+}
+fn _kind(name: text, category: Category, label: text, use_for: text, words: text) =
+  Kind(name, category, label, use_for, if words == "" { [] } else { words.split(" ") })
+let kinds = [
+  _kind("email", Email, "Email", "mail and the inbox", "mail mails email emails gmail outlook thunderbird fastmail inbox imap smtp"),
+  _kind("calendar", Calendar, "Calendar", "appointments, plans and free time", "calendar calendars event events agenda caldav appointment appointments"),
+  _kind("messages", Messages, "Messages", "chats with people and groups", "slack discord whatsapp telegram signal teams sms chat chats message messages channel channels"),
+  _kind("notes", Notes, "Notes and tasks", "notes, lists, tasks and reminders", "note notes notion obsidian todo todos todoist task tasks reminder reminders evernote logseq"),
+  _kind("files", Files, "Files", "files, folders and documents", "file files filesystem folder folders directory drive dropbox onedrive nextcloud document documents"),
+  _kind("home", Home, "Smart home", "lights, heating and other devices in the house", "home homeassistant hass hue light lights lamp thermostat climate shelly zigbee mqtt"),
+  _kind("media", Media, "Music and video", "music, films, series and videos", "music spotify tidal youtube plex jellyfin sonos playlist playlists song songs track tracks movie movies"),
+  _kind("code", Code, "Code and projects", "code, issues, projects and databases", "github gitlab git linear jira sentry issue issues repo repository commit commits postgres sql database supabase vercel docker"),
+  _kind("design", Design, "Design", "drawings, photos, designs and video editing", "figma gimp canva blender photoshop resolve image images layer layers"),
+  _kind("web", Web, "Web", "web pages and the browser", "browser chrome firefox playwright puppeteer web url tab tabs navigate"),
+  _kind("money", Money, "Money and shops", "payments, orders and shopping", "stripe paypal shopify bank invoice invoices payment payments order orders shop budget"),
+  _kind("other", Other, "Something else", "", ""),
+]
+let categories: [text: Category] = [:]
+for kind in kinds { categories[kind.name] = kind.category }
+fn kind_of(category: Category): Kind = kinds.pick(k => k.category == category) ?? fail "every category has a kind"
+/// Its tools talk about the user's own things, so what they answer holds no words from strangers.
+fn own_words(category: Category) = category == Home || category == Media
+
+/// The words in the name of a server or a tool: "listEvents" and "list_events" are both list and events.
+fn words_in(name: text): [text] {
+  let out: [text] = []
+  var word = ""
+  var small = false
+  for c in name {
+    let letter = is_letter(c.lower.code)
+    if !letter || small && c != c.lower {
+      if word != "" { out.add(word) }
+      word = ""
+    }
+    if letter { word += c.lower.cut(0, 1) }
+    small = letter && c == c.lower
+  }
+  if word != "" { out.add(word) }
+  out
+}
+
+/// The category a server's name gives away, or else most of its tools.
+fn guess_category(name: text, tools: [text] = []): Category {
+  for words in [words_in(name), tools.map(words_in).flat] {
+    var best = Other
+    var most = 0
+    for kind in kinds {
+      let hits = words.count(w => kind.words.has(w))
+      if hits > most { most = hits; best = kind.category }
+    }
+    if most > 0 { return best }
+  }
+  Other
+}

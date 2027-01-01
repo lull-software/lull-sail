@@ -1,0 +1,107 @@
+// Taking down a request, and handing it to the provider.
+use ../routines/phrase { Begun }
+use ../tools { talk as from_talk }
+use ../types { Ask, Idea, Route, Transcribing, Thinking as Asking, Turn, Utterance }
+use ./reading { reading_for }
+use ./state { Abort, Answered, Asks, Capturing, CaptureEnd, Conversation, Draft, Early, FollowUp, FollowUpEnd, Hush, NoWake, Play, Run, State, Talking, Thinking, Wake, WakeSound, Work, halves }
+
+/// Comes back when the user has been quiet for long enough.
+fn wait_for_more(s: State, draft: Draft) {
+  let wait = if draft.begun != none { halves } else if draft.has_content { s.settings.end_silence } else { s.settings.opener_wait }
+  s.tell(Wake(CaptureEnd, min(s.now + wait, draft.started_at + s.settings.max_capture)))
+}
+
+/// The conversation a new turn joins, or none for a new one. A follow-up goes on with its own conversation. A new question goes on with a
+/// recent one, so "how many people live there?" works a minute later. A new idea is always a new note.
+fn _conversation_for(s: State, route: Route, wanted: text?): Conversation? {
+  let current = s.conversations[route] ?? return none
+  if current.provider != s.settings.provider { return none }
+  if current.id == wanted { return current }
+  if route != Idea && s.now - current.last_at <= s.settings.conversation { current } else { none }
+}
+/// The one this turn goes on with.
+fn _continued(s: State, turn: Turn): Conversation? {
+  let current = s.conversations[turn.route] ?? return none
+  if current.id == turn.conversation { current } else { none }
+}
+fn with_source(read: [text], source: text?): [text] = if source == none || read.has(source) { read } else { read + [source] }
+
+/// `said` opens the request, or is all of it when it is `complete`.
+fn start_capture(s: State, route: Route, said: Utterance, complete: bool, conversation: text?, unnamed = false, begun: Begun? = none) {
+  let id = s.new_id()
+  let draft = Draft(id, _conversation_for(s, route, conversation)?.id ?? s.new_id(), route, [said], complete, s.now, none, unnamed, begun)
+  s.phase = Capturing(draft)
+  s.tell(Play(WakeSound))
+  wait_for_more(s, draft)
+  send_early(s, draft)
+}
+
+/// Asks the provider while the user may still go on, so the answer is under way when the end silence is over. More words start it again with
+/// the whole request. Ideas wait: they are long, and nobody waits for one. So does what may be the first half of a routine's phrase.
+fn send_early(s: State, draft: Draft) {
+  if draft.route != Ask || !draft.has_content || draft.begun != none { return }
+  drop_early(s, draft, "The user said more.")
+  let turn = _new_turn(s, draft)
+  let prior = _continued(s, turn)
+  // The run that was stopped heard the start already, and its Claude Code is up.
+  s.tell(Run(turn, draft.utterances.map(u => u.id), draft.early?.session ?? prior?.session, draft.unnamed))
+  draft.early = Early(turn, read: _read_before(s, turn, draft.unnamed))
+}
+fn _read_before(s: State, turn: Turn, unnamed: bool): [text] = with_source(_continued(s, turn)?.read ?? [], if unnamed { from_talk } else { none })
+
+fn drop_early(s: State, draft: Draft, why: text) {
+  let early = draft.early ?? return
+  s.tell(Abort(early.turn.id))
+  for event in early.held { match event { Asks(id, title, detail, tool, choices) => s.tell(Answered(id, false, why, none)), else => {} } }
+}
+/// Ends what was taken down so far.
+fn drop_draft(s: State, draft: Draft, why: text) {
+  drop_early(s, draft, why)
+  s.tell(NoWake(CaptureEnd))
+  s.release(draft.utterances.map(u => u.id))
+}
+
+fn _new_turn(s: State, draft: Draft): Turn {
+  let heard = draft.utterances.map(u => u.text.trim).filter(t => t != "").join(" ")
+  let id = if draft.early == none { draft.id } else { s.new_id() }
+  Turn(id, draft.conversation, draft.route, s.settings.provider, heard, none, "", Transcribing, draft.started_at, false)
+}
+
+/// The user is done: the provider gets the whole request.
+fn dispatch(s: State, draft: Draft) {
+  let turn = _new_turn(s, draft)
+  let ids = draft.utterances.map(u => u.id)
+  drop_early(s, draft, "The user said more.")
+  s.tell(NoWake(CaptureEnd))
+  s.tell(Run(turn, ids, draft.early?.session ?? _continued(s, turn)?.session, draft.unnamed))
+  s.release(ids)
+  _work_on(s, turn, draft.unnamed)
+}
+fn _work_on(s: State, turn: Turn, unnamed: bool) {
+  s.phase = Thinking(Work(turn, reading: reading_for(s, turn), read: _read_before(s, turn, unnamed)))
+  s.last_turn = turn
+}
+
+/// `aloud`: as if it was spoken, and always as a new conversation.
+fn typed(s: State, words: text, route: Route, aloud: bool) {
+  let request = words.trim
+  if request == "" || s.phase.work != none { return }
+  var wanted: text? = none
+  match s.phase {
+    Capturing(draft) => drop_draft(s, draft, "The user typed a request.")
+    FollowUp(conversation, of_route, until) => {
+      s.tell(NoWake(FollowUpEnd))
+      if of_route == route { wanted = conversation }
+    }
+    Talking(talk) => {
+      s.tell(Hush(talk.id, false))
+      if talk.conversation?.route == route { wanted = talk.conversation?.id }
+    }
+    else => {}
+  }
+  let current = if aloud { none } else { _conversation_for(s, route, wanted) }
+  let id = s.new_id()
+  let turn = Turn(id, current?.id ?? s.new_id(), route, s.settings.provider, request, request, "", Asking, s.now, !aloud)
+  s.tell(Run(turn, [], _continued(s, turn)?.session, false))
+  _work_on(s, turn, false)
+}

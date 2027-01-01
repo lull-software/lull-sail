@@ -1,0 +1,225 @@
+// The voice reads every word it gets, so Markdown, links and code become plain sentences first.
+use ./pattern { Hit, Pattern, pattern }
+use ./text { is_digit, is_letter, on_one_line, units, word_list, words }
+use ./types { Idea, Question, Turn }
+
+type Lang = English | Dutch
+let langs: [text: Lang] = ["en": English, "nl": Dutch]
+
+let _most = 700
+fn _rest(lang: Lang) = match lang { English => "The rest is on screen.", Dutch => "De rest staat op het scherm." }
+/// Played when the user tries a voice in the settings. Neither sentence holds the name.
+fn voice_sample(lang: Lang) = match lang {
+  English => "Hi, this is how I sound when I read an answer to you."
+  Dutch => "En zo klink ik als ik in het Nederlands antwoord."
+}
+
+// Common words of one language that the other does not use. Words both share, such as "is", "in" and "was", count for neither.
+let _dutch = word_list(
+  "de het een en ik je jij jouw niet dat die dit er op te met voor zijn wat maar ook nog wel om naar bij uit hoe waar wordt kan kun zal heb " +
+    "hebt heeft waren geen mijn ze zij jullie u als dan omdat want graag morgen vandaag uur minuten graden goed nu dus even hier daar ja nee " +
+    "zo veel meer moet wil kunt gaat komt van",
+)
+let _english = word_list(
+  "the a an and i you your not that this there to with for are what but also still about how where will can have has were no my they them " +
+    "if then because please tomorrow today hours minutes degrees good now so just here yes much more must want go comes of it be at",
+)
+fn language_of(t: text, fallback: Lang = English): Lang {
+  var balance = 0
+  for w in words(t) { if _dutch.has(w) { balance++ } else if _english.has(w) { balance-- } }
+  if balance > 0 { Dutch } else if balance < 0 { English } else { fallback }
+}
+
+// ---- Markdown ----
+type _Change { from: Pattern, to: (Hit) => text }
+fn _gone(hit: Hit) = " "
+fn _first(hit: Hit) = hit.group(1) ?? ""
+fn _nothing(hit: Hit) = ""
+let _ends = [".", "!", "?", ":", ";"]
+let _before_pictures = [
+  _Change(pattern("```[\\s\\S]*?(?:```|$)"), _gone),
+  _Change(pattern("^\\s*\\|.*\\|\\s*$", lines: true), _gone),
+  _Change(pattern("!\\[[^\\]]*\\]\\([^)]*\\)"), _gone),
+  _Change(pattern("\\[([^\\]]+)\\]\\([^)]*\\)"), _first),
+  _Change(pattern("https?://\\S+"), _gone),
+  // The voice acts out tags such as <laugh>.
+  _Change(pattern("<[^<>\\n]\{1,40\}>"), _gone),
+  _Change(pattern("`([^`\\n]*)`"), _first),
+  _Change(pattern("^\\s*#\{1,6\}\\s+(.*?)[.:!?]?\\s*$", lines: true), hit => "{_first(hit)}."),
+  _Change(pattern("^\\s*(?:[-*+]|\\d+[.)])\\s+(.*?)\\s*$", lines: true), hit => _closed(_first(hit))),
+  _Change(pattern("\\*\\*|__|~~"), _nothing),
+  _Change(pattern("(^|\\s)[*_]+(?=\\S)"), _first),
+  _Change(pattern("(?<=\\S)[*_]+(?=\\s|$|[.,!?;:])"), _nothing),
+]
+fn _closed(item: text) = if _ends.any(e => item.ends(e)) { item } else { "{item}." }
+fn plain_speech(markdown: text): text {
+  var t = markdown
+  for change in _before_pictures { t = change.from.replace(t, change.to) }
+  let out: [text] = []
+  for c in t { out.add(if is_picture(c.code) { " " } else { c }) }
+  on_one_line(out.join(""))
+}
+
+/// Emoji and other pictures, as Unicode has them: where each run of them starts and ends.
+let _pictures = [
+  169, 169, 174, 174, 8252, 8252, 8265, 8265, 8482, 8482, 8505, 8505, 8596, 8601, 8617, 8618, 8986, 8987, 9000, 9000, 9167, 9167,
+  9193, 9203, 9208, 9210, 9410, 9410, 9642, 9643, 9654, 9654, 9664, 9664, 9723, 9726, 9728, 9732, 9742, 9742, 9745, 9745, 9748, 9749,
+  9752, 9752, 9757, 9757, 9760, 9760, 9762, 9763, 9766, 9766, 9770, 9770, 9774, 9775, 9784, 9786, 9792, 9792, 9794, 9794, 9800, 9811,
+  9823, 9824, 9827, 9827, 9829, 9830, 9832, 9832, 9851, 9851, 9854, 9855, 9874, 9879, 9881, 9881, 9883, 9884, 9888, 9889, 9895, 9895,
+  9898, 9899, 9904, 9905, 9917, 9918, 9924, 9925, 9928, 9928, 9934, 9935, 9937, 9937, 9939, 9940, 9961, 9962, 9968, 9973, 9975, 9978,
+  9981, 9981, 9986, 9986, 9989, 9989, 9992, 9997, 9999, 9999, 10002, 10002, 10004, 10004, 10006, 10006, 10013, 10013, 10017, 10017,
+  10024, 10024, 10035, 10036, 10052, 10052, 10055, 10055, 10060, 10060, 10062, 10062, 10067, 10069, 10071, 10071, 10083, 10084,
+  10133, 10135, 10145, 10145, 10160, 10160, 10175, 10175, 10548, 10549, 11013, 11015, 11035, 11036, 11088, 11088, 11093, 11093,
+  12336, 12336, 12349, 12349, 12951, 12951, 12953, 12953, 126980, 126980, 127020, 127023, 127124, 127135, 127151, 127152, 127168, 127168,
+  127183, 127184, 127222, 127231, 127344, 127345, 127358, 127359, 127374, 127374, 127377, 127386, 127406, 127461, 127489, 127503,
+  127514, 127514, 127535, 127535, 127538, 127546, 127548, 127551, 127561, 127583, 127590, 127777, 127780, 127891, 127894, 127895,
+  127897, 127899, 127902, 127984, 127987, 127989, 127991, 127994, 128000, 128253, 128255, 128317, 128329, 128334, 128336, 128359,
+  128367, 128368, 128371, 128378, 128391, 128391, 128394, 128397, 128400, 128400, 128405, 128406, 128420, 128421, 128424, 128424,
+  128433, 128434, 128444, 128444, 128450, 128452, 128465, 128467, 128476, 128478, 128481, 128481, 128483, 128483, 128488, 128488,
+  128495, 128495, 128499, 128499, 128506, 128591, 128640, 128709, 128715, 128722, 128725, 128741, 128745, 128745, 128747, 128752,
+  128755, 128767, 128986, 129023, 129036, 129039, 129096, 129103, 129114, 129119, 129160, 129167, 129198, 129199, 129212, 129215,
+  129218, 129231, 129241, 129279, 129292, 129338, 129340, 129349, 129351, 129535, 129624, 129631, 129646, 129791, 130048, 131069,
+]
+fn is_picture(code: int): bool {
+  if code < 169 { return false }
+  for i in 0..div(_pictures.size, 2) { if code <= _pictures[i * 2 + 1] { return code >= _pictures[i * 2] } }
+  false
+}
+
+// ---- numbers ----
+type _Scale { size: int, word: (Lang) => text }
+let _scales = [
+  _Scale(1000000000, lang => if lang == Dutch { "miljard" } else { "billion" }),
+  _Scale(1000000, lang => if lang == Dutch { "miljoen" } else { "million" }),
+  _Scale(1000, lang => if lang == Dutch { "duizend" } else { "thousand" }),
+]
+let _ones =
+  "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split(" ")
+let _tens = "twenty thirty forty fifty sixty seventy eighty ninety".split(" ")
+fn _spaced(digits: text) = digits.split("").join(" ")
+
+/// 1 to 999. In English the voice reads "384" as "three eighty-four" now and then.
+fn _in_english(n: int): text {
+  let out: [text] = []
+  if n >= 100 { out.add("{_ones[div(n, 100)]} hundred") }
+  let rest = n % 100
+  if rest >= 20 { out.add(_tens[div(rest, 10) - 2] + if rest % 10 > 0 { "-{_ones[rest % 10]}" } else { "" }) }
+  else if rest > 0 { out.add(_ones[rest]) }
+  out.join(" ")
+}
+fn _grouped(n: int, lang: Lang): text {
+  let say = (k: int) => if lang == English { _in_english(k) } else { "{k}" }
+  let parts: [text] = []
+  var left = n
+  for scale in _scales {
+    if left < scale.size { continue }
+    parts.add("{say(div(left, scale.size))} {scale.word(lang)}")
+    left = left % scale.size
+  }
+  if left > 0 { parts.add(say(left)) }
+  parts.join(" ")
+}
+
+/// "14:05" and "9:30", but not "1:20:45" or "16:9".
+let _clock = pattern("(?<![\\d:.,])([01]?\\d|2[0-3]):([0-5]\\d)(?![\\d:])(\\s?[ap]\\.?m\\b\\.?)?", fold: true)
+fn _clock_words(hour: text, minutes: text, half: text?, lang: Lang): text {
+  let h = hour.int ?? 0
+  let m = minutes.int ?? 0
+  if lang == Dutch { return if m > 0 { "{h} uur {m}" } else { "{h} uur" } }
+  let past = if m == 0 { "" } else if m < 10 { " oh {_in_english(m)}" } else { " {_in_english(m)}" }
+  let said = _in_english(if h % 12 == 0 { 12 } else { h % 12 }) + past
+  if let of_day = half { return "{said} {if of_day.lower.has("a") { "AM" } else { "PM" }}" }
+  // "9:30" may be in the evening. "09:30" and "21:30" are not in doubt.
+  if h < 13 && h > 0 && !hour.starts("0") { return if m > 0 { said } else { "{said} o'clock" } }
+  if h == 0 && m == 0 { return "midnight" }
+  if h < 6 { return "{said} at night" }
+  "{said} in the {if h < 12 { "morning" } else if h < 18 { "afternoon" } else { "evening" }}"
+}
+
+let _money = pattern("([$€£])\\s?(\\d(?:[\\d.,]*\\d)?)(\\s(?:thousand|million|billion|duizend|miljoen|miljard))?")
+fn _money_word(sign: text, lang: Lang) = match sign {
+  "$" => if lang == Dutch { "dollar" } else { "dollars" }
+  "€" => if lang == Dutch { "euro" } else { "euros" }
+  else => if lang == Dutch { "pond" } else { "pounds" }
+}
+let _english_number = pattern("\\d\{1,3\}(?:,\\d\{3\})+(?:\\.\\d+)?|\\d+(?:\\.\\d+)?")
+let _dutch_number = pattern("\\d\{1,3\}(?:\\.\\d\{3\})+(?:,\\d+)?|\\d+(?:,\\d+)?")
+fn _number_words(written: text, lang: Lang): text {
+  let halves = written.split(if lang == Dutch { "," } else { "." })
+  let digits = halves[0].replace(if lang == Dutch { "." } else { "," }, "")
+  let plain = digits == halves[0]
+  let n = digits.int ?? 0
+  let year = plain && digits.size == 4 && (digits.starts("19") || digits.starts("20"))
+  let read =
+    if digits.size > 12 || plain && (digits.size > 6 || digits.size > 1 && digits.starts("0")) { _spaced(digits) }
+    else if n >= (if lang == Dutch { 1000 } else { 100 }) && !year { _grouped(n, lang) }
+    else { digits }
+  let part = if halves.size > 1 { halves[1] } else { "" }
+  if part.replace("0", "") == "" { return read }
+  "{read} {if lang == Dutch { "komma" } else { "point" }} {if part.size > 2 { _spaced(part) } else { part }}"
+}
+
+/// Numbers written the way the voice reads them right. It garbles separators and most numbers from 1000 up ("1250" comes out as "150"),
+/// but reads years, small numbers and words well.
+fn speakable(sentence: text, lang: Lang): text {
+  let timed = _clock.replace(sentence, hit => _clock_words(hit.group(1) ?? "", hit.group(2) ?? "", hit.group(3), lang))
+  let paid = _money.replace(timed, hit => "{hit.group(2) ?? ""}{hit.group(3) ?? ""} {_money_word(hit.group(1) ?? "", lang)}")
+  (if lang == Dutch { _dutch_number } else { _english_number }).replace(paid, hit => _number_words(hit.whole, lang))
+}
+
+let _path = pattern("(?:~|/)\\S?.*/([^/]+?)\\.(?:md|markdown|txt)$", fold: true)
+/// What Sail says when it asks something. It holds no word that answers it, so Sail does not answer itself when the microphone hears it.
+/// The screen has the details.
+fn spoken_question(question: Question): text {
+  if let all = question.choices { return "Which one do you mean? There are {all.size} on your screen. Say its number." }
+  let plain = _path.replace(question.title, _first).replace("_", " ").replace("-", " ")
+  "May I {plain.cut(0, 1).lower}{plain.cut(1)}?"
+}
+
+// ---- sentences ----
+let _sentence_end = pattern("(?<=[.!?…])\\s+")
+/// Split where a stop is followed by a space, so "12.5" stays whole.
+fn sentences(t: text): [text] = _sentence_end.split(t).map(s => s.trim).filter(s => _holds_words(s))
+fn _holds_words(t: text): bool {
+  for c in t { if _is_written(c.lower.code) { return true } }
+  false
+}
+/// A letter or a digit in any writing. Past the Latin ones, all that is not in a block of signs counts as a letter.
+fn _is_written(code: int): bool {
+  if code < 128 { return is_letter(code) || is_digit(code) }
+  if code < 192 { return [170, 178, 179, 181, 185, 186, 188, 189, 190].has(code) }
+  if code == 215 || code == 247 || code >= 768 && code <= 879 { return false }
+  if code >= 8192 && code <= 12292 || code >= 12296 && code <= 12336 { return code >= 11264 && code <= 11775 }
+  !(code >= 57344 && code <= 63743 || code >= 65024 && code <= 65135 || code >= 65280 && code <= 65295 || code >= 65529 && code <= 65535 || code >= 126976 && code <= 131071 || code >= 917504)
+}
+
+/// Markdown at the end of a streaming answer that reads differently once it is closed.
+let _unclosed = pattern("\\[[^\\]\\n]*(?:\\](?:\\([^)\\n]*)?)?$|(?<!`)`[^`\\n]*$|<[^<>\\n]\{0,40\}$|(?:^|\\n)[ \\t]*\\|[^\\n]*$")
+/// The sentences of an answer that Sail reads aloud, cut after about 700 characters. While the answer still streams in, its last sentence
+/// and a link, code, tag or table row that is not closed yet wait.
+fn readable(reply: text, done: bool): [text] {
+  let open = if done { none } else { _unclosed.find(reply) }
+  let all = sentences(plain_speech(if let hit = open { reply.cut(0, hit.from) } else { reply }))
+  let kept: [text] = []
+  var length = 0
+  for s in if done { all } else { all.cut(0, -1) } {
+    if !kept.empty && length + units(s) > _most {
+      kept.add(_rest(language_of(kept.join(" "))))
+      break
+    }
+    kept.add(s)
+    length += units(s) + 1
+  }
+  kept
+}
+
+/// An idea is not read back: the chime and the notification say it was saved.
+fn spoken_answer(turn: Turn): text = if turn.route == Idea { "" } else { readable(turn.reply, true).join(" ") }
+
+/// The provider's answer to a sentence that was not for Sail after all.
+let not_for_sail = "✗"
+fn is_not_for_sail(reply: text) = reply.trim.starts(not_for_sail)
+
+let _done_mark = pattern("^\\s*[✓✔✅]\u{FE0F}?\\s*")
+/// A reply to an order that was carried out, without its mark. None for any other reply.
+fn quiet_reply(reply: text): text? = if let hit = _done_mark.find(reply) { reply.cut(hit.to) } else { none }

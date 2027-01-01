@@ -1,0 +1,64 @@
+// What an order comes down to, from what plays now and how loud it is.
+use ../pattern { pattern }
+use ../spoken { Dutch }
+use ./command { Amount, Bit, Lot, Next, Normal, Order, Pause, Previous, QuickCommand, Resume, Song, VolumeDown, VolumeSet, VolumeUp }
+
+/// Points of volume. The provider's instructions name the same steps.
+fn _step(amount: Amount) = match amount { Bit => 8, Normal => 15, Lot => 30 }
+/// The volume an order asks for, from where it stands. None when that changes nothing.
+fn volume_step(order: Order, volume: num): num? {
+  let wanted = match order {
+    VolumeSet(percent) => return percent
+    VolumeUp(amount) => min(volume + _step(amount), 100)
+    VolumeDown(amount) => max(volume - _step(amount), 0)
+    else => return none
+  }
+  if wanted == volume { none } else { wanted }
+}
+
+/// What Lull Music has to do.
+type MusicCall = PauseIt | PlayIt | NextTrack | PreviousTrack | SetVolume(percent: num)
+type QuickPlan {
+  /// In this order. None for a question about the song.
+  calls: [MusicCall]
+  reply: text
+  /// For the provider, which was not asked. Never a song title: those come from other people.
+  note: text
+}
+
+let _now = pattern(`^(Playing|Starting|Paused on|Stopped on) (".*"(?: by .*)?), on [^,]+\\.$`, lines: true)
+let _by = pattern(`" by (?!.*" by )`)
+let _at = pattern(`^At (\\d+(?::\\d+)+)`, lines: true)
+let _volume = pattern(`^Volume (\\d+) %`, lines: true)
+/// How to carry out a command, from what Lull Music's `now_playing` says. None when it does not fit how things stand, such as "louder"
+/// while nothing plays: the user may mean something else.
+fn quick_plan(command: QuickCommand, now_playing: text): QuickPlan? {
+  let now = _now.find(now_playing) ?? return none
+  let dutch = command.lang == Dutch
+  let plays = now.group(1) == "Playing" || now.group(1) == "Starting"
+  let song = now.group(2) ?? ""
+  if command.order != Song && plays == (command.order == Resume) { return none }
+  match command.order {
+    Song => QuickPlan([], "{if dutch { _by.replace(song, hit => "\" van ") } else { song }}.", "told them which song it is")
+    Pause => QuickPlan([PauseIt], if dutch { "✓ Muziek op pauze." } else { "✓ Music paused." }, "paused the music")
+    Resume => QuickPlan([PlayIt], if dutch { "✓ De muziek speelt weer." } else { "✓ Music playing again." }, "resumed the music")
+    Next => QuickPlan([NextTrack], if dutch { "✓ Volgend nummer." } else { "✓ Next song." }, "skipped to the next song")
+    Previous => {
+      // Further than three seconds in, the first step back only goes to the start of the song.
+      let at = _at.find(now_playing)?.group(1) ?? "0:00"
+      let twice = at > "0:02" || at.size > 4
+      QuickPlan(
+        if twice { [PreviousTrack, PreviousTrack] } else { [PreviousTrack] }, if dutch { "✓ Vorig nummer." } else { "✓ Previous song." },
+        "went back to the previous song",
+      )
+    }
+    else => {
+      let volume = _volume.find(now_playing)?.group(1)?.num ?? return none
+      let percent = volume_step(command.order, volume) ?? return none
+      QuickPlan(
+        [SetVolume(percent)], if dutch { "✓ Muziek op {percent}%." } else { "✓ Music at {percent}%." },
+        "changed the music's volume from {volume}% to {percent}%",
+      )
+    }
+  }
+}

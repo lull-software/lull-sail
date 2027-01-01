@@ -1,0 +1,107 @@
+// The state machine: a request from the first word to the answer.
+use ../core/config { Config }
+use ../core/machine/state { Answered, CancelSound, Cancel, CaptureEnd, Changed, DoneSound, FollowUpEnd, Hush, Listening, Microphone, Mute, Play, Rang, Release, ReplyFailed, SetTimer, SpeechStarts, Typed, Wake, WakeSound }
+use ../core/types { Ask, Call, Codex, ForSail, Idea, Opener, TurnError }
+use ../core/types as types
+use ./common/story { At, ambient, asks, follows_until, for_sail, fresh, heard, idea_opener, only_called, replied, run, settings, silent }
+
+let _capital = "hey sail what is the capital of australia"
+let _full_idea = ForSail(Idea, true, Opener, none, none)
+
+test "ignores ambient speech and lets go of its audio" {
+  let s = run([heard(0, "pass the salt", ambient)])
+  check(s.after.phase == Listening)
+  check(s.effects == [Release([1])])
+}
+test "sends a complete request after the end silence" {
+  let s = run(asks(_capital))
+  check(s.after.phase.work != none)
+  check(s.ran().turn.heard == _capital && s.ran().resume == none)
+  check(s.effects.has(Play(WakeSound)))
+}
+test "sends only what was said from the name on" {
+  let call = Call("We go to the market first.", "Hey Sail, how far is it?")
+  let s = run([heard(0, "{call.before} {call.said}", ForSail(Ask, true, types.Wake, call, none)), silent(1200)])
+  check(s.ran().turn.heard == call.said)
+}
+test "waits for the idea after \"I got an idea\" and sends both parts" {
+  let s = run([heard(0, "hey I got an idea", idea_opener), At(2000, SpeechStarts), heard(4000, "what if the bar showed the moon", id: 2), silent(5200)])
+  check(s.ran().turn.route == Idea)
+  check(s.ran().turn.heard == "hey I got an idea what if the bar showed the moon")
+  check(s.ran().utterances == [1, 2])
+}
+test "gives up quietly when nothing follows an opener" {
+  let s = run([heard(0, "hey sail", only_called), silent(6000)])
+  check(s.after.phase == Listening && s.runs().empty)
+  check(s.effects.has(Play(CancelSound)))
+}
+test "does not send while the user is still talking" {
+  let s = run([heard(0, "hey sail what is the weather", for_sail), At(800, SpeechStarts)])
+  check(s.effects.filter(e => match e { Wake(alarm, at) => true, else => false }).last == Wake(CaptureEnd, 20800))
+}
+test "sends at once on \"that's it\"" {
+  let s = run([heard(0, "I got an idea", idea_opener), heard(3000, "a lamp that dims when the meeting ends, that's it")])
+  check(s.after.phase.work != none)
+}
+test "cancels a capture on \"never mind\" without calling the provider" {
+  let s = run([heard(0, "hey sail", only_called), heard(2000, "never mind")])
+  check(s.after.phase == Listening && s.runs().empty)
+}
+
+fn _answered = run(asks(_capital) + [replied(3000, "Canberra.", "sess-1")])
+/// The same, once the time to follow up is over.
+fn _quiet = run([At(11000, Rang(FollowUpEnd))], _answered().after)
+
+test "resumes the provider session for a follow-up and stops on thanks" {
+  let first = _answered()
+  check(follows_until(first.after) != none)
+  check(run([heard(5000, "and of new zealand"), silent(6200)], first.after, "next").ran().resume == "sess-1")
+  let thanks = run([heard(5000, "thank you")], first.after)
+  check(thanks.after.phase == Listening && thanks.runs().empty)
+}
+test "starts a new conversation once the old one went stale" {
+  let later = run([heard(400000, "hey sail how long should i boil an egg", for_sail), silent(401200)], _quiet().after, "later")
+  check(later.ran().resume == none)
+}
+test "continues a recent question, so \"how many people live there\" works" {
+  let later = run([heard(60000, "hey sail how many people live there", for_sail), silent(61200)], _quiet().after, "later")
+  check(later.ran().resume == "sess-1")
+}
+test "starts a new note for every new idea, and a follow-up adds to it" {
+  let first = run([
+    heard(0, "note to self the spare key is under the blue pot", _full_idea), silent(1200), replied(2000, "# Spare key", "note-1"),
+  ])
+  let more = run([heard(4000, "and the bike lock code is in the drawer"), silent(5200)], first.after, "more")
+  check(more.ran().resume == "note-1" && more.ran().turn.conversation == "id2")
+
+  let quiet = run([At(11000, Rang(FollowUpEnd))], first.after)
+  let next = run([heard(60000, "quick idea a playlist that matches the weather", _full_idea), silent(61200)], quiet.after, "new")
+  check(next.ran().resume == none && next.ran().turn.conversation != "id2")
+}
+test "never resumes a session of another provider" {
+  let other = copy(settings)
+  other.provider = Codex
+  let first = run([At(3100, Changed(other))], _answered().after)
+  let more = run([heard(5000, "and of new zealand"), silent(6200)], first.after, "next")
+  check(more.ran().resume == none && more.ran().turn.provider == Codex)
+}
+test "keeps an answer coming after mute but closes the mic" {
+  let s = run(asks(_capital) + [At(1500, Mute), replied(3000, "Canberra.")])
+  check(s.effects.has(Microphone(false)) && s.after.muted)
+  check(s.after.last_turn?.status?.word == "done" && s.after.phase == Listening)
+}
+test "forgets a session the provider lost" {
+  let first = run([
+    heard(0, "hey sail one", for_sail), silent(1200), replied(2000, "ok", "gone"), heard(3000, "and two"), silent(4200),
+  ])
+  let failed = run([At(5000, ReplyFailed(first.ran().turn.id, TurnError("session_lost", "x")))], first.after)
+  check(failed.after.conversations[Ask] == none)
+}
+test "runs a typed request right away, even while muted" {
+  let s = run([At(0, Typed("Summarise solar panels", Ask, false))], fresh(muted: true))
+  check(s.after.phase.work != none && s.ran().turn.request == "Summarise solar panels")
+}
+test "ignores replies for a turn that was cancelled" {
+  let s = run(asks(_capital) + [At(1500, Cancel), replied(3000, "Canberra.")])
+  check(s.after.last_turn?.status?.word == "cancelled" && s.after.phase == Listening)
+}

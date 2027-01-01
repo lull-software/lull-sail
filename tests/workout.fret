@@ -1,0 +1,259 @@
+// A workout, led by voice from the first set to the last.
+use ../core/config as config
+use ../core/machine/state { Capturing, Listening, Mute, Never, Preview, Settings, Talking, Unmute, WithName, WithWords }
+use ../core/protocol { RunningRoutine }
+use ../core/routines/examples { examples }
+use ../core/routines/steering { Back, Leave, Left, Next, Pause, Resume, Skip, Steer, Stop, guide_word }
+use ../core/wake_name { wake_words }
+use ./common/household { Household, household }
+use json
+
+let _all = config.read(json.read(`{"routines": {
+  "workout": {"phrases": ["start my workout"], "steps": [
+    {"do": "exercise", "name": "Squats", "sets": 2, "reps": 12, "rest": 60},
+    {"do": "exercise", "name": "Plank", "sets": 2, "seconds": 45, "rest": 20}
+  ]},
+  "tea": {"phrases": ["the tea is on now"], "steps": [{"do": "wait", "seconds": 240}]}
+}}`)).config
+let _count = "say Three. Two. One."
+let _first = "say Squats, set 1 of 2. 12 reps. Say \"next\" when you are done."
+let _rest = "say Rest for 1 minute. Then Squats, set 2 of 2."
+let _second = "say Squats, set 2 of 2. 12 reps."
+
+/// A workout that said its first words.
+fn _gym(name = "workout", change: (Settings) => nothing = s => {}): Household {
+  let r = household(_all, change)
+  r.start(name)
+  r.spoken()
+  r
+}
+fn _shown(r: Household): RunningRoutine = r.routine() ?? fail "no routine is under way"
+fn _until(r: Household) = (_shown(r).ends_at ?? fail "it has no end") - r.now
+
+test "leads through every set and rest, and counts the last seconds down" {
+  let r = household(_all)
+  r.start("workout")
+  check(r.did() == [_first])
+  r.spoken()
+  // However long the set takes.
+  r.pass(300)
+  check(r.did().empty)
+  let set = _shown(r)
+  check(set.workout && set.waiting && set.label == "Squats" && set.next == "Rest")
+  check(set.set?.at == 1 && set.set?.of == 2 && set.set?.each == "12 reps")
+
+  check(r.after("Done.") == [_rest])
+  // The rest runs while Sail announces it.
+  check(_until(r) == 60000)
+  r.pass(56.9)
+  check(r.did().empty)
+  r.pass(0.1)
+  check(r.did() == [_count])
+  r.spoken()
+  r.pass(2.9)
+  check(r.did().empty)
+  r.pass(0.1)
+  check(r.did() == [_second])
+  r.spoken()
+
+  check(r.after("Next!") == ["say Rest for 1 minute. Then Plank, set 1 of 2."])
+  r.pass(60)
+  r.did()
+  r.spoken()
+  // Its time starts after "Go!".
+  check(r.did() == ["say Plank, set 1 of 2. 45 seconds. Go!"])
+  check(_shown(r).ends_at == none && _shown(r).seconds == 45)
+  r.pass(4)
+  r.spoken()
+  check(_until(r) == 45000)
+  r.pass(42)
+  check(r.did() == [_count])
+  r.spoken()
+  r.pass(3)
+  check(r.did() == ["say Rest for 20 seconds. Then Plank, set 2 of 2."])
+  r.spoken()
+  r.pass(20)
+  r.spoken()
+  r.did()
+  check(_shown(r).set?.at == 2 && _shown(r).next == none)
+  r.spoken()
+  r.pass(45)
+  r.spoken()
+  check(r.did() == [_count, "say That was the last one. Well done."])
+  r.spoken()
+  check(r.routine() == none)
+}
+test "uses the last words of the user, right after the last set" {
+  let with = copy(_all)
+  with.routines = ["example": examples["Workout"] ?? fail "no example"]
+  let r = household(with)
+  r.start("example")
+  r.spoken()
+  let did: [text] = []
+  while r.routine() != none { for one in r.after("next") { did.add(one) } }
+  check(did.last == "say Well done. Drink some water.")
+  check(did.filter(d => d.starts("say Rest")).size == 7)
+}
+test "pauses and goes on, and tells how long is left" {
+  let r = _gym()
+  r.after("next")
+  r.pass(20)
+  check(r.after("How long left?") == ["say 39 seconds left."])
+  check(r.after("Pause.") == ["say Paused. Say \"go on\" to continue."])
+  check(_shown(r).paused && _shown(r).ends_at == none && _shown(r).left == 38000)
+  r.pass(600)
+  check(r.after("how much longer") == ["say 38 seconds left."])
+  check(r.after("Go on") == ["say 38 seconds left."])
+  check(_until(r) == 38000)
+  r.pass(35)
+  check(r.did() == [_count])
+}
+test "pauses when Sail is muted, and goes on once asked to" {
+  let r = _gym()
+  r.after("Next.")
+  r.pass(20)
+  r.steer(Pause)
+  let left = _shown(r).left
+  r.steer(Resume)
+  r.did()
+
+  r.apply(Mute)
+  check(r.room.muted && _shown(r).paused && _shown(r).label == "Rest" && _shown(r).left == left)
+  r.pass(600)
+  r.apply(Unmute)
+  r.pass(600)
+  check(r.did().empty && _shown(r).paused && _shown(r).left == left)
+  r.after("Go on.")
+  check(!_shown(r).paused && _shown(r).label == "Rest")
+}
+test "says again what mute cut off, and stays paused when it was" {
+  let r = household(_all)
+  r.start("workout")
+  check(r.did() == [_first])
+  r.apply(Mute)
+  check(r.room.phase == Listening)
+  r.apply(Unmute)
+  r.steer(Resume)
+  check(r.did() == [_first])
+  r.spoken()
+  r.steer(Pause)
+  r.apply(Mute)
+  check(_shown(r).paused)
+}
+test "pauses a set of reps, and says it again after" {
+  let r = _gym()
+  r.after("hold on")
+  check(r.after("okay, go on") == [_first])
+  check(r.after("how long left") == [_first])
+  check(r.after("go on") == [_rest])
+}
+test "skips a set with its rest, a rest, or a whole exercise, and goes back a set" {
+  let r = _gym()
+  check(r.after("Skip.") == [_second])
+  check(r.after("back") == [_first])
+  r.after("done")
+  check(_shown(r).label == "Rest")
+  check(r.after("Hey Sail, skip") == [_second])
+  r.after("back")
+  check(r.after("skip this exercise") == ["say Plank, set 1 of 2. 45 seconds. Go!"])
+  r.after("skip this exercise")
+  check(r.routine() == none)
+}
+test "hears \"Hey Sail\", a pause, and then the word" {
+  let r = _gym()
+  r.say("Hey Sail")
+  check(r.room.phase.draft != none)
+  check(r.after("next") == [_rest])
+}
+test "hears the words while it talks, but not the ones it says itself" {
+  let r = household(_all)
+  r.start("workout")
+  r.did()
+  r.say("Skip")
+  check(r.did() == [_second])
+  r.say("Pause")
+  check(_shown(r).paused)
+  r.spoken()
+  r.after("skip this exercise")
+  r.say("back")
+  r.steer(Stop)
+  r.start("workout")
+  r.say("Say next when you are done.")
+  check(_shown(r).step == 1 && _shown(r).set?.at == 1)
+}
+test "knows the words as the listening models write them, and in Dutch" {
+  let wake = wake_words(_all.wake_words)
+  let guide = (words: text) => guide_word(words, wake)?.guide
+  check(guide("Next, next, next, next.") == Steer(Next) && guide("I am done.") == Steer(Next) && guide("Wait a moment.") == Steer(Pause))
+  check(guide("How long less?") == Left && guide("Hoe lang nog?") == Left && guide("Sla deze oefening over.") == Leave)
+}
+test "leaves all other talk alone" {
+  for over in [Never, WithWords, WithName] {
+    let r = _gym(change: s => { s.talk_over = over })
+    let talk = [
+      "Are you done with that?", "The next one is hard", "Wait for me at the door", "I want to go back home", "Can you skip this song for me?",
+    ]
+    check(talk.filter(words => !r.after(words).empty) == [])
+    check(_shown(r).waiting && _shown(r).set?.at == 1)
+    r.after("next")
+    r.steer(Next)
+    // Said over the voice of the workout, and to somebody else.
+    r.did()
+    r.say("That was a hard one, was it not?")
+    check(r.did().empty)
+  }
+}
+test "answers a question in between, while the time runs on" {
+  let r = _gym()
+  r.after("done")
+  r.say("Hey Sail, how far is the moon?")
+  r.pass(10)
+  r.answer("Far away.")
+  r.spoken()
+  r.did()
+  r.pass(8)
+  r.pass(38)
+  check(r.did() == [_count])
+}
+test "takes its words right after an answer too, and not as a follow-up" {
+  let r = _gym()
+  r.say("Hey Sail, how far is the moon?")
+  r.pass(5)
+  r.answer("Far away.")
+  r.spoken()
+  check(r.after("Done") == [_rest])
+}
+test "talks on after a word over its voice that changes nothing" {
+  let r = household(_all, s => { s.talk_over = WithWords })
+  r.start("workout")
+  r.steer(Next)
+  r.say("go on")
+  check(r.room.phase.talk?.paused == false)
+}
+test "stops" {
+  for words in ["Stop.", "Stop the workout", "Hey Sail, stop the workout"] {
+    let r = _gym()
+    r.after("done")
+    r.after(words)
+    check(r.routine() == none)
+    r.pass(100)
+    check(r.did().empty)
+  }
+}
+test "goes on without a voice" {
+  let r = household(_all, s => { s.speak = false })
+  r.start("workout")
+  r.steer(Next)
+  r.pass(60)
+  r.steer(Next)
+  r.pass(60)
+  check(_until(r) == 45000 && r.did().empty)
+}
+test "without an exercise, a routine takes no words without the name, and tells how long is left with it" {
+  let r = _gym("tea")
+  r.pass(30)
+  for words in ["pause", "next", "how long left"] { check(r.after(words).empty) }
+  check(r.after("Hey Sail, how long left?") == ["say 3 minutes and 26 seconds left."])
+  r.pass(200)
+  check(r.did().empty)
+}

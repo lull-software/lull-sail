@@ -1,0 +1,133 @@
+// Questions that Sail answers itself: the time, the weather and the tasks. And the places where it looks.
+use ../core/calendar { day_of, local_time }
+use ../core/config as config
+use ../core/lookup/sources { Other, Source, Tasks, Weather, sources_for, with_source }
+use ../core/lookup/tasks { Task, TasksAsk, read_tasks, tasks_ask, tasks_reply }
+use ../core/lookup/time { Elsewhere, TimeAsk, time_ask, time_reply }
+use ../core/lookup/weather { Forecast, Hour, Morning, Now, OnDay, RightNow, Tomorrow, WeatherAsk, weather_ask, weather_reply }
+use ../core/prompts { sources_note, with_found }
+use json
+
+/// Wednesday 30 December 2026, 14:05, an hour ahead of UTC.
+let _now = local_time(1798635900000, 60)
+
+test "tells the time and the date" {
+  check(time_ask("What time is it?") == TimeAsk(false, none) && time_ask("is it past nine already") == TimeAsk(false, none))
+  check(time_ask("what day is it today") == TimeAsk(true, none))
+  check(time_reply(TimeAsk(false, none), _now) == "It's 14:05.")
+  check(time_reply(TimeAsk(true, none), _now) == "It's Wednesday 30 December 2026.")
+}
+test "knows the time elsewhere" {
+  check(time_ask("what time is it in New York") == TimeAsk(false, "new york"))
+  let tokyo = Elsewhere("Tokyo", local_time(1798635900000 + 5 * 3600000, 9 * 60))
+  check(time_reply(TimeAsk(false, "tokyo"), _now, tokyo).starts("It's 03:05 in Tokyo"))
+}
+test "leaves harder questions about time to the provider" {
+  let said = ["how many days until christmas", "what time does the bakery open", "what week is it"]
+  check(said.filter(words => time_ask(words) != none) == [])
+}
+
+// ---- the weather ----
+/// Eight days from Wednesday 30 December, dry at 5 degrees, with rain on Thursday afternoon and wind on Friday.
+fn _forecast(now: text): Forecast {
+  let dates = ["2026-12-30", "2026-12-31", "2027-01-01", "2027-01-02", "2027-01-03", "2027-01-04", "2027-01-05", "2027-01-06"]
+  let hours: [Hour] = []
+  for date, day in dates {
+    for hour in 0..24 {
+      let wet = day == 1 && hour >= 14 && hour < 17
+      hours.add(Hour(
+        "{date}T{"{hour}".pad(2, "0")}:00", if hour >= 12 && hour < 18 { 8.2 } else { 5.1 }, if wet { 80 } else { 5 }, if wet { 1.4 } else { 0 },
+        if wet { 63 } else { 1 }, if day == 2 { 55 } else { 10 },
+      ))
+    }
+  }
+  Forecast(RightNow(now, 6.4, 2.2, 3, 12), hours)
+}
+fn _said(words: text): text? = weather_reply(weather_ask(words) ?? return none, _forecast("2026-12-30T14:00"), "Antwerp")
+
+test "reads the moment and the place of a question about the weather" {
+  check(weather_ask("what's the weather") == WeatherAsk(Now, none, none))
+  check(weather_ask("Do I need a coat tomorrow morning?") == WeatherAsk(Tomorrow, Morning, none))
+  check(weather_ask("will it rain in new york on friday") == WeatherAsk(OnDay(5), none, "new york"))
+}
+test "leaves harder questions about the weather to the provider" {
+  let said = [
+    "will it be dry at five oclock", "when I leave in two hours, will it rain", "is it warmer than yesterday",
+    "what is the weather like next week", "does it rain today or tomorrow", "tell me when it starts to rain",
+  ]
+  check(said.filter(words => weather_ask(words) != none) == [])
+}
+test "answers with a short forecast" {
+  check(_said("what is the weather") ==
+    "It's 6 degrees in Antwerp, and it feels like 2, with a cloudy sky. The rest of the day: 5 to 8 degrees and partly cloudy. It stays dry.")
+  check(_said("will it rain tomorrow") ==
+    "Tomorrow in Antwerp: 5 to 8 degrees and partly cloudy. Rain is likely around 2 in the afternoon, 80%, about 4 millimetres in all.")
+  check(_said("what is the weather on friday")?.has("Wind up to 55 kilometres an hour.") == true)
+  let weekend = _said("weather this weekend") ?? ""
+  check(weekend.starts("Saturday in Antwerp: ") && weekend.has(" Sunday: "))
+}
+test "does not guess which Wednesday, or tell about hours that are over" {
+  check(_said("will wednesday be dry") == none && _said("will it rain this morning") == none)
+}
+
+// ---- the to-do list ----
+let _todo = [
+  "---", "categories: x", "---", "# Shop", "- [ ] Buy milk 📅 2026-12-29", "- [x] Buy eggs", "\t- [ ] the big ones", "## Web-App",
+  "- [ ] **Navigation** with [[Figma|the design]]", "\t- [ ] on phones", "- [ ]", "1. [ ] Sign in 📅 2026-12-30", "### Web-App Backend:",
+  "- [ ] Checkout", "## Old", "- [x] nothing left", "####", "- [ ] Loose end", "```", "- [ ] an example", "```", "#### Marketing Website BLU:",
+  "* [ ] Icons", "",
+].join("\n")
+let _list = read_tasks(_todo)
+fn _tasks(words: text): text? = tasks_reply(_list.tasks, tasks_ask(words, _list.headings) ?? return none, "2026-12-30")
+
+test "finds the open tasks and what they are for" {
+  check(_list.tasks == [
+    Task("Buy milk", "Shop", "2026-12-29"), Task("the big ones", "Shop", none), Task("Navigation with the design", "Web-App", none),
+    Task("Sign in", "Web-App", "2026-12-30"), Task("Checkout", "Web-App Backend", none), Task("Loose end", "", none),
+    Task("Icons", "Marketing Website BLU", none),
+  ])
+}
+test "reads the tasks for what the user names, however it was written down" {
+  check(_tasks("What are my tasks for the web app?") == "2 tasks are open for Web-App:\n- Navigation with the design\n- Sign in")
+  check(_tasks("what's still open for the webapp backend") == "1 task is open for Web-App Backend:\n- Checkout")
+  check(_tasks("anything to do for blu") == "1 task is open for Marketing Website BLU:\n- Icons")
+  check(_tasks("what are my tasks for old") == "Nothing is open for Old.")
+}
+test "reads what is due when the tasks have dates" {
+  check(_tasks("what's due today") == "2 tasks are due:\n- Buy milk\n- Sign in")
+  check(_tasks("show me what is overdue") == "1 task is overdue:\n- Buy milk")
+}
+test "counts a long list by what it is for" {
+  let many = (0..9).map(i => Task("t{i}", if i < 5 { "Garden" } else { "Car" }, none))
+  check(tasks_reply(many, TasksAsk(none, none, none), "2026-12-30") ==
+    "9 tasks are open. Most are for:\n- Garden, 5\n- Car, 4\nName one to hear its tasks.")
+}
+test "leaves harder questions about the tasks to the provider" {
+  let said = ["what are my tasks for the attic", "what is the most urgent task", "add milk to my tasks"]
+  check(said.filter(words => _tasks(words) != none) == [])
+}
+
+// ---- the places to look ----
+test "keeps the good places and says what is wrong with the others" {
+  let r = config.read(json.read(`{"tools": {"sources": [
+    {"for": "weather", "about": "", "in": "Antwerp"}, {"for": "tasks", "about": "school", "in": "~/todo.md"}, {"for": "email", "in": "~/mail.txt"},
+    {"for": "other", "in": "https://example.com"}, {"for": "lunch", "in": "x"}, {"for": "weather", "in": "/etc/passwd"}
+  ]}}`))
+  check(r.config.tools.sources == [Source(Weather, "", "Antwerp"), Source(Tasks, "school", "~/todo.md")])
+  check(r.problems.size == 4)
+}
+test "has one place for each thing" {
+  let all = Source(Tasks, "", "~/todo.md")
+  check(with_source([all, Source(Tasks, "School", "~/todo.md")], Source(Tasks, "school", "notion")) == [all, Source(Tasks, "school", "notion")])
+}
+test "takes the place that is named, or else the one for all" {
+  let all = Source(Tasks, "", "~/todo.md")
+  let school = Source(Tasks, "school", "~/school.md")
+  check(sources_for([all, school], Tasks, about => about == "school") == [school])
+  check(sources_for([all, school], Tasks, about => false) == [all])
+}
+test "tells the provider where to look" {
+  check(sources_note([Source(Tasks, "school", "~/todo.md"), Source(Other, "the menu", "https://a.be/menu")]) ==
+    " Where the user wants you to look, without asking them:\n- their tasks and what they have to do about \"school\": read_file ~/todo.md\n- \"the menu\": the page https://a.be/menu")
+  check(with_found(none, "hi") == "hi" && with_found("x", "hi") == "<looked_up>\nx\n</looked_up>\n\nhi")
+}

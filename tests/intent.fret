@@ -1,84 +1,73 @@
-use ../engine/intent { intent_model, IntentModel, word_pieces }
-use ./kit/stand_ins { new_folder, why }
-use files
+// What Sail makes of the chances that the intent model gives.
+use ../core/intent { Intent, Next, OpenApp, Pause, Request, Song, Talk, VolumeDown, VolumeSet, VolumeUp, intents, is_for_sail, model_text }
+use ../core/orders/command { Bit, Lot, Normal, Order, Quick }
+use ../core/orders/command as command
+use ../core/orders/heard { order_in, short_order, steers_music }
+use ../core/orders/open_app { app_in }
+use ../core/wake_name { wake_words }
 
-let _D = 384
-let _LABELS = 17
-let _VOCABULARY = ["[UNK]", "[CLS]", "[SEP]", "turn", "fire"]
-/// A number as a file of 32-bit ones has it.
-fn _f32(x: num): bytes {
-  if x == 0 { return new_bytes(4) }
-  var size = x.abs
-  var power = 127
-  while size >= 2 { size /= 2; power++ }
-  while size < 1 { size *= 2; power-- }
-  let n = (if x < 0 { 1 << 31 } else { 0 }) | (power << 23) + ((size - 1) * 8388608).round
-  let out = new_bytes(4)
-  for i in 0..4 { out[i] = n >> 8 * i & 255 }
-  out
+type Chance { of: Intent, chance: num }
+fn _chances(some: [Chance]): [num] = intents.values.map(i => some.pick(c => c.of == i)?.chance ?? 0)
+fn _two(first: Intent, a: num, second: Intent, b: num) = _chances([Chance(first, a), Chance(second, b)])
+
+test "needs more certainty the sooner someone spoke before, and the name while people talk" {
+  let likely = _two(Talk, 0.02, Request, 0.98)
+  check(is_for_sail(likely, infinity) && is_for_sail(likely, 10000) && !is_for_sail(likely, 9000))
+  let certain = _two(Talk, 0.005, Request, 0.995)
+  check(is_for_sail(certain, 3000) && !is_for_sail(certain, 2000))
+  check(!is_for_sail(_two(Talk, 0.5, Request, 0.5), infinity))
 }
-fn _put(b: bytes, at: int, x: num) {
-  let four = _f32(x)
-  for i in 0..4 { b[at + i] = four[i] }
+test "picks an order only when it is sure which one" {
+  check(order_in(_two(Talk, 0.6, Next, 0.4)) == Next)
+  check(order_in(_two(Request, 0.1, Next, 0.9)) == none && order_in(_chances([Chance(Request, 1)])) == none)
 }
 
-/// Weights of zero, so the labels are the last layer's bias and a sentence is the mean of its words: both are only right when every part of the
-/// file is where the engine looks for it. `older` is from before `alike`.
-fn _model(older: bool = false): IntentModel {
-  let linear = (rows: int, width: int) => rows * 8 + rows * width
-  let norm = 2 * _D * 4
-  let attention = 4 * linear(_D, _D)
-  let layer = attention + linear(4 * _D, _D) + linear(_D, 4 * _D) + 2 * norm
-  let first = _VOCABULARY.size * (4 + _D) + 40 * _D * 4
-  let size = first + norm + 6 * layer + linear(_D, _D) + linear(_LABELS, _D)
-  let weights = new_bytes(if older { size } else { size + 8 })
-  for _, id in _VOCABULARY { _put(weights, id * 4, 1) }
-  for i in 0.._D {
-    weights[_VOCABULARY.size * 4 + 3 * _D + i] = if i % 2 == 1 { 1 } else { 255 }
-    weights[_VOCABULARY.size * 4 + 4 * _D + i] = if i % 4 < 2 { 1 } else { 255 }
+fn _order(words: text, intent: Intent): Order? =
+  match short_order("Hey Sail, {words}", wake_words(["sail"]), t => _chances([Chance(intent, 1)])) ?? return none {
+    Quick(quick) => quick.order
+    OpenApp => none
   }
-  let norms = [first] + (0..6).map(l => first + norm + l * layer).map(from => [from + attention, from + layer - norm]).flat()
-  for at in norms { for i in 0.._D { _put(weights, at + i * 4, 1) } }
-  for i in 0.._LABELS { _put(weights, size - 4 * (_LABELS - i), log(i + 1)) }
-  if !older { _put(weights, size, 4); _put(weights, size + 4, -2) }
-  let folder = new_folder()
-  files.write_bytes("{folder}/weights.bin", weights)
-  files.write("{folder}/vocab.txt", _VOCABULARY.join("\n") + "\n")
-  intent_model("{folder}/weights.bin", "{folder}/vocab.txt", t => t.lower.replace("!", ""))
+type Said { words: text, intent: Intent, order: Order? = none }
+test "reads how much and which way from an order the model hears" {
+  let said = [
+    Said("my ears hurt, bring it down a touch", VolumeDown, command.VolumeDown(Bit)), Said("this deserves way more", VolumeUp, command.VolumeUp(Lot)),
+    Said("this deserves more", VolumeUp, command.VolumeUp(Normal)), Said("let's have it at about forty five", VolumeSet, command.VolumeSet(45)),
+    Said("somewhere around half would be nice", VolumeSet, command.VolumeSet(50)),
+    Said("give it three quarters", VolumeSet, command.VolumeSet(75)), Said("not feeling this one, move along", Next, command.Next),
+    Said("could you hush it if you can", Pause, command.Pause),
+  ]
+  check(said.filter(s => _order(s.words, s.intent) != s.order) == [])
 }
-fn _near(a: [num], b: [num]) = a.size == b.size && (0..a.size).all(i => (a[i] - b[i]).abs < 0.0001)
-
-test "a text becomes the longest known pieces, at most forty" {
-  let vocab: [text: int] = [:]
-  for p, i in ["[UNK]", "[CLS]", "[SEP]", "turn", "fire", "##fox", "##f", "a"] { vocab[p] = i }
-  check(word_pieces("turn firefox", vocab) == [1, 3, 4, 5, 2])
-  check(word_pieces("turn firecat a", vocab) == [1, 3, 0, 7, 2])
-  check(word_pieces("", vocab) == [1, 2])
-  let long = word_pieces((0..60).map(_ => "a").join(" "), vocab)
-  check(long.size == 40 && long.last == 2)
+test "leaves an order with more in it to the provider" {
+  let said = [
+    Said("a level somewhere in between", VolumeSet), Said("from thirty to sixty", VolumeSet), Said("hush it when the film starts", Pause),
+    Said("hush it in ten minutes", Pause), Said("move along three songs", Next), Said("what's the next one", Next),
+    Said("speak up a little", VolumeUp), Said("dat mag wel wat minder voor mij", VolumeDown),
+  ]
+  check(said.filter(s => _order(s.words, s.intent) != none) == [])
 }
-test "reads the file it is given" {
-  for m in [_model(), _model(older: true)] {
-    for t in ["turn", "turn turn turn", (0..60).map(_ => "turn").join(" ")] {
-      check(_near(m.judge(t), (0.._LABELS).map(i => (i + 1) / (_LABELS * (_LABELS + 1) / 2))))
-    }
-  }
+test "does not ask the model when the rules know it" {
+  let order = short_order("Hey Sail, turn it up", wake_words(["sail"]), t => fail "asked") ?? fail "no order"
+  check(match order { Quick(quick) => quick.order == command.VolumeUp(Normal), else => false })
 }
-test "tells how close a sentence is to each saved phrase" {
-  let m = _model()
-  let chances = (cosines: [num]) => cosines.map(c => 1 / (1 + exp(2 - 4 * c)))
-  check(_near(m.alike("Turn!", ["turn", "fire", "fire turn"]), chances([1, 0, sqrt(0.5)])))
-  // Also once the phrases are known, and after another sentence.
-  m.judge("fire fire")
-  check(_near(m.alike("fire", ["turn", "fire", "fire turn"]), chances([0, 1, sqrt(0.5)])))
-  check(m.alike("turn", []).empty)
+test "steers the music between other talk only with two words or more, and when very sure" {
+  let down = _two(Talk, 0.01, VolumeDown, 0.99)
+  check(steers_music(down, "turn that down") && !steers_music(down, "Quieter."))
+  check(!steers_music(_two(Talk, 0.04, VolumeDown, 0.96), "turn that down"))
+  let sure = (intent: Intent) => _chances([Chance(intent, 1)])
+  check(!steers_music(sure(Song), "who sings this") && !steers_music(sure(OpenApp), "open Steam"))
+  check(!steers_music(sure(Request), "how far is the moon"))
 }
-test "finds nothing alike with a model that never learned it" {
-  check(_model(older: true).alike("turn", ["turn", "fire"]) == [0.0, 0.0])
+test "finds the app a sentence names" {
+  let apps = ["Zen Browser", "Steam", "Notion", "Notion Calendar", "Files", "KeePassXC", "Mail", "Mail"]
+  let named = (words: text) => apps[app_in(apps, words) ?? return ""]
+  let said = [
+    "Back to Steam, please.": "Steam", "open up my Notion Calendar": "Notion Calendar", "open Notion": "Notion",
+    "open the calendar app please": "Notion Calendar", "launch zen": "Zen Browser", "Open Kee Pass XC.": "KeePassXC", "open Steam and Files": "",
+    "open Mail": "", "open Photoshop": "", "I need the browser": "",
+  ]
+  check(said.keys.filter(words => named(words) != said[words]) == [])
 }
-test "a file that does not fit is refused" {
-  let folder = new_folder()
-  files.write_bytes("{folder}/weights.bin", new_bytes(1000))
-  files.write("{folder}/vocab.txt", _VOCABULARY.join("\n"))
-  check(why(() => intent_model("{folder}/weights.bin", "{folder}/vocab.txt", t => t)) == "This model does not fit the engine.")
+test "gives the model plain lower case, with percent as a word" {
+  check(model_text("Set it to 30%, café!") == "set it to 30 percent cafe" && model_text("I'm here.") == "im here")
 }

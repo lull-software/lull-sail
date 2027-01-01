@@ -1,0 +1,186 @@
+// The assistant's names in what was heard, also the way speech models misspell them.
+use ./ideas { idea_in }
+use ./pattern { pattern }
+use ./text { is_letter, normalize, pieces, word_list, words }
+
+/// Words that may come before the name: "hey Sail", "okay Sail", "hé Sail".
+let greetings = word_list("hey hi hello hallo okay ok oke zeg ho oh yo so he hee hoi hoy ay eh hay a")
+
+/// What speech models write for "Sail": sale, sell, cell, syle, sales, sailed (docs/benchmarks.md). Most are everyday words, "sail"
+/// included, so one counts as the name only after a greeting or in front of a request.
+let _sail = pattern("^(?:s|c(?=[eiy])|z(?=[ae]i|ee))[aeiouy]\{1,4\}l(?:l|e|le)?(?:s|ed)?$")
+
+/// Greetings that do come before the everyday words. "So, sale prices ..." and "he sailed" are talk.
+let _calls = word_list("hey hay hi hoi hoy hello hallo okay ok oke zeg")
+
+/// Words a request starts with. "Is" is not one: "sale is until Friday".
+let _requests = word_list(
+  "what whats how hows who whos where wheres when why which can could would will do does did should tell give show find search look check " +
+    "read open close start stop play pause resume skip next turn set put make add create write translate summarize summarise explain remind " +
+    "remember note call send mail email text book list help calculate convert mute unmute launch go run please lets i im id ive " +
+    "wat hoe hoeveel wie waar wanneer waarom welke welk kan kun kunt zou wil doe vertel geef toon zoek kijk lees open sluit start stop " +
+    "speel pauzeer zet maak voeg schrijf vertaal leg herinner onthoud noteer bel stuur laat help reken stel ik",
+)
+
+/// Short forms that speech models write for spoken words, so "Mr. AI" is mister AI.
+let _short_forms = ["mr": "mister", "mrs": "missus", "ms": "miss", "dr": "doctor"]
+let _stretched = pattern("([a-z])\\1\{2,\}")
+
+/// The words of a text, with a name that was spelled out ("A I") in one piece.
+fn name_words(t: text): [text] {
+  let out: [text] = []
+  var spelling = false
+  for raw in words(t) {
+    let plain = _stretched.replace(raw, hit => hit.group(1) ?? "")
+    let word = _short_forms[plain] ?? plain
+    let letter = word.size == 1 && is_letter(word.code)
+    if letter && spelling { out[out.size - 1] = out[out.size - 1] + word } else { out.add(word) }
+    spelling = letter
+  }
+  out
+}
+
+type WakeWords {
+  /// Names, as words joined by spaces. They count at the start of a sentence.
+  names: [text]
+  /// Names of five letters or more, without spaces. A spelling close to one makes the local model look.
+  near: [text]
+  /// "Sail" is one of the names.
+  sail: bool
+  /// How many words the longest name has.
+  longest: int
+}
+fn wake_words(configured: [text]): WakeWords {
+  let wake = WakeWords([], [], false, 1)
+  for raw in configured {
+    let all = name_words(raw)
+    while all.size > 1 && greetings.has(all[0]) { all.take(0) }
+    let name = all.join(" ")
+    if name == "sail" { wake.sail = true; continue }
+    if name == "" { continue }
+    if !wake.names.has(name) { wake.names.add(name) }
+    if all.join("").size >= 5 { wake.near.add(all.join("")) }
+    wake.longest = max(wake.longest, all.size)
+  }
+  wake
+}
+
+/// The names as the user wrote them, without a greeting and without the same one twice.
+fn spoken_names(configured: [text]): [text] {
+  let out: [text: text] = [:]
+  for raw in configured {
+    let typed = pieces(raw)
+    while typed.size > 1 && greetings.has(normalize(typed[0])) { typed.take(0) }
+    let key = name_words(typed.join(" ")).join(" ")
+    if key != "" && !out.has(key) { out[key] = if key == "sail" { "Sail" } else { typed.join(" ") } }
+  }
+  out.values
+}
+fn display_name(configured: [text]) = spoken_names(configured).first ?? "Sail"
+
+/// The words after the name. None when it was not said.
+fn find_wake(t: text, wake: WakeWords): [text]? {
+  let all = _unglued(name_words(t), wake)
+  for i in 0..min(all.size, 3) {
+    for n in 0..wake.longest {
+      let size = wake.longest - n
+      if wake.names.has(all.cut(i, i + size).join(" ")) { return all.cut(i + size) }
+    }
+    let rest = all.cut(i + 1)
+    if wake.sail && _means_sail(all[i], if i > 0 { all[i - 1] } else { "" }, rest) { return rest }
+    if !greetings.has(all[i]) { return none }
+  }
+  none
+}
+
+/// "Hey" as people call someone. "Okay" and "hello" turn up inside talk.
+let _hail = pattern("^h(?:ey|ay|é|É|e\u{301}|ee|oi|oy)[,.!]*$", fold: true)
+let _stops = [".", "!", "?"]
+type LaterWake {
+  rest: [text]
+  before: text
+  /// What was said from the name on.
+  said: text
+}
+/// The name after other talk in the same breath: "... to the market first, and hey Sail, how far is it?" It counts after "hey", and at the
+/// start of a sentence in front of a request.
+fn find_later_wake(t: text, wake: WakeWords): LaterWake? {
+  let spoken = pieces(t)
+  for i in 1..spoken.size {
+    let hailed = _hail.fits(spoken[i]) || _unglued(name_words(spoken[i]), wake).size > 1
+    if !hailed && !_stops.any(s => spoken[i - 1].ends(s)) { continue }
+    let said = spoken.cut(i).join(" ")
+    let rest = find_wake(said, wake) ?? continue
+    if hailed || _requests.has(rest.first ?? "") { return LaterWake(rest, spoken.cut(0, i).join(" "), said) }
+  }
+  none
+}
+
+fn _means_sail(word: text, before: text, rest: [text]): bool {
+  if !_sail.fits(word) { return false }
+  if _requests.has(rest.first ?? "") || idea_in(rest) != none { return true }
+  let sure = word == "sail" || word == "sale"
+  // "Okay, sell it" is talk, and "hey cell" with nothing after it is a call.
+  if before != "" { _calls.has(before) && (sure || rest.empty) } else { sure && rest.empty }
+}
+
+let _glued = pattern("^(?:hey|hay|hee|he|hoi|hooi|hoy|hi|hallo|hello|okay)([a-z]\{3,\})$")
+/// "HeySale, what is ...": speech models write a greeting and the name as one word.
+fn _unglued(all: [text], wake: WakeWords): [text] {
+  let name = _glued.find(all.first ?? "")?.group(1) ?? return all
+  if wake.names.has(name) || wake.sail && _sail.fits(name) { ["hey", name] + all.cut(1) } else { all }
+}
+
+/// Edits from one spelling to the other, where one vowel in the place of another is free. Speech models swap vowels in names they do not
+/// know ("Jorvis", "Mr. Aye").
+fn _sounds_apart(a: text, b: text): int {
+  var row = (0..b.size + 1).map(i => i)
+  var i = 0
+  for x in a {
+    i++
+    let next = [i]
+    var j = 0
+    for y in b {
+      let swap = if x == y || "aeiouy".has(x) && "aeiouy".has(y) { 0 } else { 1 }
+      next.add(min(min(row[j + 1], next[j]) + 1, row[j] + swap))
+      j++
+    }
+    row = next
+  }
+  row[-1]
+}
+fn _near_name(spelling: text, name: text): bool {
+  let allowed = if name.size >= 10 { 2 } else { 1 }
+  (spelling.size - name.size).abs <= allowed && _sounds_apart(spelling, name) <= allowed
+}
+
+/// Words that make an utterance worth a look from the local model.
+let _hints = word_list("idea ideas idee note notes noteer remember remind onthoud onthouden notitie write schrijf assistant assistent")
+fn has_hint(t: text, wake: WakeWords): bool {
+  if words(t).any(w => _hints.has(w)) { return true }
+  let all = name_words(t)
+  for i in 0..min(all.size, 3) {
+    for size in 1..wake.longest + 2 {
+      if i + size > all.size { break }
+      let run = all.cut(i, i + size)
+      if wake.names.has(run.join(" ")) || wake.near.any(name => _near_name(run.join(""), name)) { return true }
+    }
+  }
+  false
+}
+
+fn is_name(run: text, wake: WakeWords) = wake.names.has(run) || wake.sail && _sail.fits(run)
+
+/// The words of an utterance without the assistant's name, so "Sail, stop" reads as "stop".
+fn without_name(t: text, wake: WakeWords): [text] {
+  let all = name_words(t)
+  let out: [text] = []
+  var i = 0
+  while i < all.size {
+    var n = wake.longest
+    while n > 0 && !is_name(all.cut(i, i + n).join(" "), wake) { n-- }
+    if n == 0 { out.add(all[i]) }
+    i += max(n, 1)
+  }
+  out
+}

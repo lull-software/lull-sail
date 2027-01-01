@@ -1,0 +1,39 @@
+use ../types { Cancelled }
+use ./capture { drop_draft }
+use ./question { drop_question }
+use ./reading { hush_reading, hush_talk }
+use ./state { Abort, CancelSound, Capturing, Finished, FollowUp, FollowUpEnd, Hush, Listening, NoWake, Play, State, Talking, Thinking }
+
+/// Ends what goes on, a request or a talk, and goes back to listening.
+fn drop(s: State) {
+  match s.phase {
+    Listening => {}
+    Capturing(draft) => drop_draft(s, draft, "The user cancelled the request.")
+    Thinking(work) => {
+      let turn = work.turn.ended(Cancelled(s.now))
+      hush_talk(s, work)
+      drop_question(s, work, false, "The user cancelled the request.")
+      s.tell(Abort(turn.id))
+      s.tell(Finished(turn))
+      s.last_turn = turn
+    }
+    FollowUp(conversation, route, until) => s.tell(NoWake(FollowUpEnd))
+    Talking(talk) => s.tell(Hush(talk.id, false))
+  }
+  s.phase = Listening
+}
+
+/// `utterances`: what said so, which nobody needs any more.
+fn cancel(s: State, utterances: [int] = []) {
+  // While Sail reads the answer, cancel stops the voice, like Stop in the app.
+  if let work = s.phase.work {
+    if work.reading?.talk != none && work.question == none {
+      hush_reading(s, work, utterances)
+      return
+    }
+  }
+  let request = s.phase.work != none || s.phase.draft != none
+  drop(s)
+  if request { s.tell(Play(CancelSound)) }
+  s.release(utterances)
+}

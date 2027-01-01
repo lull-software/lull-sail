@@ -1,0 +1,105 @@
+// A room: what is said in it goes through the gate and the machine as in the daemon, and time passes when the test says so.
+use ../../core/config { Config, machine_settings }
+use ../../core/gate { rule_gate }
+use ../../core/machine/machine { step }
+use ../../core/machine/routine { guide_in, phrase_in }
+use ../../core/machine/shown { Shown, shown }
+use ../../core/machine/state { Acting, Acted, Alarm, Carry, Effect, Event, Heard, NoWake, Play, Rang, Never, ReplyDone, ReplyFailed, RingSound, Run, Settings, Speak, SpeechStarts, Spoken, StartRoutine, State, SteerRoutine, TimeUp, Wake }
+use ../../core/routines/phrase { Half, Whole }
+use ../../core/routines/routine { Music, Open, Volume }
+use ../../core/routines/steering { Steering }
+use ../../core/types { Guides, NoEcho, OwnPhrase, TurnError, Utterance, Verdict, nothing_heard }
+
+/// What the daemon makes of the words that someone said from `start` to `now`.
+fn verdict_on(s: State, words: text, start: num, now: num, alike: ((text, [text]) => [num])? = none): Verdict? {
+  if let guide = guide_in(s, words) { return Guides(guide) }
+  let gated = s.phase.draft == none && s.phase.work == none && s.phase.talk == none
+  let rule = if gated { rule_gate(words, s.settings.wake, false, s.room(now)) } else { none }
+  match phrase_in(s, words, start, alike) ?? return rule {
+    Whole(routine, named) => OwnPhrase(routine, named)
+    Half(begun) => (rule ?? nothing_heard).with_begun(begun)
+  }
+}
+
+class Household {
+  room: State
+  alike: ((text, [text]) => [num])? = none
+  now = 1000000.0
+  _alarms: [Alarm: num] = [:]
+  _effects: [Effect] = []
+  _utterances = 0
+
+  fn apply(event: Event) {
+    for e in step(room, event, now) {
+      _effects.add(e)
+      match e { Wake(alarm, at) => _alarms[alarm] = at, NoWake(alarm) => _alarms.drop(alarm), else => {} }
+    }
+  }
+  /// Lets this many seconds pass.
+  fn pass(seconds: num) {
+    let until = now + seconds * 1000
+    while let next = _next(until) {
+      _alarms.drop(next.alarm)
+      now = max(now, next.at)
+      apply(Rang(next.alarm))
+    }
+    now = until
+  }
+  fn _next(until: num): _Due? {
+    var first: _Due? = none
+    for alarm, at in _alarms { if at <= until && at < (first?.at ?? infinity) { first = _Due(alarm, at) } }
+    first
+  }
+  /// Says something that takes a second.
+  fn say(words: text) {
+    let start = now
+    apply(SpeechStarts)
+    now += 1000
+    _utterances++
+    apply(Heard(Utterance(_utterances, words, now), verdict_on(room, words, start, now, alike)))
+  }
+  /// What Sail was asked to do since the last look.
+  fn did: [text] {
+    let out: [text] = []
+    for e in _effects {
+      match e {
+        Carry(id, routine, act) => out.add(match act { Open(app) => "open {app}", Music(play) => "music {play.word}", Volume(percent) => "volume {percent}" })
+        Speak(id, words, more, lang) => out.add("say {words}")
+        Run(turn, utterances, resume, unnamed) => out.add("ask {turn.heard}")
+        TimeUp(timer) => out.add("time up {timer.seconds}")
+        Play(sound) => { if sound == RingSound { out.add("ring") } }
+        else => {}
+      }
+    }
+    _effects = []
+    out
+  }
+  /// The step under way is carried out.
+  fn acted { if let r = room.routine { match r.doing { Acting(id) => apply(Acted(id)), else => {} } } }
+  /// Sail finished saying what it said.
+  fn spoken { if let talk = room.phase.talk { apply(Spoken(talk.id)) } }
+  /// The provider answered what it works on.
+  fn answer(words: text) { apply(ReplyDone(room.phase.work?.turn?.id ?? fail "it works on nothing", words, "s")) }
+  fn fails(why: TurnError) { apply(ReplyFailed(room.phase.work?.turn?.id ?? fail "it works on nothing", why)) }
+  fn start(routine: text) { apply(StartRoutine(routine)) }
+  fn steer(how: Steering) { apply(SteerRoutine(how)) }
+  /// Says it, lets Sail finish what it says back, and tells what it did.
+  fn after(words: text): [text] {
+    did()
+    say(words)
+    let all = did()
+    spoken()
+    all
+  }
+  fn seen: Shown = shown(room)
+  fn routine = seen().routine
+}
+type _Due { alarm: Alarm, at: num }
+
+fn household(with: Config, change: (Settings) => nothing = s => {}, alike: ((text, [text]) => [num])? = none): Household {
+  let settings = machine_settings(with, true, NoEcho)
+  settings.talk_over = Never
+  change(settings)
+  var n = 0
+  Household(State(settings, () => { n += 1; "id{n}" }), alike)
+}

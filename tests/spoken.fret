@@ -1,0 +1,100 @@
+// What Sail says aloud: an answer without its marks, the numbers and the times.
+use ../core/pattern { pattern }
+use ../core/phrases { is_hush, is_no, is_yes, picked_choice }
+use ../core/spoken { Dutch, English, language_of, plain_speech, quiet_reply, readable, sentences, speakable, spoken_answer, spoken_question }
+use ../core/types { Ask, Claude, Done, Idea, Question, Route, Turn }
+use ../core/wake_name { wake_words }
+
+fn _turn(reply: text, route: Route = Ask) = Turn("t", "c", route, Claude, "hey sail", "hey sail", reply, Done(1), 0, false)
+fn _numbered = (1..=30).map(i => "This is sentence number {i}.").join(" ")
+
+test "reads Markdown as plain sentences, without addresses, code or tags" {
+  let reply = [
+    "## Tokyo time", "It is **twenty past nine** in [Tokyo](https://example.com/tokyo).", "- Shops open at ten", "- Trains run until midnight!",
+    "```sh", "date --utc", "```", "Run `date` to check <laugh> or see https://example.com 🙂",
+  ].join("\n")
+  check(plain_speech(reply) ==
+    "Tokyo time. It is twenty past nine in Tokyo. Shops open at ten. Trains run until midnight! Run date to check or see")
+}
+test "splits sentences but keeps decimals whole" {
+  check(sentences("It is 12.5 degrees. Take a coat! Okay?") == ["It is 12.5 degrees.", "Take a coat!", "Okay?"])
+}
+test "tells Dutch from English by their common words" {
+  check(language_of("Morgen wordt het zeven graden, dus neem een jas mee.") == Dutch)
+  check(language_of("Tomorrow it will be seven degrees, so take a coat.") == English && language_of("Canberra.", Dutch) == Dutch)
+}
+test "cuts a long answer at a sentence and says where the rest is" {
+  let said = spoken_answer(_turn(_numbered()))
+  check(said.size < 800 && pattern(`number \\d+\\. The rest is on screen\\.$`).fits(said))
+  check(spoken_answer(_turn((1..=30).map(i => "Dit is een zin over het weer.").join(" "))).ends("De rest staat op het scherm."))
+}
+test "does not read an idea back, and says nothing when the answer is only code" {
+  check(spoken_answer(_turn("# Dimming lamp\n\nA lamp.", Idea)) == "" && spoken_answer(_turn("```js\nconsole.log(1)\n```")) == "")
+}
+test "knows a reply to an order carried out by its mark" {
+  check(quiet_reply("✓ Started a thread.") == "Started a thread." && quiet_reply(" ✔️ Done.") == "Done.")
+  check(quiet_reply("Started a thread. ✓") == none && quiet_reply("I could not start the thread.") == none)
+}
+test "asks in words that do not answer the question" {
+  let ask = (title: text, choices: [text]?) => spoken_question(Question("q", title, "", choices, 0))
+  check(ask("Read ~/My Vault/Work/TODOs Werk.md", none) == "May I read TODOs Werk?")
+  check(ask("Use create_event from calendar", none) == "May I use create event from calendar?")
+  check(ask("Save this as your welcome", none) == "May I save this as your welcome?")
+  let pick = ask("Read one of these files", ["~/a.md", "~/b.md"])
+  check(pick.has("There are 2 on your screen."))
+  let wake = wake_words(["sail"])
+  check(sentences(pick).filter(s => is_yes(s, wake) || is_no(s, wake) || picked_choice(s, wake) != none) == [])
+}
+test "reads a streaming answer one whole sentence at a time" {
+  check(readable("It is 12.", false) == [] && readable("It is 12.5 degrees. Take", false) == ["It is 12.5 degrees."])
+  check(readable("It is 12.5 degrees. Take a coat!", false) == ["It is 12.5 degrees."])
+  check(readable("It is 12.5 degrees. Take a coat!", true) == ["It is 12.5 degrees.", "Take a coat!"])
+}
+test "never takes back a sentence it gave out while the answer streamed" {
+  let answers = [
+    "## Tokyo time\nIt is **twenty past nine** in [Mr. Sato](https://example.com/a.b). Shops open at 10.30. See `date --utc` or <laugh> https://example.com. Bye!",
+    "Here is the plan:\n1. Buy milk.\n2. Call Bob, e.g. after 5 p.m.\n\n```sh\necho \"a. b.\"\n```\nDone.",
+    "| Day | Temp |\n|---|---|\n| Mon. | 12. |\n\nIt is cold. Wear a coat.",
+    _numbered(),
+  ]
+  for answer in answers {
+    let final = readable(answer, true)
+    let parts = (0..=answer.size).map(end => answer.cut(0, end))
+    check(parts.filter(part => { let early = readable(part, false); early != final.cut(0, early.size) }) == [])
+  }
+}
+test "reads the sentence around a draft and never the draft, also while it streams" {
+  let answer = "Here's a short email for Sam.\n\n```\nHi Sam,\n\nI'll be ten minutes late. Start without me.\n\nThanks,\nAlex\n```\n\nWant it shorter?"
+  check(readable(answer, true) == ["Here's a short email for Sam.", "Want it shorter?"])
+  let draft = pattern("Sam,|late|without|Thanks|Alex")
+  check((0..=answer.size).map(end => answer.cut(0, end)).filter(part => draft.fits(readable(part, false).join(" "))) == [])
+}
+test "writes numbers the way the voice reads them right" {
+  check(speakable("About 384,400 kilometres, or 1250 laps.", English) ==
+    "About three hundred eighty-four thousand four hundred kilometres, or one thousand two hundred fifty laps.")
+  check(speakable("It costs $12.50 and landed on July 20, 1969.", English) == "It costs 12 point 50 dollars and landed on July 20, 1969.")
+  check(speakable("De maan staat 384.400 kilometer weg en dat kost €12,50.", Dutch) ==
+    "De maan staat 384 duizend 400 kilometer weg en dat kost 12 komma 50 euro.")
+  check(speakable("Er wonen 17.900.000 mensen, in 2026.", Dutch) == "Er wonen 17 miljoen 900 duizend mensen, in 2026.")
+  check(speakable("Call 0612345678 at 9:20 for $1.5 billion.", English) == "Call 0 6 1 2 3 4 5 6 7 8 at nine twenty for 1 point 5 billion dollars.")
+}
+test "reads the time" {
+  let said = [
+    "It's 14:05.": "It's two oh five in the afternoon.", "It's 00:36.": "It's twelve thirty-six at night.",
+    "It's 08:30 in Tokyo.": "It's eight thirty in the morning in Tokyo.", "It's 21:00.": "It's nine in the evening.",
+    "From 9:00 to 5:30 pm": "From nine o'clock to five thirty PM", "It ends at 00:00.": "It ends at midnight.", "1:20:45 at 16:9": "1:20:45 at 16:9",
+  ]
+  check(said.keys.map(words => speakable(words, English)) == said.values)
+  check(speakable("Het is 14:05.", Dutch) == "Het is 14 uur 5." && speakable("Het is 21:00.", Dutch) == "Het is 21 uur.")
+}
+test "stops on a plain \"stop\", and not for its own words that contain it" {
+  let wake = wake_words(["sail", "Jarvis"])
+  let stops = [
+    "Stop.", "Sail, stop!", "Stop stop stop stop", "Hey Sail, be quiet.", "hou op", "Sale stop maar", "Jarvis, stop",
+    // The name and "stop" end what the microphone heard over the answer.
+    "it is twelve degrees with a light breeze Sail stop",
+  ]
+  check(stops.filter(words => !is_hush(words, wake)) == [])
+  let others = ["The bus leaves from the next stop.", "Stop the timer first, then start a new one.", "It is time to stop."]
+  check(others.filter(words => is_hush(words, wake)) == [])
+}

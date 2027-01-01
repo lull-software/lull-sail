@@ -1,0 +1,126 @@
+// What a paired phone may ask of the daemon, and the code that pairs one.
+use ./config { phone_port }
+use ./fields { object }
+use ./pattern { pattern }
+use ./text { is_space }
+use json { Json, Number, Things, Words }
+
+/// The part of the socket's API that reaches a phone. Anything else is refused.
+let phone_methods = [
+  "status", "subscribe", "say", "cancel", "mute", "unmute", "answer", "history", "transcribe", "commands", "whichCommand", "modelFile",
+  "runRoutine", "steerRoutine", "steerTimer",
+]
+let _most_history = 100.0
+
+/// The parameters of a phone's request, without the ones a phone may not set.
+fn phone_params(method: text, params: Json): Json {
+  let all = params.things()
+  match method {
+    // Without `aloud`: the phone reads the answer out, not the speakers in another room.
+    "say" => object(["text": all["text"], "route": all["route"]])
+    // A phone sees a question late, so it has to say which one it answers.
+    "answer" => {
+      let out = copy(all)
+      out["question"] = Words(params.words("question") ?? "")
+      Things(out)
+    }
+    "history" => {
+      let limit = params.number("limit") ?? 50
+      object(["limit": Number(min(if limit > 0 { limit } else { 50 }, _most_history))])
+    }
+    else => Things(all)
+  }
+}
+
+// ---- the pairing code ----
+
+/// Crockford's base32: no I, L, O or U, so a code read from a screen is typed right.
+let _letters = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+let _hex = "0123456789abcdef"
+/// 100 bits of the PC's fingerprint, in five groups. Nobody can make a key that starts the same.
+let _pin_groups = 5
+let pin_hex = _pin_groups * 5
+let _pin_letters = _pin_groups * 4
+/// 40 bits, used once and gone after a few minutes or a few wrong guesses.
+let _secret_letters = 8
+
+type PairingCode {
+  /// The first `pin_hex` digits of the PC's fingerprint, in hex.
+  pin: text
+  /// Proves to the PC that the phone saw the code.
+  secret: text
+}
+type Invite {
+  code: PairingCode
+  port: int
+  /// Where the PC may be reached, likeliest first.
+  hosts: [text]
+}
+
+/// One letter for the low five bits of each byte.
+fn random_secret(bytes: [int]) = bytes.cut(0, _secret_letters).map(b => _letters.cut(b % 32, b % 32 + 1)).join("")
+
+/// A number written with other digits. Each group of a code is 20 bits: five digits of hex, or four letters.
+fn _in_other(digits: text, from: text, to: text, size: int): text {
+  var n = 0
+  for c in digits { n = n * from.size + (from.find(c) ?? fail "{c} is no digit of a code") }
+  let out: [text] = []
+  for i in 0..size {
+    out.insert(0, to.cut(n % to.size, n % to.size + 1))
+    n = div(n, to.size)
+  }
+  out.join("")
+}
+
+/// As shown on screen: seven groups of four.
+fn code_text(code: PairingCode): text {
+  let groups: [text] = []
+  for i in 0.._pin_groups { groups.add(_in_other(code.pin.cut(i * 5, i * 5 + 5), _hex, _letters, 4)) }
+  groups.add(code.secret.cut(0, 4))
+  groups.add(code.secret.cut(4))
+  groups.join("-")
+}
+fn code_of(typed: text): PairingCode? {
+  var letters = ""
+  for c in typed.upper {
+    if is_space(c.code) || c == "-" { continue }
+    let letter = match c { "O" => "0", "I" => "1", "L" => "1", else => c }
+    if !_letters.has(letter) { return none }
+    letters += letter
+  }
+  if letters.size != _pin_letters + _secret_letters { return none }
+  var pin = ""
+  for i in 0.._pin_groups { pin += _in_other(letters.cut(i * 4, i * 4 + 4), _letters, _hex, 5) }
+  PairingCode(pin, letters.cut(_pin_letters))
+}
+
+let _scheme = "lull-sail:"
+/// What the QR code holds.
+fn invite_text(invite: Invite) = "{_scheme}{code_text(invite.code)}?p={invite.port}&h={invite.hosts.join("%2C")}"
+fn invite_of(t: text): Invite? {
+  if !t.starts(_scheme) { return none }
+  let halves = t.cut(_scheme.size).split("?")
+  let code = code_of(halves[0]) ?? return none
+  let asked: [text: text] = [:]
+  for one in (if halves.size > 1 { halves[1] } else { "" }).split("&") {
+    let at = one.find("=") ?? continue
+    if !asked.has(one.cut(0, at)) { asked[one.cut(0, at)] = one.cut(at + 1).replace("%2C", ",").replace("%2c", ",") }
+  }
+  let port = (asked["p"] ?? "").int ?? return none
+  let hosts = (asked["h"] ?? "").split(",").filter(is_host)
+  if !is_port(port) || hosts.empty { none } else { Invite(code, port, hosts) }
+}
+
+type Address { host: text, port: int }
+let _address = pattern(`^([^:\\s]+)(?::(\\d+))?$`)
+/// What someone typed as the PC's address: "192.168.1.20", "desk.local" or with ":47800".
+fn address_of(typed: text): Address? {
+  let hit = _address.find(typed.trim) ?? return none
+  let host = hit.group(1) ?? return none
+  let port = if let digits = hit.group(2) { digits.int ?? return none } else { phone_port }
+  if is_host(host) && is_port(port) { Address(host, port) } else { none }
+}
+
+fn is_port(n: int) = n >= 1024 && n <= 65535
+let _host = pattern("^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$", fold: true)
+fn is_host(host: text) = host.size <= 253 && _host.fits(host)
