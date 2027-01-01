@@ -37,7 +37,7 @@ const ROOT = join(import.meta.dirname, '../..');
 
 function files(folder: string): string[] {
 	return readdirSync(join(ROOT, folder), { recursive: true, withFileTypes: true })
-		.filter((f) => f.isFile() && /\.(json|txt|ts)$/.test(f.name))
+		.filter((f) => f.isFile() && /\.(json|txt|ts|fret)$/.test(f.name))
 		.map((f) => join(f.parentPath, f.name))
 		.sort();
 }
@@ -55,6 +55,24 @@ function textsOf(file: string): string[] {
 	return [...all.matchAll(/'((?:\\.|[^'\\\n])+)'|"((?:\\.|[^"\\\n])+)"|`((?:\\.|[^`\\$])+)`/g)].map(
 		([, a, b, c]) => (a ?? b ?? c)!.replace(/\\n/g, '\n').replace(/\\(.)/g, '$1')
 	);
+}
+
+/** The entries of every list of words in the two versions, so that one that is missing from either of them shows. */
+function listed(): string[] {
+	const all = new Set<string>();
+	for (const file of [...files('src/core'), ...files('core')]) {
+		if (/weights/.test(file)) continue;
+		for (const text of textsOf(file)) {
+			for (const part of text.split(/[^\p{L}\p{N}' ]+/u)) {
+				const phrase = part.trim();
+				const words = phrase.split(/ +/);
+				if (phrase.length < 2 || phrase.length > 60) continue;
+				if (words.length < 6) all.add(phrase);
+				for (const word of words) if (word.length > 1) all.add(word);
+			}
+		}
+	}
+	return [...all];
 }
 
 /** What the sentences of bench/ and test/ leave out. */
@@ -202,7 +220,8 @@ export function sentences(exam: boolean, { share, seed }: Choice): SentenceInput
 		for (const text of textsOf(file)) if (fine(text)) all.add(text.normalize('NFC'));
 	}
 	const list = [...all].filter(() => dice.chance(share));
-	const more = exam ? [] : [...MORE, ...MORE, ...MORE];
+	const entries = exam ? [] : listed().filter(fine);
+	const more = exam ? [] : [...MORE, ...MORE, ...MORE, ...entries];
 	return [...more, ...list, ...list.map((s) => changed(s, dice))].map((text) => ({
 		text,
 		before: dice.chance(0.05) ? dice.pick(MORE) : dice.pick(list),

@@ -1,6 +1,6 @@
 // Gives the core in TypeScript and the one in Fret the same inputs, and compares what they answer.
 //
-//     node scripts/compare/compare.ts [KIND...] [--share 0.15] [--seed 0] [--show 5]
+//     node scripts/compare/compare.ts [KIND...] [--share 0.1] [--seed 0] [--show 5]
 //
 // The kinds are sentences, values, machine and exams. `--share` is how many of the sentences of bench/ and test/ it takes, and another
 // `--seed` makes other values and stories. It needs `npm ci`, and the Fret compiler that scripts/fret.sh finds.
@@ -94,7 +94,7 @@ function differences(ts: unknown, fret: unknown, at = ''): string[] {
 
 const { values: options, positionals } = parseArgs({
 	options: {
-		share: { type: 'string', default: '0.15' },
+		share: { type: 'string', default: '0.1' },
 		seed: { type: 'string', default: '0' },
 		show: { type: 'string', default: '5' }
 	},

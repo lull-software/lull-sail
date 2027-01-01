@@ -46,7 +46,7 @@ fn words_in(name: text): [text] {
       if word != "" { out.add(word) }
       word = ""
     }
-    if letter { word += c.lower }
+    if letter { word += c.lower.cut(0, 1) }
     small = letter && c == c.lower
   }
   if word != "" { out.add(word) }
