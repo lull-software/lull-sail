@@ -1,0 +1,222 @@
+// Every model Sail can download, and the library that runs them, pinned by the SHA-256 of each file it loads. A file whose hash does not
+// match is removed and never loaded.
+use ./paths
+use files
+use system
+use web
+
+rust "disk.rs" {
+  type Out { fn add(part: bytes) }
+  fn create(path: text): Out
+}
+
+let _SHERPA = "https://github.com/k2-fsa/sherpa-onnx/releases/download"
+
+type File { name: text, sha256: text }
+type Model {
+  id: text
+  /// What it is for, shown by `lull-sail setup`.
+  label: text
+  /// A single file, or a .tar.bz2 of which the files below are kept.
+  url: text
+  files: [File]
+  fn is_archive = url.ends(".tar.bz2")
+  fn folder = "{paths.models()}/{id}"
+}
+
+let _MODELS = [
+  Model(
+    "silero-vad",
+    "Silero voice activity detector (0.6 MB)",
+    "{_SHERPA}/asr-models/silero_vad.onnx",
+    [
+      File("silero_vad.onnx", "9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6"),
+    ],
+  ),
+  Model(
+    "moonshine-tiny-en",
+    "Moonshine tiny, English listening model (28 MB download)",
+    "{_SHERPA}/asr-models/sherpa-onnx-moonshine-tiny-en-quantized-2026-02-27.tar.bz2",
+    [
+      File("encoder_model.ort", "94e90a4654fc45cdfedb77c4c08e1739f48862998e58fada384b25118134f221"),
+      File("decoder_model_merged.ort", "cf524c4862d36e9e5ab032eddc73637efd822d70e868ac575cf1a46e1e4708a0"),
+      File("tokens.txt", "2870d843e14c1e187bf1913a521562a63b53933814bd7f2145120468f494a049"),
+    ],
+  ),
+  Model(
+    "moonshine-base-en",
+    "Moonshine base, English listening model (106 MB download)",
+    "{_SHERPA}/asr-models/sherpa-onnx-moonshine-base-en-quantized-2026-02-27.tar.bz2",
+    [
+      File("encoder_model.ort", "7c66495948d0d08ec1af454cd4b5514862ae6511e94712a60e6d83eaec8dc8cf"),
+      File("decoder_model_merged.ort", "d9d7b333af34bc552580576ddcf248a1c6c839e0d3b43b09afb9376ed009899d"),
+      File("tokens.txt", "2870d843e14c1e187bf1913a521562a63b53933814bd7f2145120468f494a049"),
+    ],
+  ),
+  Model(
+    "parakeet-v3",
+    "Parakeet TDT 0.6B v3, 25 European languages, CPU (464 MB download)",
+    "{_SHERPA}/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2",
+    [
+      File("encoder.int8.onnx", "1afbe69c1ffdabee94755f42e4daf1d93549131a3da11356bda84fcef0f2c479"),
+      File("decoder.int8.onnx", "0222a86147299d4dee90edf95b6d13827edb42ad8b7c9cf0b2582f030937c0b5"),
+      File("joiner.int8.onnx", "cbd02f3696e9944970111fb439d9c3fd365a80374565f13f2b9c7007d253fc98"),
+      File("tokens.txt", "d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d"),
+    ],
+  ),
+  Model(
+    "supertonic-3",
+    "Supertonic 3 voice for reading answers aloud, 31 languages, CPU (123 MB download)",
+    "{_SHERPA}/tts-models/sherpa-onnx-supertonic-3-tts-int8-2026-05-11.tar.bz2",
+    [
+      File("duration_predictor.int8.onnx", "c3eb91414d5ff8a7a239b7fe9e34e7e2bf8a8140d8375ffb14718b1c639325db"),
+      File("text_encoder.int8.onnx", "c7befd5ea8c3119769e8a6c1486c4edc6a3bc8365c67621c881bbb774b9902ff"),
+      File("vector_estimator.int8.onnx", "20cd86fa5c6effedfda0e7cffe5b0569ca401c440a0c3a1d72bf39286c0db3fd"),
+      File("vocoder.int8.onnx", "e923d60f53f95eb1ce235f1dc33ec56d9c057823c96fa6f8acf98f32b0da6152"),
+      File("tts.json", "42078d3aef1cd43ab43021f3c54f47d2d75ceb4e75f627f118890128b06a0d09"),
+      File("unicode_indexer.bin", "8402ca48e5189a8950138580b0fff64db6f072f24ac07cd54ba8b2fbb9883b30"),
+      File("voice.bin", "67d5209b0ee8ce6c74105ffbe12fe6a7628aea3b4ba2fcb308a4a67938a93ce8"),
+    ],
+  ),
+  Model(
+    "intent-3",
+    "Sail's own model for requests without the name and your own commands, English (22 MB download)",
+    "https://github.com/lull-software/lull-sail/releases/download/intent-3/intent-3.tar.bz2",
+    [
+      File("weights.bin", "8ee7598c1c7476f25d9e9509dcfd5e59a1028cbd8a197fddb8fa1d91cb3203d8"),
+      File("vocab.txt", "07eced375cec144d27c900241f3e339478dec958f92fddbc551f295c992038a3"),
+    ],
+  ),
+  Model(
+    "intent-1",
+    "Sail's own model for requests without the name, English (22 MB download)",
+    "https://github.com/lull-software/lull-sail/releases/download/intent-1/intent-1.tar.bz2",
+    [
+      File("weights.bin", "b9fc67fccfbc661a3f7411561487da7e21c4474e18b44c7843ae2ddbb724369e"),
+      File("vocab.txt", "07eced375cec144d27c900241f3e339478dec958f92fddbc551f295c992038a3"),
+    ],
+  ),
+  Model(
+    "campplus-1",
+    "3D-Speaker CAM++, tells your voice from others (28 MB)",
+    "{_SHERPA}/speaker-recongition-models/3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx",
+    [
+      File("campplus.onnx", "53cab20ba8f2eb2f6e2d89ecc18e88ef3222169b61b4419cbc13666744a4574b"),
+    ],
+  ),
+  Model(
+    "whisper-large-v3-turbo",
+    "Whisper large-v3-turbo for whisper.cpp, many languages (574 MB)",
+    "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin",
+    [
+      File("ggml-large-v3-turbo-q5_0.bin", "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2"),
+    ],
+  ),
+  Model(
+    "whisper-small",
+    "Whisper small for whisper.cpp, many languages (190 MB)",
+    "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q5_1.bin",
+    [
+      File("ggml-small-q5_1.bin", "ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb"),
+    ],
+  ),
+  Model(
+    "whisper-base",
+    "Whisper base for whisper.cpp, many languages (60 MB)",
+    "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base-q5_1.bin",
+    [
+      File("ggml-base-q5_1.bin", "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898"),
+    ],
+  ),
+]
+
+/// sherpa-onnx (Apache-2.0) with the ONNX Runtime (MIT) it was built with, from its own release. The structs in engine/sherpa/src/abi.rs
+/// belong to this version.
+let library_id = "sherpa-onnx-2.0.4"
+let _LIBRARY = "sherpa-onnx, which runs the speech models (11 MB download)"
+fn _library(machine: text): Model = match machine {
+  "x86_64" => Model(library_id, _LIBRARY, "{_SHERPA}/v2.0.4/sherpa-onnx-v2.0.4-linux-x64-shared-lib.tar.bz2", [
+    File("libonnxruntime.so", "4b3607aebd1784b26b6f9b20e4bd974c7ab8287043e4d095cb7d2cb40b5e566e"),
+    File("libsherpa-onnx-c-api.so", "601cc50a4d8c53db858e150dd2377b64a2be9016ce805b8acbfc54e1d47134e7"),
+  ])
+  "aarch64" => Model(library_id, _LIBRARY, "{_SHERPA}/v2.0.4/sherpa-onnx-v2.0.4-linux-aarch64-shared-cpu-lib.tar.bz2", [
+    File("libonnxruntime.so", "cfc800d4438f15e8d9017521326776ca7117d8783cb847ccccc2fc61ac4d540f"),
+    File("libsherpa-onnx-c-api.so", "4bf81b30ff6d09d789bda03adb2aee16a00bcf80af258ff1715cb1d5557d7be0"),
+  ])
+  else => fail "Sail has no speech library for this processor ({machine})."
+}
+
+fn all: [Model] = _MODELS + [_library(system.run("uname -m").out.trim)]
+fn model(id: text): Model = _MODELS.pick(m => m.id == id) ?? all().pick(m => m.id == id) ?? fail "There is no model called {id}."
+fn model_file(id: text, name: text) = "{paths.models()}/{id}/{name}"
+fn is_installed(id: text): bool {
+  let m = model(id)
+  m.files.all(f => files.exists("{m.folder()}/{f.name}"))
+}
+
+fn install(id: text) { Install(model(id)).run() }
+/// Downloads a model, checks the SHA-256 of every file and only then moves it into its place.
+class Install {
+  model: Model
+  /// Hears how many bytes of the download are there, and how many there are, or 0 when nobody knows.
+  on_progress: (int, int) => nothing = (done, total) => {}
+  stopped = false
+  _ended: job<nothing> = later()
+
+  /// Waits until it is installed. Fails with why it is not, also when it was stopped.
+  fn run {
+    if model.files.all(f => files.exists("{model.folder()}/{f.name}")) { return }
+    files.make_folder(paths.models())
+    let staging = system.run("mktemp -d {"{paths.models()}/.{model.id}-XXXXXX"}").out.trim
+    let why = try { _install(staging); none } catch why { why }
+    files.remove(staging)
+    if let why = why { fail why }
+  }
+  fn stop {
+    if stopped { return }
+    stopped = true
+    give_up(_ended, "stopped")
+  }
+  fn _install(staging: text) {
+    let fetched = "{staging}/{files.name_of(model.url)}"
+    start {
+      // What is on its way when it is stopped still comes in, and is thrown away: Fret cannot hang up.
+      try { _download(model.url, fetched); if !stopped { give(_ended, none) } } catch why { if !stopped { give_up(_ended, why) } }
+    }
+    _ended.wait
+    if model.is_archive() {
+      let tar = system.run("tar -xjf {fetched} -C {staging}")
+      if tar.code != 0 { fail "tar exited {tar.code}" }
+    }
+    files.make_folder(model.folder())
+    let there = files.walk(staging)
+    for f in model.files {
+      if stopped { fail "stopped" }
+      let found = if model.is_archive() { there.pick(p => files.name_of(p) == f.name) } else { fetched }
+      let path = found ?? fail "{f.name} is missing from {model.url}"
+      let actual = system.run("sha256sum -- {path}").out.split(" ")[0]
+      if actual != f.sha256 { fail "{f.name} has SHA-256 {actual}, expected {f.sha256}. Not installed." }
+      files.move(path, "{model.folder()}/{f.name}")
+    }
+  }
+  fn _download(from: text, to: text) {
+    var url = from
+    for i in 0..10 {
+      // The size comes before the file, as it is not known while the file comes in.
+      let about = web.send(url, none, "HEAD")
+      if let next = about.head["location"] { url = next; continue }
+      let total = (about.head["content-length"] ?? "").int ?? 0
+      let out = create(to)
+      var done = 0
+      let r = web.stream(url, part => {
+        if stopped { fail "stopped" }
+        out.add(part)
+        done += part.size
+        on_progress(done, total)
+      })
+      if !r.ok { fail "Download failed ({r.status}): {from}" }
+      return
+    }
+    fail "{from} moved too often."
+  }
+}

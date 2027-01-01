@@ -1,0 +1,21 @@
+// The other programs Sail uses.
+use files
+use line { Line }
+use system
+
+/// Where a command is that can be run, or none. One with a `/` in it is a path already.
+fn on_path(command: text): text? {
+  if command.has("/") { return if files.exists(command) { files.full(command) } else { none } }
+  let places = (system.env("PATH") ?? "").split(":").filter(f => f != "").map(f => "{f}/{command}")
+  places.pick(p => files.exists(p) && system.run("test -f {p} -a -x {p}").code == 0)
+}
+
+/// Hears all that a program complains about, and gives the last of it.
+fn last_words(err: Line, most: int = 2000): text {
+  var said = new_bytes(0)
+  while let more = err.hear() {
+    said = join_bytes([said, more])
+    if said.size > most { said = said.cut(said.size - most) }
+  }
+  said.text.trim
+}

@@ -1,0 +1,85 @@
+// Fetches the models the config wants while Sail already listens, one at a time.
+use ./models { Install, model }
+
+/// What a model is, and what Sail does without it.
+type About { name: text, without: text }
+class Download {
+  id: text
+  install: Install
+  /// In bytes. `total` is 0 when nobody knows.
+  done = 0
+  total = 0
+}
+
+class Downloads {
+  missing: () => [text]
+  about: (text) => About
+  /// Takes a model that just came in into use.
+  installed: (text) => nothing
+  set_problem: (text, text?) => nothing
+  changed: () => nothing
+  log: (text) => nothing
+  /// The one under way.
+  current: Download? = none
+  _running: job<nothing>? = none
+  _again = false
+  _stopped = false
+
+  /// Fetches what is missing. A call during a run starts another run after it.
+  fn fetch {
+    if _stopped { return }
+    if let c = current { if !missing().has(c.id) { c.install.stop() } }
+    if _running != none { _again = true; return }
+    _running = start {
+      _fetch_all()
+      _running = none
+      changed()
+      if _again { _again = false; fetch() }
+    }
+  }
+  fn _fetch_all {
+    let tried: [text] = []
+    while !_stopped {
+      let id = missing().pick(m => !tried.has(m)) ?? return
+      tried.add(id)
+      _fetch_one(id)
+      changed()
+    }
+  }
+  fn _fetch_one(id: text) {
+    let it = about(id)
+    var mine: Download? = none
+    let on_progress = (done: int, total: int) => {
+      if let m = mine {
+        let step = div(done, 1000000) != div(m.done, 1000000)
+        m.done = done
+        m.total = total
+        if step { changed() }
+      }
+    }
+    let install = Install(model(id), on_progress)
+    mine = Download(id, install)
+    current = mine
+    set_problem(id, none)
+    log("Downloading the {it.name}. Meanwhile Sail {it.without}.")
+    changed()
+    let why = try { install.run(); none } catch why { why }
+    current = none
+    if let w = why {
+      if !install.stopped { _failed(id, it, "download", w) }
+      return
+    }
+    try { installed(id) } catch why { _failed(id, it, "load", why) }
+  }
+  fn _failed(id: text, it: About, what: text, why: text) {
+    let message = "The {it.name} did not {what} ({why}). Sail {it.without} and tries again when it restarts."
+    log(message)
+    set_problem(id, message)
+  }
+  /// Waits until nothing half-downloaded is left behind.
+  fn stop {
+    _stopped = true
+    current?.install.stop()
+    _running?.wait
+  }
+}
