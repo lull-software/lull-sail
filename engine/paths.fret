@@ -17,6 +17,12 @@ fn config = "{_xdg("XDG_CONFIG_HOME", ".config")}/config.json"
 fn models = "{data()}/models"
 /// The folder the provider CLIs run in, so their sessions can be resumed.
 fn workspace = "{data()}/workspace"
+/// The finished requests.
+fn history = "{state_folder()}/history.jsonl"
+/// The user's timers, so that they ring after a restart.
+fn timers = "{state_folder()}/timers.json"
+/// The keys of this computer and of the phones that are paired.
+fn phones = "{data()}/phones.json"
 /// The names of removed servers whose sign-in is still to be forgotten.
 fn sign_outs = "{state_folder()}/sign-outs.json"
 /// What the user's voice sounds like, as numbers. No sound.

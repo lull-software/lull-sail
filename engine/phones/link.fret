@@ -104,8 +104,8 @@ class PhoneLink {
   fn _follow {
     let s = settings()
     let api = if s.enabled { _api } else { none }
-    let at = if api == none { "" } else { "{s.host}:{s.port}" }
-    if (_open?.at ?? "") == at { return }
+    let at = "{s.host}:{s.port}"
+    if api != none && _open?.at == at { return }
     _close()
     if api == none { return set_problem(none) }
     let why = try { _open = _listen(s, at, api); none } catch why { why }

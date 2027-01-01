@@ -1,0 +1,122 @@
+// A request on its way to the provider: what Sail can do itself it does, and for the rest it writes the request down well and asks the CLI.
+use ../core/config { Config }
+use ../core/machine/state { Event, ReplyDone, ReplyFailed, ReplyGrows, State, ToolUsed, Transcribed }
+use ../core/prompts { after_quick, instructions_for, maybe_not_for_sail, outputs_note, with_found }
+use ../core/protocol { Stats }
+use ../core/provider_models { ProviderModel }
+use ../core/types { Ask, Claude, Provider as ProviderId, Route, Turn, TurnError }
+use ../core/wake_name { find_later_wake, spoken_names }
+use ./engines { Engines }
+use ./hearing { Hearing, Recorded }
+use ./orders { Carried, ForProvider, Orders }
+use ./paths
+use ./providers/all { create_providers }
+use ./providers/claude { Starts }
+use ./providers/provider { Answered, Provider, Refused, Request, Run }
+use ./speakers { SpeakerList }
+
+class Turns {
+  config: () => Config
+  machine: State
+  engines: Engines
+  hearing: Hearing
+  orders: Orders
+  speakers: SpeakerList
+  stats: Stats
+  apply: (Event) => nothing
+  set_problem: (text, text?) => nothing
+  starts: Starts
+  /// Answers every request instead of the CLIs. For tests and demos.
+  stand_in: Provider?
+  _providers: [ProviderId: Provider] = [:]
+  /// The names of the picked speakers. A bluetooth one has its name only once PipeWire saw it.
+  _outputs: [text] = []
+  _runs: [text: Run] = [:]
+  /// The last CLI may still be saving its session after its answer. The next one waits.
+  _last: job<nothing>? = none
+
+  // ---- the providers ----
+  /// Makes them again, as the config says now.
+  fn use_providers {
+    if stand_in != none { return }
+    close()
+    _providers = create_providers(config(), starts)
+  }
+  fn close { for p in _providers.values { p.close() } }
+  fn models: [ProviderModel] = _provider(config().provider).models()
+  fn _provider(id: ProviderId): Provider = stand_in ?? _providers[id] ?? fail "There is no such provider."
+  /// Gets the provider ready for the next question.
+  fn ready { _provider(config().provider).ready(_instructions(Ask), paths.workspace()) }
+  fn _instructions(route: Route): text {
+    let c = config()
+    let plays = route == Ask && c.tools.music && c.provider == Claude
+    instructions_for(route, spoken_names(c.wake_words), c.welcome.items) + if plays { outputs_note(_outputs) } else { "" }
+  }
+  /// Looks up what the picked speakers are called. True when that changed.
+  fn find_outputs: bool {
+    let c = config()
+    if !c.tools.music { return false }
+    let all = try speakers.of(c.speakers) else []
+    let names = all.filter(s => c.speakers.has(s.name) && s.description != s.name).map(s => s.description)
+    if all.empty || names == _outputs { return false }
+    _outputs = names
+    true
+  }
+  fn refresh_outputs { start { try { if find_outputs() { ready() } } catch { none } } }
+
+  // ---- a turn ----
+  fn abort(turn: text) { _runs[turn]?.abort() }
+  fn abort_all { for run in _runs.values { run.abort() } }
+  fn _works_on(turn: Turn) = machine.working_on()?.id == turn.id
+
+  fn run(turn: Turn, utterances: [int], resume: text?, unnamed: bool) {
+    // First of all, because the sound goes as soon as the turn does.
+    let sound = hearing.recorded(utterances)
+    try _run(turn, sound, resume, unnamed) catch why { apply(ReplyFailed(turn.id, TurnError("failed", why))) }
+    _runs.drop(turn.id)
+  }
+  fn _run(turn: Turn, sound: Recorded, resume: text?, unnamed: bool) {
+    let found = match orders.carry_out(turn) {
+      Carried => { stats.turns++; return }
+      ForProvider(found) => found
+    }
+    var words = turn.request ?? turn.heard
+    if !turn.typed {
+      if !_works_on(turn) { return }
+      words = _accurate(sound) ?? words
+      apply(Transcribed(turn.id, words))
+    }
+    if !_works_on(turn) { return }
+    _last?.wait
+    if !_works_on(turn) { return }
+    stats.turns++
+    let untold = orders.untold(turn.conversation)
+    let prompt = after_quick(untold.map(d => d.done), with_found(found, if unnamed { maybe_not_for_sail(words) } else { words }))
+    let request = Request(prompt, _instructions(turn.route), resume, paths.workspace(), name => apply(ToolUsed(turn.id, name)))
+    let run = _provider(turn.provider).run(request, (reply, session) => apply(ReplyGrows(turn.id, reply, session)))
+    _runs[turn.id] = run
+    _last = run.exited
+    match run.done.wait {
+      Answered(reply) => {
+        orders.told(untold)
+        apply(ReplyDone(turn.id, reply.text, reply.session))
+      }
+      Refused(why) => if why.code != "aborted" { apply(ReplyFailed(turn.id, why)) }
+    }
+  }
+  /// What the request model makes of it. None when there is none, and when it fails: what the listening model made of it is still a fair request.
+  fn _accurate(sound: Recorded): text? {
+    let engine = engines.request ?? return none
+    if sound.sound.size == 0 { return none }
+    try {
+      let all = engine.transcribe(sound.sound)
+      set_problem("request", none)
+      // The sound also holds the talk before the name, which must not be sent.
+      let said = if sound.called { find_later_wake(all, machine.settings.wake)?.said } else { all }
+      if said == "" { none } else { said }
+    } catch why {
+      set_problem("request", "The request model failed: {why}")
+      none
+    }
+  }
+}

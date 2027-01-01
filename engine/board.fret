@@ -1,0 +1,46 @@
+// What clients get to see: the problems of the moment, each turn that ended, and the status once something in it changed.
+use ../core/protocol { Problem, ServerEvent, Stats, Status, StatusChanged }
+
+/// What changes within this time goes out as one.
+let _TOGETHER_MS = 40
+
+class Board {
+  status: () => Status
+  _problems: [text: Problem] = [:]
+  _listeners: [int: (ServerEvent) => nothing] = [:]
+  _last_id = 0
+  _publishes = false
+  _published = ""
+
+  fn problems: [Problem] = _problems.values
+  /// Which part has a problem, and what it is, or none when it is over.
+  fn set_problem(part: text, why: text?) { if let w = why { _problems[part] = Problem(part, w) } else { _problems.drop(part) } }
+  /// Gives events to a function until the one it gives back is called.
+  fn subscribe(hear: (ServerEvent) => nothing): () => nothing {
+    _last_id++
+    let id = _last_id
+    _listeners[id] = hear
+    () => { _listeners.drop(id) }
+  }
+  fn tell(event: ServerEvent) { for hear in _listeners.values { hear(event) } }
+  /// Something in the status may have changed.
+  fn changed {
+    if _publishes || _listeners.empty { return }
+    _publishes = true
+    start {
+      sleep(_TOGETHER_MS)
+      _publishes = false
+      try { _publish() } catch { none }
+    }
+  }
+  fn _publish {
+    let now = status()
+    // The counts always change.
+    let plain = copy(now)
+    plain.stats = Stats()
+    let seen = plain.json.text
+    if seen == _published { return }
+    _published = seen
+    tell(StatusChanged(now))
+  }
+}

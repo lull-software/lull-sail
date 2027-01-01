@@ -42,7 +42,9 @@ class SignOuts {
   fn _wait(name: text, at: num) {
     start {
       sleep((at - time.now()).clamp(0, undo_for))
-      if _waiting[name] == at && !_stopped { drop(name); sign_out(name) }
+      if _waiting[name] != at || _stopped { return }
+      try { drop(name) } catch { none }
+      sign_out(name)
     }
   }
   fn _save {

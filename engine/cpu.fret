@@ -24,7 +24,7 @@ fn _sample: _Sample {
 }
 fn cpu_meter(): CpuMeter {
   let meter = CpuMeter([_sample()])
-  start { while true { sleep(_EVERY_MS); meter._keep() } }
+  start { while true { sleep(_EVERY_MS); try { meter._keep() } catch { none } } }
   meter
 }
 /// The last minute, from a sample every 15 s. Loading the models would make an average since the start look busy for a long time.

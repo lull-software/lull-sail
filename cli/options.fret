@@ -1,0 +1,52 @@
+// What was typed after a command.
+
+type Options {
+  /// The options that were given. One that takes no value has an empty one.
+  given: [text: text] = [:]
+  /// Everything else.
+  words: [text] = []
+}
+/// Reads options such as `--json`, `--n 5`, `--n=5`, and `-n 5` for one of a single letter. `flags` take no value and `values` do. Fails on
+/// any other option, and on words when the command takes none.
+fn options_of(args: [text], flags: [text] = [], values: [text] = [], takes_words = false): Options {
+  let found = Options()
+  let add_word = (word: text) => {
+    if !takes_words { fail "Unexpected argument '{word}'. This command does not take positional arguments" }
+    found.words.add(word)
+  }
+  var i = 0
+  while i < args.size {
+    let arg = args[i]
+    i++
+    if arg == "--" {
+      args.cut(i).each(add_word)
+      break
+    }
+    if !arg.starts("-") || arg == "-" { add_word(arg); continue }
+    let long = arg.starts("--")
+    let typed = arg.cut(if long { 2 } else { 1 })
+    let end = if long { typed.cut(1).find("=") ?? typed.size } else { 0 } + 1
+    let name = typed.cut(0, end)
+    let more = if end >= typed.size { none } else { typed.cut(if long { end + 1 } else { end }) }
+    let option = arg.cut(0, arg.size - typed.size) + name
+    if flags.has(name) && long {
+      if more != none { fail "Option '{option}' does not take an argument" }
+      found.given[name] = ""
+    } else if values.has(name) && (long || name.size == 1) {
+      if more == none { i++ }
+      found.given[name] = more ?? _value(args.at(i - 1), option, name)
+    } else {
+      fail "Unknown option '{option}'{if takes_words { ". To specify a positional argument starting with a '-', place it at the end of the command after '--', as in '-- \"{option}\"" }}"
+    }
+  }
+  found
+}
+fn _value(next: text?, option: text, name: text): text {
+  let short = name.size == 1
+  let value = next ?? fail "Option '{if short { "-{name}, " }}--{name} <value>' argument missing"
+  if value.starts("-") && value != "-" {
+    let how = "'--{name}=-XYZ'{if option == "-{name}" { " or '-{name}-XYZ'" }}"
+    fail "Option '{option}' argument is ambiguous.\nDid you forget to specify the option argument for '{option}'?\nTo specify an option argument starting with a dash use {how}."
+  }
+  value
+}

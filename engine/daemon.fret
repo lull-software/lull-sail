@@ -1,0 +1,617 @@
+// The daemon wires the parts together:
+//   microphone → loudness gate → voice detection → listening model → gate → state machine
+// and carries out what the state machine asks for: run a provider, play a chime, save a note.
+use ../core/config { Config, intent_model, machine_settings, voices as voice_names }
+use ../core/fields { name_of, object }
+use ../core/intent { Timer as TimerRequest, request_in }
+use ../core/machine/machine { start_effects, step }
+use ../core/machine/shown { shown }
+use ../core/machine/state {
+  Abort, Acted, Answers, Asked, Asks, Cancel, Carry, Changed, Effect, Event, Finished, GoOn, Hush, Listening, Microphone,
+  Mute, NoWake, Pause, Play, Prepare, Preview, Rang, Release, Run, SetTimer, Sound, Speak, Spoken, StartRoutine, State, SteerRoutine, SteerTimers,
+  TimeUp, Toggle, Typed, Unmute, Wake, WakeSound
+}
+use ../core/machine/timers { rings }
+use ../core/orders/command { spoken_to, without_the_name }
+use ../core/orders/heard { short_order }
+use ../core/orders/rules { quick_command }
+use ../core/prompts { welcome_request }
+use ../core/protocol {
+  Answer, Compared, ConfigInfo, Download, EnginesShown, FilePart, Me, Method, ModelFile, MyVoice, Outcome, PhoneCommands, RecentSpeech,
+  Speaker, Speaking, Stats, Status, Teaching, TurnEnded, Unmute as AskUnmute, model_files, speakers as voices_to_learn
+}
+use ../core/routines/beats { is_workout, step_label }
+use ../core/routines/phrase { meant_phrase }
+use ../core/routines/routine { Act, Does }
+use ../core/routines/steering { Steering }
+use ../core/servers/check { ServerCheck }
+use ../core/servers/server { McpServer, Online }
+use ../core/spoken { Dutch, English, language_of, langs, sentences, speakable, voice_sample }
+use ../core/timers/heard { timer_heard }
+use ../core/timers/order { timer_order }
+use ../core/timers/plan { TimerPlan, timer_plan }
+use ../core/timers/timers { TimerSteering, most_timers }
+use ../core/types { Ask, Echo, Heard, Route, Turn, TurnRecord }
+use ../core/voiceprint { average, same_speaker, samples_to_learn, score, shortest_sample }
+use ../core/wake_name { display_name }
+use ./board { Board }
+use ./clock { Clock, audio_clock, wall_clock }
+use ./config_file { ConfigFile, read_config, write_config }
+use ./cpu { cpu_meter, memory_mb, pid }
+use ./database { ideas_folder }
+use ./disk { part }
+use ./downloads { Downloads }
+use ./engines { Engines, open_engines }
+use ./feedback { Feedback, feedback }
+use ./hearing { Hearing }
+use ./history { History, open_history }
+use ./input as input
+use ./input { From, Input, Mic }
+use ./listener { silero }
+use ./lookups { LookUps }
+use ./models { is_installed, library_id, model_file }
+use ./music { music_plays }
+use ./my_voice as my_voice
+use ./my_voice { Comparing, VoiceCheck, read_voiceprint }
+use ./notes { Notes }
+use ./orders { Orders }
+use ./paths
+use ./phones/link { PhoneLink }
+use ./providers/claude { Starts }
+use ./providers/provider { Provider }
+use ./routine_steps { carry_out }
+use ./server { Daemon }
+use ./servers { check_servers, sign_in, sign_out }
+use ./sign_outs { SignOuts }
+use ./speaker { speaker_model }
+use ./speakers { SpeakerList }
+use ./t3 { ThreadList }
+use ./talking { Talking, tail_ms }
+use ./timer_file { read_timers, save_timers }
+use ./turns { Turns }
+use ./version { version }
+use ./voice { IntoFile, Speak as HowToSpeak, Speakers, Voice, Words, player_command, voice_model }
+use ./weather { WeatherService }
+use ./welcome { first_start, user_is_there }
+use files
+use json { Json, Yes }
+use secret
+use system
+use time
+
+let _FRAME_MS = 32
+let _WELCOME_CHECK_MS = 2000
+/// Bytes of the model in one answer to a phone. Small, so that others are not kept waiting.
+let _MODEL_PART = 384 * 1024
+
+type Options {
+  from: From
+  /// Answers every request instead of the configured CLI. For tests and demos.
+  stand_in: Provider? = none
+  /// Writes what Sail says to this WAV file instead of the speakers. For tests and demos.
+  speak_to: text? = none
+  log: (text) => nothing
+}
+
+/// Loads the models and starts to listen. It fails when Sail cannot work at all.
+fn start_daemon(options: Options): Sail {
+  for id in [library_id, "silero-vad"] {
+    if !is_installed(id) { fail "The voice detection model is not installed. Run: lull-sail setup" }
+  }
+  // The folders are there from now on, so nothing that saves something has to wait for them.
+  for folder in [paths.data(), paths.state_folder(), paths.workspace()] { paths.make_private(folder) }
+  let file = read_config()
+  let replays = options.from != Mic
+  var made: Sail? = none
+  let sail = () => made ?? fail "Sail is still starting."
+  let config = () => made?.config ?? file.config
+  let board = Board(() => sail().status())
+  let set_problem = (part: text, why: text?) => board.set_problem(part, why)
+  let changed = () => board.changed()
+  let problem_of = (part: text) => (why: text?) => set_problem(part, why)
+  if !file.problems.empty { set_problem("config", file.problems.join("; ")) }
+
+  // A file replay speaks only into a file, so a test never makes a sound.
+  let output = if let path = options.speak_to { IntoFile(path) } else if replays { none } else { Speakers(() => config().speakers) }
+  let words = Words(
+    sentences, (t, usual) => name_of(langs, language_of(t, langs[usual] ?? English)), (t, lang) => speakable(t, langs[lang] ?? English),
+  )
+  let how = () => {
+    let s = config().speak
+    HowToSpeak(voice_names.find(s.voice) ?? 0, s.speed, s.threads)
+  }
+  let voice = if output == none { none } else { Voice(how, output, words) }
+  let can_play = () => voice != none && (options.speak_to != none || (try { player_command(24000, none); true } else false))
+  let engines = open_engines(config, can_play, set_problem, changed)
+  let machine = State(
+    machine_settings(file.config, false, Heard), secret.new_id, muted: file.config.start_muted,
+    timers: if replays { [] } else { read_timers(paths.timers()) },
+  )
+  let stats = Stats(started_at: time.now())
+  let apply = (event: Event) => sail().apply(event)
+  let ring = (alarm) => apply(Rang(alarm))
+  let input = Input(
+    options.from, () => _sound_settings(config()), () => machine.muted, frame => sail()._on_frame(frame), () => sail().hearing.listener().reset(),
+    why => sail()._file_ended(why), problem_of("mic"), changed, options.log,
+  )
+  let clock = if input.audio_clock { audio_clock(ring) } else { wall_clock(ring) }
+  let voices = VoiceCheck(
+    () => my_voice.Settings(config().my_voice.only, config().my_voice.match_at),
+    Comparing(average, score, same_speaker, samples_to_learn, shortest_sample), problem_of("myVoice"), changed, read_voiceprint(),
+  )
+  let hearing = Hearing(
+    silero(model_file("silero-vad", "silero_vad.onnx")), clock, config, () => machine, apply, sound => engines.listen.transcribe(sound),
+    () => engines.intent?.meanings, () => engines.gate?.classify, music_plays, voices, () => sail().talking.busy, stats, set_problem, changed,
+    options.log,
+  )
+  let talking = Talking(
+    voice, hearing, () => input.cancels_echo(), echo => sail()._on_echo(echo), if replays { 0 } else { tail_ms }, id => apply(Spoken(id)),
+    problem_of("voice"),
+  )
+  let weather = WeatherService()
+  let wake = () => machine.settings.wake
+  let judge = () => engines.intent?.meanings.judge
+  let timer_in = (t: text) => {
+    let heard = () => if request_in((judge() ?? return none)(without_the_name(t, wake()))) == TimerRequest { timer_heard(t, wake()) } else { none }
+    let order = timer_order(t, wake()) ?? heard() ?? return none
+    timer_plan(order, machine.timers, clock.now(), silent: !config().sounds)
+  }
+  let look_ups = LookUps(() => config().tools, wake, judge, weather, () => time.now())
+  let orders = Orders(
+    () => config().tools, t => short_order(t, wake(), judge()), t => timer_order(t, wake()) != none || quick_command(t, wake()) != none,
+    t => spoken_to(t, wake()).called, timer_in, (t, provider) => look_ups.look_up(t, provider), id => machine.working_on()?.id == id, apply,
+  )
+  let speakers = SpeakerList()
+  let starts = Starts([system.program(), "mcp"], [system.program(), "mcp-run"])
+  let forget = SignOuts(paths.sign_outs(), name => sail()._sign_out(name))
+  let downloads = Downloads(() => engines.missing(), id => engines.about(id), id => sail()._installed(id), (id, why) => engines.set_model_problem(id, why), changed, options.log)
+  let it = Sail(
+    options.log, replays, file.config, file.problems, board, voice, can_play, engines, machine, stats, input, clock, voices,
+    PhoneLink(() => config().phone, paths.phones(), problem_of("phones"), changed), hearing, talking, orders, weather, speakers,
+    Turns(config, machine, engines, hearing, orders, speakers, stats, apply, set_problem, starts, options.stand_in),
+    feedback(config, paths.sounds()), open_history(paths.history(), () => config().history_size), forget, downloads,
+  )
+  made = it
+  it._start()
+  it
+}
+
+fn _sound_settings(c: Config) = input.Settings(c.microphone, c.speakers, c.speak.enabled && c.speak.talk_over)
+/// Where a server on the web is. None for one that runs here.
+fn _address(server: McpServer?): text? = match server?.launch { Online(kind, url, headers) => url, else => none }
+
+/// Work that a file replay and the end of the daemon wait for.
+class _Work { over: job<nothing> = later() }
+
+class Sail {
+  log: (text) => nothing
+  /// The sound comes from a file.
+  replays: bool
+  config: Config
+  /// What is wrong in the config file.
+  config_problems: [text]
+  board: Board
+  /// None when there is nowhere to play it.
+  voice: Voice?
+  can_play: () => bool
+  engines: Engines
+  machine: State
+  stats: Stats
+  input: Input
+  clock: Clock
+  voices: VoiceCheck
+  phones: PhoneLink
+  hearing: Hearing
+  talking: Talking
+  orders: Orders
+  weather: WeatherService
+  speakers: SpeakerList
+  turns: Turns
+  feedback: Feedback
+  history: History
+  forget: SignOuts
+  downloads: Downloads
+  notes = Notes(ideas_folder)
+  threads = ThreadList()
+  /// Over once the file was heard and every request settled, with what went wrong.
+  finished: job<text?> = later()
+  _cpu = cpu_meter()
+  _frames = 0
+  /// What the microphone heard of the last talk.
+  _echo: Echo = Heard
+  _events: [Event] = []
+  _applies = false
+  _running: [_Work] = []
+  _questions: [text: job<Outcome>] = [:]
+  _changing: job<nothing>? = none
+  _stopped = false
+
+  fn _start {
+    _check_player()
+    engines.use_gate()
+    engines.try_model(intent_model, () => engines.use_intent())
+    engines.try_model(speaker_model, () => voices.refresh())
+    turns.use_providers()
+    turns.find_outputs()
+    turns.ready()
+    engines.use_request()
+    machine.settings = machine_settings(config, _can_speak(), _echo)
+    forget.load()
+    for name in config.tools.servers.keys { forget.drop(name) }
+    for effect in copy(start_effects(machine)) { _perform(effect) }
+    engines.warm_gate()
+    downloads.fetch()
+    if !replays { start { try { if first_start(paths.boot()) { _welcome_once_there() } } catch why { log("welcome: {why}") } } }
+  }
+  fn _can_speak = can_play() && is_installed(voice_model)
+  fn _check_player {
+    let silent = config.speak.enabled && voice != none && !can_play()
+    board.set_problem("player", if silent { "Sail found no pw-play, paplay or aplay to play sound with, so answers are only shown." } else { none })
+  }
+
+  // ---- the sound ----
+  fn _on_frame(frame: bytes) {
+    _frames++
+    let listener = hearing.listener()
+    // A muted file replay keeps going; the microphone itself is closed while muted.
+    if !machine.muted {
+      let was = listener.speaking
+      listener.push(frame)
+      if listener.speaking != was { board.changed() }
+    }
+    if !input.audio_clock { return }
+    clock.advance(_FRAME_MS)
+    // A fast replay waits for transcription and for the provider, so it never runs ahead of what was heard and the answer lands where it
+    // would live: before the next words.
+    let running = copy(_running)
+    hearing.caught_up()
+    for work in running { work.over.wait }
+  }
+  fn _on_echo(now: Echo) {
+    if now == Heard { start { try { input.follow_echo() } catch why { log("echo canceller: {why}") } } }
+    if _echo == now { return }
+    _echo = now
+    _apply_settings()
+  }
+  fn _file_ended(why: text?) {
+    start { give(finished, why ?? try { _settle(); none } catch w { w }) }
+  }
+  fn _settle {
+    hearing.listener().flush()
+    for _ in 0..10000 {
+      hearing.caught_up()
+      if !_running.empty { _wait_for_work() }
+      else if input.audio_clock { if !clock.skip() { return } }
+      else if _is_idle() { return }
+      else { sleep(100) }
+    }
+  }
+  fn _wait_for_work { for work in copy(_running) { work.over.wait } }
+  fn _is_idle = machine.phase == Listening && machine.routine == none
+
+  // ---- the state machine and its effects ----
+  /// One event is taken at a time. One that comes while another is carried out waits for that.
+  fn apply(event: Event) {
+    _events.add(event)
+    if _applies { return }
+    _applies = true
+    while let next = _events.take(0) {
+      let effects = copy(step(machine, next, clock.now()))
+      hearing.listener().for_words(rings(machine) || is_workout(machine.routine?.beats ?? []))
+      if machine.timers_changed { _keep_timers() }
+      for effect in effects { try _perform(effect) catch why { log("effect: {why}") } }
+    }
+    _applies = false
+    board.changed()
+  }
+  fn _apply_settings { apply(Changed(machine_settings(config, _can_speak(), _echo))) }
+  fn _keep_timers {
+    if replays { return }
+    let why = try { save_timers(paths.timers(), machine.timers); none } catch w { "The timers would not survive a restart: {w}" }
+    board.set_problem("timers", why)
+  }
+  fn _track(what: text, work: () => nothing) {
+    let mine = _Work()
+    _running.add(mine)
+    start {
+      try work() catch why { log("{what}: {why}") }
+      _running.remove(mine)
+      give(mine.over, none)
+    }
+  }
+  fn _perform(effect: Effect) {
+    match effect {
+      Microphone(on) => if on { input.on() } else { input.off() }
+      Play(sound) => _tone(sound)
+      Wake(alarm, at) => clock.set(alarm, at)
+      NoWake(alarm) => clock.clear(alarm)
+      Run(turn, utterances, resume, unnamed) => {
+        if machine.settings.speak && !turn.typed { voice?.warm() }
+        _track("turn", () => turns.run(turn, utterances, resume, unnamed))
+      }
+      Abort(turn) => turns.abort(turn)
+      Finished(turn) => {
+        turns.refresh_outputs()
+        orders.ended(turn)
+        _record(turn)
+      }
+      TimeUp(timer) => feedback.time_up(timer)
+      Release(utterances) => hearing.release(utterances)
+      Asked(question) => feedback.ask(question)
+      Answered(id, allow, reason, choice) => {
+        if let asked = _questions[id] { give(asked, Outcome(allow, reason, choice)) }
+        _questions.drop(id)
+      }
+      Speak(id, words, more, lang) => _track("voice", () => talking.say(id, words, more, lang))
+      Hush(id, over) => talking.hush(id, over)
+      Pause(id) => talking.pause(id)
+      GoOn(id) => talking.resume(id)
+      Prepare(words, lang) => if let v = voice { v.prepare(words, name_of(langs, lang)) }
+      Carry(id, routine, act) => _track("routine", () => _carry(id, routine, act))
+    }
+  }
+  /// A file replay makes no sound.
+  fn _tone(sound: Sound) { if !replays { feedback.tone(sound) } }
+  fn _carry(id: text, routine: text, act: Act) {
+    let why = try { carry_out(act); none } catch w {
+      let step = step_label(Does(act))
+      "\"{routine}\" could not {step.cut(0, 1).lower}{step.cut(1)}. {w}"
+    }
+    board.set_problem("routine", why)
+    if let w = why { feedback.warn("A step did not work", w) }
+    apply(Acted(id))
+  }
+  fn _record(turn: Turn) {
+    let note = try {
+      let note = notes.save(turn)
+      if note != none { board.set_problem("notes", none) }
+      note
+    } catch why {
+      board.set_problem("notes", "The idea could not be saved: {why}")
+      none
+    }
+    let done = TurnRecord(turn, note)
+    try history.add(done) catch why { log("history: {why}") }
+    feedback.notify(done)
+    board.tell(TurnEnded(done))
+  }
+
+  // ---- the status ----
+  fn status: Status {
+    let used = _cpu.read()
+    let listener = hearing.listener()
+    stats.audio_seconds = _frames * _FRAME_MS / 1000
+    stats.vad_seconds = listener.vad_frames * _FRAME_MS / 1000
+    stats.cpu_seconds = used.seconds
+    stats.cpu_percent = used.percent
+    stats.rss_mb = memory_mb()
+    let s = shown(machine)
+    let count = phones.count()
+    let gate = [engines.intent?.id, engines.gate?.label].filter(l => l != none).join(", ")
+    Status(
+      version: version, pid: pid(), name: display_name(config.wake_words), muted: s.muted, speaking: !machine.muted && listener.speaking,
+      phase: s.phase, route: s.route, provider: s.provider, draft: s.draft, turn: s.turn, question: s.question, routine: s.routine, timers: s.timers,
+      my_voice: _my_voice(), paired: count.paired, connected: count.connected, problems: board.problems(),
+      engines: EnginesShown(
+        engines.listen.label, engines.request?.label, if gate == "" { none } else { gate },
+        if machine.settings.speak { "{voice_model} {config.speak.voice}" } else { none },
+      ),
+      download: if let d = downloads.current { Download(d.id, d.done, d.total) } else { none }, stats: copy(stats),
+    )
+  }
+  fn _my_voice = MyVoice(
+    config.my_voice.only, voices.print != none, voices.print?.other != none,
+    if let l = voices.lesson { Teaching(voices_to_learn[l.who] ?? Me, l.samples.size, samples_to_learn) } else { none },
+    if let l = voices.last { Compared(l.score, l.is_match, l.at) } else { none },
+  )
+
+  // ---- models that came in ----
+  fn _installed(id: text) {
+    if id == voice_model {
+      log("Answers are read aloud with {voice_model} {config.speak.voice}.")
+      _apply_settings()
+    } else if id == intent_model {
+      engines.use_intent()
+      log("Sail hears requests without its name.")
+    } else if id == speaker_model {
+      voices.refresh()
+      log("Sail can tell your voice from others.")
+    } else if engines.can_listen(config) {
+      let dutch = engines.listening.hears_dutch
+      engines.use_listen(config)
+      log("Listening with {engines.listen.label}.")
+      if engines.listening.hears_dutch != dutch { _renew_gate() }
+    }
+  }
+  fn _renew_gate {
+    engines.use_gate()
+    engines.warm_gate()
+  }
+
+  // ---- settings ----
+  fn _apply_config(next: Config, wrong: [text]) {
+    let before = config
+    let dutch = engines.listening.hears_dutch
+    let is_there = engines.can_listen(next)
+    if before.listen != next.listen && is_there { engines.use_listen(next) }
+    config = next
+    config_problems = wrong
+    if is_there { board.set_problem("download", none) }
+    if !next.speak.enabled { board.set_problem("voice", none) }
+    if !next.uses_intent { board.set_problem("intent", none) }
+    if !next.my_voice.only { board.set_problem("speaker", none) }
+    engines.try_model(intent_model, () => engines.use_intent())
+    engines.try_model(speaker_model, () => voices.refresh())
+    _check_player()
+    downloads.fetch()
+    let renamed = before.wake_words != next.wake_words
+    if renamed || before.request != next.request { engines.use_request() }
+    if renamed || before.gate != next.gate || engines.listening.hears_dutch != dutch {
+      board.set_problem("gate", none)
+      _renew_gate()
+    }
+    if before.provider != next.provider || before.clis != next.clis || before.tools != next.tools { turns.use_providers() }
+    turns.ready()
+    _forget_sign_ins(before, next)
+    if before.speakers != next.speakers || before.tools.music != next.tools.music { turns.refresh_outputs() }
+    board.set_problem("config", if wrong.empty { none } else { wrong.join("; ") })
+    _apply_settings()
+    phones.refresh()
+    let was = _sound_settings(before)
+    let now = _sound_settings(next)
+    if was.microphone != now.microphone || was.removes_echo != now.removes_echo || now.removes_echo && was.speakers != now.speakers { input.renew() }
+  }
+  /// Claude Code keeps the sign-in to a server until it is told to forget it.
+  fn _forget_sign_ins(before: Config, next: Config) {
+    for name, old in before.tools.servers {
+      let url = _address(old) ?? continue
+      let now = next.tools.servers[name]
+      if _address(now) == url { continue }
+      if now == none { forget.forget(name, url) } else { _sign_out(name) }
+    }
+    for name, now in next.tools.servers { forget.back(name, _address(now)) }
+  }
+  fn _sign_out(name: text) { start { try { sign_out(name, config.clis.claude.command) } catch why { log("sign-out: {why}") } } }
+  /// One change after the other, or two could hold the same model or port at once.
+  fn _change(how: () => ConfigFile): ConfigInfo {
+    while let before = _changing { before.wait }
+    let mine: job<nothing> = later()
+    _changing = mine
+    let why = try { let file = how(); _apply_config(file.config, file.problems); none } catch w { w }
+    _changing = none
+    give(mine, none)
+    if let w = why { fail w }
+    _config_info()
+  }
+  fn _config_info = ConfigInfo(paths.config(), config, config_problems)
+  fn configure(patch: Json): ConfigInfo = _change(() => { write_config(patch); read_config() })
+
+  // ---- what clients ask for ----
+  /// Gives the id of the turn, or none while Sail is busy.
+  fn _say(words: text, route: Route, aloud: bool): text? {
+    let before = machine.working_on()?.id
+    apply(Typed(words, route, aloud))
+    let id = machine.working_on()?.id
+    if id == before { none } else { id }
+  }
+  fn _welcome: text? {
+    let now = time.day(time.now())
+    _say(welcome_request(now.hour, now.minute), Ask, true)
+  }
+  fn _welcome_once_there {
+    while !_stopped && config.welcome.enabled && !config.welcome.items.empty {
+      if user_is_there() && _is_idle() && !hearing.listener().speaking { _welcome(); return }
+      sleep(_WELCOME_CHECK_MS)
+    }
+  }
+  fn _after(event: Event): Status {
+    apply(event)
+    status()
+  }
+  fn _dispatch(method: Method): Status {
+    if method != AskUnmute { voices.stop_lesson("Stopped. Nothing was saved.") }
+    _after(match method { Mute => Mute, Unmute => Unmute, Toggle => Toggle, else => Cancel })
+  }
+  fn _run_routine(name: text): Status? {
+    if machine.phase.draft != none || machine.phase.work != none { return none }
+    board.set_problem("routine", none)
+    _after(StartRoutine(name))
+  }
+  fn _ask(title: text, detail: text, tool: text?, choices: [text]?): Outcome {
+    let id = secret.new_id()
+    let answer: job<Outcome> = later()
+    _questions[id] = answer
+    apply(Asks(id, title, detail, tool, choices))
+    answer.wait
+  }
+  fn _preview_voice: Status {
+    if !_can_speak() { return status() }
+    _after(Preview(if engines.listening.hears_dutch { "{voice_sample(English)} {voice_sample(Dutch)}" } else { voice_sample(English) }))
+  }
+  fn _teach(who: Speaking): Status {
+    if machine.muted { fail "Sail is muted. Unmute it first." }
+    if machine.phase != Listening { fail "Sail is busy. Try again in a moment." }
+    voices.teach(name_of(voices_to_learn, who))
+    if who == Me { _answer_only_me(true) }
+    status()
+  }
+  fn _answer_only_me(only: bool) { configure(object(["myVoice": object(["only": Yes(only)])])) }
+  fn _check_servers(given: [text: McpServer]?): [text: ServerCheck] {
+    let on: [text: McpServer] = [:]
+    for name, server in given ?? config.tools.servers { if server.rules.enabled { on[name] = server } }
+    check_servers(on, config.clis.claude.command, turns.starts.mcp_run)
+  }
+  fn _sign_in(name: text, server: McpServer) {
+    forget.drop(name)
+    match server.launch {
+      Online(kind, url, headers) => sign_in(name, kind, url, config.clis.claude.command)
+      else => fail "A program on this computer needs no sign-in."
+    }
+    // The Claude Code that waits for the next question started without the sign-in.
+    if config.tools.servers.has(name) { turns.use_providers() }
+  }
+  fn _commands: PhoneCommands {
+    let on = copy(config.routines)
+    for name, routine in config.routines { if !routine.enabled { on.drop(name) } }
+    PhoneCommands(on, config.wake_words, engines.intent?.id, time.now())
+  }
+  fn _model_part(model: text, file: ModelFile, from: int): Answer? {
+    if engines.intent?.id != model { return none }
+    let path = model_file(model, name_of(model_files, file))
+    FilePart(files.size(path), part(path, from, _MODEL_PART))
+  }
+  /// For those on the socket and on paired phones.
+  fn daemon: Daemon = Daemon(
+    status: () => status(),
+    subscribe: hear => board.subscribe(hear),
+    dispatch: method => _dispatch(method),
+    say: (words, route, aloud) => _say(words, route, aloud),
+    welcome: () => _welcome(),
+    run_routine: name => _run_routine(name),
+    steer_routine: how => _after(SteerRoutine(how)),
+    set_timer: (seconds, name) => if machine.timers.size >= most_timers { none } else { _after(SetTimer(seconds, name)) },
+    steer_timer: (how, id) => _after(SteerTimers(how, if let one = id { [one] } else { machine.timers.map(t => t.id) })),
+    history: most => history.list(most),
+    clear_history: () => history.clear(),
+    config: () => _config_info(),
+    configure: patch => configure(patch),
+    reload: () => _change(() => read_config()),
+    ask: (title, detail, tool, choices) => _ask(title, detail, tool, choices),
+    answer: (allow, choice, question) => _after(Answers(allow, choice, question)),
+    preview_voice: () => _preview_voice(),
+    preview_sound: () => { _tone(WakeSound); status() },
+    teach_voice: who => _teach(who),
+    forget_voice: () => { voices.forget(); _answer_only_me(false); status() },
+    speakers: () => speakers.of(config.speakers).map(s => Speaker(s.name, s.description, s.default, s.connected)),
+    towns: name => weather.towns(name).map(t => t.label),
+    models: () => turns.models(),
+    threads: () => if config.tools.t3 { threads.list() } else { fail "T3 Code is off. Turn it on in Settings, under Tools." },
+    check_servers: given => _check_servers(given),
+    sign_in: (name, server) => _sign_in(name, server),
+    sign_out: name => { forget.drop(name); sign_out(name, config.clis.claude.command) },
+    recent: () => if let all = machine.recent_speech() { all.map(r => RecentSpeech(r.seconds_before, r.text)) } else { none },
+    transcribe: sound => (engines.request ?? engines.listen).transcribe(sound),
+    commands: () => _commands(),
+    which_command: words => meant_phrase(words, config.routines, machine.settings.wake, engines.intent?.meanings.alike),
+    model_part: (model, file, from) => _model_part(model, file, from),
+  )
+
+  /// Ends everything that runs, and leaves no program behind.
+  fn stop {
+    _stopped = true
+    forget.stop()
+    input.stop()
+    phones.stop()
+    let no_downloads = start downloads.stop()
+    talking.stop()
+    voices.stop_lesson("Sail stopped.")
+    turns.abort_all()
+    for answer in _questions.values { give(answer, Outcome(false, "Sail stopped.", none)) }
+    _questions = [:]
+    _wait_for_work()
+    no_downloads.wait
+    turns.close()
+    engines.close()
+    voice?.close()
+  }
+}
