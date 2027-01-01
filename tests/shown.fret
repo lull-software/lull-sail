@@ -1,0 +1,29 @@
+// What clients see of the state.
+use ../core/machine/shown { shown }
+use ../core/machine/state { Asks, Typed }
+use ../core/protocol { Capturing, Listening, Talking, Thinking }
+use ../core/types { Ask, Claude, Idea }
+use ./common/story { At, fresh, grows, heard, idea_opener, run, speaking }
+
+let _typed = At(0, Typed("how far is the moon?", Ask, true))
+
+test "is quiet while Sail listens" {
+  let s = shown(fresh())
+  check(!s.muted && s.phase == Listening && s.route == none && s.provider == Claude && s.draft == none && s.turn == none)
+  check(s.question == none && s.routine == none && s.timers.empty)
+}
+test "shows the words of a request that is still coming in" {
+  let s = shown(run([heard(0, "I got an idea.", idea_opener), heard(100, "A lamp that sings.", idea_opener, 2)]).after)
+  check(s.phase == Capturing && s.route == Idea && s.draft?.route == Idea && s.draft?.text == "I got an idea. A lamp that sings.")
+}
+test "shows an answer that is read aloud while it streams in as talking" {
+  check(shown(run([_typed], speaking()).after).phase == Thinking)
+  let reading = run([_typed, grows(100, "About 384,000 kilometres. That is far. And")], speaking()).after
+  check(reading.phase.work != none)
+  check(shown(reading).phase == Talking && shown(reading).turn?.heard == "how far is the moon?")
+}
+test "shows a tool question as waiting, also while Sail asks it aloud" {
+  let question = At(200, Asks("q", "Send the message", "To Ann", none, none))
+  let s = shown(run([_typed, grows(100, "One moment. I will send it. And"), question], speaking()).after)
+  check(s.phase == Thinking && s.question?.id == "q")
+}

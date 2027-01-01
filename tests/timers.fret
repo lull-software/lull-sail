@@ -1,0 +1,270 @@
+// The user's timers: how they ring and stop, what is said about them and what Sail does with it.
+use ../core/config as config
+use ../core/config { Config }
+use ../core/machine/state { Cancel, Listening, Mute, Preview, Rang, Settings, State, SteerTimers, TimerTime, Typed }
+use ../core/machine/state as machine
+use ../core/timers/countdown { duration }
+use ../core/timers/heard { timer_heard }
+use ../core/timers/order { Left, Set, Steer, TimerDoes, timer_order }
+use ../core/timers/plan { SetTimer, SteerTimers as Change, TimerChange, TimerPlan, timer_plan }
+use ../core/timers/timers { End, GoOn, Hold, Rings, Timer, TimerSteering, new_timer, timers_of }
+use ../core/tools { allowed_tools, runs_unasked, source_of, unasked_tools }
+use ../core/wake_name { wake_words }
+use ./common/household { Household, household }
+use json { Many }
+use json
+
+let _wake = wake_words(["sail"])
+let _all = config.read(json.read(`{"routines": {"workout": {"phrases": ["start my workout"], "steps": [
+  {"do": "exercise", "name": "Plank", "sets": 2, "seconds": 45, "rest": 20}
+]}}}`)).config
+
+fn _set(r: Household, seconds: int, name: text? = none) { r.apply(machine.SetTimer(seconds, name)) }
+fn _kitchen(timers: [int] = []): Household {
+  let r = household(_all)
+  for seconds in timers { _set(r, seconds) }
+  r
+}
+fn _left(r: Household): [int] = r.seen().timers.map(t => t.seconds)
+
+test "rings when its time is up, again until someone says stop" {
+  let r = _kitchen([600])
+  let timer = r.seen().timers[0]
+  check(timer.seconds == 600 && !timer.ringing && timer.left == none)
+  r.pass(599)
+  check(r.did().empty)
+  r.pass(1)
+  check(r.did() == ["time up 600", "ring"] && r.seen().timers[0].ringing)
+  r.pass(6)
+  check(r.did() == ["ring", "ring"])
+  r.say("Stop.")
+  check(_left(r).empty)
+  r.pass(60)
+  check(r.did().empty)
+}
+test "goes with the others on \"stop all timers\"" {
+  let r = _kitchen([5, 600])
+  r.pass(5)
+  r.say("Stop.")
+  check(_left(r) == [600])
+  _set(r, 5)
+  r.pass(5)
+  r.say("Cancel all timers.")
+  check(_left(r).empty)
+}
+test "gives up after a minute" {
+  let r = _kitchen([5])
+  r.pass(120)
+  check(r.did().filter(e => e == "ring").size == 20 && _left(r).empty)
+}
+test "is called by its name once the first ring is over" {
+  let r = _kitchen()
+  _set(r, 10, "pasta")
+  _set(r, 300)
+  r.pass(13)
+  check(r.did() == ["time up 10", "ring", "say Time is up. Pasta."])
+  r.spoken()
+  r.pass(3)
+  check(r.did() == ["ring"])
+}
+test "goes on while Sail is muted, and then only rings" {
+  let r = _kitchen()
+  _set(r, 10, "pasta")
+  r.apply(Mute)
+  r.pass(13)
+  check(r.did() == ["time up 10", "ring", "ring"])
+  r.apply(Cancel)
+  check(_left(r).empty)
+}
+test "stands still while it is paused" {
+  let r = _kitchen([100])
+  let id = r.seen().timers[0].id
+  r.pass(40)
+  r.apply(SteerTimers(Hold, [id]))
+  r.pass(500)
+  check(r.seen().timers[0].left == 60000 && r.seen().timers[0].ends_at == none)
+  r.apply(SteerTimers(GoOn, [id]))
+  r.pass(59)
+  check(r.did().empty)
+  r.pass(1)
+  check(r.did() == ["time up 100", "ring"])
+}
+test "leaves the others alone when one ends" {
+  let r = _kitchen([10, 20, 30])
+  r.pass(11)
+  r.say("turn off the alarm")
+  check(_left(r) == [20, 30])
+  r.did()
+  r.pass(8)
+  check(r.did() == ["time up 20", "ring"])
+}
+test "is not heard in what is said when nothing rings" {
+  let r = _kitchen([100])
+  r.say("Stop.")
+  r.say("Turn off the timer.")
+  check(_left(r) == [100])
+}
+test "one that rings in a workout takes the stop, and the workout goes on" {
+  let r = household(_all)
+  r.start("workout")
+  r.spoken()
+  _set(r, 10)
+  r.pass(10)
+  check(r.did().has("ring"))
+  let ends_at = r.routine()?.ends_at
+  r.say("Stop.")
+  check(_left(r).empty && ends_at != none)
+  check(r.routine()?.ends_at == ends_at && r.routine()?.label == "Plank" && r.routine()?.paused == false)
+  r.say("Stop.")
+  check(r.routine() == none)
+}
+test "rings over an answer, and stop ends both" {
+  let r = _kitchen([10])
+  r.apply(Preview("A long story about tea."))
+  r.pass(10)
+  r.say("Stop.")
+  check(_left(r).empty && r.room.phase == Listening)
+}
+test "takes the stop after \"Hey Sail\" and a pause" {
+  let r = _kitchen([10])
+  r.pass(10)
+  r.say("Hey Sail.")
+  r.say("Stop.")
+  check(_left(r).empty && r.room.phase == Listening && !r.did().any(e => e.starts("ask")))
+}
+
+// ---- after the computer was off ----
+/// A timer as the file has it, which ended this many minutes ago.
+fn _later(minutes: int): Household {
+  let r = _kitchen([60])
+  let tea = new_timer("a", 60, "tea", r.now - (minutes + 1) * 60000)
+  tea.clock = Rings(tea.until, 3, 5)
+  r.room.timers = timers_of(Many([tea.json]))
+  r.apply(Rang(TimerTime))
+  r
+}
+test "rings one that has just ended, and only tells of one that ended long ago" {
+  check(_later(5).did() == ["time up 60", "ring"])
+  let r = _later(30)
+  check(r.did() == ["time up 60"] && _left(r).empty)
+}
+test "reads nothing that is no timer" {
+  check(timers_of(json.read(`"x"`)).empty)
+  check(timers_of(json.read(`[null, {"id": "a"}, {"id": "b", "name": 5, "seconds": 1}]`)).empty)
+}
+
+// ---- what is said about timers ----
+fn _order(words: text): TimerDoes? = timer_order("Hey Sail, {words}", _wake)?.does
+type Said { words: text, seconds: int, name: text? = none }
+
+test "hears the length and the name of a new timer" {
+  let said = [
+    Said("Set a timer for twelve minutes.", 720),
+    Said("set a 10-minute timer please", 600),
+    Said("start a ten minute timer for the pasta", 600, "pasta"),
+    Said("Can you set an egg timer for 6 minutes?", 360, "egg"),
+    Said("set a timer called green tea for 3 minutes", 180, "green tea"),
+    Said("set a timer for an hour and a half", 5400),
+    Said("set a timer for two minutes thirty", 150),
+    Said("set a timer for one hundred and twenty seconds", 120),
+    Said("set a past a timer for 8 minutes", 480, "pasta"),
+    Said("start counting down from ninety seconds", 90),
+    Said("set a timer for one hour and twenty minutes", 4800),
+    Said("set a timer for half an hour", 1800),
+    Said("set a timer for two and a half minutes", 150),
+    Said("Zet een timer van acht minuten.", 480),
+    Said("zet een pastatimer van negen minuten", 540, "pasta"),
+    Said("zet een timer op anderhalf uur", 5400),
+    Said("zet een timer van tweeënhalve minuut", 150),
+    Said("zet een kookwekker van een kwartier", 900),
+  ]
+  check(said.filter(s => _order(s.words) != Set(s.seconds, s.name)) == [])
+}
+test "hears what to do with a timer" {
+  let does = (words: text) => match _order(words) ?? return "nothing" {
+    Set(seconds, name) => "set"
+    Steer(how, which) => if which.name != none { "other" } else { match how { Hold => "pause", GoOn => "resume", End => "stop" } }
+    Left(which) => if which.name == none { "left" } else { "other" }
+  }
+  let said = [
+    "Stop the timer.": "stop", "Zet de timer uit.": "stop", "turn the timer off": "stop", "Pause the timer.": "pause",
+    "Zet de timer op pauze.": "pause", "resume my timer": "resume",
+    // What the listening models write for "Hey Sail, resume the timer".
+    "resumed the timer": "resume",
+    "How much time is left on the timer?": "left", "Hoe lang duurt de timer nog?": "left", "How long left?": "left",
+  ]
+  check(said.keys.filter(words => does(words) != said[words]) == [])
+}
+test "leaves the rest to the provider" {
+  let said = [
+    "Stop the music and set a timer for ten minutes.", "Set a timer for the length of this song.", "set a timer for ten minutes tomorrow",
+    "set a timer for ten minutes every day", "set a timer for 10 minutes, no, 15 minutes", "set a timer for 10 to 15 minutes",
+    "set a timer for 2.5 minutes", "set two timers for ten minutes", "set a sleep timer for 30 minutes", "don't set a timer for ten minutes",
+    "I set a timer for ten minutes", "add five minutes to the timer", "give the timer another five minutes",
+    "geef de timer nog vijf minuten", "set the oven timer for 20 minutes", "pause the timer for five minutes", "start a timer for me",
+    "set an alarm for 7", "set a timer for 48 hours", "how long is the movie",
+  ]
+  check(said.filter(words => _order(words) != none) == [])
+}
+
+// ---- what Sail does with it ----
+let _oven = new_timer("oven", 600, none, 0)
+let _pasta = new_timer("pasta", 480, "pasta", 0)
+let _rung = Timer("oven", none, 600, Rings(600000, 1, 0))
+fn _plan(words: text, timers: [Timer] = [_oven], silent = false): TimerPlan? =
+  timer_plan(timer_order(words, _wake) ?? fail "no order", timers, 61000, silent)
+
+test "says the time back, so the user hears a wrong one" {
+  check(_plan("set a pasta timer for 8 minutes")?.reply == "Pasta, 8 minutes, starting now.")
+  check(_plan("zet een timer van een uur")?.reply == "1 uur, vanaf nu.")
+  check(_plan("set a timer for a minute", [], true)?.reply?.has("Sounds are off") == true)
+}
+test "takes the one that is meant" {
+  check(_plan("stop the timer")?.change == Change(End, ["oven"]))
+  check(_plan("stop the pasta timer", [_oven, _pasta])?.change == Change(End, ["pasta"]))
+  check(_plan("stop the 10 minute timer", [_oven, _pasta])?.change == Change(End, ["oven"]))
+  check(_plan("stop the timer", [_rung, _pasta])?.change == Change(End, ["oven"]))
+  check(_plan("cancel all timers", [_rung, _pasta])?.change == Change(End, ["oven", "pasta"]))
+}
+test "asks which one when it cannot tell" {
+  let plan = _plan("stop the timer", [_oven, _pasta]) ?? fail "no plan"
+  check(plan.change == none)
+  check(plan.reply == "Which one? The timer of 10 minutes, 8 minutes and 59 seconds left. Pasta, 6 minutes and 59 seconds left.")
+}
+test "leaves a timer it does not have to the provider" {
+  check(_plan("stop the timer", []) == none && _plan("stop the oven timer", [_pasta]) == none && _plan("turn off the alarm") == none)
+  check(_plan("turn off the alarm", [_rung])?.change == Change(End, ["oven"]))
+}
+test "says a length of time as people do" {
+  check([45, 60, 90, 120, 250, 3600, 5400, 3725].map(s => duration(s)) == [
+    "45 seconds", "1 minute", "90 seconds", "2 minutes", "4 minutes and 10 seconds", "1 hour", "1 hour and 30 minutes",
+    "1 hour, 2 minutes and 5 seconds",
+  ])
+}
+
+// ---- what the model hears, and what Claude may do ----
+test "reads the time and the name from a sentence the model takes for a timer" {
+  let said = [
+    Said("Noodles just went in, shout in eight minutes", 480, "noodles"),
+    Said("Tea's in, four minutes", 240, "tea"),
+    Said("remind me in twenty minutes to take out the trash", 1200, "trash"),
+    Said("Hey Sail, give me a nudge in half an hour", 1800),
+    Said("two minutes for the hair mask, then tell me", 120, "hair mask"),
+  ]
+  check(said.filter(s => timer_heard(s.words, _wake)?.does != Set(s.seconds, s.name)) == [])
+  let others = [
+    "set a timer for nine minutes, actually make that seven", "give me three more minutes, then beep", "go back thirty seconds",
+    "i'm lying down, get me up in an hour", "remind me in ten minutes to turn it off",
+    "remind me in ten minutes to email the landlord about the rent", "ping me if she calls in ten minutes",
+  ]
+  check(others.filter(words => timer_heard(words, _wake) != none) == [])
+}
+test "the timer tools never ask, and bring in nothing from outside" {
+  let tools = Config().tools
+  let unasked = unasked_tools(tools)
+  check(allowed_tools(tools).has("mcp__lull__list_timers"))
+  // Not before the user is done talking, or a sentence that goes on would set two.
+  check(!allowed_tools(tools).has("mcp__lull__set_timer"))
+  check(runs_unasked("mcp__lull__set_timer", ["WebFetch"], unasked) && runs_unasked("mcp__lull__change_timer", ["WebFetch"], unasked))
+  check(source_of("mcp__lull__list_timers") == none)
+}

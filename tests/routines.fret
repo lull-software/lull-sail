@@ -1,0 +1,318 @@
+// The user's own commands: their phrases, their steps and how the config holds them.
+use ../core/config as config
+use ../core/machine/state { Asks, Cancel, FollowUp, Listening, Mute, Settings, Typed }
+use ../core/protocol as protocol
+use ../core/routines/phrase { meant_phrase }
+use ../core/routines/routine { Does, OwnCommand, Volume }
+use ../core/routines/steering { Back, Next, Pause, Resume, Stop }
+use ../core/types { Ask, TurnError }
+use ../core/wake_name { wake_words }
+use ./common/household { Household, household }
+use ./common/story { follows_until }
+use json
+
+let _read = config.read(json.read(`{"routines": {
+  "work": {"phrases": ["Wake up! Let's get to work", "focus time"], "steps": [
+    {"do": "open", "app": "Firefox"}, {"do": "music", "play": "Focus"}, {"do": "say", "text": "Good luck today."}
+  ]},
+  "workout": {"phrases": ["start my workout"], "steps": [
+    {"do": "exercise", "name": "Squats", "sets": 2, "reps": 10, "rest": 60}, {"do": "wait", "seconds": 5},
+    {"do": "exercise", "name": "Plank", "sets": 1, "seconds": 30, "rest": 20}
+  ]},
+  "news": {"phrases": ["tell me what is new"], "steps": [{"do": "ask", "request": "What is the news?"}, {"do": "open", "app": "Mail"}]},
+  "off": {"enabled": false, "phrases": ["this one is turned off"], "steps": [{"do": "wait", "seconds": 1}]}
+}}`))
+let _all = _read.config
+let _first = "say Squats, set 1 of 2. 10 reps. Say \"next\" when you are done."
+
+/// A stand-in for the intent model, which finds these alike.
+let _like = [
+  "okay lets do my workout": "start my workout", "time to work now": "wake up lets get to work", "wake up time to work": "wake up lets get to work",
+  "i want to focus now": "focus time", "pause the music": "focus time",
+]
+fn _alike(words: text, phrases: [text]): [num] = phrases.map(p => if _like[words] == p { 0.9 } else { 0.5 })
+
+/// A room where people talk, so that it is not quiet.
+fn _talked(r: Household = household(_all)): Household {
+  r.say("We were just talking about dinner.")
+  r.pass(1)
+  r
+}
+fn _step(r: Household) = r.routine()?.step
+
+test "a phrase starts the steps, one after the other" {
+  let r = _talked()
+  r.say("Wake up! Let's get to work.")
+  check(r.did() == ["open Firefox"])
+  check(r.routine()?.name == "work" && _step(r) == 1 && r.routine()?.steps == 3 && r.routine()?.label == "Open Firefox")
+  r.acted()
+  check(r.did() == ["music Focus"])
+  r.acted()
+  check(r.did() == ["say Good luck today."] && r.seen().phase == protocol.Talking)
+  r.spoken()
+  check(r.routine() == none && r.room.phase == Listening)
+}
+test "a phrase counts when a pause cuts it in two, also when the first half is a call by itself" {
+  for quiet in [false, true] {
+    for pause in [0.6, 2, 3.5] {
+      let r = if quiet { household(_all) } else { _talked() }
+      r.say("Wake up!")
+      r.pass(pause)
+      check(r.did().empty)
+      r.say("Let's get to work.")
+      check(r.did() == ["open Firefox"] && r.room.phase == Listening)
+    }
+  }
+}
+test "the first half is left alone when the rest does not follow in time" {
+  let talking = _talked()
+  talking.say("Wake up!")
+  talking.pass(6)
+  talking.say("Let's get to work.")
+  check(talking.did().empty)
+
+  let quiet = household(_all)
+  quiet.say("Wake up!")
+  quiet.pass(5)
+  check(quiet.did() == ["ask Wake up!"])
+}
+test "a phrase counts after the name, in one breath, after a pause and in front of it" {
+  let starts = (said: [text]) => {
+    let r = _talked()
+    for part in said { r.say(part); r.pass(1) }
+    r.did() == ["open Firefox"]
+  }
+  let ways = [
+    ["Hey Sail, wake up, let's get to work"], ["Hey Sail", "wake up let's get to work"], ["Hey Sail, wake up", "let's get to work"],
+    ["Sale, focus time"], ["Focus time, Sail"], ["Hey Sail, focus time please"], ["We should go. Hey Sail, focus time"],
+  ]
+  check(ways.filter(said => !starts(said)) == [])
+}
+test "a phrase needs the name when it is short, and some silence when it is not long" {
+  let r = _talked()
+  r.say("Focus time.")
+  r.say("Start my workout.")
+  check(r.did().empty)
+  r.pass(4)
+  r.say("Focus time.")
+  check(r.did().empty)
+  r.pass(4)
+  r.say("Start my workout.")
+  check(r.did() == [_first])
+}
+test "a phrase counts in other words when the model finds them alike" {
+  let starts = (said: text, model: bool) => {
+    let r = _talked(if model { household(_all, alike: _alike) } else { household(_all) })
+    r.pass(4)
+    r.say(said)
+    r.did().first ?? ""
+  }
+  check(starts("Okay, let's do my workout.", true) == _first)
+  check(starts("Hey Sail, okay, let's do my workout.", true) == _first)
+  check(starts("Okay, let's do my workout.", false) == "")
+  check(starts("My workout was hard today.", true) == "")
+  // The saved phrase is too short to count without the name.
+  check(starts("I want to focus now.", true) == "")
+  check(starts("Hey Sail, I want to focus now.", true) == "open Firefox")
+  // An order for the music means just that.
+  check(starts("Hey Sail, pause the music.", true) != "open Firefox")
+}
+test "a phrase counts in other words across a pause" {
+  let r = _talked(household(_all, alike: _alike))
+  r.say("Wake up!")
+  r.pass(2)
+  r.say("Time to work!")
+  check(r.did() == ["open Firefox"])
+}
+test "a phrase does not count inside other words, or when the routine is off" {
+  let r = household(_all, s => { s.wake_up = false })
+  for said in [
+    "Wake up, let's get to work on time tomorrow", "I said wake up let's get to work", "Let's get to work", "Wake up, let us get to work",
+    "This one is turned off",
+  ] {
+    r.pass(10)
+    r.say(said)
+  }
+  r.pass(10)
+  check(r.did().empty)
+}
+test "a phrase counts as a follow-up, after the answer" {
+  let r = household(_all)
+  r.apply(Typed("how far is the moon", Ask, true))
+  r.answer("Far away.")
+  r.did()
+  check(r.room.phase.talk != none)
+  r.spoken()
+  check(follows_until(r.room) != none)
+  r.say("Wake up, let's get to work")
+  check(r.did() == ["open Firefox"])
+}
+
+// ---- a sentence from a phone ----
+fn _meant(words: text, alike: ((text, [text]) => [num])? = none) = meant_phrase(words, _all.routines, wake_words(["Sail"]), alike)
+fn _surely_work(words: text, phrases: [text]): [num] = phrases.map(p => if p == "focus time" { 0.9 } else { 0.1 })
+fn _unsure(words: text, phrases: [text]): [num] = phrases.map(p => 0.6)
+
+test "a phone needs no name, because the button was held" {
+  check(_meant("Focus time.") == "work" && _meant("Hey Sail, start my workout please") == "workout")
+  check(_meant("Wake up") == none && _meant("This one is turned off") == none)
+}
+test "on a phone it may be in other words, when the model is there and sure" {
+  check(_meant("I need to concentrate now") == none)
+  check(_meant("I need to concentrate now", _surely_work) == "work")
+  check(_meant("I need to concentrate now", _unsure) == none)
+  check(_meant("Ik wil me nu even goed concentreren", _surely_work) == none)
+  check(_meant("Pause the music", _surely_work) == none)
+}
+test "a routine runs on a phone when it is only talk, time and exercises" {
+  check(_all.routines.keys.filter(name => _all.routines[name]?.fits_phone() == true) == ["workout", "off"])
+}
+
+// ---- under way ----
+test "stops on \"stop\" and on cancel" {
+  let stops: [(Household) => nothing] = [r => r.say("Stop."), r => r.say("Sail, stop"), r => r.apply(Cancel), r => r.steer(Stop)]
+  for stop in stops {
+    for talking in [true, false] {
+      let r = household(_all)
+      r.start("workout")
+      if !talking { r.spoken() }
+      stop(r)
+      check(r.routine() == none && r.room.phase == Listening)
+      r.did()
+      r.pass(600)
+      check(r.did().empty)
+    }
+  }
+}
+test "ends on mute when it is not a workout" {
+  let r = household(_all)
+  r.start("work")
+  check(r.did() == ["open Firefox"])
+  r.apply(Mute)
+  check(r.routine() == none)
+  r.acted()
+  r.pass(600)
+  check(r.did().empty)
+}
+test "waits with its next step until a request of the user is over" {
+  let r = household(_all)
+  r.steer(Next)
+  r.start("workout")
+  r.spoken()
+  r.steer(Next)
+  r.spoken()
+  check(r.routine()?.label == "Rest" && r.routine()?.ends_at == r.now + 60000)
+  r.pass(55)
+  r.did()
+  r.say("Hey Sail, how far is the moon?")
+  r.pass(10)
+  check(r.did() == ["ask Hey Sail, how far is the moon?"])
+  r.answer("Far away.")
+  check(r.did() == ["say Far away."])
+  r.spoken()
+  check(r.did() == ["say Squats, set 2 of 2. 10 reps."])
+}
+test "cancels a request of the user before it stops the routine" {
+  let r = household(_all)
+  r.start("workout")
+  r.spoken()
+  r.say("Hey Sail, how far is the moon?")
+  r.say("Never mind.")
+  check(r.room.phase == Listening && r.routine()?.name == "workout" && r.routine()?.waiting == true)
+}
+test "pauses, goes on with the time that was left, and goes back" {
+  let r = household(_all)
+  r.start("workout")
+  r.steer(Next)
+  r.spoken()
+  r.pass(20)
+  r.steer(Pause)
+  check(r.routine()?.label == "Rest" && r.routine()?.paused == true && r.routine()?.ends_at == none)
+  r.pass(300)
+  r.steer(Resume)
+  check(r.routine()?.paused == false && r.routine()?.ends_at == r.now + 40000)
+  r.did()
+  r.steer(Back)
+  check(r.did() == [_first] && _step(r) == 1 && r.routine()?.waiting == true)
+}
+test "goes on when a step never answers, and ends by itself" {
+  let r = household(_all, s => { s.speak = false })
+  r.start("work")
+  r.pass(45)
+  check(r.did() == ["open Firefox", "music Focus"])
+  r.pass(45)
+  check(r.routine() == none)
+}
+test "has no rest after the last set of all" {
+  let r = household(_all, s => { s.speak = false })
+  r.start("workout")
+  r.steer(Next)
+  r.pass(60)
+  r.steer(Next)
+  check(_step(r) == 1 && r.routine()?.label == "Rest")
+  r.pass(65)
+  check(_step(r) == 3 && r.routine()?.label == "Plank" && r.routine()?.ends_at == r.now + 30000)
+  r.pass(30)
+  check(r.routine() == none)
+}
+
+// ---- a step that asks the provider ----
+fn _asking(start: (Household) => nothing): Household {
+  let r = _talked()
+  start(r)
+  r.apply(Asks("q", "Open an app", "", "mcp__lull__open_app", none))
+  r
+}
+test "tools that change something ask first when it began without the name" {
+  check(_asking(r => r.say("Tell me what is new")).seen().question != none)
+  check(_asking(r => r.say("Hey Sail, tell me what is new")).seen().question == none)
+  check(_asking(r => r.start("news")).seen().question == none)
+}
+test "goes on with the next step after the answer, also after a failure" {
+  let r = _asking(r => r.start("news"))
+  check(r.did() == ["ask What is the news?"])
+  r.answer("Nothing new.")
+  check(r.did() == ["say Nothing new."])
+  r.spoken()
+  check(r.did() == ["open Mail"])
+
+  let failed = _asking(r => r.start("news"))
+  failed.did()
+  failed.fails(TurnError("limit", ""))
+  check(failed.did() == ["open Mail"])
+}
+test "a request stops with its routine" {
+  let r = _asking(r => r.start("news"))
+  r.apply(Cancel)
+  check(r.room.phase == Listening && r.routine() == none)
+}
+
+// ---- in the config ----
+let _good = `{"phrases": ["good night house"], "steps": [{"do": "volume", "percent": 20}]}`
+fn _problems(routines: text): text {
+  let r = config.read(json.read("\{\"routines\": {routines}\}"))
+  check(r.config.routines.empty)
+  r.problems.join("; ")
+}
+fn _with_steps(steps: text) = _problems(`{"x": {"phrases": ["good night house"], "steps": [` + steps + "]}}")
+fn _with_phrase(phrase: text) = _problems(`{"x": {"phrases": ["` + phrase + `"], "steps": [{"do": "volume", "percent": 20}]}}`)
+
+test "routines are read, with nothing in them by default" {
+  check(_read.problems.empty && config.Config().routines.empty)
+  let r = config.read(json.read("\{\"routines\": \{\"bed\": {_good}\}\}"))
+  check(r.config.routines == ["bed": OwnCommand(true, ["good night house"], [Does(Volume(20))])])
+}
+test "routines are left out and reported when something is wrong with them" {
+  check(_problems("[]").has("expected an object"))
+  check(_with_steps("").has("steps"))
+  check(_with_steps(`{"do": "run", "command": "rm"}`).has("step 1"))
+  check(_with_steps(`{"do": "volume", "percent": 101}`).has("percent"))
+  check(_with_steps(`{"do": "exercise", "name": "Plank", "reps": 1, "seconds": 1}`).has("either reps or seconds"))
+  check(_with_phrase("?!").has("phrases"))
+  check(_with_phrase("Stop!").has("Sail needs \"Stop!\" itself"))
+}
+test "routines cannot share a phrase" {
+  let other = _good.replace("good night house", "Good night, house!")
+  let r = config.read(json.read("\{\"routines\": \{\"a\": {_good}, \"b\": {other}\}\}"))
+  check(r.config.routines.keys == ["a"] && r.problems.join(" ").has("already belongs to \"a\""))
+}
