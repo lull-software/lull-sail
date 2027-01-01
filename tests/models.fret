@@ -9,7 +9,7 @@ use system
 use web
 
 let _WEIGHTS = "numbers".bytes
-/// A web server with one file, also behind an address that sends on to it, and one that never comes to an end.
+/// A web server with one file, also behind an address that sends on to it and behind a slow one.
 fn _web: text {
   let port = random_int(20000, 30000)
   start web.serve(port, a => match a.path {
