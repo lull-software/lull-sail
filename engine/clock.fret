@@ -1,0 +1,64 @@
+// Time for the daemon. With the microphone it is the clock of the computer. A fast replay of a file has one that moves with the sound instead:
+// a recording of 30 s takes 30 s for Sail however fast it is read, and every alarm rings where it would live.
+use ../core/machine/state { Alarm }
+use time
+
+/// While the computer sleeps a wait stands still, so a long one looks at the time in between.
+let _LOOK_MS = 15000
+
+/// `rings` hears each alarm when its time comes.
+fn wall_clock(rings: (Alarm) => nothing) = Clock(rings)
+fn audio_clock(rings: (Alarm) => nothing, from: num = time.now()) = Clock(rings, from)
+
+class _Due { at: num }
+class Clock {
+  rings: (Alarm) => nothing
+  /// How far the sound is. None on the clock of the computer.
+  heard: num? = none
+  _alarms: [Alarm: _Due] = [:]
+
+  fn now: num = heard ?? time.now()
+  /// There is one of each alarm, so a new time takes the place of the old one.
+  fn set(alarm: Alarm, at: num) {
+    let due = _Due(at)
+    _alarms[alarm] = due
+    if heard == none { start _wait(alarm, due) }
+  }
+  fn clear(alarm: Alarm) { _alarms.drop(alarm) }
+  fn _wait(alarm: Alarm, due: _Due) {
+    var left = infinity
+    while left > _LOOK_MS {
+      left = due.at - time.now()
+      sleep(left.clamp(0, _LOOK_MS))
+      if _alarms[alarm] != due { return }
+    }
+    _alarms.drop(alarm)
+    rings(alarm)
+  }
+
+  /// The sound went on for so long, and the alarms of that time ring.
+  fn advance(ms: num) {
+    heard = now() + ms
+    _ring_due()
+  }
+  /// Goes on to the next alarm and rings it. False when none is set.
+  fn skip: bool {
+    let next = _first() ?? return false
+    heard = max(now(), _alarms[next]?.at ?? 0)
+    _ring_due()
+    true
+  }
+  fn _ring_due {
+    while let next = _first() {
+      if (_alarms[next]?.at ?? 0) > now() { return }
+      _alarms.drop(next)
+      rings(next)
+    }
+  }
+  fn _first: Alarm? {
+    var first: Alarm? = none
+    var soonest = infinity
+    for alarm, due in _alarms { if due.at < soonest { first = alarm; soonest = due.at } }
+    first
+  }
+}

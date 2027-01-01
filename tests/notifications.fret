@@ -1,0 +1,82 @@
+// What Sail shows and plays, with programs that stand in for the desktop's.
+use ../core/config { Config }
+use ../core/machine/state { WakeSound }
+use ../core/timers/timers { new_timer }
+use ../core/types { Ask, Cancelled, Claude, Done, Failed, Question, Turn, TurnError, TurnRecord, TurnStatus }
+use ../engine/feedback { Feedback, feedback }
+use ./kit/stand_ins { new_folder, stand_in, until }
+use files
+use system
+use time
+
+fn _record(reply: text, status: TurnStatus) = TurnRecord(Turn("t", "c", Ask, Claude, "how high", "How high?", reply, status, 1000, false), none)
+fn _feedback(folder: text, config: Config): Feedback {
+  // One line for each time it runs, and the lines of an argument next to each other.
+  stand_in(folder, "notify-send", "all=\nfor a; do all=\"$all[$a]\"; done\nprintf '%s\\n\\n\\n' \"$all\" >> {folder}/shown")
+  stand_in(folder, "pw-play", "echo played >> {folder}/played")
+  feedback(() => config, "{folder}/sounds")
+}
+fn _shown(folder: text): [text] = if files.exists("{folder}/shown") { files.read("{folder}/shown").split("\n\n\n").filter(t => t != "") } else { [] }
+/// Waits until as many are shown, and a little longer for one too many.
+fn _after(folder: text, many: int): [text] {
+  until(() => _shown(folder).size >= many)
+  sleep(50)
+  _shown(folder).sort().map(t => t.replace("[--app-name=Lull Sail]", ""))
+}
+
+test "shows an answer, an idea and what went wrong, and nothing for what was cancelled" {
+  let folder = new_folder()
+  swap system.env with n => if n == "PATH" { "{folder}/bin" } else { system.env(n) }
+  let f = _feedback(folder, Config())
+  f.notify(_record("It is", Cancelled(2000)))
+  f.notify(_record("It is Canberra.", Done(2000)))
+  f.notify(_record("", Failed(2000, TurnError("limit", "x"))))
+  check(_after(folder, 2) == ["[--urgency=low][Sail][It is Canberra.]", "[--urgency=normal][Sail could not answer][Claude hit its usage limit.]"])
+}
+test "markup in an answer shows as text" {
+  let folder = new_folder()
+  swap system.env with n => if n == "PATH" { "{folder}/bin" } else { system.env(n) }
+  let f = _feedback(folder, Config())
+  f.warn("a < b", "<b>R&amp;D</b> $(id) \"x\" 'y'")
+  check(_after(folder, 1) == ["[--urgency=normal][a &lt; b][&lt;b&gt;R&amp;amp;D&lt;/b&gt; $(id) \"x\" 'y']"])
+}
+test "asks with the choices, and says how to answer" {
+  let folder = new_folder()
+  swap system.env with n => if n == "PATH" { "{folder}/bin" } else { system.env(n) }
+  let f = _feedback(folder, Config())
+  f.ask(Question("q", "Send the mail", "To Tom", none, 0))
+  f.ask(Question("q", "Which file?", "", ["a.md", "b.md"], 0))
+  check(_after(folder, 2) == [
+    "[--urgency=normal][Send the mail][To Tom\n\nSay yes or no, or answer in the app.]",
+    "[--urgency=normal][Which file?][1. a.md\n2. b.md\n\nSay \"the first one\" or no, or pick in the app.]",
+  ])
+}
+test "says which timer is up, and how long ago that was" {
+  let folder = new_folder()
+  swap system.env with n => if n == "PATH" { "{folder}/bin" } else { system.env(n) }
+  let f = _feedback(folder, Config())
+  f.time_up(new_timer("a", 60, "tea", time.now() - 60000))
+  f.time_up(new_timer("b", 600, none, time.now() - 600000 - 5 * 60000))
+  check(_after(folder, 2) == ["[--urgency=normal][Time is up][10 minutes, 5 minutes ago]", "[--urgency=normal][Time is up][Tea, 1 minute]"])
+}
+test "shows and plays nothing when that is off, or when there is no program for it" {
+  let folder = new_folder()
+  swap system.env with n => if n == "PATH" { "{folder}/bin" } else { system.env(n) }
+  let all = (f: Feedback) => {
+    f.warn("a", "b")
+    f.notify(_record("It is Canberra.", Done(2000)))
+    f.ask(Question("q", "a", "b", none, 0))
+    f.tone(WakeSound)
+  }
+  all(_feedback(folder, Config(notifications: false, sounds: false)))
+  sleep(200)
+  check(_shown(folder).empty && !files.exists("{folder}/played"))
+  _feedback(folder, Config()).tone(WakeSound)
+  until(() => files.exists("{folder}/played"))
+  check(files.exists("{folder}/sounds/wake-50.wav"))
+  files.remove("{folder}/bin")
+  files.remove("{folder}/played")
+  all(feedback(() => Config(), "{folder}/sounds"))
+  sleep(200)
+  check(_shown(folder).empty && !files.exists("{folder}/played"))
+}

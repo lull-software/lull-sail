@@ -23,8 +23,8 @@ type Timer {
   /// As the file keeps it.
   fn json: Json = object([
     "id": Words(id), "name": words_or_null(name), "seconds": Number(seconds),
-    "ringing": match clock { Counts(time) => Nothing, Rings(until, times, next) => object(["times": Number(times), "next": Number(next)]) },
     "until": Number(until), "left": number_or_null(left),
+    "ringing": match clock { Counts(time) => Nothing, Rings(until, times, next) => object(["times": Number(times), "next": Number(next)]) },
   ])
 }
 type TimerClock =

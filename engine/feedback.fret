@@ -1,10 +1,18 @@
-// Short tones instead of speech: a chime when Sail starts listening, another when the answer is in. They are made once and kept in the cache,
-// so nothing ships as a file.
+// What Sail shows and plays besides its voice: notifications, and short tones such as the one when it starts listening. The tones are made
+// once and kept in the cache, so nothing ships as a file.
+use ../core/config { Config }
+use ../core/machine/state { CancelSound, DoneSound, ErrorSound, RingSound, Sound, WakeSound }
+use ../core/messages { notification }
+use ../core/timers/countdown { duration }
+use ../core/timers/plan { timer_title }
+use ../core/timers/timers { Timer }
+use ../core/types { Question, TurnRecord }
 use ./audio { wav }
 use ./programs { last_words, on_path }
 use ./speakers { play_on }
 use files
 use system
+use time
 
 let rate = 24000
 /// A note: how high in Hz, when it starts and how long it takes in seconds.
@@ -19,10 +27,10 @@ let _TONES = [
 ]
 
 /// In decibels, so every step of the slider sounds as big: 0.4 dB each, and 100 is the loudest.
-fn _gain(volume: int) = 0.154 * pow(10, (volume - 100) / 50)
+fn _gain(volume: num) = 0.154 * pow(10, (volume - 100) / 50)
 
 /// The chime itself, at `rate` samples a second. `volume` is 1 to 100.
-fn chime(sound: text, volume: int): bytes {
+fn chime(sound: text, volume: num): bytes {
   let notes = _TONES[sound] ?? fail "there is no chime called {sound}"
   let length = notes.map(n => n.at + n.length).fold(0.0, (a, b) => max(a, b)) + 0.05
   let out = (0..(length * rate).ceil).map(_ => 0.0)
@@ -55,7 +63,7 @@ fn _player(path: text, speaker: text?): [text]? {
 }
 
 /// Plays a chime on each of these devices and goes on. `folder` is where the chimes are kept.
-fn play(sound: text, volume: int, speakers: [text], folder: text) {
+fn play(sound: text, volume: num, speakers: [text], folder: text) {
   if _player("", none) == none { return }
   let path = "{folder}/{sound}-{volume}.wav"
   if !files.exists(path) {
@@ -68,3 +76,43 @@ fn play(sound: text, volume: int, speakers: [text], folder: text) {
     for l in [p.out, p.err] { start last_words(l) }
   }
 }
+
+let _names: [Sound: text] = [WakeSound: "wake", DoneSound: "done", CancelSound: "cancel", ErrorSound: "error", RingSound: "ring"]
+
+/// `folder` is where the chimes are kept.
+fn feedback(settings: () => Config, folder: text) = Feedback(settings, folder, on_path("notify-send"))
+/// Chimes and notifications, as far as the user wants them. Nobody waits for either.
+class Feedback {
+  settings: () => Config
+  folder: text
+  notifier: text?
+
+  fn tone(sound: Sound) {
+    let s = settings()
+    if s.sounds { start { try { play(_names[sound] ?? "", s.sound_volume, s.speakers, folder) } catch { none } } }
+  }
+  fn warn(title: text, body: text) = _show("normal", title, body)
+  /// Shows the answer, the saved idea or what went wrong. Cancelled turns stay quiet.
+  fn notify(record: TurnRecord) {
+    let n = notification(record) ?? return
+    _show(if record.turn.status.error == none { "low" } else { "normal" }, n.title, n.body)
+  }
+  fn time_up(timer: Timer) {
+    let long = duration(timer.seconds)
+    let what = if timer.name == none { long } else { "{timer_title(timer)}, {long}" }
+    let ago = ((time.now() - timer.until) / 60000).round
+    warn("Time is up", if ago > 1 { "{what}, {duration(ago * 60)} ago" } else { what })
+  }
+  fn ask(question: Question) {
+    let choices = (question.choices ?? []).map((c, i) => "{i + 1}. {c}").join("\n")
+    let how = if question.choices == none { "Say yes or no, or answer in the app." } else { "Say \"the first one\" or no, or pick in the app." }
+    warn(question.title, [choices, question.detail, how].filter(t => t != "").join("\n\n"))
+  }
+  fn _show(urgency: text, title: text, body: text) {
+    if !settings().notifications { return }
+    let words = [notifier ?? return, "--app-name=Lull Sail", "--urgency={urgency}", _plain(title), _plain(body)]
+    start { try { system.run(system.command(words)) } catch { none } }
+  }
+}
+/// What shows notifications reads a little HTML, and a provider's text must not become markup.
+fn _plain(t: text) = t.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
