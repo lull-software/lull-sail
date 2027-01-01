@@ -37,7 +37,7 @@ let _comes_with = ["npx": "Node.js", "node": "Node.js", "uvx": "uv", "uv": "uv",
 let _site = pattern("^(https?://[^/?#]+)/?")
 fn _own_address(url: text) = _site.replace(url, hit => "{hit.group(1) ?? ""}/./")
 
-/// What Claude Code gets to reach a server. One the user gave a folder starts through `mcp_run`, the words that start mcp_run.fret, which keeps
+/// What Claude Code gets to reach a server. One the user gave a folder starts through `mcp_run`, the words that start `lull-sail mcp-run`, which keeps
 /// it to that folder.
 fn start_of(launch: Launch, mcp_run: [text]): Launch = match launch {
   Online(kind, url, headers) => Online(kind, _own_address(url), headers)

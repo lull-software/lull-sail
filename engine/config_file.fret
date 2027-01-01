@@ -42,15 +42,15 @@ fn write_config(patch: Json, path: text = paths.config()): ConfigFile {
   let wrong = reading.problems.filter(p => !current.problems.has(p))
   if !wrong.empty { fail wrong.join("; ") }
   files.make_folder(files.folder_of(path))
-  files.write_private(path, "{_laid_out(next, "\n")}\n")
+  files.write_private(path, "{laid_out(next, "\t")}\n")
   ConfigFile(next, reading.config, reading.problems)
 }
-/// JSON with each thing on a line of its own. `line` starts a new one.
-fn _laid_out(value: Json, line: text): text {
-  let deeper = "{line}\t"
+/// JSON with each thing on a line of its own, `by` further than what it is in. `line` starts a new one.
+fn laid_out(value: Json, by: text, line = "\n"): text {
+  let deeper = line + by
   match value {
-    Things(all) if !all.empty => "\{{deeper}{all.keys.map(k => "{to_json(k)}: {_laid_out(all[k] ?? Nothing, deeper)}").join(",{deeper}")}{line}\}"
-    Many(all) if !all.empty => "[{deeper}{all.map(one => _laid_out(one, deeper)).join(",{deeper}")}{line}]"
+    Things(all) if !all.empty => "\{{deeper}{all.keys.map(k => "{to_json(k)}: {laid_out(all[k] ?? Nothing, by, deeper)}").join(",{deeper}")}{line}\}"
+    Many(all) if !all.empty => "[{deeper}{all.map(one => laid_out(one, by, deeper)).join(",{deeper}")}{line}]"
     else => value.text()
   }
 }

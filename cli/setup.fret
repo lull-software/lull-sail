@@ -1,0 +1,37 @@
+// Gets what the config needs.
+use ../core/config { Ollama }
+use ../engine/config_file { read_config }
+use ../engine/models { Install, is_installed, model }
+use ../engine/programs { on_path }
+use ./needs { ollama_has, wanted_models }
+use ./terminal { out, out_for_now, run_here }
+
+fn setup_command {
+  let config = read_config().config
+  for id in wanted_models(config) {
+    let it = model(id)
+    if is_installed(id) { out("ok    {it.label}"); continue }
+    out("get   {it.label}")
+    var shown = -1
+    let on_progress = (done: int, total: int) => {
+      let share = if total > 0 { div(100 * done, total) } else { 0 }
+      if share != shown && share % 10 == 0 {
+        shown = share
+        out_for_now("      {share}%")
+      }
+    }
+    try { Install(it, on_progress).run() } catch why { fail "Could not install {it.label}: {why}" }
+    out("ok    {it.label}, checksum verified")
+  }
+  let name = config.gate.model ?? ""
+  if name != "" && config.gate.api == Ollama {
+    let has = ollama_has(config.gate, name)
+    if has == none { out("skip  Ollama is not running at {config.gate.url}. Without it only \"hey Sail\" and idea phrases trigger.") }
+    else if has == true { out("ok    Local model {name}") }
+    else if on_path("ollama") != none {
+      out("get   Local model {name} (ollama pull)")
+      if !run_here(["ollama", "pull", name]) { fail "ollama pull {name} failed." }
+    } else { out("fix   Pull the local model: ollama pull {name}") }
+  }
+  out("\nDone. Check the rest with: lull-sail doctor")
+}

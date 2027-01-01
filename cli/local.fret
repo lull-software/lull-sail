@@ -1,0 +1,24 @@
+// A moment on the clock of this computer, written the way the user's language does.
+use ../engine/paths { given }
+use time
+
+/// Languages that write a date in their own way. Every other one gets 2026-12-24.
+let _dates = [
+  "en_US": "M/D/Y", "en": "DD/MM/Y", "en_IE": "D/M/Y", "en_ZA": "Y/MM/DD", "nl_BE": "D/M/Y", "nl": "D-M-Y", "de": "D.M.Y", "fr": "DD/MM/Y", "it": "DD/MM/Y", "pt": "DD/MM/Y", "pl": "D.MM.Y",
+]
+fn _language: text {
+  let name = (given("LC_ALL") ?? given("LC_MESSAGES") ?? given("LANG") ?? "C").split(".")[0]
+  if ["C", "POSIX", "en"].has(name) { "en_US" } else { name }
+}
+fn local_date(at: num): text {
+  let language = _language()
+  let day = time.day(at)
+  let order = _dates[language] ?? _dates[language.split("_")[0]] ?? "Y-MM-DD"
+  order.replace("Y", "{day.year}").replace("MM", _two(day.month)).replace("DD", _two(day.day)).replace("M", "{day.month}").replace("D", "{day.day}")
+}
+fn local_time(at: num): text {
+  let day = time.day(at)
+  let rest = ":{_two(day.minute)}:{_two(day.second)}"
+  if _language() == "en_US" { "{(day.hour + 11) % 12 + 1}{rest} {if day.hour < 12 { "AM" } else { "PM" }}" } else { _two(day.hour) + rest }
+}
+fn _two(n: int) = "{n}".pad(2, "0")

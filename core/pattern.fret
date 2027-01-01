@@ -2,35 +2,46 @@
 // `? * + {1,3}` and their lazy forms, `^ $ \b`, `\1`, looking ahead, and looking back at one character. It steps through the ways a text
 // can fit one by one, so it never meets itself in a loop: what is repeated has to take at least one character.
 
-type Pattern {
-  ops: [Op]
-  slots: int
+class Pattern {
+  source: text
   /// Upper and lower case of a to z are the same.
   fold: bool
   /// `^` and `$` also match where a line starts and ends.
   lines: bool
+  /// Read the first time it is used: there are hundreds of patterns, and a command of the terminal uses a few.
+  ops: [Op] = []
+  slots = 0
 
+  fn _read {
+    if !ops.empty { return }
+    let reader = _Reader(codes_of(source), fold)
+    let all = reader.any_of()
+    if reader.at < reader.source.size { fail "a bracket is missing in {source}" }
+    all.add(Done)
+    slots = reader.groups * 2
+    ops = all
+  }
   fn fits(t: text) = find(t) != none
   /// The first place where it fits.
   fn find(t: text): Hit? = find_from(t, codes_of(t), 0)
   fn find_from(t: text, codes: [int], from: int): Hit? {
+    _read()
     for i in from..(codes.size + 1) {
-      let slots: [int] = []
-      for s in 0..slots_used { slots.add(-1) }
-      let to = _run(self, codes, 0, i, slots)
-      if to >= 0 { return Hit(t, i, to, slots) }
+      let places: [int] = []
+      for s in 0..slots { places.add(-1) }
+      let to = _run(self, codes, 0, i, places)
+      if to >= 0 { return Hit(t, i, to, places) }
     }
     none
   }
   /// Where it ends when it fits right at `from`. None when it does not.
   fn end_at(codes: [int], from: int): int? {
-    let slots: [int] = []
-    for s in 0..slots_used { slots.add(-1) }
-    let to = _run(self, codes, 0, from, slots)
+    _read()
+    let places: [int] = []
+    for s in 0..slots { places.add(-1) }
+    let to = _run(self, codes, 0, from, places)
     if to >= 0 { to } else { none }
   }
-  fn slots_used = slots
-
   fn all(t: text): [Hit] {
     let codes = codes_of(t)
     let out: [Hit] = []
@@ -106,13 +117,7 @@ type Op =
   Behind(one: Op, not: bool) |
   Done
 
-fn pattern(source: text, fold = false, lines = false): Pattern {
-  let reader = _Reader(codes_of(source), fold)
-  let ops = reader.any_of()
-  if reader.at < reader.source.size { fail "a bracket is missing in {source}" }
-  ops.add(Done)
-  Pattern(ops, reader.groups * 2, fold, lines)
-}
+fn pattern(source: text, fold = false, lines = false) = Pattern(source, fold, lines)
 
 // ---- reading one ----
 let _space = [9, 13, 32, 32, 160, 160, 5760, 5760, 8192, 8202, 8232, 8233, 8239, 8239, 8287, 8287, 12288, 12288, 65279, 65279]
@@ -162,13 +167,18 @@ class _Reader {
   }
 
   fn any_of(): [Op] {
-    let first = all_of()
-    if !next("|") { return first }
-    let rest = any_of()
-    let out: [Op] = [Either(1, first.size + 2)]
-    for op in first { out.add(op) }
-    out.add(Jump(rest.size + 1))
-    for op in rest { out.add(op) }
+    let ways = [all_of()]
+    while next("|") { ways.add(all_of()) }
+    // How many steps come after a way, until the end of the last one.
+    var left = ways.sum(w => w.size + 2) - 2
+    let out: [Op] = []
+    for way, i in ways {
+      let last = i == ways.size - 1
+      if !last { out.add(Either(1, way.size + 2)) }
+      for op in way { out.add(op) }
+      left -= way.size + 2
+      if !last { out.add(Jump(left + 1)) }
+    }
     out
   }
   fn all_of(): [Op] {

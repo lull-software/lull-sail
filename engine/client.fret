@@ -13,6 +13,8 @@ class Client {
   line: Line
   on_event: (ServerEvent) => nothing
   on_close: () => nothing
+  /// Hears every line as it came.
+  on_line: (text) => nothing
   _waiting: [int: job<Json>] = [:]
   _last = 0
 
@@ -28,6 +30,7 @@ class Client {
   fn close = line.close()
   fn _listen {
     while let said = try line.until("\n") catch { none } {
+      on_line(said.text)
       match line_of(said.text) {
         Event(event) => on_event(event)
         Result(id, value) => if let answer = _asked(id) { give(answer, value) }
@@ -47,8 +50,10 @@ class Client {
   }
 }
 
-fn connect(on_event: (ServerEvent) => nothing = _ => {}, on_close: () => nothing = () => {}, path: text = paths.socket()): Client {
-  let client = Client(try line.reach(path) catch { fail not_running }, on_event, on_close)
+fn connect(
+  on_event: (ServerEvent) => nothing = _ => {}, on_close: () => nothing = () => {}, path: text = paths.socket(), on_line: (text) => nothing = _ => {},
+): Client {
+  let client = Client(try line.reach(path) catch { fail not_running }, on_event, on_close, on_line)
   start client._listen()
   client
 }

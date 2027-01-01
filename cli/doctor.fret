@@ -1,0 +1,134 @@
+// Checks that everything the config needs is in place, and says how to fix what is not.
+use ../core/config { Config, Gate, Ollama, Speech }
+use ../core/fields { name_of }
+use ../core/pattern { pattern }
+use ../core/servers/server { music_server }
+use ../core/tools { enabled_servers }
+use ../core/types { Provider, providers }
+use ../engine/client { connect }
+use ../engine/config_file { read_config }
+use ../engine/desktop { list_apps }
+use ../engine/models { is_installed, model }
+use ../engine/programs { on_path, run_within }
+use ../engine/speakers { list_speakers }
+use ../engine/t3 { read_projects }
+use ../engine/voice { player_command }
+use ./needs { ollama_has, wanted_models }
+use ./show { describe }
+use ./status { ask_status }
+use ./terminal { out }
+use system
+
+var _to_fix = 0
+fn _ok(line: text) { out("ok    {line}") }
+fn _note(line: text) { out("      {line}") }
+fn _fix(line: text) { _to_fix++; out("fix   {line}") }
+
+fn doctor_command {
+  let read = read_config()
+  let config = read.config
+  for p in read.problems { _fix("Config: {p}") }
+  for id in wanted_models(config) {
+    let label = model(id).label
+    if is_installed(id) { _ok(label) } else { _fix("{label} is not installed. Run: lull-sail setup") }
+  }
+  let recorder = ["pw-record", "parec", "arecord"].pick(c => on_path(c) != none)
+  if recorder != none { _ok("Microphone recorder: {recorder}") } else { _fix("No recorder found. Install pipewire (pw-record).") }
+  if let request = config.request { _check_whisper(request) }
+  _check_local_model(config.gate)
+  _check_providers(config)
+  _check_servers(config)
+  if config.tools.t3 { _check_t3() }
+  if config.tools.desktop { _check_desktop() }
+  if config.speak.enabled {
+    let player = try player_command(44100, none).first else none
+    if player != none { _ok("Answers are read aloud ({player.split("/").last})") }
+    else { _fix("No audio player found, so answers are not read aloud. Install pipewire (pw-play).") }
+  }
+  if !config.speakers.empty { _check_speakers(config.speakers) }
+  if on_path("notify-send") != none { _ok("Notifications (notify-send)") }
+  else { _note("notify-send missing: answers only show in the app and the bar") }
+  _check_daemon()
+  out(if _to_fix == 0 { "\nAll good." } else { "\n{_to_fix} thing{if _to_fix == 1 { "" } else { "s" }} to fix." })
+  if _to_fix > 0 { system.exit(1) }
+}
+
+fn _check_whisper(request: Speech) {
+  match request {
+    Whisper(server, model, language, threads) => {
+      if let found = on_path(server) { _ok("whisper.cpp server: {found}") }
+      else { _fix("whisper-server not found ({server}). Install whisper.cpp or set request.server.") }
+    }
+    else => {}
+  }
+}
+
+fn _check_local_model(gate: Gate) {
+  let model = gate.model ?? ""
+  if model == "" { return _note("No second local model (gate.model)") }
+  if gate.api != Ollama { return _ok("Local model {model} at {gate.url} (not checked)") }
+  let has = ollama_has(gate, model)
+  if has == none { _fix("Ollama is not answering at {gate.url}. Without it fewer requests are recognised.") }
+  else if has == true { _ok("Local model {model} in Ollama") }
+  else { _fix("Ollama does not have {model}. Run: ollama pull {model}") }
+}
+
+fn _check_providers(config: Config) {
+  let clis = config.clis
+  let command = (p: Provider) => match p { Claude => clis.claude.command, Codex => clis.codex.command, Antigravity => clis.antigravity.command }
+  let mine = config.provider
+  let name = name_of(providers, mine)
+  if let where = on_path(command(mine)) { _check_sign_in(mine, where) }
+  else { _fix("{name}: \"{command(mine)}\" is not on PATH. Install it or set providers.{name}.command.") }
+  for other, p in providers { if p != mine { _note("{other}: {if on_path(command(p)) != none { "installed" } else { "not installed" }}") } }
+}
+let _signed_in = pattern(`"loggedIn"\\s*:\\s*true`)
+fn _check_sign_in(provider: Provider, where: text) {
+  let ask = (args: [text]) => try run_within([where] + args, "", 15000) else system.Ran(-1, "", "")
+  match provider {
+    Claude => {
+      let said = ask(["auth", "status", "--json"])
+      if said.code == 0 && _signed_in.fits(said.out + said.err) { _ok("Claude is signed in ({where})") }
+      else { _fix("Claude is not signed in. Run: claude, then /login") }
+    }
+    Codex => if ask(["login", "status"]).code == 0 { _ok("Codex is signed in ({where})") } else { _fix("Codex is not signed in. Run: codex login") }
+    Antigravity => _ok("Antigravity found ({where}); sign-in is checked on the first request")
+  }
+}
+
+fn _check_servers(config: Config) {
+  for name, server in enabled_servers(config.tools) {
+    match server.launch {
+      Online(kind, url, headers) => _ok("MCP server {name} ({url})")
+      Local(command, args, env) => {
+        if let found = on_path(command) { _ok("MCP server {name} ({found})") }
+        else if name == music_server { _fix("tools.music is on, but {command} is not on PATH. Install Lull Music.") }
+        else { _fix("MCP server {name}: \"{command}\" is not on PATH. Fix tools.servers.{name}.") }
+      }
+    }
+  }
+}
+
+fn _check_t3 {
+  let t3 = on_path("t3") ?? return _fix("tools.t3 is on, but t3 is not on PATH. Install T3 Code or turn it off.")
+  try { _ok("T3 Code ({t3}), {read_projects().size} projects") } catch why { _fix("Could not read the T3 Code projects: {why}") }
+}
+
+fn _check_desktop {
+  if on_path("wpctl") == none { return _fix("tools.desktop is on, but wpctl is not on PATH. Install wireplumber.") }
+  _ok("Apps and sound: {list_apps().size} apps, started with {if on_path("uwsm") != none { "uwsm" } else { "systemd-run and gio" }}")
+}
+
+fn _check_speakers(picked: [text]) {
+  let connected = try list_speakers() else return _fix("Sail cannot list the speakers (pw-dump), so it plays on the default output.")
+  for name in picked {
+    if let found = connected.pick(s => s.name == name) { _ok("Speaker: {found.description}") }
+    else { _note("Not connected, skipped until it is: {name}") }
+  }
+}
+
+fn _check_daemon {
+  let status = try ask_status(connect()) else return _note("Daemon not running. Start it with: lull-sail daemon")
+  _ok("Daemon running, {describe(status).lower}")
+  for p in status.problems { _fix(p.message) }
+}

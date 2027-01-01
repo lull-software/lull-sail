@@ -1,0 +1,67 @@
+// What Sail does now, live, and what it was asked before.
+use ../core/fields { object }
+use ../core/protocol { GetStatus, History, ServerEvent, Status, Subscribe, status_of }
+use ../core/types { record_of }
+use ../engine/client { Client, connect }
+use ../engine/config_file { laid_out }
+use ./local { local_time }
+use ./options { options_of }
+use ./show { describe, turn_line }
+use ./terminal { out }
+use json
+use json { Json, Number, Words }
+use system
+use time
+
+fn status_from(answer: Json): Status = status_of(answer) ?? fail "The daemon gave no status."
+fn ask_status(daemon: Client): Status = status_from(daemon.call(GetStatus))
+
+fn status_command(args: [text]) {
+  let as_json = options_of(args, ["json"]).given.has("json")
+  let answer = connect().call(GetStatus)
+  if as_json { return out(laid_out(answer, "  ")) }
+  let s = status_from(answer)
+  out(describe(s))
+  out("Provider: {answer.words("provider") ?? ""}")
+  out("Speech: {s.engines.listen}{if let request = s.engines.request { ", requests: {request}" } else { "" }}")
+  out("Gate: {s.engines.gate ?? "wake word and idea phrases only"}")
+  let up = (time.now() - s.stats.started_at) / 1000
+  out("Heard {s.stats.utterances} utterances in {s.stats.audio_seconds.round} s of audio; {s.stats.gated} were for Sail, {s.stats.turns} requests sent.")
+  out("CPU {s.stats.cpu_percent}% of one core lately ({s.stats.cpu_seconds.fixed(1)} s in {up.round} s), memory {s.stats.rss_mb} MB.")
+  for p in s.problems { out("Problem: {p.message}") }
+}
+
+fn watch_command(args: [text]) {
+  let as_json = options_of(args, ["json"]).given.has("json")
+  let never: job<nothing> = later()
+  let hung_up = () => system.exit()
+  if as_json {
+    // As the daemon says it, also what this version does not know.
+    let daemon = connect(on_close: hung_up, on_line: line => {
+      let said = try json.read(line) else return
+      if said.things().has("event") { out(said.text()) }
+    })
+    out(object(["event": Words("status"), "data": daemon.call(Subscribe)]).text())
+  } else {
+    var last = ""
+    let show = (s: Status) => {
+      let line = describe(s)
+      if line != last { out("{local_time(time.now())}  {line}") }
+      last = line
+    }
+    let daemon = connect(event => match event { TurnEnded(record) => out(turn_line(record)), StatusChanged(s) => show(s) }, hung_up)
+    show(status_from(daemon.call(Subscribe)))
+  }
+  never.wait
+}
+
+fn history_command(args: [text]) {
+  let given = options_of(args, ["json"], ["n"]).given
+  let asked = (given["n"] ?? "").trim.num ?? 0
+  // The daemon gives its usual number for 0.
+  let limit = if asked == 0 { 20 } else if asked < 0 { 0 } else { max(1, min(asked, 1000).floor) }
+  let turns = connect().call(History(limit))
+  if given.has("json") { return out(laid_out(turns, "  ")) }
+  if turns.list().empty { return out("Nothing asked yet.") }
+  for t in turns.list() { if let record = record_of(t) { out("{turn_line(record)}\n") } }
+}

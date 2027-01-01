@@ -1,0 +1,28 @@
+// The output devices, and the ones Sail talks on.
+use ../core/fields { all_words, object }
+use ../core/protocol { Configure, GetConfig, GetSpeakers, config_info_of, speaker_of }
+use ../engine/client { connect }
+use ./terminal { number_to, out }
+
+fn speakers_command(args: [text]) {
+  let daemon = connect()
+  let list = () => daemon.call(GetSpeakers).list().map(s => speaker_of(s) ?? fail "The daemon gave no name for a speaker.")
+  var all = list()
+  if !args.empty {
+    let picked = if args == ["default"] { [] } else {
+      args.map(a => all[(number_to(all.size, a) ?? fail "Pick numbers from 1 to {all.size}, or default.") - 1].name)
+    }
+    daemon.call(Configure(object(["speakers": all_words(picked)])))
+    all = list()
+  }
+  let chosen = (config_info_of(daemon.call(GetConfig)) ?? fail "The daemon gave no settings.").config.speakers
+  for s, i in all {
+    let on = if chosen.empty { s.default } else { chosen.has(s.name) }
+    let notes = (if s.default { ["default"] } else { [] }) + if s.connected { [] } else { ["not connected"] }
+    out("{if on { "*" } else { " " }} {i + 1}  {s.description}{if notes.empty { "" } else { " ({notes.join(", ")})" }}")
+  }
+  out()
+  out(if chosen.empty { "Sail talks on the system's default output." }
+    else { "Sail talks on the ones marked *, all at once, or on the default output when none of them is connected." })
+  out("Pick with: lull-sail speakers 1 3, or: lull-sail speakers default")
+}

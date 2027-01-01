@@ -1,0 +1,33 @@
+// How the terminal shows what Sail does.
+use ../core/fields { name_of }
+use ../core/pattern { pattern }
+use ../core/protocol { Status }
+use ../core/types { Idea, TurnRecord, providers }
+use ./local { local_time }
+
+fn describe(s: Status): text {
+  if let q = s.question {
+    return if let all = q.choices { "Asks: {q.title}\n{listed(all)}" } else { "Asks: {q.title}. Answer with: lull-sail allow | deny" }
+  }
+  if s.muted { return "Muted" }
+  match s.phase {
+    Listening => if s.speaking { "Listening, someone is talking" } else { "Listening" }
+    Capturing => "Taking down {if s.route == Idea { "an idea" } else { "a request" }}: \"{s.draft?.text ?? ""}\""
+    Thinking => "Asking {name_of(providers, s.provider)}"
+    FollowUp => "Listening for a follow-up"
+    Talking => "Reading the answer aloud"
+  }
+}
+fn listed(choices: [text]) = (choices.map((c, i) => "  {i + 1}. {c}") + ["Answer with: lull-sail allow <number> | deny"]).join("\n")
+
+let _line_ends = pattern("\n+")
+fn turn_line(record: TurnRecord): text {
+  let t = record.turn
+  let time = local_time(t.status.ended_at ?? t.started_at)
+  let how = match t.status {
+    Done(at) => "{_line_ends.replace(t.reply, hit => "\n    ")}{if let note = record.note { "\n    saved to {note}" } else { "" }}"
+    Failed(at, why) => "failed: {why.message}"
+    else => t.status.word
+  }
+  "{time}  {if t.route == Idea { "idea" } else { "ask " }}  {t.request ?? t.heard}\n    {how}"
+}

@@ -4,10 +4,10 @@ use system
 fn _initialize(capabilities: text) = `{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"capabilities":${capabilities}}}`
 
 test "a server that was given a folder runs, answers and stops as it would without Sail in between" {
-  let program = "{new_folder()}/mcp_run"
+  let program = "{new_folder()}/lull-sail"
   let fret = system.env("FRET") ?? "fret"
-  check(system.run("{fret} build --debug mcp_run.fret -o {program}").code == 0)
-  let server = system.launch("{program} sh -c {"cat; exit 3"} sh /notes")
+  check(system.run("{fret} build --debug lull_sail.fret -o {program}").code == 0)
+  let server = system.launch("{program} mcp-run sh -c {"cat; exit 3"} sh /notes")
   server.say(_initialize(`{"roots":{},"elicitation":{}}`))
   check(server.hear() == _initialize(`{"elicitation":{}}`))
   server.say(`{"method":"tools/list"}`)
@@ -15,9 +15,9 @@ test "a server that was given a folder runs, answers and stops as it would witho
   server.typed.close()
   check(server.wait() == 3)
   // Claude Code stops a server with a signal, which that one gets to hear.
-  let told = system.launch("{program} sh -c {"trap 'echo bye; exit 4' TERM; echo up; while :; do sleep 0.05; done"}")
+  let told = system.launch("{program} mcp-run sh -c {"trap 'echo bye; exit 4' TERM; echo up; while :; do sleep 0.05; done"}")
   check(told.hear() == "up")
   told.stop()
   check(told.hear() == "bye" && told.wait() == 4)
-  check(system.run("{program} /no/such/server").code == 1)
+  check(system.run("{program} mcp-run /no/such/server").code == 1)
 }
