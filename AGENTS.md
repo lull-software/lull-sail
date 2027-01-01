@@ -31,6 +31,11 @@ Sail moves from TypeScript to Fret (https://github.com/trueferret-labs/fret), on
 - `node scripts/sound.ts <file.wav>` gives the sound part of both versions the same input and ends with 1 when they differ. It says at its top what it needs.
 - `node scripts/compare/compare.ts` compares the two versions of `core/`: sentences, values such as the config, and stories of events through the state machine. It needs `npm ci`. Run it after a change to either version, with `--share 1` for every sentence and `exams` for the exams, of which it prints only the number of differences.
 - The tests of `core/` are ported to `tests/*.fret`, with what they share in `tests/common/`.
+- `engine/server.fret` is the socket, `lines` what goes over it, `client` its client, and `phones/` the phone link. `phones/tls.rs` opens the system's OpenSSL once phones are on, and never touches the network itself.
+- `engine/children.fret` starts the programs that answer for Sail. Start such a program only through it: it gives each a process group of its own, which ends when Sail stops or is killed, and takes out what a Claude Code session left in the environment.
+- `engine/providers/` has the CLIs, `servers`, `sign_outs` and `other_apps` the user's MCP servers, and `gate_model` the local model. `mcp_run.fret` is `src/mcp-run.ts`.
+- `engine/` also has `hearing` (from sound to a verdict), `talking`, `clock`, `cpu`, `config_file`, `history`, `timer_file`, and the notifications in `feedback`. What they need of other parts, they are given.
+- After a change to either version of these, run what compares them: `node scripts/socket.ts`, `node scripts/compare/providers.ts --turns 800` or `node scripts/compare/engine.ts`. Each ends with 1 when they differ, needs `npm ci`, and uses stand-ins for every other program. Run them one at a time: on a busy computer the TypeScript misses the last words of a CLI.
 - `scripts/check.sh` runs every check of the Fret code. `scripts/fret.sh` finds the compiler: `FRET`, the `PATH`, or the one a checkout of Fret builds.
 
 ## Repo map
