@@ -1,0 +1,193 @@
+// Sail's own MCP server and its smaller tools: the welcome, the user's commands, the timers, the places to look and what was just said.
+use ../core/config { Config, Tools }
+use ../core/lookup/sources { Source, Tasks }
+use ../core/routines/examples { examples }
+use ../core/tools { describe_tool }
+use ../engine/commands { command_tools, describe_command }
+use ../engine/mcp { Asking, Tool, approve_tool, serve_mcp, takes }
+use ../engine/own_tools { own_tools }
+use ../engine/recall { recall_tool }
+use ../engine/source_tool { describe_source, source_tool }
+use ../engine/timer_tools { timer_tools }
+use ../engine/weather { WeatherService }
+use ../engine/welcome { describe_welcome, first_start, has_default_route, user_is_there, welcome_tool }
+use ./kit/asked { Asked, call_tool }
+use ./kit/stand_ins { new_folder, why }
+use files
+use json
+use system
+use time
+
+// ---- the server ----
+fn _served(tools: [Tool], lines: [text]): [text] {
+  let said: [text] = []
+  var next = 0
+  serve_mcp(tools, "1.0", () => { next++; if next <= lines.size { lines[next - 1] } else { none } }, line => said.add(line))
+  said
+}
+let _echo = Tool("echo", "Says it again.", takes(), args => args.words("say") ?? fail "Nothing to say.", reads: true)
+
+test "answers each request, and nothing else" {
+  let said = _served([_echo], [
+    `{"id":1,"method":"initialize","params":{"protocolVersion":"x"}}`, `{"method":"notifications/initialized"}`, `{"id":"a","method":"ping"}`,
+    "not json", "5", `{"id":2,"method":"tools/call","params":{"name":"echo","arguments":{"say":"hi"}}}`,
+    `{"id":3,"method":"tools/call","params":{"name":"echo"}}`, `{"id":4,"method":"tools/call","params":{"name":"rm"}}`, `{"id":5,"method":"x"}`,
+  ])
+  check(said == [
+    `{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"x","capabilities":{"tools":{}},"serverInfo":{"name":"lull","version":"1.0"}}}`,
+    `{"jsonrpc":"2.0","id":"a","result":{}}`,
+    `{"jsonrpc":"2.0","id":null,"error":{"code":-32700,"message":"Parse error."}}`,
+    `{"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"hi"}]}}`,
+    `{"jsonrpc":"2.0","id":3,"result":{"content":[{"type":"text","text":"Nothing to say."}],"isError":true}}`,
+    `{"jsonrpc":"2.0","id":4,"error":{"code":-32602,"message":"Unknown tool."}}`, `{"jsonrpc":"2.0","id":5,"error":{"code":-32601,"message":"Method not found."}}`,
+  ])
+}
+test "has the tools of a group only while that group is on" {
+  var on: [text] = []
+  swap system.env with n => if n.starts("LULL_") { if on.has(n) { "1" } else { none } } else { system.env(n) }
+  let names = () => own_tools((method, params) => fail "nobody asks", WeatherService()).map(t => t.name)
+  let always = ["approve", "set_welcome", "list_commands", "set_command", "list_timers", "set_timer", "change_timer", "set_source", "read_file", "allow_file"]
+  check(names() == always)
+  on = ["LULL_RECALL"]
+  check(names() == always + ["recent_speech"])
+  on = ["LULL_T3", "LULL_DESKTOP"]
+  check(names() == always + ["t3_projects", "t3_recent", "t3_threads", "t3_thread", "t3_start_thread", "t3_send_message", "get_volume", "open_app", "set_volume"])
+}
+test "lets a call run only after a yes, and never when it could not ask" {
+  let plain = (tool: text, input: json.Json) => { let it = describe_tool(tool, input); Asking(it.title, it.detail) }
+  let call = `{"tool_name":"mcp__mail__send","input":{"to":"a"}}`
+  let with = (answer: text) => call_tool([approve_tool(Asked(answers: ["ask": answer]).daemon(), plain)], "approve", call)
+  check(with(`{"allow":true,"reason":""}`) == `{"behavior":"allow","updatedInput":{"to":"a"}}`)
+  check(with(`{"allow":false,"reason":"The user said no."}`) == `{"behavior":"deny","message":"The user said no."}`)
+  check(with("null").starts(`{"behavior":"deny"`))
+  let broken = approve_tool(Asked().daemon(), (tool, input) => fail "it is too long")
+  check(call_tool([broken], "approve", call) == `{"behavior":"deny","message":"Sail could not ask the user: it is too long"}`)
+}
+test "tells the tool which choice the user took" {
+  var taken = -1
+  let asked = Asked(answers: ["ask": `{"allow":true,"choice":2}`])
+  let approve = approve_tool(asked.daemon(), (tool, input) => Asking("Which?", "", ["a", "b"], i => taken = i))
+  call_tool([approve], "approve", `{"tool_name":"x","input":{}}`)
+  check(taken == 1 && asked.asked == [`ask {"title":"Which?","detail":"","choices":["a","b"],"tool":"x"}`])
+}
+
+// ---- the user's own commands ----
+let _SET = "mcp__lull__set_command"
+let _workout = examples["Workout"] ?? fail "there is no such example"
+let _morning = `"name":"Morning","phrases":["Wake up, let's get to work","work time"]`
+let _steps = `"steps":[{"do":"open","app":"Firefox"},{"do":"exercise","name":"Squats","sets":3,"reps":12,"rest":90},{"do":"ask","request":"What is in my calendar today?"}]`
+fn _with_workout = Asked(Config(routines: ["Workout": _workout]))
+fn _question(input: text) = describe_command(_with_workout().daemon(), _SET, json.read(input))
+
+test "asks with every phrase and every step of a command in full" {
+  let it = _question("\{{_morning},{_steps}}")
+  check(it?.title == "Save your command \"Morning\"")
+  check(it?.detail == "When you say:\n\"Wake up, let's get to work\"\n\"work time\" (after \"Hey Sail\", because it is short)\n\n" +
+    "Sail does this:\n1. Open Firefox\n2. Squats, 3 sets of 12 reps, 90 seconds of rest\n3. Ask \"What is in my calendar today?\"")
+  check(describe_command(Asked().daemon(), "mcp__lull__set_welcome", json.read("\{}")) == none)
+}
+test "saves, changes and removes a command as the question showed it" {
+  let asked = _with_workout()
+  let tools = command_tools(asked.daemon())
+  check(call_tool(tools, "set_command", "\{{_morning},{_steps}}") == "Saved. The user starts it with \"Wake up, let's get to work\".")
+  call_tool(tools, "set_command", `{"name":"workout","enabled":false}`)
+  check(call_tool(tools, "set_command", `{"name":"Workout","remove":true}`) == "Removed \"Workout\".")
+  check(json.read(asked.patches[0]) == json.read("\{\"routines\":\{\"Morning\":\{\"enabled\":true,{_morning.cut(17)},{_steps}}}}"))
+  let changed = json.read(asked.patches[1]).at("routines/Workout")
+  check(changed.yes("enabled") == false && changed.at("steps") == _workout.json.at("steps"))
+  check(asked.patches[2] == `{"routines":{"Workout":null}}`)
+  check(_question(`{"name":"workout","enabled":false}`)?.title == "Change your command \"Workout\"")
+  check((_question(`{"name":"workout","enabled":false}`)?.detail ?? "").starts("It is turned off."))
+  check(_question(`{"name":"Workout","remove":true}`)?.title == "Remove your command \"Workout\"")
+  check(json.read(call_tool(tools, "list_commands")).at("Workout") == _workout.json)
+}
+test "refuses a command that is wrong before it asks, and one that a question cannot show whole" {
+  let trouble = (input: text) => why(() => _question(input))
+  check(trouble("\{{_morning},\"steps\":[\{\"do\":\"run\",\"command\":\"rm -rf ~\"}]}").has("step 1"))
+  check(trouble(`{"name":"Morning"}`) == "A new command needs phrases and steps.")
+  check(trouble("\{\"name\":\"Morning\",\"phrases\":[\"start my workout\"],{_steps}}").has("already belongs to \"Workout\""))
+  check(trouble(`{"name":"Nothing","remove":true}`) == "The user has no command called \"Nothing\".")
+  let long = (0..20).map(i => `{"do":"say","text":"${"x".repeat(400)}"}`).join(",")
+  check(trouble("\{{_morning},\"steps\":[{long}]}").has("too long"))
+}
+
+// ---- the welcome ----
+let _ITEMS = `["The weather today in Antwerp","Unread emails that need an answer"]`
+
+test "saves the whole welcome, or turns it off and keeps it" {
+  let asked = Asked()
+  let tool = [welcome_tool(asked.daemon())]
+  check(call_tool(tool, "set_welcome", `{"items":${_ITEMS}}`).has("(1) The weather today in Antwerp (2) Unread emails that need an answer"))
+  check(call_tool(tool, "set_welcome", `{"enabled":false}`) == "The welcome is off.")
+  check(asked.patches == [`{"welcome":{"enabled":true,"items":${_ITEMS}}}`, `{"welcome":{"enabled":false}}`])
+  check(why(() => call_tool(tool, "set_welcome", `{"items":"the weather"}`)) == "Give items or enabled.")
+}
+test "asks with the whole welcome as Claude wrote it" {
+  let of = (input: text) => describe_welcome("mcp__lull__set_welcome", json.read(input))
+  let save = of(`{"items":${_ITEMS}}`)
+  check(save?.title == "Save this as your welcome" && save?.detail == "1. The weather today in Antwerp\n2. Unread emails that need an answer")
+  check([`{"enabled":true}`, `{"items":[]}`, `{"enabled":false}`].map(i => of(i)?.title) == ["Turn on your welcome", "Empty your welcome", "Turn off your welcome"])
+  check(describe_welcome("mcp__lull__media", json.read("\{}")) == none)
+}
+test "welcomes once for each start of the computer, also when the daemon restarts" {
+  let file = "{new_folder()}/state/boot"
+  check(first_start(file, "boot-1\n") && !first_start(file, "boot-1\n") && first_start(file, "boot-2\n") && !first_start(file, ""))
+}
+test "waits for the login and for a way out to the internet" {
+  let head = "Iface\tDestination\tGateway \tFlags\n"
+  let lan = "enp38s0\t0080A8C0\t00000000\t0001\n"
+  let zeros = "0".repeat(32)
+  let lo = "{zeros} 00 {zeros} 00 {zeros} ffffffff 00000001 00000000 00200200       lo\n"
+  check(!has_default_route(head + lan, lo) && has_default_route("{head}enp38s0\t00000000\t0180A8C0\t0003\n{lan}", lo))
+  check(has_default_route(head, lo + lo.replace("      lo", "   wlan0")))
+  // The box that the tests run in has no network.
+  check(!user_is_there((name, args) => "active\n"))
+  swap files.read with path => if path == "/proc/net/route" { "{head}enp38s0\t00000000\t0180A8C0\t0003\n" } else { "" }
+  check(user_is_there((name, args) => "active\n") && !user_is_there((name, args) => "lingering\n") && user_is_there((name, args) => fail "no loginctl"))
+}
+
+// ---- the timers and what was just said ----
+test "sets, steers and lists the timers through the daemon" {
+  let now = time.now()
+  let status = (timers: text) => `{"muted":false,"phase":"listening","provider":"claude","timers":[${timers}]}`
+  let timers = status(`{"id":"a","name":"pasta","seconds":600,"endsAt":${now + 300000},"left":null,"ringing":false},
+    {"id":"b","name":null,"seconds":60,"endsAt":null,"left":5000,"ringing":false},{"id":"c","name":"tea","seconds":60,"endsAt":${now},"left":null,"ringing":true}`)
+  let asked = Asked(answers: ["setTimer": timers, "steerTimer": status(""), "status": timers])
+  let tools = timer_tools(asked.daemon())
+  let said = call_tool(tools, "set_timer", `{"seconds":600,"name":"pasta"}`).lines
+  check(said[0] == "a: Pasta, set to 10 minutes, 5 minutes left, rings at {time.day(now + 300000).time}")
+  check(said.cut(1) == ["b: 1 minute, set to 1 minute, paused with 5 seconds left", "c: Tea, set to 1 minute, rings now"])
+  check(call_tool(tools, "change_timer", `{"do":"stop"}`) == "No timer runs.")
+  check(call_tool(tools, "list_timers").starts("It is {time.day(now).time}.\na: Pasta"))
+  check(asked.asked == [`setTimer {"seconds":600,"name":"pasta"}`, `steerTimer {"do":"stop"}`, "status null"])
+}
+test "tells Claude what was said, oldest first" {
+  let of = (answer: text) => call_tool([recall_tool(Asked(answers: ["recent": answer]).daemon())], "recent_speech")
+  check(of(`[{"secondsBefore":50,"text":"The settings page needs a dark mode"},{"secondsBefore":0,"text":"With a toggle."}]`) ==
+    "50 s before the request: The settings page needs a dark mode\n0 s before the request: With a toggle.")
+  check(of("[]") == "Sail heard nothing in the two minutes before the request.")
+}
+
+// ---- the places to look ----
+let _towns = `{"results":[{"name":"Antwerp","feature_code":"PPLA2","latitude":1,"longitude":2,"timezone":"Europe/Brussels","country":"Belgium"}]}`
+let _weather = `{"current":{"time":"2026-12-30T14:00","temperature_2m":6,"apparent_temperature":2,"weather_code":3,"wind_speed_10m":12},
+  "hourly":{"time":["2026-12-30T15:00"],"temperature_2m":[5],"precipitation_probability":[5],"precipitation":[0],"weather_code":[1],"wind_speed_10m":[10]}}`
+fn _sky = WeatherService(url => json.read(if url.has("geocoding") { _towns } else { _weather }))
+
+test "saves a town under its full name, a file the user allowed, and no other" {
+  let asked = Asked(Config(tools: Tools(files: ["~/todo.md"], sources: [Source(Tasks, "home", "~/home.md")])))
+  let save = (args: text) => call_tool([source_tool(asked.daemon(), _sky())], "set_source", args)
+  check(save(`{"for":"weather","in":"antwerp"}`).starts("Saved. The forecast for Antwerp, Belgium:\n"))
+  check(save(`{"for":"tasks","in":"~/todo.md"}`).starts("Saved."))
+  check(asked.patches.map(p => json.read(p).list("tools/sources").map(s => s.words("in") ?? "")) == [["~/home.md", "Antwerp, Belgium"], ["~/home.md", "~/todo.md"]])
+  check(why(() => save(`{"for":"tasks","in":"~/other.md"}`)).has("allow_file"))
+  check(why(() => save(`{"for":"email","in":"gmail"}`)) == "There is no server \"gmail\".")
+  check(asked.patches.size == 2)
+}
+test "asks with what a place is for" {
+  let title = (input: text) => describe_source("mcp__lull__set_source", json.read(input))?.title
+  check(title(`{"for":"weather","in":"Ghent"}`) == "Use Ghent for the weather")
+  check(title(`{"for":"tasks","about":"school","in":"~/s.md"}`) == "Look in ~/s.md for tasks about school")
+  check(title(`{"for":"other","about":"the menu","in":"https://a.be"}`) == "Look in https://a.be for the menu")
+  check(describe_source("mcp__lull__set_timer", json.read("\{}")) == none)
+}

@@ -1,6 +1,6 @@
 // What the user reads about a turn, for the notifications and the app.
 use ./pattern { pattern }
-use ./text { units }
+use ./text { first_units, units }
 use ./types { Antigravity, Ask, Claude, Codex, Done, Failed, Idea, Provider, Turn, TurnRecord }
 
 fn provider_name(provider: Provider) = match provider { Claude => "Claude", Codex => "Codex", Antigravity => "Antigravity" }
@@ -41,13 +41,5 @@ fn notification(record: TurnRecord): Notification? {
 /// At most this long, as `units` counts.
 fn clip(t: text, most: int): text {
   let whole = t.trim
-  if units(whole) <= most { return whole }
-  var size = 0
-  var i = 0
-  for c in whole {
-    size += units(c)
-    if size > most - 1 { break }
-    i++
-  }
-  "{whole.cut(0, i)}…"
+  if units(whole) <= most { whole } else { "{first_units(whole, most - 1)}…" }
 }

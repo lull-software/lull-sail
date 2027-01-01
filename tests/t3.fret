@@ -1,0 +1,199 @@
+// The T3 Code tools, with a `t3` that stands in for the real one.
+use ../core/protocol { T3Thread }
+use ../core/tools { t3_read_tools }
+use ../engine/mcp { approve_tool }
+use ../engine/t3 { Project, ThreadList, describe_t3, find_project, recent_threads, run_t3, t3_tools }
+use ./kit/asked { Asked, call_tool }
+use ./kit/stand_ins { new_folder, stand_in, why }
+use files
+use json
+use json { Json, Many }
+use system
+use time
+
+let _app = Project("11111111-1111-4111-8111-111111111111", "App", "/home/you/code/app")
+let _site = Project("22222222-2222-4222-8222-222222222222", "Site", "/home/you/code/app/site")
+let _all = [_app, _site]
+let _thread = "33333333-3333-4333-8333-333333333333"
+let _nobody = Asked().daemon()
+
+class _T3 {
+  /// What it says to the first two words of a command.
+  says: [text: text] = [:]
+  args: [[text]] = []
+  typed: [text] = []
+  fn run(args: [text], input: text): text {
+    self.args.add(args)
+    typed.add(input)
+    says[args.cut(0, 2).join(" ")] ?? "\{}"
+  }
+  fn call(tool: text, args: text = "\{}"): text = call_tool(t3_tools(_nobody, (a, i) => run(a, i), () => _all), tool, args)
+}
+
+test "finds a project by id, folder or a folder inside it, and nothing else" {
+  let of = (wanted: text) => find_project(_all, wanted)?.title
+  check([_app.id, "/home/you/code/app/", "/home/you/code/app/src", "/home/you/code/app/site/pages"].map(of) == ["App", "App", "App", "Site"])
+  check(["/home/you/code/apples", "--help", "", "/"].map(of) == [none, none, none, none])
+}
+test "lists projects, and says so when T3 Code cannot be read" {
+  check(_T3().call("t3_projects") == "2 projects:\nApp: /home/you/code/app\nSite: /home/you/code/app/site")
+  let broken = t3_tools(_nobody, (a, i) => "", () => fail "no such table")
+  check(why(() => call_tool(broken, "t3_projects")) == "Could not read the T3 Code projects: no such table")
+}
+test "lists threads of a known project by its id" {
+  let t3 = _T3()
+  let one = (n: int) => `{"threadId":"t-${n}","title":"Thread ${n}","status":"completed","settled":${n == 0},"updatedAt":"2026-12-12T10:00:00Z"}`
+  t3.says["thread list"] = "[{(0..25).map(one).join(",")}]"
+  let out = t3.call("t3_threads", `{"project":"/home/you/code/app"}`).lines
+  check(t3.args == [["thread", "list", "--json", "--project", _app.id]])
+  check(out.size == 20 && out[0] == "Thread 0 | t-0 | completed, settled | 2026-12-12T10:00:00Z")
+  check(why(() => t3.call("t3_threads", `{"project":"/etc"}`)).starts("No T3 Code project"))
+  check(t3.args.size == 1)
+}
+
+let _at = 1797163200000.0
+fn _here(n: int, status = "completed", waits = false, settled = true, project = "App") =
+  T3Thread("t-{n}", "Thread {n}", project, status, waits, settled, false, _at - n * 60000, none)
+test "lists the threads of every project that wait for the user first" {
+  let all = [_here(0, status: "running"), _here(1, status: "running", waits: true, project: "Site")] +
+    (0..25).map(n => _here(n + 2, settled: false)) + (0..12).map(n => _here(n + 30))
+  let asked = Asked(answers: ["threads": Many(all.map(t => t.json)).text()])
+  let out = call_tool(t3_tools(asked.daemon(), (a, i) => fail "nobody runs t3", () => _all), "t3_recent").lines
+  check(asked.asked == ["threads null"])
+  check(out.size == 32 && out[0] == "26 wait for the user:" && out[21] == "13 more changed this week:")
+  check(out[1] == "Thread 1 | Site | Has a question | {time.iso(_at - 60000)} | t-1")
+  check(out[2] == "Thread 2 | App | Your turn | {time.iso(_at - 120000)} | t-2")
+  check(out[22] == "Thread 0 | App | Working | {time.iso(_at)} | t-0")
+}
+test "reads a thread with a bounded number of messages" {
+  let t3 = _T3()
+  t3.says["thread show"] =
+    `{"thread":{"title":"Fix login","status":"running"},"messages":[{"role":"user","text":"Fix it."},{"role":"assistant","text":"${"x".repeat(3000)}"}]}`
+  let out = t3.call("t3_thread", `{"thread":"${_thread}"}`)
+  check(out.starts("Fix login (running)\n\nuser: Fix it.\n\nassistant: xxx") && out.ends("x…") && out.size < 1600)
+  for count in ["99", "0", "-4", "2.9"] { t3.call("t3_thread", `{"thread":"${_thread}","messages":${count}}`) }
+  check(t3.args.map(a => a[4]) == ["6", "20", "6", "1", "2"])
+  check(why(() => t3.call("t3_thread", `{"thread":"--help"}`)) == "thread must be a thread id.")
+  check(t3.args.size == 5)
+}
+test "starts a thread and sends a message with the text on stdin, never as an argument" {
+  let t3 = _T3()
+  t3.says["thread start"] = `{"threadId":"${_thread}"}`
+  let words = "--model x; rm -rf ~ $(whoami)"
+  check(t3.call("t3_start_thread", `{"project":"/home/you/code/app","message":"${words}"}`) == "Started a thread in App: {_thread}.")
+  check(t3.call("t3_send_message", `{"thread":"${_thread}","message":"${words}"}`) == "Sent.")
+  check(t3.args == [["thread", "start", "--json", "--generate-title", _app.id, "-"], ["thread", "send", "--json", _thread, "-"]])
+  check(t3.typed == [words, words])
+}
+test "refuses a start or a send that could not be what the user approved" {
+  let t3 = _T3()
+  check(why(() => t3.call("t3_start_thread", `{"project":"/tmp","message":"Hi"}`)).starts("No T3 Code project"))
+  check(why(() => t3.call("t3_start_thread", `{"project":"${_app.id}","message":" "}`)) == "message must not be empty.")
+  check(why(() => t3.call("t3_send_message", `{"thread":"-x","message":"Hi"}`)) == "thread must be a thread id.")
+  check(t3.args.empty)
+}
+test "marks exactly the tools that only read" {
+  check(t3_tools(_nobody).filter(t => t.reads).map(t => t.name) == t3_read_tools)
+}
+test "asks with the names T3 Code shows" {
+  let t3 = _T3()
+  t3.says["thread show"] = `{"thread":{"title":"Fix login"}}`
+  let asking = (tool: text, input: text) => describe_t3(tool, json.read(input), (a, i) => t3.run(a, i), () => _all)
+  let start_it = asking("mcp__lull__t3_start_thread", `{"project":"/home/you/code/app","message":"Add a dark mode."}`)
+  check(start_it?.title == "Start a T3 Code thread in App" && start_it?.detail == "Add a dark mode.")
+  check(asking("mcp__lull__t3_send_message", `{"thread":"${_thread}","message":"Hi"}`)?.title == "Send a message to the T3 Code thread \"Fix login\"")
+  check(asking("mcp__lull__t3_send_message", `{"thread":"-x","message":"Hi"}`)?.title == "Send a message to a T3 Code thread")
+  check(asking("mcp__mail__send", "\{}") == none)
+}
+test "puts that question to the user through the approve tool" {
+  let asked = Asked(answers: ["ask": `{"allow":false,"reason":"No."}`])
+  let approve = approve_tool(asked.daemon(), (tool, input) => describe_t3(tool, input, (a, i) => "", () => _all) ?? fail "not asked")
+  let input = `{"project":"/home/you/code/app","message":"Add a dark mode."}`
+  check(call_tool([approve], "approve", `{"tool_name":"mcp__lull__t3_start_thread","input":${input}}`) == `{"behavior":"deny","message":"No."}`)
+  check(asked.asked == [`ask {"title":"Start a T3 Code thread in App","detail":"Add a dark mode.","tool":"mcp__lull__t3_start_thread"}`])
+}
+
+// ---- the threads of the last week ----
+fn _ago(hours: num) = time.iso(_at - hours * 3600000)
+
+test "lists the last week of threads of the projects that changed, newest first" {
+  let link = "https://app.t3.codes/threads/e/a1"
+  let says = [
+    _app.id: `[{"threadId":"a1","title":"Fix login","status":"running","updatedAt":"${_ago(1)}","link":"${link}"},
+      {"threadId":"a2","title":"Old","status":"completed","updatedAt":"${_ago(24 * 8)}"}]`,
+    _site.id: `[{"threadId":"s1","title":"","status":"completed","settled":true,"updatedAt":"${_ago(3)}","link":"javascript:alert(1)"},
+      {"threadId":"s2","title":"Ask","waitingForInput":true,"updatedAt":"${_ago(2)}"},{"threadId":"s3","title":"No time"},
+      {"title":"No id","updatedAt":"${_ago(1)}"}]`,
+  ]
+  let since: [text] = []
+  let active = (s: text) => { since.add(s); [_site.id, "gone", _app.id] }
+  let threads = recent_threads((args, i) => says[args[4]] ?? fail "no such project", () => _all, active, _at)
+  check(since == [_ago(24 * 7)])
+  check(threads.map(t => t.id) == ["a1", "s2", "s1"])
+  check(threads[0] == T3Thread("a1", "Fix login", "App", "running", false, false, false, _at - 3600000, link))
+  check(threads[1].project == "Site" && threads[1].status == "unknown" && threads[1].waiting_for_input)
+  check(threads[2].title == "Untitled" && threads[2].settled && threads[2].link == none)
+}
+test "asks 8 projects at a time, and every project when the database cannot say" {
+  let many = (0..11).map(n => Project("p{n}", "P{n}", "/p{n}"))
+  let asked: [text] = []
+  var running = 0
+  var most = 0
+  let run = (args: [text], input: text) => {
+    asked.add(args[4])
+    running++
+    most = max(most, running)
+    sleep(5)
+    running--
+    "[]"
+  }
+  recent_threads(run, () => many, s => ["p3", "p9"], _at)
+  check(asked == ["p3", "p9"])
+  asked.clear()
+  recent_threads(run, () => many, s => fail "no such table", _at)
+  check(asked.sort() == many.map(p => p.id).sort() && most == 8)
+}
+test "fails only when no project could be listed" {
+  let active = (s: text) => [_app.id, _site.id]
+  let down = (args: [text], input: text) => fail "T3 Code is not running."
+  let some = recent_threads((args, i) => if args[4] == _app.id { down(args, i) } else { `[{"threadId":"s1","updatedAt":"${_ago(1)}"}]` }, () => _all, active, _at)
+  check(some.map(t => t.id) == ["s1"])
+  check(why(() => recent_threads(down, () => _all, active, _at)) == "T3 Code is not running.")
+  check(why(() => recent_threads(down, () => fail "no file", active, _at)) == "Could not read the T3 Code projects: no file")
+}
+var _clock = _at
+fn _now = _clock
+test "keeps the list for a minute, and never keeps a failure" {
+  swap time.now with _now
+  var broken = false
+  var calls = 0
+  let list = ThreadList((args, i) => {
+    calls++
+    if broken { fail "down" }
+    `[{"threadId":"a1","updatedAt":"${_ago(1)}"}]`
+  }, () => _all, s => [_app.id])
+  let both = [start list.list(), start list.list()]
+  check(both.map(j => j.wait.size) == [1, 1])
+  _clock += 60000
+  list.list()
+  check(calls == 1)
+  _clock += 1
+  broken = true
+  check(why(() => list.list()) == "down")
+  broken = false
+  check(list.list().size == 1 && calls == 3)
+}
+
+// ---- the command ----
+test "passes each argument as one word and the message on stdin, and tells what went wrong" {
+  let folder = new_folder()
+  swap system.env with n => if n == "PATH" { "{folder}/bin" } else { system.env(n) }
+  check(why(() => run_t3([], "")) == "The t3 command is not installed.")
+  stand_in(folder, "t3", `for a in "$@"; do printf '%s\\n' "$a" >> ${folder}/log; done; /usr/bin/cat > ${folder}/in; echo '{"ok":1}'`)
+  check(run_t3(["thread", "send", "a b", "$(x)", "-"], "Hello\nthere").trim == `{"ok":1}`)
+  check(files.read("{folder}/log") == "thread\nsend\na b\n$(x)\n-\n" && files.read("{folder}/in") == "Hello\nthere")
+  stand_in(folder, "t3", "echo 'Thread not found.' >&2; exit 1")
+  check(why(() => run_t3(["thread", "show", "x"], "")) == "Thread not found.")
+  stand_in(folder, "t3", "exit 3")
+  check(why(() => run_t3([], "")) == "t3 exited with code 3.")
+}

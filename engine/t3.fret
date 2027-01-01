@@ -1,0 +1,220 @@
+// T3 Code for Claude and for the app's Home. The tools run the `t3` command, which talks to the running T3 Code app. `t3` has no command
+// that lists projects, so the projects come from T3 Code's database, opened read-only.
+use ../core/fields { object, shown }
+use ../core/messages { clip }
+use ../core/pattern { pattern }
+use ../core/protocol { T3Thread, thread_of }
+use ../core/threads { thread_state, waits_for_you }
+use ./mcp { Asking, Daemon, Tool, field, full_name, takes }
+use ./paths { given, home }
+use ./programs { on_path, run_within }
+use data
+use json
+use json { Json, Nothing }
+use time
+
+/// Gives what `t3` says, with a text as what is typed into it. Fails with what it complains about.
+fn run_t3(args: [text], input: text): text {
+  let r = run_within([on_path("t3") ?? fail "The t3 command is not installed."] + args, input, 60000)
+  if r.code == 0 { return r.out }
+  let why = if r.err != "" { r.err } else { r.out }
+  fail clip(if why == "" { "t3 exited with code {r.code}." } else { why }, 500)
+}
+
+type Project { id: text, title: text, folder: text }
+fn _database = data.open("{given("T3CODE_HOME") ?? "{home()}/.t3"}/userdata/statev2.sqlite", read_only: true)
+fn read_projects: [Project] {
+  let db = _database()
+  let found: [Project] = try {
+    db.all("select project_id as id, title, workspace_root as folder from projection_projects where deleted_at is null and archived_at is null order by title")
+  } catch why { db.close(); fail why }
+  db.close()
+  found
+}
+type _Active { id: text }
+/// The ids of the projects with a thread that changed since an ISO time, most recent first.
+fn read_active_projects(since: text): [text] {
+  let db = _database()
+  let found: [_Active] = try {
+    db.all("select project_id as id from orchestration_v2_projection_threads where deleted_at is null and archived_at is null and updated_at >= {since} group by project_id order by max(updated_at) desc")
+  } catch why { db.close(); fail why }
+  db.close()
+  found.map(p => p.id)
+}
+fn _all(projects: () => [Project]): [Project] =
+  try { projects() } catch why { fail "Could not read the T3 Code projects: {why}" }
+
+/// A project by its id, its folder or a folder inside it. Only these reach `t3`.
+fn find_project(projects: [Project], wanted: text): Project? {
+  var place = wanted.trim
+  while place.size > 1 && place.ends("/") { place = place.cut(0, -1) }
+  projects.pick(p => p.id == place || p.folder == place) ?? projects.filter(p => place.starts("{p.folder}/")).sort(p => -p.folder.size).first
+}
+
+let _id = pattern("^[0-9a-f]\{8}-[0-9a-f-]\{4,}$", fold: true)
+/// Thread ids are UUIDs. Anything else could read as a flag.
+fn _thread_id(args: Json): text {
+  let id = (args.words("thread") ?? "").trim
+  if _id.fits(id) { id } else { fail "thread must be a thread id." }
+}
+fn _message(args: Json): text {
+  let words = (args.words("message") ?? "").trim
+  if words == "" { fail "message must not be empty." }
+  words
+}
+
+// ---- the threads of every project ----
+let _week = 7 * 86400000
+let _at_once = 8
+
+fn _thread(value: Json, project: text): T3Thread? {
+  let id = value.words("threadId") ?? ""
+  if id == "" { return none }
+  let title = value.words("title") ?? ""
+  let link = value.words("link") ?? ""
+  T3Thread(
+    id: id, title: if title == "" { "Untitled" } else { title }, project: project,
+    status: value.words("status") ?? "unknown", waiting_for_input: value.yes("waitingForInput") ?? false, settled: value.yes("settled") ?? false,
+    snoozed: value.yes("snoozed") ?? false, updated_at: time.read(value.words("updatedAt") ?? "") ?? return none,
+    link: if link.starts("https://") { link } else { none },
+  )
+}
+type _Listed = Threads(all: [T3Thread]) | Failed(why: text)
+fn _list(project: Project, run: ([text], text) => text): _Listed =
+  try { Threads(json.read(run(["thread", "list", "--json", "--project", project.id], "")).list().map(t => _thread(t, project.title)).filter(t => t != none)) }
+catch why { Failed(why) }
+
+/// The threads that changed in the last week, newest first. `t3` lists one project at a time and takes most of a second each, so T3 Code's
+/// database picks the projects that had a thread change, and they are asked 8 at a time. Every project is asked when the database cannot say.
+fn recent_threads(run: ([text], text) => text, projects: () => [Project], active: (text) => [text], now: num): [T3Thread] {
+  let since = now - _week
+  let all = _all(projects)
+  let ids = try active(time.iso(since)) else all.map(p => p.id)
+  let asked = ids.map(id => all.filter(p => p.id == id)).flat
+  let found: [T3Thread] = []
+  let failed: [text] = []
+  for i in 0..(asked.size / _at_once).ceil {
+    for job in asked.cut(i * _at_once, (i + 1) * _at_once).map(p => start _list(p, run)) {
+      match job.wait {
+        Threads(threads) => for t in threads { if t.updated_at >= since { found.add(t) } }
+        Failed(why) => failed.add(why)
+      }
+    }
+  }
+  if !failed.empty && failed.size == asked.size { fail failed[0] }
+  found.sort(t => -t.updated_at)
+}
+
+type _Kept { at: num, threads: job<_Listed> }
+/// The recent threads, kept for a minute, so going back and forth between windows runs `t3` once.
+class ThreadList {
+  run: ([text], text) => text = run_t3
+  projects: () => [Project] = read_projects
+  active: (text) => [text] = read_active_projects
+  _last: _Kept? = none
+
+  fn list: [T3Thread] {
+    let now = time.now()
+    if _last == none || now - _last.at > 60000 {
+      _last = _Kept(now, start { try { Threads(recent_threads(run, projects, active, now)) } catch why { Failed(why) } })
+    }
+    let kept = _last ?? return []
+    match kept.threads.wait {
+      Threads(threads) => threads
+      Failed(why) => { if _last?.at == kept.at { _last = none }; fail why }
+    }
+  }
+}
+
+// ---- for Claude ----
+fn t3_tools(daemon: Daemon, run: ([text], text) => text = run_t3, projects: () => [Project] = read_projects): [Tool] {
+  let project = (args: Json) =>
+    find_project(_all(projects), args.words("project") ?? "") ?? fail "No T3 Code project has that folder. t3_projects lists them."
+  let a_project = field("string", "The folder t3_projects gives.")
+  let a_thread = field("string", "The thread id t3_threads gives.")
+  [
+    Tool(
+      "t3_projects", "Lists the user's T3 Code projects: the title and the folder of each.", takes(),
+      args => {
+        let all = _all(projects)
+        (["{all.size} projects:"] + all.map(p => "{p.title}: {p.folder}")).join("\n")
+      },
+      reads: true,
+    ),
+    Tool(
+      "t3_recent",
+      "Lists the user's T3 Code threads of the last week in every project: first those that wait for the user, then the rest, newest " +
+        "first. Title, project, state, updated, id.",
+      takes(),
+      args => {
+        // From the daemon, so a question shares the list that Home keeps.
+        let all = daemon.call("threads", Nothing).list().map(thread_of).filter(t => t != none)
+        let waiting = all.filter(waits_for_you)
+        let rest = all.filter(t => !waits_for_you(t))
+        let line = (t: T3Thread) => [t.title, t.project, thread_state(t), time.iso(t.updated_at), t.id].join(" | ")
+        (["{waiting.size} wait for the user:"] + waiting.cut(0, 20).map(line) + ["{rest.size} more changed this week:"] + rest.cut(0, 10).map(line))
+          .join("\n")
+      },
+      reads: true,
+    ),
+    Tool(
+      "t3_threads", "Lists a T3 Code project's threads, newest first: title, id, status, updated.", takes(["project": a_project], ["project"]),
+      args => {
+        let threads = json.read(run(["thread", "list", "--json", "--project", project(args).id], "")).list().cut(0, 20)
+        let lines = threads.map(t => {
+          let all = t.things()
+          let settled = if t.yes("settled") == true { ", settled" } else { "" }
+          "{shown(all["title"])} | {shown(all["threadId"])} | {shown(all["status"])}{settled} | {shown(all["updatedAt"])}"
+        })
+        if lines.empty { "No threads." } else { lines.join("\n") }
+      },
+      reads: true,
+    ),
+    Tool(
+      "t3_thread", "Reads a T3 Code thread: its status and its latest messages.",
+      takes(["thread": a_thread, "messages": field("number", "How many of the latest messages, 1 to 20.")], ["thread"]),
+      args => {
+        let id = _thread_id(args)
+        let asked = (args.number("messages") ?? args.words("messages")?.num ?? 0).clamp(-1, 20).floor
+        let count = if asked == 0 { 6 } else { max(1, asked) }
+        let found = json.read(run(["thread", "show", "--json", "--messages", "{count}", id], ""))
+        let head = "{found.words("thread/title") ?? "null"} ({found.words("thread/status") ?? "null"})"
+        ([head] + found.list("messages").map(m => "{m.words("role") ?? "null"}: {clip(m.words("text") ?? "", 1500)}")).join("\n\n")
+      },
+      reads: true,
+    ),
+    Tool(
+      "t3_start_thread",
+      "Starts a T3 Code thread: a coding agent that works on the message in the project folder. The user may be asked first.",
+      takes(["project": a_project, "message": field("string", "The task, as a clear instruction for the agent.")], ["project", "message"]),
+      args => {
+        let message = _message(args)
+        let it = project(args)
+        let started = json.read(run(["thread", "start", "--json", "--generate-title", it.id, "-"], message))
+        "Started a thread in {it.title}: {started.words("threadId") ?? "no id"}."
+      },
+    ),
+    Tool(
+      "t3_send_message", "Sends a message to a T3 Code thread. A busy thread gets it as its next turn. The user may be asked first.",
+      takes(["thread": a_thread, "message": field("string")], ["thread", "message"]),
+      args => {
+        run(["thread", "send", "--json", _thread_id(args), "-"], _message(args))
+        "Sent."
+      },
+    ),
+  ]
+}
+
+/// The question for a T3 tool that changes something, with the names T3 Code shows, so the user approves what will happen. None for any
+/// other tool.
+fn describe_t3(tool: text, input: Json, run: ([text], text) => text = run_t3, projects: () => [Project] = read_projects): Asking? {
+  let detail = clip(input.words("message") ?? "", 2000)
+  if tool == full_name("t3_start_thread") {
+    let wanted = input.words("project")
+    let found = try find_project(projects(), wanted ?? "") else none
+    return Asking("Start a T3 Code thread in {clip(found?.title ?? wanted ?? "a project", 200)}", detail)
+  }
+  if tool != full_name("t3_send_message") { return none }
+  let title = (try json.read(run(["thread", "show", "--json", "--messages", "1", _thread_id(input)], "")).words("thread/title") else none) ?? ""
+  Asking(if title == "" { "Send a message to a T3 Code thread" } else { "Send a message to the T3 Code thread \"{clip(title, 200)}\"" }, detail)
+}

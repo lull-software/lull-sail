@@ -1,0 +1,92 @@
+// Sail's direct line to Lull Music, for the orders it carries out itself. Lull Music answers here for its own MCP server,
+// `lull-music-mcp`: one call per connection, a line of JSON each way. If it ever answers differently, the request goes to the provider,
+// which uses that server.
+use ../core/fields { object }
+use ../core/orders/command { QuickCommand }
+use ../core/orders/plan { MusicCall, NextTrack, PauseIt, PlayIt, PreviousTrack, SetVolume, quick_plan }
+use ../core/pattern { pattern }
+use ../core/routines/routine { Named, PauseMusic, Play, ResumeMusic }
+use ./desktop { Happened }
+use ./paths { given }
+use ./programs { unless_over }
+use json
+use json { Json, Number, Things, Words }
+use line
+use line { Line }
+use time
+
+/// How long it may take, in ms.
+let _look = 500
+/// Lull Music gives a song five seconds to load.
+let _act = 6000
+/// It fetches the songs of a vibe or a playlist first, and gives up after 15 seconds.
+let _play = 16000
+let _start = 15000
+
+let _nothing = Things([:])
+/// None when Lull Music is not running.
+fn _reach: Line? = try line.reach("{given("XDG_RUNTIME_DIR") ?? "/nonexistent"}/lull-music.sock") else none
+fn _call(tool: text, args: Json, within: num): text = _ask(_reach() ?? fail "Lull Music is not running.", tool, args, within)
+fn _ask(to: Line, tool: text, args: Json, within: num): text {
+  var over = false
+  unless_over(within, () => over, () => to.close())
+  to.say("{object(["tool": Words(tool), "arguments": args]).text()}\n".bytes)
+  let parts: [bytes] = []
+  while let more = to.hear() { parts.add(more) }
+  over = true
+  to.close()
+  let answer = json.read(join_bytes(parts).text)
+  let words = answer.words("text") ?? fail "Lull Music gave no answer."
+  if answer.yes("error") == true { fail words }
+  words
+}
+
+/// Plays a vibe or a playlist by its name, or pauses or resumes. `open` starts Lull Music when it is not running yet.
+fn play_named(play: Play, open: () => nothing) {
+  if let music = _reach() { _ask(music, "now_playing", _nothing, _look) } else {
+    // Nothing plays, so there is nothing to pause.
+    if play == PauseMusic { return }
+    open()
+    _wait_for_it()
+  }
+  match play {
+    PauseMusic => _call("pause", _nothing, _act)
+    ResumeMusic => _call("resume", _nothing, _act)
+    Named(name) => {
+      let is_vibe = _call("list_vibes", _nothing, _act).lines.any(line => line.lower.starts("- {name.lower} (id "))
+      if is_vibe { _call("play_vibe", object(["vibe": Words(name)]), _play) } else { _call("play_playlist", object(["playlist": Words(name)]), _play) }
+    }
+  }
+}
+/// Waits until Lull Music, which was just started, answers.
+fn _wait_for_it {
+  let until = time.clock() + _start
+  while time.clock() < until {
+    try { _call("now_playing", _nothing, _look); return } catch { sleep(300) }
+  }
+  fail "Lull Music did not start."
+}
+
+let _plays = pattern("^(?:Playing|Starting) \"", lines: true)
+/// Whether Lull Music plays right now.
+fn music_plays: bool = try _plays.fits(_call("now_playing", _nothing, _look)) else false
+
+fn _tool(call: MusicCall) = match call {
+  PauseIt => "pause", PlayIt => "resume", NextTrack => "next_track", PreviousTrack => "previous_track", SetVolume(percent) => "set_volume"
+}
+fn _args(call: MusicCall): Json = match call { SetVolume(percent) => object(["percent": Number(percent)]), else => _nothing }
+
+/// Carries out a command. None when it is for the provider after all. `start` is asked just before it happens, and can still call it off.
+/// Without a `reply` it may or may not have happened.
+fn run_quick(command: QuickCommand, start: () => bool): Happened? {
+  let now = try _call("now_playing", _nothing, _look) else return none
+  let plan = quick_plan(command, now) ?? return none
+  if !start() { return none }
+  try {
+    for call in plan.calls { _call(_tool(call), _args(call), _act) }
+    Happened(plan.reply, plan.note)
+  } catch {
+    let tried = plan.calls.map(_tool).join(", ")
+    Happened(none, "already called {tried}, but Lull Music did not confirm it: look at now_playing before you do it again")
+  }
+}

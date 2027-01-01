@@ -1,0 +1,32 @@
+// The Lull database, where ideas go. Every Lull app finds its folder in the same order (lull-app's docs/database-spec.md).
+use ./disk { write_new }
+use ./paths { given, home, join }
+use files
+use json
+use json { Words }
+
+/// `chosen` is false for the default, `~/lull`.
+type Database { folder: text, chosen: bool }
+fn database: Database {
+  if let folder = given("LULL_DATABASE") { return Database(_absolute(folder, "LULL_DATABASE"), true) }
+  let usual = Database(join(home(), "lull"), false)
+  let file = join(given("XDG_CONFIG_HOME") ?? "{home()}/.config", "lull/config.json")
+  let written = try { files.read(file) } catch why { if why.has("no such file") { return usual } else { fail why } }
+  let settings = match try json.read(written) else json.Nothing { Things(all) => all, else => fail "{file} is not a JSON object" }
+  let chosen = settings["database"] ?? return usual
+  Database(_absolute(chosen.words() ?? "", "\"database\" in {file}"), true)
+}
+fn _absolute(folder: text, name: text): text = if folder.starts("/") { folder } else { fail "{name} must be an absolute path" }
+
+/// Where idea notes go. Starts a new database in `~/lull` when the user chose no folder and none is there yet, so a spoken idea is saved
+/// before Lull was ever opened. A chosen folder that is missing fails instead: another folder would split the database over two places.
+fn ideas_folder: text {
+  let it = database()
+  let marker = join(it.folder, ".lull")
+  if !files.exists(marker) {
+    if it.chosen { fail "there is no Lull database in {it.folder}" }
+    files.make_folder(marker)
+    write_new("{marker}/config.json", "\{\n\t\"version\": 1\n}\n")
+  }
+  join(it.folder, "Ideas")
+}

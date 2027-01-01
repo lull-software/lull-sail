@@ -1,0 +1,4 @@
+// What people call a file or an app: its words, however it is written.
+rust "names.rs" {
+  fn words_of(name: text): [text]
+}

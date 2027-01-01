@@ -86,6 +86,17 @@ fn units(t: text): int {
   for c in t { n += if c.code > 65535 { 2 } else { 1 } }
   n
 }
+/// The start of a text, at most this long.
+fn first_units(t: text, most: int): text {
+  var size = 0
+  var i = 0
+  for c in t {
+    size += units(c)
+    if size > most { break }
+    i++
+  }
+  t.cut(0, i)
+}
 fn is_space(code: int) = code == 32 || code >= 9 && code <= 13 || code == 160 || code == 5760 || code >= 8192 && code <= 8202 || code == 8232 || code == 8233 || code == 8239 || code == 8287 || code == 12288 || code == 65279
 /// The words of a text as they were written, without the spaces between them.
 fn pieces(t: text): [text] {

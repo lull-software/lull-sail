@@ -1,0 +1,65 @@
+// "My school tasks are in school.md": Claude saves where to look, after the user's yes.
+use ../core/fields { object }
+use ../core/lookup/sources { Calendar, Email, Other, Source, Tasks, Weather, is_file, is_page, source_kinds, source_of, with_source }
+use ../core/lookup/weather { forecast_lines }
+use ../core/prompts { sources_note }
+use ./mcp { Asking, Daemon, Tool, field, full_name, one_of_these, takes }
+use ./weather { WeatherService }
+use json { Json, Many }
+
+fn _source(args: Json): Source = try { source_of(args) } catch why { fail "This cannot be saved: {why}." }
+
+/// The question for `set_source`. None for any other tool.
+fn describe_source(tool: text, input: Json): Asking? {
+  if tool != full_name("set_source") { return none }
+  let s = _source(input)
+  let about = if s.about == "" { "" } else { " about {s.about}" }
+  let what = match s.kind {
+    Weather => return Asking("Use {s.place} for the weather", _from_now_on)
+    Tasks => "tasks{about}"
+    Email => "email{about}"
+    Calendar => "the calendar{about}"
+    Other => s.about
+  }
+  Asking("Look in {s.place} for {what}", _from_now_on)
+}
+let _from_now_on = "From now on. You can change it in Settings."
+
+fn source_tool(daemon: Daemon, weather: WeatherService): Tool = Tool(
+  "set_source",
+  "Saves where Sail looks something up from now on: the town for the weather, the file or server with tasks, the server with email or a " +
+    "calendar, or a page for anything else. The user approves it first.",
+  takes(
+    [
+      "for": one_of_these(source_kinds.keys),
+      "about": field(
+        "string",
+        "Which of them, in the words of the user, such as \"school\" or \"opening hours of the gym\". Leave it out when it is for all of " +
+          "them. Always give it for \"other\".",
+      ),
+      "in": field(
+        "string",
+        "A town for the weather. Else the path of a file from allow_file, the name of an MCP server you have, or for \"other\" also the " +
+          "address of a web page.",
+      ),
+    ],
+    ["for", "in"],
+  ),
+  args => {
+    let source = _source(args)
+    let tools = daemon.config().tools
+    let save = (one: Source) => daemon.configure(["tools": _sources(with_source(tools.sources, one))])
+    if is_file(source.place) && !tools.files.has(source.place) { fail "Sail may not read that file yet. Call allow_file first." }
+    if source.kind == Weather {
+      let town = weather.towns(source.place).first ?? fail "No town is called \"{source.place}\". Ask how it is spelled."
+      save(Source(Weather, "", town.label))
+      return "Saved. The forecast for {town.label}:\n{forecast_lines(weather.forecast(town))}"
+    }
+    if !is_file(source.place) && !is_page(source.place) && tools.servers[source.place]?.rules.enabled != true {
+      fail "There is no server \"{source.place}\"."
+    }
+    save(source)
+    "Saved.{sources_note([source])}"
+  },
+)
+fn _sources(all: [Source]): Json = object(["sources": Many(all.map(s => s.json))])

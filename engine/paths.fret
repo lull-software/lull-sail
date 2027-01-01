@@ -3,12 +3,13 @@ use files
 use system
 
 let _APP = "lull-sail"
-fn _home = system.env("HOME") ?? "/"
-fn _given(name: text): text? {
+fn home = system.env("HOME") ?? "/"
+/// A variable that is set to something.
+fn given(name: text): text? {
   let given = system.env(name) ?? ""
   if given == "" { none } else { given }
 }
-fn _xdg(name: text, otherwise: text) = "{_given(name) ?? "{_home()}/{otherwise}"}/{_APP}"
+fn _xdg(name: text, otherwise: text) = "{given(name) ?? "{home()}/{otherwise}"}/{_APP}"
 
 fn data = _xdg("XDG_DATA_HOME", ".local/share")
 fn state_folder = _xdg("XDG_STATE_HOME", ".local/state")
@@ -20,16 +21,28 @@ fn workspace = "{data()}/workspace"
 fn sign_outs = "{state_folder()}/sign-outs.json"
 /// What the user's voice sounds like, as numbers. No sound.
 fn voiceprint = "{data()}/voiceprint.json"
+/// The start of the computer that Sail last saw.
+fn boot = "{state_folder()}/boot"
 fn sounds = "{_xdg("XDG_CACHE_HOME", ".cache")}/sounds"
 /// For what only lives as long as the program, such as its socket.
 fn runtime: text {
-  if let folder = _given("XDG_RUNTIME_DIR") { return "{folder}/{_APP}" }
-  "{_given("TMPDIR") ?? "/tmp"}/{_APP}-{system.run("id -u").out.trim}"
+  if let folder = given("XDG_RUNTIME_DIR") { return "{folder}/{_APP}" }
+  "{given("TMPDIR") ?? "/tmp"}/{_APP}-{system.run("id -u").out.trim}"
 }
-fn socket = _given("LULL_SAIL_SOCKET") ?? "{runtime()}/daemon.sock"
+fn socket = given("LULL_SAIL_SOCKET") ?? "{runtime()}/daemon.sock"
 fn echo_config = "{runtime()}/echo.conf"
 
 /// Makes a folder that only the user can look into.
 fn make_private(folder: text) {
   if !files.exists(folder) { system.run("mkdir -p -m 700 {folder}") }
 }
+
+/// `more` seen from a folder, without the `.` and `..` in it.
+fn join(folder: text, more: text): text {
+  let out: [text] = []
+  for part in "{folder}/{more}".split("/") {
+    if part == ".." { out.take(out.size - 1) } else if part != "" && part != "." { out.add(part) }
+  }
+  "/{out.join("/")}"
+}
+fn expand_home(path: text): text = if path == "~" { home() } else if path.starts("~/") { join(home(), path.cut(2)) } else { path }

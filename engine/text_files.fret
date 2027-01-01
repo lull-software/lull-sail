@@ -1,0 +1,136 @@
+// Claude reads only the files in `tools.files`, and only the user's yes puts one there.
+use ../core/fields { all_words, object }
+use ../core/messages { clip }
+use ../core/text { first_units, units }
+use ./disk { changed, items }
+use ./mcp { Asking, Daemon, Tool, field, full_name, takes }
+use ./names { words_of }
+use ./paths { expand_home, home, join }
+use files
+use json { Json, Words }
+
+let _endings = [".md", ".markdown", ".txt"]
+let _most_folders_deep = 6
+let _most_entries = 200000
+let _most_letters = 40000
+let _most_choices = 6
+
+/// ~/Notes/todo.md for a file in the home folder, as the user knows it.
+fn short_path(file: text, home: text): text = if file.starts("{home}/") { "~{file.cut(home.size)}" } else { file }
+
+/// Folders on a network drive: each one read there can take seconds.
+fn network_mounts(mountinfo: text): [text] {
+  let out: [text] = []
+  for line in mountinfo.lines {
+    let parts = line.split(" - ")
+    if parts.size > 1 && ["fuse.", "nfs", "cifs", "smb", "9p", "davfs"].any(kind => parts[1].starts(kind)) {
+      out.add(parts[0].split(" ")[4].replace(`\\040`, " "))
+    }
+  }
+  out
+}
+
+fn _ending(name: text): text? = _endings.pick(e => name.lower.ends(e))
+fn _squash(name: text) = words_of(name).join("")
+
+type _Found { file: text, exact: bool, changed: num }
+/// The text files the user may mean: the one at a path, or all that match words from their name and folders. One whose whole name matches
+/// comes first, then the one changed last. By words it looks on this computer only. A path may lead to a network drive.
+fn find_files(wanted: text, home: text, skip: [text]): [text] {
+  if wanted.starts("/") || wanted.starts("~/") {
+    let path = if wanted.starts("/") { join("", wanted) } else { join(home, wanted.cut(2)) }
+    let real = try files.full(path) else return []
+    return if _ending(real) != none && changed(real) != none { [real] } else { [] }
+  }
+  let name = wanted.cut(0, wanted.size - (_ending(wanted) ?? "").size)
+  let words = words_of(name)
+  if words.empty { return [] }
+  let found: [_Found] = []
+  var folders = [home]
+  var entries = 0
+  for _ in 0.._most_folders_deep {
+    let next: [text] = []
+    for folder in folders {
+      let inside = try items(folder) else continue
+      entries += inside.size
+      if entries > _most_entries { break }
+      for entry in inside {
+        let file = "{folder}/{entry.name}"
+        if entry.name.starts(".") || entry.name == "node_modules" { continue }
+        if entry.folder && !skip.has(file) { next.add(file) }
+        let ending = _ending(entry.name)
+        if !entry.file || ending == none { continue }
+        let base = _squash(entry.name.cut(0, -ending.size))
+        let whole = _squash(folder.cut(home.size)) + base
+        if !words.all(w => whole.has(w)) || !words.any(w => base.has(w)) { continue }
+        found.add(_Found(file, base == _squash(name), changed(file) ?? 0))
+      }
+    }
+    folders = next
+  }
+  found.sort(f => -f.changed).sort(f => if f.exact { 0 } else { 1 }).map(f => f.file)
+}
+
+class TextFiles {
+  daemon: Daemon
+  home: text = home()
+  /// The file the user said yes to or picked, by what was asked for, so it never opens another one than they saw.
+  _agreed: [text: text] = [:]
+
+  /// The question for `allow_file`. None for any other tool.
+  fn describe(tool: text, input: Json): Asking? {
+    if tool != full_name("allow_file") { return none }
+    let wanted = _wanted(input)
+    let found = find_files(wanted, home, network_mounts(files.read("/proc/self/mountinfo"))).map(file => short_path(file, home))
+    if found.empty { fail "no Markdown or text file matches \"{clip(wanted, 80)}\"" }
+    let detail = "From now on, when you ask for it and for your welcome."
+    _agreed.drop(wanted)
+    if found.size == 1 {
+      _agreed[wanted] = found[0]
+      return Asking("Read {clip(found[0], 290)}", detail)
+    }
+    let choices = found.cut(0, _most_choices)
+    let more = found.size - choices.size
+    let rest = " {more} more {if more == 1 { "file matches" } else { "files match" }}: if it is none of these, say no and name its folder."
+    Asking(
+      "Read one of these files", if more > 0 { detail + rest } else { detail }, choices,
+      i => if let file = choices.at(i) { _agreed[wanted] = file },
+    )
+  }
+
+  fn tools: [Tool] = [
+    Tool(
+      "read_file", "Reads a Markdown or text file the user lets Sail read.", takes(["path": field("string")], ["path"]),
+      args => {
+        let file = _allowed().pick(f => f == args.words("path")) ?? fail "The user does not let Sail read that file. Use allow_file."
+        let words = files.read(expand_home(file))
+        if units(words) > _most_letters { "{first_units(words, _most_letters)}\n\n[The file goes on. Only its start is here.]" }
+        else if words == "" { "The file is empty." }
+        else { words }
+      },
+      reads: true,
+    ),
+    Tool(
+      "allow_file",
+      "Finds Markdown and text files in the home folder and asks the user which one Sail may read from now on. Returns the path of that " +
+        "one for read_file.",
+      takes(
+        [
+          "name": field(
+            "string",
+            "Its path, or words from its name and, when the user named one, its folder, such as \"todo\" or \"notes groceries\".",
+          ),
+        ],
+        ["name"],
+      ),
+      args => {
+        let file = _agreed[_wanted(args)] ?? fail "The user was not asked about that file."
+        let allowed = _allowed()
+        if !allowed.has(file) { daemon.configure(["tools": object(["files": all_words(allowed + [file])])]) }
+        "Sail may read {file} from now on."
+      },
+    ),
+  ]
+  fn _allowed: [text] = daemon.config().tools.files
+}
+fn _wanted(input: Json): text = (input.words("name") ?? "").trim
