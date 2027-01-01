@@ -1,0 +1,125 @@
+// Claude Code 2.1.357 is played by a script. It answers `mcp_status` with the file `status`, and keeps the servers it was told to add, with the
+// sign-in, in files: Claude Code keeps a sign-in by the name and the address.
+use ../core/servers/check as offers
+use ../core/servers/server { Http, Launch, Local, McpServer, Online, Rules }
+use ../engine/servers { check_servers, sign_in, sign_out, start_of }
+use ./kit/stand_ins { new_folder, stand_in, until, why }
+use files
+use system
+
+fn _cli(folder: text) = `cd ${folder}
+echo "$1 $2 $3" >> log
+if [ "$1" = mcp ]; then
+  case "$2" in
+    add) echo "$8" > "added-$7";;
+    login)
+      [ -t 0 ] || exit 1
+      case "$3" in
+        never) exec sleep 60;;
+        noapps) echo "SDK auth failed: Incompatible auth server: does not support dynamic client registration"; exit 1;;
+      esac
+      cp "added-$3" signed;;
+    remove) cmp -s "added-$5" signed && rm signed; rm -f "added-$5";;
+  esac
+  exit 0
+fi
+for file; do :; done
+echo "mode $(stat -c %a "$file")" >> log
+state=needs-auth
+[ -f signed ] && grep -qF "$(cat signed)" "$file" && state=connected
+asked=0
+while read -r line; do
+  asked=$((asked + 1))
+  list='[{"name":"a","status":"pending"}]'
+  [ $asked -lt 3 ] || list=$(sed "s/STATE/$state/" status)
+  printf '{"type":"control_response","response":{"subtype":"success","response":{"mcpServers":%s}}}\\n' "$list"
+done`
+
+class _Play {
+  folder = new_folder()
+  fn claude = "{folder}/bin/claude"
+  /// What Claude Code is going to say of the servers.
+  fn says(status: text) {
+    stand_in(folder, "claude", _cli(folder))
+    files.write("{folder}/status", "[{status}]")
+  }
+  fn look(servers: [text: Launch]): [text: offers.ServerCheck] {
+    let all: [text: McpServer] = [:]
+    for name, launch in servers { all[name] = McpServer(launch, Rules()) }
+    check_servers(all, claude(), ["mcp_run"])
+  }
+}
+fn _env(folder: text, name: text): text? = match name { "LULL_SAIL_SOCKET" => "{folder}/run/daemon.sock", "XDG_DATA_HOME" => "{folder}/data", else => none }
+fn _web(name: text, headers: [text: text] = [:]) = Online(Http, "https://{name}.example/mcp", headers)
+fn _prints(words: text) = Local("sh", ["-c", "printf '%s' \"$1\" >&2; exit 1", "sh", words], [:])
+fn _failed(name: text, error: text) = "\{\"name\":{to_json(name)},\"status\":\"failed\",\"error\":{to_json(error)}}"
+
+test "tells what a server offers, and which tools only look" {
+  let p = _Play()
+  swap system.env with n => _env(p.folder, n) ?? system.env(n)
+  p.says(`{"name":"slow","status":"connected","tools":[{"name":"peek","annotations":{"readOnly":true}},{"name":"get_and_wipe","annotations":{"destructive":true}},
+    {"name":"search_pages","annotations":{}},{"name":"send_page","annotations":{}}]}`.replace("\n", ""))
+  let tools = [offers.ServerTool("peek", true), offers.ServerTool("get_and_wipe", false), offers.ServerTool("search_pages", true), offers.ServerTool("send_page", false)]
+  check(p.look(["slow": Local("sh", [], [:])]) == ["slow": offers.Ready(tools)])
+}
+test "says in plain words what is wrong, and keeps the keys to itself" {
+  let p = _Play()
+  swap system.env with n => _env(p.folder, n) ?? system.env(n)
+  p.says([
+    _failed("dies", "Connection closed"), _failed("typo", "Connection closed"), _failed("npm", "Connection closed"),
+    _failed("badkey", "Server rejected the configured Authorization header (HTTP 401)."), _failed("nokey", "Dynamic Client Registration rejected (HTTP 401): "),
+    _failed("nohost", "ECONNREFUSED: Unable to connect."),
+  ].join(","))
+  let found = p.look([
+    "gone": Local("not-a-command-here", [], [:]), "dies": _prints("Error: API_KEY is not set"), "typo": _prints("npm error code E404\nnpm error 404 Not Found"),
+    "npm": _prints("npm error network Look at the network.\nnpm error A complete log of this run can be found in: /x.log"),
+    "badkey": _web("badkey", ["Authorization": "Bearer x"]), "nokey": _web("nokey"), "nohost": _web("nohost"), "silent": Local("sh", [], [:]),
+  ])
+  check(found["gone"] == offers.Broken("There is no \"not-a-command-here\" on this computer."))
+  check(found["dies"] == offers.Broken("It stopped right away: API_KEY is not set"))
+  check(found["typo"] == offers.Broken("There is no package with this name. Look for a typo."))
+  check(found["npm"] == offers.Broken("It stopped right away: npm error network Look at the network."))
+  check(found["badkey"] == offers.Broken("It did not accept the key.") && found["nokey"] == offers.WantsKey)
+  check(found["nohost"] == offers.Broken("Nothing answers at nohost.example."))
+  check(found["silent"] == offers.Broken("It started, but does not answer."))
+  check(files.read("{p.folder}/log").has("mode 600") && files.list("{p.folder}/run").empty)
+}
+test "signs in through Claude Code, and leaves the sign-in of the user's own one alone" {
+  let p = _Play()
+  swap system.env with n => _env(p.folder, n) ?? system.env(n)
+  p.says(`{"name":"pages","status":"STATE"}`)
+  let now = () => p.look(["pages": _web("pages")])["pages"]
+  let own = "{p.folder}/signed"
+  files.write(own, "https://pages.example/mcp\n")
+  check(now() == offers.SignIn)
+  sign_out("pages", p.claude())
+  check(files.exists(own))
+  sign_in("pages", Http, "https://pages.example/mcp", p.claude())
+  check(now() == offers.Ready([]))
+  sign_out("pages", p.claude())
+  check(now() == offers.SignIn)
+}
+test "offers no sign-in over plain http, where Claude Code refuses it" {
+  let p = _Play()
+  swap system.env with n => _env(p.folder, n) ?? system.env(n)
+  p.says(`{"name":"lan","status":"needs-auth"},{"name":"here","status":"needs-auth"}`)
+  let found = p.look(["lan": Online(Http, "http://homeassistant.local:8123/api/mcp", [:]), "here": Online(Http, "http://127.0.0.1:8123/mcp", [:])])
+  check(found == ["lan": offers.WantsKey, "here": offers.SignIn])
+}
+test "says so when a service only takes a key, and stops while the browser is open" {
+  let p = _Play()
+  swap system.env with n => _env(p.folder, n) ?? system.env(n)
+  p.says("")
+  check(why(() => sign_in("noapps", Http, "https://noapps.example/mcp", p.claude())) == "It does not let Sail sign in. Use a key instead.")
+  let mine = start why(() => sign_in("never", Http, "https://never.example/mcp", p.claude()))
+  until(() => files.read("{p.folder}/log").has("mcp login never"))
+  sign_out("never", p.claude())
+  check(mine.wait == "The sign-in did not finish. Try it again.")
+  check(why(() => sign_in("x", Http, "https://x.example", "/no/claude")) == "Tools need Claude Code, which is not installed.")
+}
+test "a server with a folder starts through mcp_run, and no other does" {
+  let env = ["KEY": "x"]
+  check(start_of(Local("npx", ["fs", "~/Notes"], env), ["sail", "run"]) == Local("sail", ["run", "npx", "fs", "~/Notes"], env))
+  check(start_of(Local("npx", ["memory"], env), ["sail", "run"]) == Local("npx", ["memory"], env))
+  check(start_of(_web("x"), ["sail", "run"]) == Online(Http, "https://x.example/./mcp", [:]))
+}

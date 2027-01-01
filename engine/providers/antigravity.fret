@@ -1,0 +1,48 @@
+// Google's Antigravity CLI (`agy`), on the user's Google AI plan. The Gemini CLI no longer serves individual accounts, so this is how a Gemini
+// subscription is used.
+use ../../core/config { Cli as Options }
+use ../../core/fields { name_of }
+use ../../core/pattern { pattern }
+use ../../core/prompts { first_turn_prompt }
+use ../../core/provider_models { antigravity_models, effort_levels }
+use ./provider { Cli, Provider, Reading, Request, printed, run_cli }
+use json { Json }
+
+fn antigravity_cli(command: text) = Cli("Antigravity", command, pattern(`conversation "[^"]*" not found|conversation not found`, fold: true))
+
+/// Tools never get permission, as print mode has nobody to ask, and the terminal is in a sandbox. The prompt is attached to its flag, because a
+/// bare -p takes the next flag as its prompt.
+fn antigravity_args(options: Options, request: Request): [text] {
+  let args = ["--output-format", "stream-json", "--sandbox", "--disable-slash-commands"]
+  let add = (flag: text, value: text) => { if value != "" { args.add(flag); args.add(value) } }
+  let resume = request.resume ?? ""
+  add("--model", options.model ?? "")
+  if let effort = options.effort { add("--effort", name_of(effort_levels, effort)) }
+  add("--conversation", resume)
+  args.add("--print={if resume == "" { first_turn_prompt(request.instructions, request.prompt) } else { request.prompt }}")
+  args
+}
+
+/// It tells its steps, not the text as it grows, so the answer appears when it is done.
+fn read_antigravity(into: Reading): (Json) => nothing = said => {
+  match said.words("event") ?? "" {
+    "init" => { into.session = said.words("conversation_id") ?? into.session }
+    "result" => {
+      into.session = said.words("result/conversation_id") ?? into.session
+      let error = said.words("result/error")
+      if said.words("result/status") == "ERROR" || (error ?? "") != "" { into.failure = error ?? "failed" } else { into.final = said.words("result/response") }
+    }
+    else => {}
+  }
+}
+
+fn antigravity_provider(options: Options): Provider {
+  let cli = antigravity_cli(options.command)
+  Provider(
+    () => antigravity_models(printed(cli, ["models"])),
+    (request, on_text) => {
+      let reading = Reading()
+      run_cli(cli, antigravity_args(options, request), none, request.folder, reading, read_antigravity(reading), on_text)
+    },
+  )
+}

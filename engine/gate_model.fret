@@ -1,0 +1,58 @@
+// The local model that decides whether a sentence is for Sail, through the API of Ollama or any server that speaks like OpenAI's.
+use ../core/config { Gate, Ollama }
+use ../core/fields { object }
+use ../core/gate { model_messages, model_schema, model_verdict }
+use ../core/types { Verdict }
+use json
+use json { Json, Many, Nothing, Number, Words, Yes }
+use web
+
+let _ANSWER_MS = 20000
+
+type GateModel {
+  label: text
+  classify: (text) => Verdict
+  /// Loads the model ahead of the first utterance, so that one is not slow.
+  warm: () => nothing
+}
+/// None when no model is set. `names` and `dutch` are for its instructions.
+fn open_gate_model(gate: Gate, names: [text], dutch: bool): GateModel? {
+  let model = gate.model ?? ""
+  if model == "" { return none }
+  let ask = (t: text) => _ask(gate, model, Many(model_messages(t, names, dutch).map(m => m.json)))
+  GateModel(model, t => model_verdict(ask(t)), () => { ask("warm up") })
+}
+
+fn _ask(gate: Gate, model: text, messages: Json): text {
+  var base = gate.url
+  while base.ends("/") { base = base.cut(0, -1) }
+  if gate.api == Ollama {
+    let answer = _post("{base}/api/chat", object([
+      "model": Words(model), "messages": messages, "stream": Yes(false), "format": model_schema, "think": Yes(false), "keep_alive": Words(gate.keep_alive),
+      "options": object(["temperature": Number(0), "num_predict": Number(32)]),
+    ]))
+    let error = answer.body.words("error") ?? ""
+    if error != "" || !answer.ok { fail if error == "" { "Ollama answered {answer.status}" } else { error } }
+    return answer.body.words("message/content") ?? ""
+  }
+  let schema = object(["name": Words("gate"), "schema": model_schema, "strict": Yes(true)])
+  let answer = _post("{base}/v1/chat/completions", object([
+    "model": Words(model), "messages": messages, "temperature": Number(0), "max_tokens": Number(32),
+    "response_format": object(["type": Words("json_schema"), "json_schema": schema]),
+  ]))
+  let error = answer.body.at("error")
+  if error != Nothing && error != Words("") || !answer.ok { fail error.words("message") ?? "The model server answered {answer.status}" }
+  answer.body.words("choices/0/message/content") ?? ""
+}
+type _Said { ok: bool, status: int, body: Json }
+fn _post(url: text, body: Json): _Said {
+  let said: job<_Said> = later()
+  start {
+    try {
+      let r = web.send(url, body.text().bytes, head: ["content-type": "application/json"])
+      give(said, _Said(r.ok, r.status, json.read(r.text)))
+    } catch why { give_up(said, why) }
+  }
+  start { sleep(_ANSWER_MS); give_up(said, "The operation was aborted due to timeout") }
+  said.wait
+}

@@ -1,0 +1,44 @@
+use ../core/servers/pasted { Field }
+use ../engine/other_apps { other_servers }
+use ../engine/paths
+use ./kit/stand_ins { new_folder }
+use files
+use system
+
+fn _write(home: text, file: text, what: text) {
+  files.make_folder(files.folder_of("{home}/{file}"))
+  files.write("{home}/{file}", what)
+}
+let _NOTION = `{"type":"http","url":"https://mcp.notion.com/mcp"}`
+
+test "finds the servers of each app, with their keys, and nothing else" {
+  swap system.env with n => if n == "CLAUDE_CONFIG_DIR" { none } else { system.env(n) }
+  let home = new_folder()
+  _write(home, ".claude.json", `{"oauthAccount":{"emailAddress":"someone@example.com"},"mcpServers":{"notion":${_NOTION}},"projects":{
+    "/home/you/app":{"mcpServers":{"db":{"command":"npx","args":["db-mcp"],"env":{"DB_KEY":"made-up"}}}},"/home/you/empty":{}}}`)
+  _write(home, ".gemini/settings.json", `{"theme":"dark","mcpServers":{"notion":${_NOTION},"git":{"httpUrl":"https://git.example/mcp"}}}`)
+  let found = other_servers(home)
+  check(found.map(s => s.server.name) == ["notion", "db", "git"])
+  check(found.map(s => s.from) == [["Claude Code", "Gemini CLI"], ["Claude Code"], ["Gemini CLI"]])
+  check(found[1].server.fields == [Field("DB_KEY", "made-up")])
+  check(!"{found}".has("someone@example.com"))
+}
+test "leaves out what Sail added itself for a sign-in, and what Claude Code cannot reach" {
+  swap system.env with n => if n == "CLAUDE_CONFIG_DIR" { none } else { system.env(n) }
+  let home = new_folder()
+  _write(home, ".claude.json", `{"projects":{${to_json(paths.workspace())}:{"mcpServers":{"notion":${_NOTION}}}},"mcpServers":{
+    "socket":{"type":"ws","url":"wss://x.example/mcp"},"inside":{"type":"sdk"}}}`)
+  check(other_servers(home).empty)
+}
+test "asks for a key that is only a name in the other app" {
+  swap system.env with n => if n == "CLAUDE_CONFIG_DIR" { none } else { system.env(n) }
+  let home = new_folder()
+  _write(home, ".claude.json", "\{\"mcpServers\":\{\"pages\":\{\"url\":\"https://x.example\",\"headers\":\{\"Authorization\":\"Bearer $\{PAGES_KEY}\"}}}}")
+  check(other_servers(home)[0].server.fields == [Field("Authorization", "", "Bearer ")])
+}
+test "finds none without those apps, or in a file it cannot read" {
+  swap system.env with n => if n == "CLAUDE_CONFIG_DIR" { none } else { system.env(n) }
+  let home = new_folder()
+  _write(home, ".claude.json", "\{ \"mcpServers\": ")
+  check(other_servers(home).empty)
+}

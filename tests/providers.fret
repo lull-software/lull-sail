@@ -1,0 +1,163 @@
+// Event shapes copied from real runs of claude 2.1.346, codex 0.177.3 and agy 1.5.24, trimmed to the fields that are read.
+use ../core/config { ClaudeCli, Cli as Options, Tools }
+use ../core/provider_models { High, Low }
+use ../core/types { TurnError }
+use ../engine/children { Exit }
+use ../engine/providers/antigravity { antigravity_args, antigravity_cli, antigravity_provider, read_antigravity }
+use ../engine/providers/claude { Mcp, claude_args, claude_cli, read_claude }
+use ../engine/providers/codex { codex_args, codex_cli, codex_provider, codex_typed, read_codex }
+use ../engine/providers/fake { fake_provider }
+use ../engine/providers/provider
+use ../engine/providers/provider { Answered, Cli, Outcome, Reading, Refused, Reply, Request, run_cli }
+use ./kit/stand_ins { new_folder, stand_in, why }
+use files
+use json
+use json { Json }
+use time
+
+fn _feed(read: (Json) => nothing, lines: [text]) { for l in lines { read(json.read(l)) } }
+fn _said(text: text) = `{"type":"stream_event","event":{"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"${text}"}}}`
+fn _code(outcome: Outcome): text = match outcome { Refused(why) => why.code, else => "answered" }
+fn _claude(lines: [text], err: text = ""): Outcome {
+  let r = Reading()
+  _feed(read_claude(r), lines)
+  r.outcome(claude_cli("claude"), Exit(1, err))
+}
+let _ASKED = Request("what is the boiling point of water", "Be brief.", none, "/tmp")
+fn _again(session: text) = Request(_ASKED.prompt, _ASKED.instructions, session, "/tmp")
+
+test "claude: tells which tools Claude uses, and shows only what it says after them" {
+  let used: [text] = []
+  let r = Reading()
+  _feed(read_claude(r, name => used.add(name)), [
+    `{"type":"stream_event","event":{"type":"message_start"}}`, _said("Let me see."),
+    `{"type":"stream_event","event":{"type":"content_block_start","index":0,"content_block":{"type":"tool_use","id":"toolu_0","name":"mcp__home__lamp","input":{}}}}`,
+    `{"type":"stream_event","event":{"type":"message_start"}}`,
+    `{"type":"stream_event","event":{"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}}`,
+    _said("✓ Turned the desk lamp on."),
+  ])
+  check(used == ["mcp__home__lamp"] && r.text == "✓ Turned the desk lamp on.")
+}
+test "claude: the text grows, and the answer comes with the session" {
+  let r = Reading()
+  _feed(read_claude(r), [`{"type":"system","subtype":"init","session_id":"s-1"}`, _said("100 °C"), _said(" at sea level.")])
+  check(r.text == "100 °C at sea level." && r.reply() == none)
+  _feed(read_claude(r), [`{"type":"result","is_error":false,"result":"100 °C at sea level.","session_id":"s-1"}`])
+  check(r.reply() == Reply("100 °C at sea level.", "s-1"))
+}
+test "claude: tells a lost session, a sign-in and a limit apart" {
+  let lost = `"type":"result","subtype":"error_during_execution","is_error":true`
+  check(_code(_claude(["\{{lost}}"], "No conversation found with session ID: gone")) == "session_lost")
+  check(_code(_claude([`{${lost},"errors":["No conversation found with session ID: s-gone"]}`])) == "session_lost")
+  check(_code(_claude([], "Invalid API key · Please run /login")) == "not_signed_in")
+  check(_code(_claude([`{"type":"result","is_error":true,"result":"You've hit your usage limit · resets 6pm"}`])) == "limit")
+  check(_claude([]) == Refused(TurnError("failed", "Claude exited with code 1.")))
+}
+test "claude: only offers the configured tools, and nothing that edits or runs" {
+  let mcp = Mcp("/run/claude-mcp.json", Tools())
+  let after = (args: [text], flag: text) => args[(args.find(flag) ?? fail "no {flag}") + 1]
+  let fresh = claude_args(ClaudeCli(), "Be brief.", none, mcp)
+  for flag in ["--restricted", "--strict-mcp-config", "--disable-slash-commands"] { check(fresh.has(flag)) }
+  check(after(fresh, "--tools") == "WebSearch,WebFetch" && after(fresh, "--input-format") == "stream-json")
+  check(after(fresh, "--permission-prompt-tool") == "mcp__lull__approve" && after(fresh, "--mcp-config") == mcp.file)
+  check(!fresh.has("--resume") && !fresh.has("--effort") && !fresh.any(a => a.has("dangerously")))
+  let again = claude_args(ClaudeCli(model: "opus", effort: High), "Be brief.", "s-1", mcp)
+  check(again.cut(-2) == ["--resume", "s-1"] && after(again, "--model") == "opus" && after(again, "--effort") == "high")
+}
+
+test "codex: gives the last message and the thread" {
+  let r = Reading()
+  _feed(read_codex(r), [
+    `{"type":"thread.started","thread_id":"t-1"}`, `{"type":"item.completed","item":{"id":"item_0","type":"reasoning","text":"thinking"}}`,
+    `{"type":"item.updated","item":{"id":"item_1","type":"agent_message","text":"Canb"}}`,
+    `{"type":"item.completed","item":{"id":"item_1","type":"agent_message","text":"Canberra."}}`,
+  ])
+  check(r.text == "Canberra." && r.reply() == none)
+}
+test "codex: reports a limit and a lost thread" {
+  let message = "You’ve hit your usage limit. Upgrade to Plus to continue using Codex."
+  let r = Reading()
+  _feed(read_codex(r), [`{"type":"error","message":"${message}"}`, `{"type":"turn.failed","error":{"message":"${message}"}}`])
+  check(r.outcome(codex_cli("codex"), Exit(1, "")) == Refused(TurnError("limit", message)))
+  let lost = Exit(1, "Error: thread/resume: thread/resume failed: no rollout found for thread id t-9 (code -32600)")
+  check(Reading().outcome(codex_cli("codex"), lost) == Refused(TurnError("session_lost", "Codex no longer has this conversation.")))
+}
+test "codex: the sandbox only reads, and the first turn alone carries the instructions" {
+  let shared = ["--json", "--skip-git-repo-check", "-c", "approval_policy=\"never\"", "-c", "sandbox_mode=\"read-only\""]
+  check(codex_args(Options("codex"), none) == ["exec"] + shared + ["-"])
+  check(codex_args(Options("codex"), "t-1") == ["exec", "resume"] + shared + ["t-1", "-"])
+  check(codex_args(Options("codex", effort: Low), none).has("model_reasoning_effort=\"low\""))
+  check(codex_typed(_ASKED).has("Be brief.") && codex_typed(_again("t-1")) == _ASKED.prompt)
+}
+
+test "antigravity: gives the response and the conversation" {
+  let r = Reading()
+  _feed(read_antigravity(r), [
+    `{"event":"init","conversation_id":"c-1","init":{"cwd":"/tmp"}}`, `{"event":"step_update","step_update":{"step_index":0,"state":"DONE"}}`,
+    `{"event":"result","result":{"conversation_id":"c-1","status":"SUCCESS","response":"Canberra."}}`,
+  ])
+  check(r.reply() == Reply("Canberra.", "c-1") && r.text == "")
+}
+test "antigravity: reports an exhausted quota and a lost conversation" {
+  let outcome = (error: text) => {
+    let r = Reading()
+    read_antigravity(r)(json.read("\{\"event\":\"result\",\"result\":\{\"status\":\"ERROR\",\"response\":\"\",\"error\":{to_json(error)}}}"))
+    _code(r.outcome(antigravity_cli("agy"), Exit(3, "")))
+  }
+  check(outcome("Individual quota reached. Please upgrade your subscription to increase your limits.") == "limit")
+  check(outcome("conversation \"c-9\" not found") == "session_lost")
+}
+test "antigravity: attaches the prompt to its flag, so it cannot be read as an option" {
+  let args = antigravity_args(Options("agy", effort: Low), Request("-v", "", "c-1", "/tmp"))
+  check(args.last == "--print=-v" && args.has("--sandbox") && !args.any(a => a.has("dangerously")))
+  check(args.join(" ").has("--effort low --conversation c-1"))
+}
+
+let _HI = `echo '{"type":"result","is_error":false,"result":"Hi.","session_id":"s"}'`
+test "a CLI: answers as soon as it reports the answer, while it is still tidying up" {
+  let folder = new_folder()
+  stand_in(folder, "slow-exit", "{_HI}\nsleep 1")
+  let from = time.clock()
+  let r = Reading()
+  let run = run_cli(claude_cli("{folder}/bin/slow-exit"), [], none, folder, r, read_claude(r), (t, session) => {})
+  check(run.done.wait == Answered(Reply("Hi.", "s")))
+  check(time.clock() - from < 700)
+  run.exited.wait
+  check(time.clock() - from > 900)
+}
+test "a CLI: is stopped when the user cancels, and when it takes too long" {
+  let folder = new_folder()
+  stand_in(folder, "stuck", "exec sleep 9")
+  let run = () => { let r = Reading(); run_cli(claude_cli("{folder}/bin/stuck"), [], none, folder, r, read_claude(r), (t, session) => {}) }
+  let from = time.clock()
+  let mine = run()
+  mine.abort()
+  mine.exited.wait
+  check(_code(mine.done.wait) == "aborted")
+  swap provider.turn_ms with () => 50
+  check(run().done.wait == Refused(TurnError("timeout", "Claude took longer than 5 minutes.")))
+  check(time.clock() - from < 5000)
+}
+test "a CLI: says so when it is not there" {
+  let outcome = codex_provider(Options("no-such-cli")).run(_ASKED, (t, session) => {}).done.wait
+  check(outcome == Refused(TurnError("not_installed", "Codex is not installed: \"no-such-cli\" is not on PATH.")))
+}
+test "a CLI: gives its own reason when it cannot list its models" {
+  let folder = new_folder()
+  // From agy when it is signed out.
+  stand_in(folder, "agy", "echo \"Fetching available models...\" >&2\necho \"Error: Please sign in to view available models.\" >&2\nexit 1")
+  check(why(() => antigravity_provider(Options("{folder}/bin/agy")).models()) == "Please sign in to view available models.")
+  check(why(() => codex_provider(Options("no-such-cli")).models()) == "Codex is not installed.")
+}
+test "the fake one: answers, fails when asked to, and can be stopped" {
+  let fake = fake_provider(1)
+  let shown: [text] = []
+  let ask = (prompt: text) => fake.run(Request(prompt, "", none, "/"), (t, session) => shown.add(t))
+  check(ask("hello").done.wait == Answered(Reply("You asked: hello", "fake-1")) && shown == ["You asked: hello"])
+  check(_code(ask("hit the limit").done.wait) == "limit" && _code(ask("fail").done.wait) == "failed")
+  let stopped = ask("hello")
+  stopped.abort()
+  check(_code(stopped.done.wait) == "aborted")
+  sleep(20)
+  check(shown.size == 1)
+}

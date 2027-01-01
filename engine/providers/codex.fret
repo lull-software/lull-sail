@@ -1,0 +1,54 @@
+// Codex in exec mode, on the user's ChatGPT plan. The sandbox is read-only and approvals are off, so a request can never change a file or
+// wait for a prompt nobody will answer.
+use ../../core/config { Cli as Options }
+use ../../core/fields { name_of }
+use ../../core/pattern { pattern }
+use ../../core/prompts { first_turn_prompt }
+use ../../core/provider_models { codex_models, effort_levels }
+use ./provider { Cli, Provider, Reading, Request, printed, run_cli }
+use json { Json }
+
+fn codex_cli(command: text) = Cli("Codex", command, pattern("no rollout found|thread/resume failed", fold: true))
+
+/// The prompt goes in through stdin: Codex reads it whenever it is not a terminal.
+fn codex_args(options: Options, resume: text?): [text] {
+  let shared = ["--json", "--skip-git-repo-check", "-c", "approval_policy=\"never\"", "-c", "sandbox_mode=\"read-only\""]
+  if (options.model ?? "") != "" { shared.add("-m"); shared.add(options.model ?? "") }
+  if let effort = options.effort { shared.add("-c"); shared.add("model_reasoning_effort=\"{name_of(effort_levels, effort)}\"") }
+  if (resume ?? "") == "" { ["exec"] + shared + ["-"] } else { ["exec", "resume"] + shared + [resume ?? "", "-"] }
+}
+/// Codex has no flag for more instructions: the first turn carries them, and the ones after it keep them.
+fn codex_typed(request: Request): text = if (request.resume ?? "") == "" { first_turn_prompt(request.instructions, request.prompt) } else { request.prompt }
+
+fn read_codex(into: Reading): (Json) => nothing {
+  // One message for each item. An update takes the place of what that item said before.
+  let messages: [text: text] = [:]
+  let message = (said: Json) => {
+    if said.words("item/type") == "agent_message" { messages[said.words("item/id") ?? "#{messages.size}"] = said.words("item/text") ?? "" }
+  }
+  var completed = false
+  said => {
+    match said.words("type") ?? "" {
+      "thread.started" => { into.session = said.words("thread_id") ?? into.session }
+      "item.completed" => message(said)
+      "item.updated" => message(said)
+      "error" => { into.failure = said.words("message") ?? into.failure }
+      "turn.failed" => { into.failure = said.words("error/message") ?? into.failure ?? "failed" }
+      "turn.completed" => { completed = true }
+      else => {}
+    }
+    into.text = messages.values.last ?? ""
+    if completed { into.final = messages.values.last }
+  }
+}
+
+fn codex_provider(options: Options): Provider {
+  let cli = codex_cli(options.command)
+  Provider(
+    () => codex_models(printed(cli, ["debug", "models"])),
+    (request, on_text) => {
+      let reading = Reading()
+      run_cli(cli, codex_args(options, request.resume), codex_typed(request), request.folder, reading, read_codex(reading), on_text)
+    },
+  )
+}

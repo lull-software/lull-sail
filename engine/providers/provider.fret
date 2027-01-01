@@ -1,0 +1,145 @@
+// What the providers share. Each is the official CLI the user is already signed in to. Codex and Antigravity start once for each turn, Claude
+// stays up for a conversation. Sail never sees a password, a token or an API key. A follow-up resumes the CLI's own session, so the provider
+// keeps the context.
+use ../../core/pattern { Pattern, pattern }
+use ../../core/provider_models { ProviderModel }
+use ../../core/types { TurnError }
+use ../children { Child, Exit, json_lines, launch_child }
+use ../programs { last_words, on_path }
+use json { Json }
+use system
+
+type Request {
+  /// What the user asked, as text.
+  prompt: text
+  /// How to answer: plain spoken-style text, or a Markdown note.
+  instructions: text
+  /// The provider's session to go on with, or none for a new one.
+  resume: text?
+  /// The folder the CLI runs in.
+  folder: text
+  /// Hears the name of each tool the provider starts to use.
+  on_tool: (text) => nothing = name => {}
+}
+type Reply { text: text, session: text? }
+type Outcome = Answered(reply: Reply) | Refused(why: TurnError)
+type Run {
+  /// The answer, or why there is none. Of the codes, `aborted` is the one the user asked for.
+  done: job<Outcome>
+  /// Over once the CLI can take the next turn: it stopped, or what it says about this one ended.
+  exited: job<nothing>
+  /// Stops the CLI and everything it started.
+  abort: () => nothing
+}
+type Provider {
+  /// The models the user can choose from. Fails when the CLI cannot tell.
+  models: () => [ProviderModel]
+  /// The function hears the whole reply so far, each time it grows, and the session once it is known.
+  run: (Request, (text, text?) => nothing) => Run
+  /// Starts what a new question with these instructions needs in this folder, so that it does not wait for it.
+  ready: (text, text) => nothing = (instructions, folder) => {}
+  /// Ends what it keeps running. An answer in progress still comes in.
+  close: () => nothing = () => {}
+}
+type Cli {
+  label: text
+  command: text
+  /// What it says when it no longer knows a conversation.
+  lost: Pattern
+}
+
+/// A turn that takes longer than this is stopped. Web searches can take a while.
+fn turn_ms: num = 300000
+let _EXIT_GRACE_MS = 10000
+let _LIST_MS = 20000
+
+let _limit = pattern(`usage limit|rate limit|quota|resource_exhausted|too many requests|\\b429\\b|limit reached|out of credits`, fold: true)
+let _signed_out = pattern(
+  `not (logged|signed) in|please (log|sign) in|/login|authenticat|unauthori[sz]ed|\\b401\\b|invalid api key|credentials`, fold: true,
+)
+/// Sorts what a CLI says went wrong into something the user can act on.
+fn classify(message: text, lost: Pattern): text =
+  if lost.fits(message) { "session_lost" } else if _limit.fits(message) { "limit" } else if _signed_out.fits(message) { "not_signed_in" } else { "failed" }
+
+let _noise = pattern(`^mise\\b|^[Ww][Aa][Rr][Nn][Ii][Nn][Gg]:`)
+let _opening = pattern(`^error:\\s*`, fold: true)
+/// The last line of a complaint that means something, without the noise of a version manager.
+fn last_error(complaint: text): text {
+  let lines = complaint.split("\n").map(l => l.trim).filter(l => l != "" && !_noise.fits(l))
+  let error = lines.filter(l => l.lower.has("error")).last ?? lines.last ?? ""
+  _opening.replace(error, hit => "").cut(0, 500)
+}
+
+/// What a CLI said so far in its answer.
+class Reading {
+  /// To show while the answer grows.
+  text = ""
+  session: text? = none
+  /// The whole answer, as soon as the CLI said it is one.
+  final: text? = none
+  failure: text? = none
+
+  fn reply: Reply? {
+    let whole = final ?? return none
+    if (failure ?? "") == "" { Reply(whole.trim, session) } else { none }
+  }
+  /// What came of it once the CLI says no more.
+  fn outcome(cli: Cli, exit: Exit): Outcome {
+    if let whole = reply() { return Answered(whole) }
+    let message = failure ?? last_error(exit.err)
+    let code = classify("{message} {exit.err}", cli.lost)
+    if code == "session_lost" { return Refused(TurnError(code, "{cli.label} no longer has this conversation.")) }
+    let ended = if let n = exit.code { "{n}" } else { "null" }
+    Refused(TurnError(code, if message == "" { "{cli.label} exited with code {ended}." } else { message }))
+  }
+}
+
+let aborted = Refused(TurnError("aborted", "Cancelled."))
+fn timed_out(cli: Cli) = Refused(TurnError("timeout", "{cli.label} took longer than 5 minutes."))
+fn not_installed(cli: Cli): Run {
+  Run(start { Refused(TurnError("not_installed", "{cli.label} is not installed: \"{cli.command}\" is not on PATH.")) }, start {}, () => {})
+}
+
+/// What a CLI prints for a command that only lists something.
+fn printed(cli: Cli, args: [text]): text {
+  let words = [on_path(cli.command) ?? fail "{cli.label} is not installed."] + args
+  var said = ""
+  let child = launch_child(words, system.folder(), out => { said = last_words(out, 16777216) }, typed: false, patience: _LIST_MS)
+  start { sleep(_LIST_MS); child.stop() }
+  let exit = child.exited.wait
+  if exit.code == 0 { return said }
+  let why = last_error(exit.err)
+  fail if why == "" { "Command failed: {words.join(" ")}\n{exit.err}".trim } else { why }
+}
+
+/// Starts a CLI for one turn. `read` puts each thing it says into `reading`.
+fn run_cli(cli: Cli, args: [text], typed: text?, folder: text, reading: Reading, read: (Json) => nothing, on_text: (text, text?) => nothing): Run {
+  let binary = on_path(cli.command) ?? return not_installed(cli)
+  let done: job<Outcome> = later()
+  var answered = false
+  var stopped: Outcome? = none
+  var shown = ""
+  var child: Child? = none
+  let started = launch_child([binary] + args, folder, out => json_lines(out, said => {
+    read(said)
+    if reading.text != shown {
+      shown = reading.text
+      on_text(shown, reading.session)
+    }
+    if answered { return }
+    if let whole = reading.reply() {
+      // The CLI tidies up after it answered: the turn does not wait for that.
+      answered = true
+      give(done, Answered(whole))
+      start { sleep(_EXIT_GRACE_MS); child?.stop() }
+    }
+  }), typed: typed != none)
+  child = started
+  start { started.say(typed ?? ""); started.typed?.close() }
+  start { sleep(turn_ms()); if !answered { stopped = stopped ?? timed_out(cli); started.stop() } }
+  let exited = start {
+    let exit = started.exited.wait
+    give(done, stopped ?? reading.outcome(cli, exit))
+  }
+  Run(done, exited, () => { stopped = stopped ?? aborted; started.stop() })
+}

@@ -1,0 +1,90 @@
+// One Claude Code that stays up between questions. It reads a JSON message on each line and answers each with events that end in a "result",
+// so a question does not wait for Claude Code and its MCP servers to start, and can be stopped without losing the conversation.
+use ../../core/fields { object }
+use ../../core/types { TurnError }
+use ../children { Child, Exit, json_lines, launch_child }
+use ./provider { Cli, Outcome, Reading, Refused, Run, aborted, timed_out, turn_ms }
+use json { Json, Words }
+
+/// An interrupted Claude that has not stopped by then is ended.
+let _INTERRUPT_MS = 2000
+/// Claude Code answers nothing until every MCP server has started or failed. Its own limit is 30 s.
+let _SERVER_START_MS = 10000
+
+class _Asked {
+  reading: Reading
+  read: (Json) => nothing
+  on_text: (text, text?) => nothing
+  done: job<Outcome> = later()
+  /// What Claude says about it ended.
+  over: job<nothing> = later()
+  shown = ""
+  aborted = false
+}
+class ClaudeProcess {
+  cli: Cli
+  /// The conversation it is in, once that is known.
+  session: text?
+  /// Takes no more questions: it ended, or it will.
+  closing = false
+  _child: Child? = none
+  _asked: _Asked? = none
+
+  /// From a question until what it says about that ended, also after an abort.
+  fn busy = _asked != none
+
+  fn _kill {
+    closing = true
+    _child?.stop()
+  }
+  fn _say(message: [text: Json?]) { start _child?.say("{object(message).text()}\n") }
+  fn _end(outcome: Outcome) {
+    let was = _asked ?? return
+    _asked = none
+    give(was.done, outcome)
+    give(was.over, none)
+    let refused = match outcome { Refused(why) => true, else => false }
+    if closing || refused && !was.aborted { _kill() }
+  }
+  fn _hear(said: Json) {
+    session = said.words("session_id") ?? session
+    let mine = _asked ?? return
+    mine.read(said)
+    let now = mine.reading
+    if now.text != mine.shown && !mine.aborted {
+      mine.shown = now.text
+      mine.on_text(now.text, now.session)
+    }
+    if said.words("type") == "result" { _end(now.outcome(cli, Exit(0, ""))) }
+  }
+  fn _over(exit: Exit) {
+    closing = true
+    if let mine = _asked { _end(mine.reading.outcome(cli, exit)) }
+  }
+
+  fn ask(prompt: text, reading: Reading, read: (Json) => nothing, on_text: (text, text?) => nothing): Run {
+    let mine = _Asked(reading, read, on_text)
+    _asked = mine
+    start { sleep(turn_ms()); if _asked == mine { give(mine.done, timed_out(cli)); _kill() } }
+    _say(["type": Words("user"), "message": object(["role": Words("user"), "content": Words(prompt)])])
+    Run(mine.done, mine.over, () => {
+      if _asked != mine || mine.aborted { return }
+      mine.aborted = true
+      give(mine.done, aborted)
+      _say(["type": Words("control_request"), "request_id": Words("stop"), "request": object(["subtype": Words("interrupt")])])
+      start { sleep(_INTERRUPT_MS); if _asked == mine { _kill() } }
+    })
+  }
+  /// Ends it now, or once the answer it is giving is in.
+  fn close {
+    closing = true
+    if _asked?.aborted ?? true { _child?.stop() }
+  }
+}
+fn start_claude(cli: Cli, words: [text], folder: text, resume: text?): ClaudeProcess {
+  let it = ClaudeProcess(cli, resume)
+  let child = launch_child(words, folder, out => json_lines(out, said => it._hear(said)), ["MCP_TIMEOUT": "{_SERVER_START_MS}"])
+  it._child = child
+  start { it._over(child.exited.wait) }
+  it
+}

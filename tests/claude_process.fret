@@ -1,0 +1,136 @@
+// A stand-in for Claude Code 2.1.352 in stream-json mode. It answers with its process number and the questions it was asked, so a test sees which
+// process answered and what that one remembers.
+use ../core/config { ClaudeCli, Tools }
+use ../engine/providers/claude { Mcp, Starts, claude_provider, write_mcp_config }
+use ../engine/providers/provider
+use ../engine/providers/provider { Answered, Outcome, Provider, Refused, Reply, Request, Run }
+use ./kit/stand_ins { new_folder, stand_in, until }
+use files
+use system
+
+fn _cli(log: text) = `log() { echo "$1" >> ${log}; }
+session=s-$$
+case "$*" in *--resume*) for a; do session=$a; done; log "start resume $session";; *) log "start new";; esac
+trap 'log end; exit 0' TERM
+out() { printf '{%s,"session_id":"%s"}\\n' "$1" "$session"; }
+while read -r line; do
+  case "$line" in *'"interrupt"'*)
+    log interrupt
+    [ "$q" = stuck ] || out '"type":"result","subtype":"error_during_execution","is_error":true,"errors":["x"]'
+    continue;;
+  esac
+  q=\${line#*'"content":"'}
+  q=\${q%%'"'*}
+  asked="$asked$q "
+  out '"type":"stream_event","event":{"type":"message_start"}'
+  out '"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"'"$$: $asked"'"}}'
+  case "$q" in
+    limit) out '"type":"result","is_error":true,"result":"Claude usage limit reached"';;
+    slow|stuck) ;;
+    *) out '"type":"result","is_error":false,"result":"'"$$: $asked"'"';;
+  esac
+done
+log end`
+
+class _Play {
+  folder = new_folder()
+  claude: Provider? = none
+  fn open(ready = true) {
+    stand_in(folder, "claude", _cli("{folder}/log"))
+    claude = claude_provider(ClaudeCli("{folder}/bin/claude", ready: ready), Mcp("x", Tools()))
+  }
+  fn log: [text] = if files.exists("{folder}/log") { files.read("{folder}/log").trim.split("\n") } else { [] }
+  fn starts = log().count(l => l.starts("start"))
+  fn ready { claude?.ready("Be brief.", folder) }
+  fn ask(prompt: text, resume: text? = none): Run = (claude ?? fail "not open").run(Request(prompt, "Be brief.", resume, folder), (t, session) => {})
+  /// Everything it started ends with it.
+  fn close {
+    claude?.close()
+    until(() => log().count(l => l == "end") == starts())
+  }
+}
+fn _play(ready = true): _Play { let p = _Play(); p.open(ready); p }
+fn _reply(run: Run): Reply = match run.done.wait { Answered(reply) => reply, Refused(why) => fail "{why.code}: {why.message}" }
+fn _code(run: Run): text = match run.done.wait { Refused(why) => why.code, else => "answered" }
+
+test "gives a new question the one that was waiting, and readies another" {
+  let p = _play()
+  p.ready()
+  until(() => p.starts() == 1)
+  let first = _reply(p.ask("one"))
+  until(() => p.starts() == 2)
+  let second = _reply(p.ask("two"))
+  check(first.text.ends(": one") && second.text.ends(": two") && first.session != second.session)
+  p.close()
+}
+test "goes on with a conversation in the same process" {
+  let p = _play()
+  let first = _reply(p.ask("one"))
+  check(_reply(p.ask("two", first.session)) == Reply("{first.text} two", first.session))
+  check(p.starts() == 1)
+  p.close()
+}
+test "resumes a conversation whose process is gone" {
+  let p = _play()
+  check(_reply(p.ask("two", "s-old")).session == "s-old")
+  check(p.log()[0] == "start resume s-old")
+  p.close()
+}
+test "interrupts an answer and keeps the conversation" {
+  let p = _play()
+  let first = _reply(p.ask("one"))
+  let slow = p.ask("slow", first.session)
+  slow.abort()
+  check(_code(slow) == "aborted")
+  slow.exited.wait
+  check(_reply(p.ask("two", first.session)).text == "{first.text} slow two")
+  check(p.log() == ["start new", "interrupt"])
+  p.close()
+}
+test "ends one that does not stop when interrupted" {
+  let p = _play()
+  let stuck = p.ask("stuck")
+  stuck.abort()
+  check(_code(stuck) == "aborted")
+  stuck.exited.wait
+  p.close()
+}
+test "ends one that takes too long" {
+  let p = _play()
+  swap provider.turn_ms with () => 100
+  let slow = p.ask("slow")
+  check(_code(slow) == "timeout")
+  slow.exited.wait
+  p.close()
+}
+test "reports an error and starts over" {
+  let p = _play()
+  let first = _reply(p.ask("one"))
+  check(_code(p.ask("limit", first.session)) == "limit")
+  until(() => p.log().has("end"))
+  _reply(p.ask("two", first.session))
+  check(p.log().last == "start resume {first.session ?? ""}")
+  p.close()
+}
+test "keeps an answer that is coming in when it closes" {
+  let p = _play()
+  p.ready()
+  until(() => p.starts() == 1)
+  let run = p.ask("one")
+  p.claude?.close()
+  check(_reply(run).text.ends(": one"))
+  p.close()
+}
+test "starts nothing ahead of a question when that is turned off" {
+  let p = _play(ready: false)
+  p.ready()
+  _reply(p.ask("one"))
+  check(p.starts() == 1)
+  p.close()
+}
+test "only the user can read the file with the servers and their keys" {
+  let folder = new_folder()
+  swap system.env with n => if n == "LULL_SAIL_SOCKET" { "{folder}/run/daemon.sock" } else { system.env(n) }
+  let file = write_mcp_config(Tools(), Starts(["sail", "mcp"], ["mcp_run"])).file
+  check(system.run("stat -c %a {file} {folder}/run").out.trim == "600\n700")
+}

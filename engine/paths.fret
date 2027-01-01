@@ -14,6 +14,10 @@ fn data = _xdg("XDG_DATA_HOME", ".local/share")
 fn state_folder = _xdg("XDG_STATE_HOME", ".local/state")
 fn config = "{_xdg("XDG_CONFIG_HOME", ".config")}/config.json"
 fn models = "{data()}/models"
+/// The folder the provider CLIs run in, so their sessions can be resumed.
+fn workspace = "{data()}/workspace"
+/// The names of removed servers whose sign-in is still to be forgotten.
+fn sign_outs = "{state_folder()}/sign-outs.json"
 /// What the user's voice sounds like, as numbers. No sound.
 fn voiceprint = "{data()}/voiceprint.json"
 fn sounds = "{_xdg("XDG_CACHE_HOME", ".cache")}/sounds"
