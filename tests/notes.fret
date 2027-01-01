@@ -36,6 +36,15 @@ test "keeps the words when the provider failed, and skips questions" {
   off.status = Cancelled(_at)
   check(notes.save(question) == none && notes.save(off) == none)
 }
+test "forgets the notes of old conversations" {
+  let folder = new_folder()
+  let notes = Notes(() => folder)
+  for i in 0..30 { notes.save(_turn("# Idea {i}", conversation: "c{i}")) }
+  notes.save(_turn("# Idea 29, and more", conversation: "c29"))
+  check(files.list(folder).filter(f => f.name.ends(".md")).size == 30)
+  notes.save(_turn("# Idea 0, and more", conversation: "c0"))
+  check(files.list(folder).filter(f => f.name.ends(".md")).size == 31)
+}
 test "makes a safe file name out of any title" {
   let folder = new_folder()
   let file = Notes(() => folder).save(_turn("# ../a/b: \"c\" <d>?\n\ntext")) ?? ""

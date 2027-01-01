@@ -46,7 +46,7 @@ class Turns {
   fn models: [ProviderModel] = _provider(config().provider).models()
   fn _provider(id: ProviderId): Provider = stand_in ?? _providers[id] ?? fail "There is no such provider."
   /// Gets the provider ready for the next question.
-  fn ready { _provider(config().provider).ready(_instructions(Ask), paths.workspace()) }
+  fn ready = _provider(config().provider).ready(_instructions(Ask), paths.workspace())
   fn _instructions(route: Route): text {
     let c = config()
     let plays = route == Ask && c.tools.music && c.provider == Claude

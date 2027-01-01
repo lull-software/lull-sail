@@ -9,6 +9,8 @@ use ./zones { ahead }
 use files
 use time
 
+/// An older conversation is over, so its note is done.
+let _MOST_OPEN = 20
 type _Note { file: text, created: num, heard: [text] }
 
 class Notes {
@@ -30,6 +32,7 @@ class Notes {
       _Note(_free_name(into, "{_stamp(turn.started_at)} {_file_title(body)}"), turn.started_at, [])
     }
     _open[turn.conversation] = note
+    for old in _open.keys.cut(0, -_MOST_OPEN) { _open.drop(old) }
     note.heard.add(said)
     let front = [
       "---", "created: {_local_iso(note.created)}", "updated: {_local_iso(turn.status.ended_at ?? turn.started_at)}", "source: lull-sail",

@@ -178,6 +178,8 @@ class Voice {
       try { before?.wait } catch { none }
       trim(maker.make(plain, how, language))
     }
+    // One made ahead may never be said, and then nobody hears that it failed.
+    start { try { sound.wait } catch { none } }
     _making = sound
     _Made(key, sound)
   }

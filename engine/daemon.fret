@@ -95,9 +95,8 @@ type Options {
 
 /// Loads the models and starts to listen. It fails when Sail cannot work at all.
 fn start_daemon(options: Options): Sail {
-  for id in [library_id, "silero-vad"] {
-    if !is_installed(id) { fail "The voice detection model is not installed. Run: lull-sail setup" }
-  }
+  if !is_installed(library_id) { fail "The speech library is not installed. Run: lull-sail setup" }
+  if !is_installed("silero-vad") { fail "The voice detection model is not installed. Run: lull-sail setup" }
   // The folders are there from now on, so nothing that saves something has to wait for them.
   for folder in [paths.data(), paths.state_folder(), paths.workspace()] { paths.make_private(folder) }
   let file = read_config()
@@ -295,14 +294,15 @@ class Sail {
     _events.add(event)
     if _applies { return }
     _applies = true
-    while let next = _events.take(0) {
-      let effects = copy(step(machine, next, clock.now()))
-      hearing.listener().for_words(rings(machine) || is_workout(machine.routine?.beats ?? []))
-      if machine.timers_changed { _keep_timers() }
-      for effect in effects { try _perform(effect) catch why { log("effect: {why}") } }
-    }
+    while let next = _events.take(0) { try _take(next) catch why { log("event: {why}") } }
     _applies = false
     board.changed()
+  }
+  fn _take(event: Event) {
+    let effects = copy(step(machine, event, clock.now()))
+    hearing.listener().for_words(rings(machine) || is_workout(machine.routine?.beats ?? []))
+    if machine.timers_changed { _keep_timers() }
+    for effect in effects { try _perform(effect) catch why { log("effect: {why}") } }
   }
   fn _apply_settings { apply(Changed(machine_settings(config, _can_speak(), _echo))) }
   fn _keep_timers {

@@ -88,6 +88,15 @@ test "nothing listens while phones are off" {
   check(phone.is_gone())
   check(why(() => line.call("127.0.0.1", port)).has("connection refused"))
 }
+test "what kept phones out is no problem once they are off" {
+  let pc = _new_pc()
+  pc.settings.host = "203.0.113.7"
+  pc.begin()
+  check(pc.problem().starts("Phones cannot connect: "))
+  pc.settings.enabled = false
+  pc.link.refresh()
+  check(pc.problem() == "")
+}
 test "a phone pairs once and comes back with its own key" {
   let pc = _pc()
   let invite = pc.invite()
