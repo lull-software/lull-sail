@@ -42,7 +42,16 @@ export interface SentenceInput {
 export const alike = (text: string, all: readonly string[]): number[] =>
 	all.map((p) => ([...(text + p)].reduce((sum, c) => sum + c.codePointAt(0)!, 0) % 40) / 40);
 
-const APPS = ['Firefox', 'Lull Music', 'Files', 'VS Code', 'The GIMP', 'Files Manager', 'GIMP', 'GIMP'].map((name) => ({ name }));
+const APPS = [
+	'Firefox',
+	'Lull Music',
+	'Files',
+	'VS Code',
+	'The GIMP',
+	'Files Manager',
+	'GIMP',
+	'GIMP'
+].map((name) => ({ name }));
 
 export function sentence({ text: s, before, chances, silence, ...input }: SentenceInput): unknown {
 	const wake = names.wakeWords(input.names);

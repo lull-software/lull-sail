@@ -26,6 +26,8 @@ Sail moves from TypeScript to Fret (https://github.com/trueferret-labs/fret), on
 - `core/` stays pure: rule 2 above holds for it, and `scripts/check.sh` checks it. It is given the time and new ids.
 - The config file, the history, the timers, `phones.json`, the voiceprint, the models and the socket protocol keep their format, so both versions read the same files and old clients keep working.
 - A part is over when both versions give the same answer to the same input. The program that compares them comes with the part.
+- `node scripts/compare/compare.ts` compares the two versions of `core/`: sentences, values such as the config, and stories of events through the state machine. It needs `npm ci`. Run it after a change to either version, with `--share 1` for every sentence and `exams` for the exams, of which it prints only the number of differences.
+- The tests of `core/` are ported to `tests/*.fret`, with what they share in `tests/common/`.
 - `scripts/check.sh` runs every check of the Fret code. `scripts/fret.sh` finds the compiler: `FRET`, the `PATH`, or the one a checkout of Fret builds.
 
 ## Repo map

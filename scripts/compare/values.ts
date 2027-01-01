@@ -8,7 +8,12 @@ import { modelMessages } from '../../src/core/gate.ts';
 import { SOURCE_KINDS, sourcesFor, withSource } from '../../src/core/lookup/sources.ts';
 import { readTasks, tasksAsk, tasksReply } from '../../src/core/lookup/tasks.ts';
 import { timeReply } from '../../src/core/lookup/time.ts';
-import { forecastLines, weatherAsk, weatherReply, type Forecast } from '../../src/core/lookup/weather.ts';
+import {
+	forecastLines,
+	weatherAsk,
+	weatherReply,
+	type Forecast
+} from '../../src/core/lookup/weather.ts';
 import { failureReason, notification } from '../../src/core/messages.ts';
 import { stepsOf } from '../../src/core/orders/parts.ts';
 import { quickPlan, volumeStep } from '../../src/core/orders/plan.ts';
@@ -17,7 +22,13 @@ import * as phones from '../../src/core/phones.ts';
 import * as prompts from '../../src/core/prompts.ts';
 import type { T3Thread } from '../../src/core/protocol.ts';
 import * as models from '../../src/core/provider-models.ts';
-import { beatTitle, beatsOf, describeStep, isWorkout, stepLabel } from '../../src/core/routines/beats.ts';
+import {
+	beatTitle,
+	beatsOf,
+	describeStep,
+	isWorkout,
+	stepLabel
+} from '../../src/core/routines/beats.ts';
 import { EXAMPLES } from '../../src/core/routines/examples.ts';
 import { fitsPhone } from '../../src/core/routines/routine.ts';
 import { SAID } from '../../src/core/routines/steering.ts';
@@ -25,14 +36,27 @@ import { CATEGORIES } from '../../src/core/servers/categories.ts';
 import { firstRules } from '../../src/core/servers/check.ts';
 import { hasFolder, withoutFolder } from '../../src/core/servers/folder.ts';
 import { KNOWN_SERVERS } from '../../src/core/servers/known.ts';
-import { readPasted, readServers, toFields, withFields, type PastedServer } from '../../src/core/servers/pasted.ts';
+import {
+	readPasted,
+	readServers,
+	toFields,
+	withFields,
+	type PastedServer
+} from '../../src/core/servers/pasted.ts';
 import { launchOf } from '../../src/core/servers/server.ts';
 import { spokenAnswer, spokenQuestion, VOICE_SAMPLE } from '../../src/core/spoken.ts';
 import { threadState, waitsForYou } from '../../src/core/threads.ts';
 import { duration } from '../../src/core/timers/countdown.ts';
 import { timerOrder } from '../../src/core/timers/order.ts';
 import { timerPlan, timerTitle } from '../../src/core/timers/plan.ts';
-import { nextAlarm, parseTimers, ringDue, steerTimers, TIMER_STEERING, type Timer } from '../../src/core/timers/timers.ts';
+import {
+	nextAlarm,
+	parseTimers,
+	ringDue,
+	steerTimers,
+	TIMER_STEERING,
+	type Timer
+} from '../../src/core/timers/timers.ts';
 import * as tools from '../../src/core/tools.ts';
 import type { Echo, Question, TurnRecord } from '../../src/core/types.ts';
 import { parseVoiceprint, sameSpeaker, score } from '../../src/core/voiceprint.ts';
@@ -79,7 +103,9 @@ const ANSWERS: Record<string, (input: Any) => unknown> = {
 				}))
 			),
 			workouts: mapped(c.routines, (r) => isWorkout(beatsOf(r.steps))),
-			steps: mapped(c.routines, (r) => r.steps.map((step) => [stepLabel(step), describeStep(step)])),
+			steps: mapped(c.routines, (r) =>
+				r.steps.map((step) => [stepLabel(step), describeStep(step)])
+			),
 			phone: mapped(c.routines, fitsPhone),
 			talkOver: s.talkOver,
 			speak: s.speak,
@@ -164,8 +190,16 @@ const ANSWERS: Record<string, (input: Any) => unknown> = {
 			fields,
 			blanks,
 			folder: hasFolder(launch),
-			filled: withFields(launch, fields.map((f) => ({ ...f, value: ` key ${f.value}` }))),
-			saved: toFields(withFields(launch, fields.map((f) => ({ ...f, value: `${f.prefix}abc` }))))
+			filled: withFields(
+				launch,
+				fields.map((f) => ({ ...f, value: ` key ${f.value}` }))
+			),
+			saved: toFields(
+				withFields(
+					launch,
+					fields.map((f) => ({ ...f, value: `${f.prefix}abc` }))
+				)
+			)
 		});
 		return {
 			servers: readPasted(text).map(one),
@@ -220,7 +254,10 @@ const ANSWERS: Record<string, (input: Any) => unknown> = {
 			},
 			outputs: prompts.outputsNote(items),
 			maybe: prompts.maybeNotForSail(said),
-			after: prompts.afterQuick(items.map((request: string) => ({ request, note: said })), said),
+			after: prompts.afterQuick(
+				items.map((request: string) => ({ request, note: said })),
+				said
+			),
 			found: prompts.withFound(found, said),
 			first: prompts.firstTurnPrompt(said, said),
 			messages: modelMessages(said, { names, dutch }),
@@ -294,14 +331,22 @@ let called: unknown;
 /** Opens the real server on a socket in `folder`, with a daemon that only says what it was asked. */
 export async function openSocket(folder: string): Promise<() => void> {
 	const config = () => ({ config: { welcome: { items: ['x'] }, routines: { work: {} } } });
-	const record = (name: string) => (...args: unknown[]) => {
-		called = PARAMS[name]?.(...args);
-		return { turn: 'x' };
-	};
-	const phoneLink = new Proxy({}, { get: (_, name) => (name === 'start' ? async () => {} : record(String(name))) });
+	const record =
+		(name: string) =>
+		(...args: unknown[]) => {
+			called = PARAMS[name]?.(...args);
+			return { turn: 'x' };
+		};
+	const phoneLink = new Proxy(
+		{},
+		{ get: (_, name) => (name === 'start' ? async () => {} : record(String(name))) }
+	);
 	const daemon = new Proxy(
 		{},
-		{ get: (_, name) => (name === 'config' ? config : name === 'phones' ? phoneLink : record(String(name))) }
+		{
+			get: (_, name) =>
+				name === 'config' ? config : name === 'phones' ? phoneLink : record(String(name))
+		}
 	);
 	const path = join(folder, 'sail.sock');
 	const server = await serve(daemon as never, path, () => {});
@@ -334,13 +379,40 @@ async function asked(method: string, params: unknown): Promise<unknown> {
 // ---- the inputs ----
 
 /** Anything a field may hold by mistake. */
-const ODD = [null, true, 0, 1, 2.5, -3, 70_000, '', ' ', 'x', 'claude', [], ['a'], ['a', 2], {}, { a: 1 }];
+const ODD = [
+	null,
+	true,
+	0,
+	1,
+	2.5,
+	-3,
+	70_000,
+	'',
+	' ',
+	'x',
+	'claude',
+	[],
+	['a'],
+	['a', 2],
+	{},
+	{ a: 1 }
+];
 const LONG = 'word '.repeat(70);
 
 const SERVERS: Any = {
-	github: { url: 'https://api.github.com/mcp', headers: { Authorization: 'Bearer x' }, allow: ['list_issues'], category: 'code' },
+	github: {
+		url: 'https://api.github.com/mcp',
+		headers: { Authorization: 'Bearer x' },
+		allow: ['list_issues'],
+		category: 'code'
+	},
 	homeassistant: { type: 'sse', url: 'http://ha.local/mcp', unasked: ['turn_on', 'turn_off'] },
-	files: { command: 'npx', args: ['-y', 'fs', '/home/me/Notes'], env: { A: '1' }, about: 'my notes  and\nplans' },
+	files: {
+		command: 'npx',
+		args: ['-y', 'fs', '/home/me/Notes'],
+		env: { A: '1' },
+		about: 'my notes  and\nplans'
+	},
 	mail: { command: 'mail-mcp', allow: ['search_mail'], unasked: ['mark_read'], enabled: false },
 	'My Tool': { command: 'x' },
 	lull: { command: 'x' },
@@ -410,31 +482,81 @@ const STEPS = [
 	null,
 	'say hi'
 ];
-const PHRASES = ['Start my workout', "Wake up, let's get to work", 'stop', 'yes', 'Good night, see you tomorrow', 'hé', '', LONG, '  spaced   out  ', 3];
+const PHRASES = [
+	'Start my workout',
+	"Wake up, let's get to work",
+	'stop',
+	'yes',
+	'Good night, see you tomorrow',
+	'hé',
+	'',
+	LONG,
+	'  spaced   out  ',
+	3
+];
 const SETTINGS: Record<string, unknown[]> = {
 	wakeWords: [['Sail'], ['Jarvis', 'Mister Sail'], ['!!'], [], ['x'.repeat(41)]],
 	wakeUp: [false],
 	withoutName: [false],
 	provider: ['codex', 'antigravity', 'gpt'],
-	'providers.claude': [{ model: 'opus', effort: 'high' }, { effort: 'huge', tools: [] }, { command: 'cc', ready: false }, { model: null }],
-	'providers.codex': [{ model: 'gpt-6', effort: 'xhigh' }, { model: null, effort: 3 }],
+	'providers.claude': [
+		{ model: 'opus', effort: 'high' },
+		{ effort: 'huge', tools: [] },
+		{ command: 'cc', ready: false },
+		{ model: null }
+	],
+	'providers.codex': [
+		{ model: 'gpt-6', effort: 'xhigh' },
+		{ model: null, effort: 3 }
+	],
 	'providers.antigravity': [{ command: 'agy2', effort: 'low' }],
-	listen: [{ engine: 'parakeet-v3' }, { engine: 'moonshine-base-en', threads: 2.9 }, { engine: 'nope' }, { engine: 'whisper.cpp' }, {}],
-	request: [{ engine: 'whisper.cpp', model: 'whisper-small', language: 'nl', threads: 8, server: '/bin/w' }, { engine: 'whisper.cpp', model: 'x', threads: 0 }, null],
+	listen: [
+		{ engine: 'parakeet-v3' },
+		{ engine: 'moonshine-base-en', threads: 2.9 },
+		{ engine: 'nope' },
+		{ engine: 'whisper.cpp' },
+		{}
+	],
+	request: [
+		{ engine: 'whisper.cpp', model: 'whisper-small', language: 'nl', threads: 8, server: '/bin/w' },
+		{ engine: 'whisper.cpp', model: 'x', threads: 0 },
+		null
+	],
 	gate: [{ model: 'qwen3:4b' }, { api: 'openai', url: 'http://x', keepAlive: '5m', model: null }],
 	historySize: [0, 20],
 	timing: [{ endSilenceMs: 900 }, { followUpMs: 0, conversationMs: 1 }, { openerWaitMs: '7' }],
 	sounds: [false],
 	soundVolume: [1, 100, 101, 0],
 	notifications: [false],
-	speak: [{ enabled: false }, { voice: 'M3', speed: 1.3 }, { voice: 'X1', speed: 2, threads: 0 }, { threads: 3.7, talkOver: false }],
+	speak: [
+		{ enabled: false },
+		{ voice: 'M3', speed: 1.3 },
+		{ voice: 'X1', speed: 2, threads: 0 },
+		{ threads: 3.7, talkOver: false }
+	],
 	myVoice: [{ only: true }, { match: 0.9 }, { match: 1 }],
 	microphone: ['alsa_input.x', null],
 	speakers: [['a', 'b', 'a'], [''], ['a', 3]],
 	startMuted: [true],
-	welcome: [{ items: ['The weather in Antwerp', 'My tasks'] }, { items: Array(13).fill('x') }, { items: [' '] }, { enabled: false, items: ['x'.repeat(301)] }],
-	phone: [{ enabled: true }, { enabled: true, port: 80 }, { enabled: true, host: '192.168.1.4' }, { enabled: true, host: 'my host' }, { port: 1024.5 }],
-	tools: [{ files: ['~/x.md', '/y.md'] }, { files: ['x.md'] }, { t3: true, recall: true }, { desktop: true, music: true }],
+	welcome: [
+		{ items: ['The weather in Antwerp', 'My tasks'] },
+		{ items: Array(13).fill('x') },
+		{ items: [' '] },
+		{ enabled: false, items: ['x'.repeat(301)] }
+	],
+	phone: [
+		{ enabled: true },
+		{ enabled: true, port: 80 },
+		{ enabled: true, host: '192.168.1.4' },
+		{ enabled: true, host: 'my host' },
+		{ port: 1024.5 }
+	],
+	tools: [
+		{ files: ['~/x.md', '/y.md'] },
+		{ files: ['x.md'] },
+		{ t3: true, recall: true },
+		{ desktop: true, music: true }
+	],
 	nonsense: [1]
 };
 const TOOLS = [
@@ -457,7 +579,10 @@ const some = <T>(dice: Dice, all: readonly T[], most: number): T[] =>
 function routines(dice: Dice): unknown {
 	if (dice.chance(0.05)) return dice.pick(ODD);
 	if (dice.chance(0.03)) {
-		const one = (i: number) => [`n${i}`, { phrases: [`this is number ${i} now`], steps: [{ do: 'wait', seconds: 1 }] }];
+		const one = (i: number) => [
+			`n${i}`,
+			{ phrases: [`this is number ${i} now`], steps: [{ do: 'wait', seconds: 1 }] }
+		];
 		return Object.fromEntries(Array.from({ length: 53 }, (_, i) => one(i)));
 	}
 	const names = ['work', 'Workout', 'Good night', ' ', 'x'.repeat(61), 'é t', 'again'];
@@ -468,8 +593,14 @@ function routines(dice: Dice): unknown {
 				? dice.pick(ODD)
 				: {
 						...(dice.chance(0.8) ? { enabled: dice.chance(0.8) } : {}),
-						phrases: dice.chance(0.5) ? [`${dice.pick(['start', 'begin with', 'let us do'])} ${name} now`] : some(dice, PHRASES, 3),
-						steps: some(dice, dice.chance(0.6) ? STEPS.slice(3, 6).concat(STEPS.slice(13, 15)) : STEPS, 5)
+						phrases: dice.chance(0.5)
+							? [`${dice.pick(['start', 'begin with', 'let us do'])} ${name} now`]
+							: some(dice, PHRASES, 3),
+						steps: some(
+							dice,
+							dice.chance(0.6) ? STEPS.slice(3, 6).concat(STEPS.slice(13, 15)) : STEPS,
+							5
+						)
 					}
 		])
 	);
@@ -490,7 +621,9 @@ function written(dice: Dice): unknown {
 		out.tools = {
 			...out.tools,
 			servers: Object.fromEntries(names.map((name) => [name, SERVERS[name]])),
-			sources: dice.chance(0.03) ? Array.from({ length: 33 }, (_, i) => ({ for: 'other', about: `n${i}`, in: 'notion' })) : some(dice, dice.chance(0.5) ? SOURCES.slice(0, 7) : SOURCES, 6)
+			sources: dice.chance(0.03)
+				? Array.from({ length: 33 }, (_, i) => ({ for: 'other', about: `n${i}`, in: 'notion' }))
+				: some(dice, dice.chance(0.5) ? SOURCES.slice(0, 7) : SOURCES, 6)
 		};
 	}
 	// TypeScript lets these through when they are no text. Fret leaves them out.
@@ -501,7 +634,13 @@ function written(dice: Dice): unknown {
 
 const DAY = 86_400_000;
 const START = Date.UTC(2026, 11, 30, 14, 5);
-const ZONES = ['Asia/Tokyo', 'America/New_York', 'Asia/Kolkata', 'Pacific/Auckland', 'Europe/London'];
+const ZONES = [
+	'Asia/Tokyo',
+	'America/New_York',
+	'Asia/Kolkata',
+	'Pacific/Auckland',
+	'Europe/London'
+];
 const ahead = (at: number, timeZone: string): number => {
 	const shown = new Date(at).toLocaleString('sv-SE', { timeZone }).replace(' ', 'T');
 	return Math.round((Date.parse(`${shown}Z`) - Math.floor(at / 1000) * 1000) / 60_000);
@@ -554,17 +693,54 @@ const PASTED = [
 ];
 
 const MARKDOWN = [
-	'```', '~~~',	'# Work', '## Marketing Website ASE ##', '### **Garden**', '#', '#no heading', '- [ ] call the garage', '- [x] paid the bill',
-	'  - [ ] ask for the price', '    - [ ] and the color', '* [ ] buy [[milk|oat milk]] 📅 2026-12-30', '1. [ ] write to [Ann](mailto:x) due: 2026-12-24',
-	'+ [-] dropped it', '- [ ] **fix** the `door` ⏳ 2027-01-02', '- a plain line', '', 'Some text', '\t- [ ] with a tab', '- [ ]', '- [/] half way', '> - [ ] quoted'
+	'```',
+	'~~~',
+	'# Work',
+	'## Marketing Website ASE ##',
+	'### **Garden**',
+	'#',
+	'#no heading',
+	'- [ ] call the garage',
+	'- [x] paid the bill',
+	'  - [ ] ask for the price',
+	'    - [ ] and the color',
+	'* [ ] buy [[milk|oat milk]] 📅 2026-12-30',
+	'1. [ ] write to [Ann](mailto:x) due: 2026-12-24',
+	'+ [-] dropped it',
+	'- [ ] **fix** the `door` ⏳ 2027-01-02',
+	'- a plain line',
+	'',
+	'Some text',
+	'\t- [ ] with a tab',
+	'- [ ]',
+	'- [/] half way',
+	'> - [ ] quoted'
 ];
 const TASK_QUESTIONS = [
-	'What do I have to do?', 'What are my tasks for work?', 'what is due today', 'anything overdue', 'tasks for the marketing website', 'what is left in the garden',
-	"What's on my to-do list for school?", 'how many tasks do I have left', 'what should I do for ASE', 'read me my list', 'wat moet ik doen'
+	'What do I have to do?',
+	'What are my tasks for work?',
+	'what is due today',
+	'anything overdue',
+	'tasks for the marketing website',
+	'what is left in the garden',
+	"What's on my to-do list for school?",
+	'how many tasks do I have left',
+	'what should I do for ASE',
+	'read me my list',
+	'wat moet ik doen'
 ];
 const WEATHER_QUESTIONS = [
-	"What's the weather?", 'Do I need a coat tomorrow?', 'will it rain tonight', 'weather this weekend', 'weather on friday morning', 'is it cold on wednesday',
-	'what is the weather in Paris tomorrow evening', 'will it rain this afternoon', 'weather sunday night', 'how hot is it today', 'weather tomorrow night'
+	"What's the weather?",
+	'Do I need a coat tomorrow?',
+	'will it rain tonight',
+	'weather this weekend',
+	'weather on friday morning',
+	'is it cold on wednesday',
+	'what is the weather in Paris tomorrow evening',
+	'will it rain this afternoon',
+	'weather sunday night',
+	'how hot is it today',
+	'weather tomorrow night'
 ];
 const SONGS = ['"Tide" by The Sea', '"A " by B" by C', '"No Artist"'];
 
@@ -578,7 +754,30 @@ function nowPlaying(dice: Dice): string {
 	].join('\n');
 }
 
-const KEY = ['text', 'route', 'aloud', 'do', 'seconds', 'name', 'id', 'limit', 'patch', 'title', 'detail', 'tool', 'choices', 'allow', 'choice', 'question', 'who', 'servers', 'server', 'file', 'from', 'model'];
+const KEY = [
+	'text',
+	'route',
+	'aloud',
+	'do',
+	'seconds',
+	'name',
+	'id',
+	'limit',
+	'patch',
+	'title',
+	'detail',
+	'tool',
+	'choices',
+	'allow',
+	'choice',
+	'question',
+	'who',
+	'servers',
+	'server',
+	'file',
+	'from',
+	'model'
+];
 const PARAM: Any = {
 	text: ['What time is it?', '  padded ', 'x'.repeat(8001)],
 	route: ['ask', 'idea', 'none'],
@@ -605,118 +804,419 @@ const PARAM: Any = {
 };
 /** What a method is mostly called with, so most requests are good ones. */
 const NEEDS: Record<string, string[]> = {
-	status: [], mute: [], unmute: [], toggle: [], cancel: [], say: ['text', 'route', 'aloud'], welcome: [], steerRoutine: ['do'],
-	setTimer: ['seconds', 'name'], steerTimer: ['do', 'id'], history: ['limit'], clearHistory: [], config: [], configure: ['patch'], reload: [],
-	ask: ['title', 'detail', 'tool', 'choices'], answer: ['allow', 'choice', 'question'], previewVoice: [], previewSound: [], teachVoice: ['who'],
-	forgetVoice: [], speakers: [], towns: ['name'], models: [], threads: [], checkServers: ['servers'], signIn: ['name', 'server'], signOut: ['name'],
-	recent: [], commands: [], whichCommand: ['text'], modelFile: ['model', 'file', 'from'], phones: [], pairPhone: [], removePhone: ['id'], nothing: []
+	status: [],
+	mute: [],
+	unmute: [],
+	toggle: [],
+	cancel: [],
+	say: ['text', 'route', 'aloud'],
+	welcome: [],
+	steerRoutine: ['do'],
+	setTimer: ['seconds', 'name'],
+	steerTimer: ['do', 'id'],
+	history: ['limit'],
+	clearHistory: [],
+	config: [],
+	configure: ['patch'],
+	reload: [],
+	ask: ['title', 'detail', 'tool', 'choices'],
+	answer: ['allow', 'choice', 'question'],
+	previewVoice: [],
+	previewSound: [],
+	teachVoice: ['who'],
+	forgetVoice: [],
+	speakers: [],
+	towns: ['name'],
+	models: [],
+	threads: [],
+	checkServers: ['servers'],
+	signIn: ['name', 'server'],
+	signOut: ['name'],
+	recent: [],
+	commands: [],
+	whichCommand: ['text'],
+	modelFile: ['model', 'file', 'from'],
+	phones: [],
+	pairPhone: [],
+	removePhone: ['id'],
+	nothing: []
 };
 function request(dice: Dice): Any {
 	const method = dice.pick(Object.keys(NEEDS));
 	const params: Any = {};
-	for (const key of NEEDS[method]!) if (dice.chance(0.85)) params[key] = dice.chance(0.1) ? dice.pick(ODD) : dice.pick(PARAM[key]);
+	for (const key of NEEDS[method]!)
+		if (dice.chance(0.85)) params[key] = dice.chance(0.1) ? dice.pick(ODD) : dice.pick(PARAM[key]);
 	if (dice.chance(0.1)) params[dice.pick(KEY)] = dice.pick(ODD);
 	return { kind: 'asked', method, params: dice.chance(0.03) ? dice.pick(ODD) : params };
 }
 
 const INPUTS: [count: number, make: (dice: Dice, said: () => string) => Any][] = [
 	[1, () => ({ kind: 'fixed' })],
-	[3000, (dice) => ({
-		kind: 'config',
-		written: written(dice),
-		canSpeak: dice.chance(0.8),
-		echo: dice.pick(['none', 'removed', 'heard']),
-		read: some(dice, ['homeassistant', 'WebFetch', '(talk)', 'mail', 'lull-music'], 2),
-		tools: TOOLS
-	})],
-	[3000, (dice, said) => ({
-		kind: 'timers',
-		now: START,
-		ids: some(dice, ['t0', 't1', 't2', 't3'], 3),
-		silent: dice.chance(0.3),
-		said: dice.chance(0.6) ? dice.pick(['stop the pasta timer', 'pause all timers', 'how long is left', 'set a timer for 90 seconds', 'Zet een timer van tien minuten voor de pasta', 'resume the timer', 'stop the alarm', 'cancel the ten minute timer', 'hoe lang nog', 'stop de timer', 'pauzeer alle timers', 'hervat de timer', 'pauzeer de timer', 'set a timer for two minutes', 'zet een timer van een uur']) : said(),
-		timers: dice.chance(0.02) ? dice.pick(ODD) : Array.from({ length: dice.chance(0.08) ? 40 : dice.below(5) }, (_, i) => dice.chance(0.05) ? dice.pick(ODD) : ({
-			id: `t${i}`,
-			name: dice.pick([null, null, 'pasta', 'eggs', 'Tea', 3]),
-			seconds: dice.pick([1, 59, 60, 90, 119, 600, 3600, 5400, 7325, 86_400, 0, 2.5]),
-			until: START + dice.pick([-700_000, -600_000, -1000, 0, 1, 60_000, 754_321, 7_200_000]),
-			left: dice.pick([null, null, null, 30_000, 61_500]),
-			ringing: null
-		}))
-	})],
-	[2000, (dice, said) => {
-		const status = dice.pick(['transcribing', 'thinking', 'done', 'failed', 'cancelled']);
-		const ended = ['done', 'failed', 'cancelled'].includes(status);
-		return {
-			kind: 'turn',
-			turn: {
-				id: 'a', conversationId: 'b', route: dice.pick(['ask', 'idea']), provider: dice.pick(['claude', 'codex', 'antigravity']), heard: said(),
-				request: dice.pick([null, said()]), reply: dice.pick(['', `# A title\n\n${said()}`, `✓ ${said()}`, `${said()} ${said()}\n\n- one\n- two`, '```\ncode\n```', LONG.repeat(3)]),
-				status, error: status === 'failed' ? { code: dice.pick(['limit', 'not_signed_in', 'not_installed', 'session_lost', 'timeout', 'other']), message: dice.pick([said(), LONG]) } : null,
-				startedAt: START, endedAt: ended ? START + 1234.5 : null, typed: dice.chance(0.5), note: dice.pick([null, '/home/me/x.md'])
-			},
-			question: { id: 'q', title: said(), detail: 'x', askedAt: 5, ...(dice.chance(0.5) ? { choices: [said(), 'b', 'c.md'] } : {}) },
-			thread: { id: 'x', title: 'y', project: 'z', status: dice.pick(['running', 'idle', 'completed', 'failed', 'interrupted']), waitingForInput: dice.chance(0.3), settled: dice.chance(0.3), snoozed: dice.chance(0.3), updatedAt: 1, messages: 2 }
-		};
-	}],
-	[1000, (dice) => {
-		const day = START - (START % DAY) + dice.below(400) * DAY;
-		const wet = dice.next();
-		const time = (at: number) => new Date(at).toISOString().slice(0, 16);
-		const codes = dice.pick([[0, 1, 2, 3], [45, 48, 3], [51, 61, 63, 65, 80, 82], [71, 73, 75, 85], [95, 96, 99, 1], [0, 63, 71, 95]]);
-		const now: Forecast['now'] = { time: time(day + dice.below(DAY / 900_000) * 900_000), temperature: dice.below(300) / 10 - 5, feels: dice.below(300) / 10 - 8, code: dice.pick(codes), wind: dice.below(900) / 10 };
-		const hours = Array.from({ length: 8 * 24 }, (_, i) => ({
-			time: time(day + i * 3_600_000), temperature: dice.below(300) / 10 - 5, chance: dice.chance(wet) ? dice.below(101) : 5,
-			rain: dice.chance(wet) ? dice.below(40) / 10 : 0, code: dice.pick(codes), wind: dice.below(dice.pick([200, 900])) / 10
-		}));
-		return { kind: 'weather', now, hours, asked: WEATHER_QUESTIONS };
-	}],
-	[1500, (dice) => ({
-		kind: 'tasks', today: '2026-12-30', asked: TASK_QUESTIONS,
-		file: dice.chance(0.5) ? some(dice, MARKDOWN, 25).join('\n') : MARKDOWN.slice(0, 2 + dice.below(18)).join('\n')
-	})],
-	[1000, (dice) => {
-		const at = START - 400 * DAY + dice.below(900 * 1440) * 60_000 + dice.below(60_000);
-		const zone = dice.pick(ZONES);
-		return { kind: 'clock', at, zone, here: -new Date(at).getTimezoneOffset(), there: ahead(at, zone) };
-	}],
-	[1500, (dice) => {
-		const text = dice.pick(PASTED);
-		const cut = text.split(' ');
-		cut.splice(dice.below(cut.length), 1);
-		return { kind: 'pasted', text: dice.chance(0.3) ? text : dice.chance(0.5) ? cut.join(' ') : ` ${text}\n`, list: dice.pick([SERVERS, {}, null, ['x'], { a: { command: 'x', args: ['-e', 'A'] }, b: { url: 'x.y' } }]) };
-	}],
-	[1500, (dice) => ({
-		kind: 'phones', bytes: Array.from({ length: 10 }, () => dice.below(256)), pin: Array.from({ length: 40 }, () => dice.pick([...'0123456789abcdef'])).join(''),
-		port: dice.pick([1024, 47_800, 65_535]), hosts: some(dice, ['192.168.1.4', 'pc.local', 'my-pc'], 3),
-		method: dice.pick(['say', 'answer', 'history', 'status', 'setTimer']), params: dice.chance(0.1) ? dice.pick(ODD) : { text: 'x', route: 'idea', aloud: true, allow: true, limit: dice.pick([3, 101, -1, 'x']), ...(dice.chance(0.5) ? { question: dice.pick(['q', 3]) } : {}) },
-		typed: dice.pick(['0O1I-l2ab cdef ghjk mnpq rstv wxyz 0', 'oooo-iiii-llll-0123-4567-89ab-cdef', 'uuuu-0000-0000-0000-0000-0000-0000', '192.168.1.4:47800', 'pc.local', 'pc.local:80', 'pc.local:', ' my-pc ', 'a:b', '-x', 'UPPER.local', 'lull-sail:0000-0000-0000-0000-0000-0000-0000?p=47800&h=a%2Cb', 'lull-sail:x?p=1', 'x'.repeat(254), ''])
-	})],
-	[200, (dice) => ({
-		kind: 'models',
-		codex: dice.pick(['nothing here\n', '{"models": [', '']) + (dice.chance(0.8) ? JSON.stringify({ models: some(dice, [
-			{ slug: 'gpt-6-luna', display_name: 'GPT-6-Luna', description: 'Fast.', visibility: 'list', supported_reasoning_levels: [{ effort: 'low' }, { effort: 'max' }, { effort: 'ultra' }] },
-			{ slug: 'gpt-5', display_name: 'GPT 5', visibility: 'list', supported_reasoning_levels: [] },
-			{ slug: 'old', display_name: 'Old', description: 'x', visibility: 'hide', supported_reasoning_levels: [] }
-		], 4) }) : ''),
-		antigravity: some(dice, ['gemini-4-neon-low\tGemini Neon (Low)', 'gemini-4-neon-high\tGemini Neon (High)', 'gemini-4-neon-xhigh\tGemini Neon (XHigh)', 'pro\tOrchestrator (Carbon)', 'broken', '\tx', 'Models:'], 7).join('\n')
-	})],
-	[3000, (dice, said) => ({
-		kind: 'music', now: nowPlaying(dice), volume: dice.pick([0, 5, 50, 90, 100, 33.5]),
-		said: dice.chance(0.3) ? said() : dice.pick(['louder', 'a lot louder', 'turn it down a bit', 'zachter', 'volume to 30%', 'pause the music', 'zet de muziek op pauze', 'resume the music', 'hervat de muziek', 'next song', 'volgend nummer', 'previous song', 'what song is this', 'welk liedje is dit'])
-	})],
-	[500, (dice) => {
-		const row = () => Array.from({ length: 4 }, () => dice.below(200) / 100 - (dice.chance(0.3) ? 1 : 0));
-		return { kind: 'voice', parts: Array.from({ length: 2 + dice.below(3) }, row), least: dice.next(), print: dice.chance(0.1) ? dice.pick(ODD) : { model: 'm', mine: row(), other: dice.pick([null, row(), [1, 2]]) } };
-	}],
-	[500, (dice, said) => ({
-		kind: 'prompts', names: some(dice, ['Sail', 'Jarvis', 'Mister Sail'], 3), items: some(dice, ['The weather in Gent', 'my_tasks', 'send_mail', 'list_events'], 3),
-		said: said(), tool: dice.pick(TOOLS), input: dice.pick([{}, { a: 1, b: 'x\ny', c: [1, 'é'], d: { e: null } }, { text: LONG.repeat(9) }]), ...(dice.chance(0.5) ? { found: said() } : {}), dutch: dice.chance(0.5)
-	})],
-	[2000, (dice, said) => ({
-		kind: 'parts', one: dice.chance(0.1),
-		said: dice.chance(0.2) ? said() : Array.from({ length: 1 + dice.below(4) }, () => dice.pick(['pause the music', 'set a timer', 'what is the weather', 'tell me a joke', 'if it rains, stop the music', 'call who is there', 'okay'])).join(dice.pick([' and ', ', ', '. ', ', and then ', ' en ', ' plus ']))
-	})],
+	[
+		3000,
+		(dice) => ({
+			kind: 'config',
+			written: written(dice),
+			canSpeak: dice.chance(0.8),
+			echo: dice.pick(['none', 'removed', 'heard']),
+			read: some(dice, ['homeassistant', 'WebFetch', '(talk)', 'mail', 'lull-music'], 2),
+			tools: TOOLS
+		})
+	],
+	[
+		3000,
+		(dice, said) => ({
+			kind: 'timers',
+			now: START,
+			ids: some(dice, ['t0', 't1', 't2', 't3'], 3),
+			silent: dice.chance(0.3),
+			said: dice.chance(0.6)
+				? dice.pick([
+						'stop the pasta timer',
+						'pause all timers',
+						'how long is left',
+						'set a timer for 90 seconds',
+						'Zet een timer van tien minuten voor de pasta',
+						'resume the timer',
+						'stop the alarm',
+						'cancel the ten minute timer',
+						'hoe lang nog',
+						'stop de timer',
+						'pauzeer alle timers',
+						'hervat de timer',
+						'pauzeer de timer',
+						'set a timer for two minutes',
+						'zet een timer van een uur'
+					])
+				: said(),
+			timers: dice.chance(0.02)
+				? dice.pick(ODD)
+				: Array.from({ length: dice.chance(0.08) ? 40 : dice.below(5) }, (_, i) =>
+						dice.chance(0.05)
+							? dice.pick(ODD)
+							: {
+									id: `t${i}`,
+									name: dice.pick([null, null, 'pasta', 'eggs', 'Tea', 3]),
+									seconds: dice.pick([1, 59, 60, 90, 119, 600, 3600, 5400, 7325, 86_400, 0, 2.5]),
+									until:
+										START +
+										dice.pick([-700_000, -600_000, -1000, 0, 1, 60_000, 754_321, 7_200_000]),
+									left: dice.pick([null, null, null, 30_000, 61_500]),
+									ringing: null
+								}
+					)
+		})
+	],
+	[
+		2000,
+		(dice, said) => {
+			const status = dice.pick(['transcribing', 'thinking', 'done', 'failed', 'cancelled']);
+			const ended = ['done', 'failed', 'cancelled'].includes(status);
+			return {
+				kind: 'turn',
+				turn: {
+					id: 'a',
+					conversationId: 'b',
+					route: dice.pick(['ask', 'idea']),
+					provider: dice.pick(['claude', 'codex', 'antigravity']),
+					heard: said(),
+					request: dice.pick([null, said()]),
+					reply: dice.pick([
+						'',
+						`# A title\n\n${said()}`,
+						`✓ ${said()}`,
+						`${said()} ${said()}\n\n- one\n- two`,
+						'```\ncode\n```',
+						LONG.repeat(3)
+					]),
+					status,
+					error:
+						status === 'failed'
+							? {
+									code: dice.pick([
+										'limit',
+										'not_signed_in',
+										'not_installed',
+										'session_lost',
+										'timeout',
+										'other'
+									]),
+									message: dice.pick([said(), LONG])
+								}
+							: null,
+					startedAt: START,
+					endedAt: ended ? START + 1234.5 : null,
+					typed: dice.chance(0.5),
+					note: dice.pick([null, '/home/me/x.md'])
+				},
+				question: {
+					id: 'q',
+					title: said(),
+					detail: 'x',
+					askedAt: 5,
+					...(dice.chance(0.5) ? { choices: [said(), 'b', 'c.md'] } : {})
+				},
+				thread: {
+					id: 'x',
+					title: 'y',
+					project: 'z',
+					status: dice.pick(['running', 'idle', 'completed', 'failed', 'interrupted']),
+					waitingForInput: dice.chance(0.3),
+					settled: dice.chance(0.3),
+					snoozed: dice.chance(0.3),
+					updatedAt: 1,
+					messages: 2
+				}
+			};
+		}
+	],
+	[
+		1000,
+		(dice) => {
+			const day = START - (START % DAY) + dice.below(400) * DAY;
+			const wet = dice.next();
+			const time = (at: number) => new Date(at).toISOString().slice(0, 16);
+			const codes = dice.pick([
+				[0, 1, 2, 3],
+				[45, 48, 3],
+				[51, 61, 63, 65, 80, 82],
+				[71, 73, 75, 85],
+				[95, 96, 99, 1],
+				[0, 63, 71, 95]
+			]);
+			const now: Forecast['now'] = {
+				time: time(day + dice.below(DAY / 900_000) * 900_000),
+				temperature: dice.below(300) / 10 - 5,
+				feels: dice.below(300) / 10 - 8,
+				code: dice.pick(codes),
+				wind: dice.below(900) / 10
+			};
+			const hours = Array.from({ length: 8 * 24 }, (_, i) => ({
+				time: time(day + i * 3_600_000),
+				temperature: dice.below(300) / 10 - 5,
+				chance: dice.chance(wet) ? dice.below(101) : 5,
+				rain: dice.chance(wet) ? dice.below(40) / 10 : 0,
+				code: dice.pick(codes),
+				wind: dice.below(dice.pick([200, 900])) / 10
+			}));
+			return { kind: 'weather', now, hours, asked: WEATHER_QUESTIONS };
+		}
+	],
+	[
+		1500,
+		(dice) => ({
+			kind: 'tasks',
+			today: '2026-12-30',
+			asked: TASK_QUESTIONS,
+			file: dice.chance(0.5)
+				? some(dice, MARKDOWN, 25).join('\n')
+				: MARKDOWN.slice(0, 2 + dice.below(18)).join('\n')
+		})
+	],
+	[
+		1000,
+		(dice) => {
+			const at = START - 400 * DAY + dice.below(900 * 1440) * 60_000 + dice.below(60_000);
+			const zone = dice.pick(ZONES);
+			return {
+				kind: 'clock',
+				at,
+				zone,
+				here: -new Date(at).getTimezoneOffset(),
+				there: ahead(at, zone)
+			};
+		}
+	],
+	[
+		1500,
+		(dice) => {
+			const text = dice.pick(PASTED);
+			const cut = text.split(' ');
+			cut.splice(dice.below(cut.length), 1);
+			return {
+				kind: 'pasted',
+				text: dice.chance(0.3) ? text : dice.chance(0.5) ? cut.join(' ') : ` ${text}\n`,
+				list: dice.pick([
+					SERVERS,
+					{},
+					null,
+					['x'],
+					{ a: { command: 'x', args: ['-e', 'A'] }, b: { url: 'x.y' } }
+				])
+			};
+		}
+	],
+	[
+		1500,
+		(dice) => ({
+			kind: 'phones',
+			bytes: Array.from({ length: 10 }, () => dice.below(256)),
+			pin: Array.from({ length: 40 }, () => dice.pick([...'0123456789abcdef'])).join(''),
+			port: dice.pick([1024, 47_800, 65_535]),
+			hosts: some(dice, ['192.168.1.4', 'pc.local', 'my-pc'], 3),
+			method: dice.pick(['say', 'answer', 'history', 'status', 'setTimer']),
+			params: dice.chance(0.1)
+				? dice.pick(ODD)
+				: {
+						text: 'x',
+						route: 'idea',
+						aloud: true,
+						allow: true,
+						limit: dice.pick([3, 101, -1, 'x']),
+						...(dice.chance(0.5) ? { question: dice.pick(['q', 3]) } : {})
+					},
+			typed: dice.pick([
+				'0O1I-l2ab cdef ghjk mnpq rstv wxyz 0',
+				'oooo-iiii-llll-0123-4567-89ab-cdef',
+				'uuuu-0000-0000-0000-0000-0000-0000',
+				'192.168.1.4:47800',
+				'pc.local',
+				'pc.local:80',
+				'pc.local:',
+				' my-pc ',
+				'a:b',
+				'-x',
+				'UPPER.local',
+				'lull-sail:0000-0000-0000-0000-0000-0000-0000?p=47800&h=a%2Cb',
+				'lull-sail:x?p=1',
+				'x'.repeat(254),
+				''
+			])
+		})
+	],
+	[
+		200,
+		(dice) => ({
+			kind: 'models',
+			codex:
+				dice.pick(['nothing here\n', '{"models": [', '']) +
+				(dice.chance(0.8)
+					? JSON.stringify({
+							models: some(
+								dice,
+								[
+									{
+										slug: 'gpt-6-luna',
+										display_name: 'GPT-6-Luna',
+										description: 'Fast.',
+										visibility: 'list',
+										supported_reasoning_levels: [
+											{ effort: 'low' },
+											{ effort: 'max' },
+											{ effort: 'ultra' }
+										]
+									},
+									{
+										slug: 'gpt-5',
+										display_name: 'GPT 5',
+										visibility: 'list',
+										supported_reasoning_levels: []
+									},
+									{
+										slug: 'old',
+										display_name: 'Old',
+										description: 'x',
+										visibility: 'hide',
+										supported_reasoning_levels: []
+									}
+								],
+								4
+							)
+						})
+					: ''),
+			antigravity: some(
+				dice,
+				[
+					'gemini-4-neon-low\tGemini Neon (Low)',
+					'gemini-4-neon-high\tGemini Neon (High)',
+					'gemini-4-neon-xhigh\tGemini Neon (XHigh)',
+					'pro\tOrchestrator (Carbon)',
+					'broken',
+					'\tx',
+					'Models:'
+				],
+				7
+			).join('\n')
+		})
+	],
+	[
+		3000,
+		(dice, said) => ({
+			kind: 'music',
+			now: nowPlaying(dice),
+			volume: dice.pick([0, 5, 50, 90, 100, 33.5]),
+			said: dice.chance(0.3)
+				? said()
+				: dice.pick([
+						'louder',
+						'a lot louder',
+						'turn it down a bit',
+						'zachter',
+						'volume to 30%',
+						'pause the music',
+						'zet de muziek op pauze',
+						'resume the music',
+						'hervat de muziek',
+						'next song',
+						'volgend nummer',
+						'previous song',
+						'what song is this',
+						'welk liedje is dit'
+					])
+		})
+	],
+	[
+		500,
+		(dice) => {
+			const row = () =>
+				Array.from({ length: 4 }, () => dice.below(200) / 100 - (dice.chance(0.3) ? 1 : 0));
+			return {
+				kind: 'voice',
+				parts: Array.from({ length: 2 + dice.below(3) }, row),
+				least: dice.next(),
+				print: dice.chance(0.1)
+					? dice.pick(ODD)
+					: { model: 'm', mine: row(), other: dice.pick([null, row(), [1, 2]]) }
+			};
+		}
+	],
+	[
+		500,
+		(dice, said) => ({
+			kind: 'prompts',
+			names: some(dice, ['Sail', 'Jarvis', 'Mister Sail'], 3),
+			items: some(dice, ['The weather in Gent', 'my_tasks', 'send_mail', 'list_events'], 3),
+			said: said(),
+			tool: dice.pick(TOOLS),
+			input: dice.pick([
+				{},
+				{ a: 1, b: 'x\ny', c: [1, 'é'], d: { e: null } },
+				{ text: LONG.repeat(9) }
+			]),
+			...(dice.chance(0.5) ? { found: said() } : {}),
+			dutch: dice.chance(0.5)
+		})
+	],
+	[
+		2000,
+		(dice, said) => ({
+			kind: 'parts',
+			one: dice.chance(0.1),
+			said: dice.chance(0.2)
+				? said()
+				: Array.from({ length: 1 + dice.below(4) }, () =>
+						dice.pick([
+							'pause the music',
+							'set a timer',
+							'what is the weather',
+							'tell me a joke',
+							'if it rains, stop the music',
+							'call who is there',
+							'okay'
+						])
+					).join(dice.pick([' and ', ', ', '. ', ', and then ', ' en ', ' plus ']))
+		})
+	],
 	[6000, request]
 ];
 

@@ -63,7 +63,7 @@ test "tells \"sale\" the name from \"sale\" the word" {
 test "hears the name in the middle of other talk, and lets go of that talk" {
   let all = [
     "Yeah, I think we should go to the market first. And hey, Sale, what is the capital of Australia?":
-      "hey, Sale, what is the capital of Australia?",
+    "hey, Sale, what is the capital of Australia?",
     "I do not know, hey sale how far is the moon?": "hey sale how far is the moon?",
     "That is the plan. Sale, what time is it in Tokyo?": "Sale, what time is it in Tokyo?",
     "Ja dat klopt, hé sale, hoe laat is het?": "hé sale, hoe laat is het?",

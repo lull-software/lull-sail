@@ -59,13 +59,81 @@ function textsOf(file: string): string[] {
 
 /** What the sentences of bench/ and test/ leave out. */
 const MORE = [
-	'It is 14:30 now', 'at 9:30', 'at 09:30', '0:00', 'around 0:15', 'at 05:07', 'before 9:00', 'at 12:00', '21:05 or so', 'meet me at 3:15 pm', 'at 11:45 a.m. then', 'score 16:9', 'it took 1:20:45',
-	'{"route":"ask","complete":true}', '{"route":"idea"}', '{"route":"none","complete":true}', '{"route":"ask","complete":"yes"}', '[1]', 'null', '3', 'hey sail', 'Sail!', 'SAIL',
-	'set a timer for three quarters of an hour', 'zet een timer van drie kwartier', 'timer for two hours and a half', 'a timer for five minutes and a half', 'remind me to in ten minutes', 'remind me in ten minutes to turn it off',
-	'set a laundry timer for 55 minutes', 'timer, laundry, 55 minutes', 'new timer, eggs', 'stop the one of ten minutes', 'the timer of 5 minutes', 'set a timer for a hundred and twenty minutes', 'timer for 2.5 minutes', 'set a timer for one minute thirty', 'timer for an hour twenty', 'timer for two minutes 30',
-	'will it rain today or tomorrow', 'weather on monday and tuesday', 'is it warm this weekend in the morning', 'open the files', 'open the gimp', 'open files manager', 'open firefox and lull music', 'launch my gimp please', 'open lull', 'start vs',
-	'play, it is cold here', 'speel, ik heb het koud', 'my ears hurt, turn the music down', 'crank up the volume', 'the volume is up', 'turn it up, it is too quiet', 'reduce the volume', 'verlaag het volume', 'raise the volume a lot', 'skip the next song', 'sla over', 'sla hem',
-	'✓ Done.', '✓ Klaar', '✗', '✗ not for me', '| a | b |\n|---|---|\n| 1 | 2 |', '1. one\n2. two\n   - three', 'Visit https://example.com/a_b?c=d or [the page](https://x.y).', '**Bold** and _thin_ and `code`.', '<b>hi</b> &amp; x', 'It costs €1.250,50 or $12.99', '5 km/h, 20 °C and 50%', 'e.g. Dr. Smith vs. Mr. X. Then more.', '👩‍💻 wow 🎉🎉', '# Title\n\ntext'
+	'It is 14:30 now',
+	'at 9:30',
+	'at 09:30',
+	'0:00',
+	'around 0:15',
+	'at 05:07',
+	'before 9:00',
+	'at 12:00',
+	'21:05 or so',
+	'meet me at 3:15 pm',
+	'at 11:45 a.m. then',
+	'score 16:9',
+	'it took 1:20:45',
+	'{"route":"ask","complete":true}',
+	'{"route":"idea"}',
+	'{"route":"none","complete":true}',
+	'{"route":"ask","complete":"yes"}',
+	'[1]',
+	'null',
+	'3',
+	'hey sail',
+	'Sail!',
+	'SAIL',
+	'set a timer for three quarters of an hour',
+	'zet een timer van drie kwartier',
+	'timer for two hours and a half',
+	'a timer for five minutes and a half',
+	'remind me to in ten minutes',
+	'remind me in ten minutes to turn it off',
+	'set a laundry timer for 55 minutes',
+	'timer, laundry, 55 minutes',
+	'new timer, eggs',
+	'stop the one of ten minutes',
+	'the timer of 5 minutes',
+	'set a timer for a hundred and twenty minutes',
+	'timer for 2.5 minutes',
+	'set a timer for one minute thirty',
+	'timer for an hour twenty',
+	'timer for two minutes 30',
+	'will it rain today or tomorrow',
+	'weather on monday and tuesday',
+	'is it warm this weekend in the morning',
+	'open the files',
+	'open the gimp',
+	'open files manager',
+	'open firefox and lull music',
+	'launch my gimp please',
+	'open lull',
+	'start vs',
+	'play, it is cold here',
+	'speel, ik heb het koud',
+	'my ears hurt, turn the music down',
+	'crank up the volume',
+	'the volume is up',
+	'turn it up, it is too quiet',
+	'reduce the volume',
+	'verlaag het volume',
+	'raise the volume a lot',
+	'skip the next song',
+	'sla over',
+	'sla hem',
+	'✓ Done.',
+	'✓ Klaar',
+	'✗',
+	'✗ not for me',
+	'| a | b |\n|---|---|\n| 1 | 2 |',
+	'1. one\n2. two\n   - three',
+	'Visit https://example.com/a_b?c=d or [the page](https://x.y).',
+	'**Bold** and _thin_ and `code`.',
+	'<b>hi</b> &amp; x',
+	'It costs €1.250,50 or $12.99',
+	'5 km/h, 20 °C and 50%',
+	'e.g. Dr. Smith vs. Mr. X. Then more.',
+	'👩‍💻 wow 🎉🎉',
+	'# Title\n\ntext'
 ];
 const NAMES = [['Sail'], ['sail', 'Mister Sail'], ['Jarvis'], ['Sarah', 'Hey Computer'], ['Anna']];
 const ROUTINES = {
@@ -115,7 +183,11 @@ function changed(s: string, dice: Dice): string {
 		case 7:
 			return `${dice.pick(['Jarvis', 'Sale', 'okay', 'Cell', 'wake up', 'Set a timer for ten minutes, and'])}, ${s}`;
 		default:
-			return words.map((w, i) => (i === at ? dice.pick(['the', 'two', '20', 'é', 'music', 'not', 'timer']) : w)).join(' ');
+			return words
+				.map((w, i) =>
+					i === at ? dice.pick(['the', 'two', '20', 'é', 'music', 'not', 'timer']) : w
+				)
+				.join(' ');
 	}
 }
 

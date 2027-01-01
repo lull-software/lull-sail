@@ -28,10 +28,21 @@ interface Kind {
 }
 
 const KINDS: Kind[] = [
-	{ name: 'sentences', with: 'sentences', inputs: (choice) => sentences(false, choice), answer: sentence },
+	{
+		name: 'sentences',
+		with: 'sentences',
+		inputs: (choice) => sentences(false, choice),
+		answer: sentence
+	},
 	{ name: 'values', with: 'values', inputs: values, answer: value },
 	{ name: 'machine', with: 'machine', inputs: stories, answer: story },
-	{ name: 'exams', with: 'sentences', inputs: (choice) => sentences(true, choice), answer: sentence, hidden: true }
+	{
+		name: 'exams',
+		with: 'sentences',
+		inputs: (choice) => sentences(true, choice),
+		answer: sentence,
+		hidden: true
+	}
 ];
 
 const run = promisify(execFile);

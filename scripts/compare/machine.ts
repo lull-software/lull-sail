@@ -53,20 +53,27 @@ class Play {
 	}
 	tell(event: Told & { now: number }): Effect[] {
 		const { now } = event;
-		if (event.type === 'settings') return this.#step({ type: 'settings', settings: settingsOf(event) }, now);
+		if (event.type === 'settings')
+			return this.#step({ type: 'settings', settings: settingsOf(event) }, now);
 		if (event.type !== 'say') return this.#step(event, now);
 		const { text, start, id, model } = event;
 		const effects = this.#step({ type: 'speechStart' }, start);
 		const found = phraseIn(this.state, text, start, model ? alike : undefined);
 		const { phase, settings } = this.state;
 		const gated = phase.kind === 'listening' || phase.kind === 'followup';
-		const rule = gated ? (ruleGate(text, settings.wake, false, room(this.state, now)) as GateVerdict) : null;
+		const rule = gated
+			? (ruleGate(text, settings.wake, false, room(this.state, now)) as GateVerdict)
+			: null;
 		const guide = guideIn(this.state, text);
 		let verdict = rule;
 		if (guide) verdict = { route: 'ask', complete: true, by: 'routine', steer: guide };
-		else if (found && 'routine' in found) verdict = { route: 'ask', complete: true, by: 'routine', routine: found };
+		else if (found && 'routine' in found)
+			verdict = { route: 'ask', complete: true, by: 'routine', routine: found };
 		else if (found) verdict = { ...(rule ?? NONE), begun: found.begun };
-		return [...effects, ...this.#step({ type: 'heard', utterance: { id, text, at: now }, verdict }, now)];
+		return [
+			...effects,
+			...this.#step({ type: 'heard', utterance: { id, text, at: now }, verdict }, now)
+		];
 	}
 }
 
@@ -112,29 +119,134 @@ export function story(input: Story): unknown {
 // ---- making one ----
 
 const ROUTINES = {
-	work: { phrases: ["Wake up, let's get to work", 'get to work'], steps: [{ do: 'open', app: 'Firefox' }, { do: 'music', play: 'Focus' }, { do: 'say', text: 'Good luck today.' }] },
+	work: {
+		phrases: ["Wake up, let's get to work", 'get to work'],
+		steps: [
+			{ do: 'open', app: 'Firefox' },
+			{ do: 'music', play: 'Focus' },
+			{ do: 'say', text: 'Good luck today.' }
+		]
+	},
 	workout: {
 		phrases: ['start my workout'],
-		steps: [{ do: 'say', text: "Let's go." }, { do: 'exercise', name: 'Squats', sets: 2, reps: 12, rest: 20 }, { do: 'exercise', name: 'Plank', sets: 2, seconds: 30, rest: 2 }, { do: 'say', text: 'Well done. Drink some water.' }]
+		steps: [
+			{ do: 'say', text: "Let's go." },
+			{ do: 'exercise', name: 'Squats', sets: 2, reps: 12, rest: 20 },
+			{ do: 'exercise', name: 'Plank', sets: 2, seconds: 30, rest: 2 },
+			{ do: 'say', text: 'Well done. Drink some water.' }
+		]
 	},
-	short: { phrases: ['do a short set now'], steps: [{ do: 'exercise', name: 'Plank', sets: 1, seconds: 3, rest: 0 }, { do: 'wait', seconds: 2 }] },
-	break: { phrases: ['I am taking a break'], steps: [{ do: 'music', play: 'pause' }, { do: 'wait', seconds: 60 }, { do: 'say', text: 'Your break is over.' }] },
-	night: { phrases: ['good night, see you tomorrow'], steps: [{ do: 'ask', request: 'What is in my calendar tomorrow?' }, { do: 'volume', percent: 20 }] },
+	short: {
+		phrases: ['do a short set now'],
+		steps: [
+			{ do: 'exercise', name: 'Plank', sets: 1, seconds: 3, rest: 0 },
+			{ do: 'wait', seconds: 2 }
+		]
+	},
+	break: {
+		phrases: ['I am taking a break'],
+		steps: [
+			{ do: 'music', play: 'pause' },
+			{ do: 'wait', seconds: 60 },
+			{ do: 'say', text: 'Your break is over.' }
+		]
+	},
+	night: {
+		phrases: ['good night, see you tomorrow'],
+		steps: [
+			{ do: 'ask', request: 'What is in my calendar tomorrow?' },
+			{ do: 'volume', percent: 20 }
+		]
+	},
 	off: { enabled: false, phrases: ['this one is off now'], steps: [{ do: 'say', text: 'x' }] }
 };
 const WORDS = [
-	'Hey Sail', 'Sail', 'Hey Sail, what time is it in Tokyo?', 'Sail, stop', 'stop', 'stop it', 'yes', 'no', 'yes please', 'Nee', 'the second one', 'one', 'cancel', 'never mind',
-	'thanks', 'thank you Sail', 'send it', 'and put it on my list, send it', 'mhm', 'okay', 'right', 'I got an idea', 'I got an idea for the garden with a lot of water', 'Sail, write that down',
-	'Sail, note', 'wake up', "daddy's home", 'Wake up!', "let's get to work", "Wake up, let's get to work", 'start my workout', 'Sail, start my workout', 'do a short set now', 'get to', 'good night,',
-	'see you tomorrow', 'good night, see you tomorrow', 'I am taking a break', 'next', 'done', 'skip it', 'skip this exercise', 'back', 'pause', 'go on', 'how long left', 'stop the workout',
-	'We went to the market. Hey Sail, how far is it?', 'what about tomorrow then', 'and in Paris?', 'stop the timer', 'stop all timers', 'Sail, stop the pasta timer', 'yeah', '', ' ',
-	'Hallo Sail, hoe laat is het in Gent?', 'en morgen dan', 'dankjewel', 'remember this', 'let us do the thing', 'Sail, do this', 'Good luck today', 'rest', 'Squats'
+	'Hey Sail',
+	'Sail',
+	'Hey Sail, what time is it in Tokyo?',
+	'Sail, stop',
+	'stop',
+	'stop it',
+	'yes',
+	'no',
+	'yes please',
+	'Nee',
+	'the second one',
+	'one',
+	'cancel',
+	'never mind',
+	'thanks',
+	'thank you Sail',
+	'send it',
+	'and put it on my list, send it',
+	'mhm',
+	'okay',
+	'right',
+	'I got an idea',
+	'I got an idea for the garden with a lot of water',
+	'Sail, write that down',
+	'Sail, note',
+	'wake up',
+	"daddy's home",
+	'Wake up!',
+	"let's get to work",
+	"Wake up, let's get to work",
+	'start my workout',
+	'Sail, start my workout',
+	'do a short set now',
+	'get to',
+	'good night,',
+	'see you tomorrow',
+	'good night, see you tomorrow',
+	'I am taking a break',
+	'next',
+	'done',
+	'skip it',
+	'skip this exercise',
+	'back',
+	'pause',
+	'go on',
+	'how long left',
+	'stop the workout',
+	'We went to the market. Hey Sail, how far is it?',
+	'what about tomorrow then',
+	'and in Paris?',
+	'stop the timer',
+	'stop all timers',
+	'Sail, stop the pasta timer',
+	'yeah',
+	'',
+	' ',
+	'Hallo Sail, hoe laat is het in Gent?',
+	'en morgen dan',
+	'dankjewel',
+	'remember this',
+	'let us do the thing',
+	'Sail, do this',
+	'Good luck today',
+	'rest',
+	'Squats'
 ];
 const REPLIES = [
-	'It is four in the afternoon. That is late. Go home now.', '✓ Music paused.', '✓ Started a thread in app.', '# A title\n\nThe idea is this.\n\n- what\n- who', '✗', 'Het is vier uur. Dat is laat.',
-	'Here it is:\n\n```\ncode here\n```\n\nIt is done. Ask me more.', 'Yes.', '', 'One moment. '.repeat(90)
+	'It is four in the afternoon. That is late. Go home now.',
+	'✓ Music paused.',
+	'✓ Started a thread in app.',
+	'# A title\n\nThe idea is this.\n\n- what\n- who',
+	'✗',
+	'Het is vier uur. Dat is laat.',
+	'Here it is:\n\n```\ncode here\n```\n\nIt is done. Ask me more.',
+	'Yes.',
+	'',
+	'One moment. '.repeat(90)
 ];
-const NAMES = ['mcp__lull__t3_start_thread', 'mcp__lull__set_volume', 'WebFetch', 'mcp__mail__read', 'mcp__ha__turn_on', 'mcp__lull__read_file'];
+const NAMES = [
+	'mcp__lull__t3_start_thread',
+	'mcp__lull__set_volume',
+	'WebFetch',
+	'mcp__mail__read',
+	'mcp__ha__turn_on',
+	'mcp__lull__read_file'
+];
 
 function chosen(dice: Dice): Chosen {
 	return {
@@ -145,11 +257,20 @@ function chosen(dice: Dice): Chosen {
 			wakeUp: dice.chance(0.8),
 			provider: dice.pick(['claude', 'claude', 'claude', 'codex']),
 			speak: { enabled: dice.chance(0.85), talkOver: dice.chance(0.8) },
-			timing: { followUpMs: dice.pick([8000, 8000, 0]), conversationMs: dice.pick([300_000, 20_000]) },
-			routines: Object.fromEntries(Object.entries(ROUTINES).map(([name, r]) => [name, { enabled: true, ...r }])),
+			timing: {
+				followUpMs: dice.pick([8000, 8000, 0]),
+				conversationMs: dice.pick([300_000, 20_000])
+			},
+			routines: Object.fromEntries(
+				Object.entries(ROUTINES).map(([name, r]) => [name, { enabled: true, ...r }])
+			),
 			tools: {
-				recall: dice.chance(0.5), t3: dice.chance(0.5), desktop: dice.chance(0.5),
-				servers: dice.chance(0.5) ? { ha: { command: 'ha', unasked: ['turn_on'], category: 'home' } } : {}
+				recall: dice.chance(0.5),
+				t3: dice.chance(0.5),
+				desktop: dice.chance(0.5),
+				servers: dice.chance(0.5)
+					? { ha: { command: 'ha', unasked: ['turn_on'], category: 'home' } }
+					: {}
 			}
 		}
 	};
@@ -157,8 +278,20 @@ function chosen(dice: Dice): Chosen {
 
 function oneStory(dice: Dice, said: string[]): Story {
 	const start = 1_800_000_000_000;
-	const timer = (i: number) => ({ id: `t${i}`, name: dice.pick([null, 'pasta']), seconds: 60, until: start + dice.pick([-700_000, -5, 4000, 90_000]), left: dice.pick([null, null, 9000]) });
-	const first = { settings: chosen(dice), muted: dice.chance(0.05), timers: dice.chance(0.2) ? Array.from({ length: dice.pick([1, 2, 2, 20]) }, (_, i) => timer(i)) : [] };
+	const timer = (i: number) => ({
+		id: `t${i}`,
+		name: dice.pick([null, 'pasta']),
+		seconds: 60,
+		until: start + dice.pick([-700_000, -5, 4000, 90_000]),
+		left: dice.pick([null, null, 9000])
+	});
+	const first = {
+		settings: chosen(dice),
+		muted: dice.chance(0.05),
+		timers: dice.chance(0.2)
+			? Array.from({ length: dice.pick([1, 2, 2, 20]) }, (_, i) => timer(i))
+			: []
+	};
 	const play = new Play(first);
 	const events: Story['events'] = [];
 	const due = new Map<string, number>();
@@ -184,10 +317,20 @@ function oneStory(dice: Dice, said: string[]): Story {
 
 	const say = () => {
 		const { phase } = play.state;
-		const own = phase.kind === 'talking' ? phase.said : phase.kind === 'thinking' ? (phase.reading?.said.join(' ') ?? '') : '';
+		const own =
+			phase.kind === 'talking'
+				? phase.said
+				: phase.kind === 'thinking'
+					? (phase.reading?.said.join(' ') ?? '')
+					: '';
 		const from = now;
 		now += dice.pick([300, 1000, 2500]);
-		const text = own && dice.chance(0.2) ? dice.pick([own, `${own} stop`, own.split(' ').slice(1, 5).join(' ')]) : dice.chance(0.75) ? dice.pick(WORDS) : dice.pick(said);
+		const text =
+			own && dice.chance(0.2)
+				? dice.pick([own, `${own} stop`, own.split(' ').slice(1, 5).join(' ')])
+				: dice.chance(0.75)
+					? dice.pick(WORDS)
+					: dice.pick(said);
 		tell({ type: 'say', id: ++utterance, text, start: from, model: dice.chance(0.2) });
 	};
 	const heard = () => {
@@ -197,11 +340,18 @@ function oneStory(dice: Dice, said: string[]): Story {
 			route,
 			complete: route !== 'none' && dice.chance(0.6),
 			by: route === 'none' ? 'none' : dice.pick(['intent', 'intent', 'wake', 'model', 'phrase']),
-			...(route !== 'none' && dice.chance(0.2) ? { call: { before: 'I told them so.', said: text } } : {}),
+			...(route !== 'none' && dice.chance(0.2)
+				? { call: { before: 'I told them so.', said: text } }
+				: {}),
 			...(dice.chance(0.1) ? { begun: { text, silenceMs: 4000 } } : {})
 		};
 		const stranger = dice.chance(0.15);
-		tell({ type: 'heard', utterance: { id: ++utterance, text, at: now }, verdict: stranger ? null : verdict, stranger });
+		tell({
+			type: 'heard',
+			utterance: { id: ++utterance, text, at: now },
+			verdict: stranger ? null : verdict,
+			stranger
+		});
 	};
 	const alarm = () => {
 		const [next] = [...due].sort((a, b) => a[1] - b[1]);
@@ -220,31 +370,82 @@ function oneStory(dice: Dice, said: string[]): Story {
 		const does = dice.below(12);
 		if (does < 2) return tell({ type: 'transcribed', turnId, text: dice.pick(said) });
 		if (does < 6) {
-			reply = dice.chance(0.1) ? 'Something else. Now.' : reply || whole.slice(0, 1 + dice.below(whole.length));
-			if (dice.chance(0.6)) reply += dice.pick([' And more. ', 'x', '. Then we go home.\n\n', ' Yes']);
-			return tell({ type: 'replyDelta', turnId, text: reply, ...(dice.chance(0.7) ? { sessionId } : {}) });
+			reply = dice.chance(0.1)
+				? 'Something else. Now.'
+				: reply || whole.slice(0, 1 + dice.below(whole.length));
+			if (dice.chance(0.6))
+				reply += dice.pick([' And more. ', 'x', '. Then we go home.\n\n', ' Yes']);
+			return tell({
+				type: 'replyDelta',
+				turnId,
+				text: reply,
+				...(dice.chance(0.7) ? { sessionId } : {})
+			});
 		}
-		if (does < 8) return tell({ type: 'replyDone', turnId, text: dice.chance(0.5) && reply ? `${reply} The end.` : whole, sessionId });
-		if (does === 8) return tell({ type: 'replyFailed', turnId, error: { code: dice.pick(['timeout', 'session_lost', 'failed']), message: 'It broke.' } });
+		if (does < 8)
+			return tell({
+				type: 'replyDone',
+				turnId,
+				text: dice.chance(0.5) && reply ? `${reply} The end.` : whole,
+				sessionId
+			});
+		if (does === 8)
+			return tell({
+				type: 'replyFailed',
+				turnId,
+				error: { code: dice.pick(['timeout', 'session_lost', 'failed']), message: 'It broke.' }
+			});
 		if (does === 9) return tell({ type: 'toolUsed', turnId, name: dice.pick(NAMES) });
 		if (does === 10 && dice.chance(0.4)) return tell({ type: 'quick', turnId });
 		tell({
-			type: 'ask', id: `q${events.length}`, title: dice.pick(['Use x from y', 'Start a thread']), detail: 'the detail',
-			...(dice.chance(0.8) ? { tool: dice.pick(NAMES) } : {}), ...(dice.chance(0.3) ? { choices: ['a.md', 'b.md'] } : {})
+			type: 'ask',
+			id: `q${events.length}`,
+			title: dice.pick(['Use x from y', 'Start a thread']),
+			detail: 'the detail',
+			...(dice.chance(0.8) ? { tool: dice.pick(NAMES) } : {}),
+			...(dice.chance(0.3) ? { choices: ['a.md', 'b.md'] } : {})
 		});
 	};
 	const rare: (() => void)[] = [
 		() => tell({ type: dice.pick(['mute', 'unmute', 'unmute', 'toggle']) }),
 		() => tell({ type: 'settings', ...chosen(dice) }),
 		() => tell({ type: 'speechStart' }),
-		() => tell({ type: 'typed', text: dice.pick(said), route: dice.pick(['ask', 'ask', 'idea']), ...(dice.chance(0.4) ? { aloud: true } : {}) }),
+		() =>
+			tell({
+				type: 'typed',
+				text: dice.pick(said),
+				route: dice.pick(['ask', 'ask', 'idea']),
+				...(dice.chance(0.4) ? { aloud: true } : {})
+			}),
 		() => tell({ type: 'cancel' }),
 		() => tell({ type: 'routine', name: dice.pick([...Object.keys(ROUTINES), 'nope']) }),
 		() => tell({ type: 'steer', do: dice.pick(['pause', 'resume', 'next', 'back', 'stop']) }),
-		() => tell({ type: 'setTimer', seconds: dice.pick([1, 5, 60]), name: dice.pick([null, 'pasta', 'eggs']) }),
-		() => tell({ type: 'steerTimer', do: dice.pick(['pause', 'resume', 'stop']), ids: play.state.timers.filter(() => dice.chance(0.6)).map((t) => t.id) }),
+		() =>
+			tell({
+				type: 'setTimer',
+				seconds: dice.pick([1, 5, 60]),
+				name: dice.pick([null, 'pasta', 'eggs'])
+			}),
+		() =>
+			tell({
+				type: 'steerTimer',
+				do: dice.pick(['pause', 'resume', 'stop']),
+				ids: play.state.timers.filter(() => dice.chance(0.6)).map((t) => t.id)
+			}),
 		() => tell({ type: 'preview', text: dice.pick(['How I sound.', ' ']) }),
-		() => tell({ type: 'timeout', timer: dice.pick(['capture', 'followup', 'question', 'resume', 'recall', 'routine', 'timers']) }),
+		() =>
+			tell({
+				type: 'timeout',
+				timer: dice.pick([
+					'capture',
+					'followup',
+					'question',
+					'resume',
+					'recall',
+					'routine',
+					'timers'
+				])
+			}),
 		() => tell({ type: 'acted', id: 'id2' })
 	];
 	const answer = () => {
@@ -252,7 +453,12 @@ function oneStory(dice: Dice, said: string[]): Story {
 		if (phase.kind !== 'thinking' || !phase.question) return provider();
 		const question = dice.pick([undefined, phase.question.id, 'q0']);
 		const choice = dice.pick([undefined, 1, 2, 5]);
-		tell({ type: 'answer', allow: dice.chance(0.7), ...(question ? { question } : {}), ...(choice ? { choice } : {}) });
+		tell({
+			type: 'answer',
+			allow: dice.chance(0.7),
+			...(question ? { question } : {}),
+			...(choice ? { choice } : {})
+		});
 	};
 	const voice = () => {
 		const id = talks.shift();

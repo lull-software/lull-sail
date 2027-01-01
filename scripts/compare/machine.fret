@@ -1,16 +1,15 @@
 // Plays a story: a row of events, each at its time. The answer has what the machine asked for after each, and how it then stood.
 use ../../core/config
 use ../../core/fields { all_words, name_of, number_or_null, object, one_of, texts, words_or_null }
-use ../../core/gate { rule_gate }
 use ../../core/machine/machine { start_effects, step }
-use ../../core/machine/routine { guide_in, phrase_in }
 use ../../core/machine/shown { shown }
 use ../../core/machine/state { Alarm, Answers, Acted, Asks, Cancel, CancelSound, CaptureEnd, Changed, Conversation, DoneSound, Draft, Effect, ErrorSound, Event, FollowUpEnd, Forget, Heard, Mute, Preview, QuestionEnd, Quick, Rang, Reading, ReplyDone, ReplyFailed, ReplyGrows, RingSound, RoutineTime, Running, SetTimer, Settings, Sound, SpeechStarts, Spoken, StartRoutine, State, SteerRoutine, SteerTimers, Stranger, TimerTime, Toggle, ToolUsed, Transcribed, Typed, Unmute, VoiceBack, WakeSound }
 use ../../core/protocol { phases }
-use ../../core/routines/phrase { Begun, Half, Whole }
+use ../../core/routines/phrase { Begun }
 use ../../core/routines/steering { Guide, Leave, Left, Skip, Steer, steerings }
 use ../../core/timers/timers { timer_steerings, timers_of }
-use ../../core/types { Ask, Call, ForSail, Guides, Heard as HeardBy, NoEcho, Nobody, NotForSail, OwnPhrase, Removed, TurnError, Utterance, Verdict, nothing_heard, providers, routes }
+use ../../core/types { Ask, Call, ForSail, Heard as HeardBy, NoEcho, Nobody, NotForSail, Removed, TurnError, Utterance, Verdict, providers, routes }
+use ../../tests/common/household { verdict_on }
 use ./sentences { alike }
 use ./shapes { beat, begun, maybe, rows, sources }
 use ./shapes as shapes
@@ -74,16 +73,7 @@ fn _say(s: State, v: Json, now: num): [Effect] {
   let start = v.number("start") ?? 0
   let t = v.words("text") ?? ""
   let effects = copy(step(s, SpeechStarts, start))
-  let found = if v.yes("model") ?? false { phrase_in(s, t, start, alike) } else { phrase_in(s, t, start) }
-  let gated = s.phase.draft == none && s.phase.work == none && s.phase.talk == none
-  let rule = if gated { rule_gate(t, s.settings.wake, false, s.room(now)) } else { none }
-  var verdict = rule
-  if let guide = guide_in(s, t) { verdict = Guides(guide) } else if let phrase = found {
-    match phrase {
-      Whole(routine, named) => verdict = OwnPhrase(routine, named)
-      Half(half) => verdict = (rule ?? nothing_heard).with_begun(half)
-    }
-  }
+  let verdict = if v.yes("model") ?? false { verdict_on(s, t, start, now, alike) } else { verdict_on(s, t, start, now) }
   effects + step(s, Heard(Utterance((v.number("id") ?? 0).round, t, now), verdict), now)
 }
 
