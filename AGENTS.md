@@ -40,6 +40,9 @@ Sail moves from TypeScript to Fret (https://github.com/trueferret-labs/fret), on
 - `lull_sail.fret` is the `lull-sail` command and the one program to install. `cli/` has a file for each part of it, and `lull-sail mcp-run` is `src/mcp-run.ts`. Print only through `cli/terminal.fret`.
 - Keep work out of a `let` at the top of a file: each one runs at the start of every command, and Claude waits for `lull-sail mcp`. That is why `core/pattern.fret` reads a pattern the first time it is used.
 - `node scripts/compare/cli.ts [NAME...]` compares the commands on made-up computers, offline. With zbarimg it also reads the QR codes back.
+- `engine/daemon.fret` wires the parts together, with `board` (problems, events, the status), `engines` (the models in use and the missing ones) and `turns` (a request on its way to the provider). `cli/daemon.fret` is the command.
+- A job from `start` that nobody waits for has to catch its failure, or that ends the program.
+- After a change to either daemon, run `node scripts/compare/daemon.ts --session <session.wav>`, and once with `realtime`. Run nothing else next to it. `bench/session.py` makes the recording.
 - After a change to either version of these, run what compares them: `node scripts/socket.ts`, `node scripts/compare/providers.ts --turns 800`, `node scripts/compare/tools.ts` or `node scripts/compare/engine.ts`. Each ends with 1 when they differ, needs `npm ci`, and uses stand-ins for every other program. Run them one at a time: on a busy computer the TypeScript misses the last words of a CLI.
 - `scripts/check.sh` runs every check of the Fret code. `scripts/fret.sh` finds the compiler: `FRET`, the `PATH`, or the one a checkout of Fret builds.
 
