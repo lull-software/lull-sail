@@ -26,6 +26,9 @@ Sail moves from TypeScript to Fret (https://github.com/trueferret-labs/fret), on
 - `core/` stays pure: rule 2 above holds for it, and `scripts/check.sh` checks it. It is given the time and new ids.
 - The config file, the history, the timers, `phones.json`, the voiceprint, the models and the socket protocol keep their format, so both versions read the same files and old clients keep working.
 - A part is over when both versions give the same answer to the same input. The program that compares them comes with the part.
+- `engine/` has the sound part: from the microphone or a WAV file to words (`input`, `audio`, `echo`, `listener`, `speech`), what the words mean and whose voice it is (`intent`, `speaker`, `my_voice`), and from text to the speakers (`voice`, `feedback`, `speakers`). Sound is `bytes` of 16-bit samples everywhere. What it needs of the core, it is given.
+- sherpa-onnx and ONNX Runtime are a download in `engine/models.fret`, pinned by SHA-256 like the models, and `engine/sherpa` opens them while Sail runs. They are the files npm has, so that both versions run the same library. For another version, change `library_id`, the sums, `VERSION` in `engine/sherpa/src/lib.rs`, and make `abi.rs` again with `scripts/sherpa-abi.py`.
+- `node scripts/sound.ts <file.wav>` gives the sound part of both versions the same input and ends with 1 when they differ. It says at its top what it needs.
 - `scripts/check.sh` runs every check of the Fret code. `scripts/fret.sh` finds the compiler: `FRET`, the `PATH`, or the one a checkout of Fret builds.
 
 ## Repo map

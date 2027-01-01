@@ -507,4 +507,4 @@ lull-sail daemon --audio-file test.wav --fake-provider --exit-when-done
 
 ## Licence
 
-MIT. See [LICENSE](LICENSE). The models are downloaded under their own licences. The voice, Supertonic 3, comes under OpenRAIL-M, which forbids some uses. The licence does not cover the name Lull or the Lull logo. lull.software keeps all rights to both. If you fork Lull Sail, give your fork another name and another mark.
+MIT. See [LICENSE](LICENSE). The models are downloaded under their own licences. They run on [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache-2.0) and [ONNX Runtime](https://github.com/microsoft/onnxruntime) (MIT). The voice, Supertonic 3, comes under OpenRAIL-M, which forbids some uses. The licence does not cover the name Lull or the Lull logo. lull.software keeps all rights to both. If you fork Lull Sail, give your fork another name and another mark.
