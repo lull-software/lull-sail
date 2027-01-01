@@ -6,7 +6,7 @@ use ../routines/steering { Steering }
 use ../spoken { Lang }
 use ../timers/countdown { Countdown }
 use ../timers/timers { Timer, TimerSteering }
-use ../types { Provider, Question, Route, Turn, TurnError, Utterance, Verdict }
+use ../types { Provider, Question, Room, Route, Turn, TurnError, Utterance, Verdict }
 use ../wake_name { WakeWords }
 
 /// What cuts the voice short besides "stop". On headphones any words do: speech pauses the voice, and a request said over it is the next one.
@@ -217,3 +217,54 @@ type Effect =
   GoOn(id: text) |
   /// Make these sentences now: a `Speak` with them soon after plays them without the wait.
   Prepare(words: text, lang: Lang)
+
+
+/// After this long without speech, someone who speaks may have just walked in.
+let _quiet = 5 * 60000
+/// "Wake up" and "daddy's home" belong together when they end this close to each other.
+let halves = 4000
+
+/// The whole of it. It changes only in `step`, which also collects what the daemon then has to do.
+class State {
+  settings: Settings
+  /// Gives an id that was never used.
+  new_id: () => text
+  muted = false
+  /// The user's own timers. They go on whatever the phase is.
+  timers: [Timer] = []
+  /// They changed in this step, so the one alarm has to follow them.
+  timers_changed = false
+  phase: Phase = Listening
+  /// The latest one per route, which goes on while it is fresh.
+  conversations: [Route: Conversation] = [:]
+  last_turn: Turn? = none
+  /// With `recall`: what was said in the last two minutes and was not for Sail.
+  recent: [Utterance] = []
+  last_heard: LastHeard? = none
+  /// The routine under way. It only takes a step while the phase is `Listening`.
+  routine: Running? = none
+  /// When this step is, in ms since 1970.
+  now = 0.0
+  effects: [Effect] = []
+
+  fn tell(effect: Effect) { effects.add(effect) }
+  fn release(utterances: [int]) { if !utterances.empty { tell(Release(utterances)) } }
+  fn set_timers(to: [Timer]) { timers = to; timers_changed = true }
+
+  /// What the room was like when someone spoke. None when nobody may wake Sail without its name.
+  fn room(at: num): Room? {
+    if !settings.wake_up { return none }
+    let last = last_heard ?? return Room(true, "")
+    Room(at - last.at >= _quiet, if at - last.at <= halves { last.call } else { "" })
+  }
+  /// How long nobody had spoken when someone started to.
+  fn silence_before(from: num): num = if let last = last_heard { from - last.at } else { infinity }
+
+  fn working_on: Turn? = match phase { Thinking(work) => work.turn, Capturing(draft) => draft.early?.turn, else => none }
+  /// What was said before the request Sail works on. None while it works on none.
+  fn recent_speech: [Recent]? {
+    let asked = working_on()?.started_at ?? return none
+    recent.filter(u => u.at <= asked).map(u => Recent(((asked - u.at) / 1000).round, u.text))
+  }
+}
+type Recent { seconds_before: int, text: text }

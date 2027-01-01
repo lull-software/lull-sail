@@ -1,0 +1,10 @@
+use ../spoken { language_of }
+use ./state { Speak, State, Talk, Talking }
+
+/// Says something that is no answer, so no follow-up comes after it. Gives the id of what is said.
+fn talk(s: State, words: text): text {
+  let id = s.new_id()
+  s.phase = Talking(Talk(id, none, words))
+  s.tell(Speak(id, words, false, language_of(words)))
+  id
+}

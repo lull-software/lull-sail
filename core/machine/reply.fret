@@ -1,0 +1,103 @@
+// The provider's answer, and what comes after it.
+use ../spoken { is_not_for_sail, language_of, quiet_reply, spoken_answer }
+use ../types { Done, Failed, Turn, TurnError }
+use ./question { drop_question }
+use ./reading { hush_talk, read_on }
+use ./state { Conversation, DoneSound, ErrorSound, Finished, FollowUp, FollowUpEnd, Listening, Play, Speak, State, Talk, Talked, Talking, Wake, Work }
+
+/// A request done sooner than this after the wake chime gets no second chime on top of it.
+let _chime_gap = 1000
+
+/// The work on this turn, or none when Sail works on something else by now.
+fn work_on(s: State, turn: text): Work? {
+  let work = s.phase.work ?? return none
+  if work.turn.id == turn { work } else { none }
+}
+
+fn reply_grows(s: State, turn: text, reply: text, session: text?) {
+  let work = work_on(s, turn) ?? return
+  let quiet = quiet_reply(reply)
+  if quiet == none { read_on(s, work, reply, false) } else {
+    // A message before the quiet one may be read still: it ends with its own sentences.
+    if work.reading?.talk != none { read_on(s, work, work.turn.reply, true) }
+    work.reading = none
+  }
+  work.turn = work.turn.with_reply(quiet ?? reply)
+  work.session = session ?? work.session
+  s.last_turn = work.turn
+}
+
+fn reply_done(s: State, turn_id: text, reply: text, session: text?) {
+  let work = work_on(s, turn_id) ?? return
+  drop_question(s, work, false, "The request ended.")
+  // Not a turn after all: what was said stays out of the history, like any other talk.
+  if is_not_for_sail(reply) {
+    s.phase = Listening
+    s.last_turn = none
+    return
+  }
+  let quiet = quiet_reply(reply)
+  let turn = work.turn.with_reply(quiet ?? reply).ended(Done(s.now))
+  remember(s, turn, session, work)
+  s.last_turn = turn
+  s.tell(Finished(turn))
+  let talked = Talked(turn.conversation, turn.route)
+  if let reading = work.reading {
+    if reading.hushed {
+      s.phase = Listening
+      return
+    }
+    if quiet == none {
+      read_on(s, work, reply, true)
+      if let talk = work.reading?.talk {
+        s.phase = Talking(Talk(talk, talked, reading.said.join(" "), reading.paused, reading.misses))
+        return
+      }
+    } else if reading.talk != none { read_on(s, work, work.turn.reply, true) }
+  } else if quiet == none && s.settings.speak && !turn.typed && !s.muted {
+    let words = spoken_answer(turn)
+    if words != "" {
+      let id = s.new_id()
+      s.phase = Talking(Talk(id, talked, words))
+      s.tell(Speak(id, words, false, language_of(words, language_of(turn.request ?? turn.heard))))
+      return
+    }
+  }
+  if turn.typed || s.now - turn.started_at >= _chime_gap { s.tell(Play(DoneSound)) }
+  if work.no_follow_up { s.phase = Listening } else { _open_follow_up(s, talked) }
+}
+
+/// The conversation goes on from this turn: the next request goes on with its session.
+fn remember(s: State, turn: Turn, session: text?, work: Work) {
+  let previous = s.conversations[turn.route]
+  let same = if previous?.id == turn.conversation { previous } else { none }
+  let read = copy(same?.read ?? [])
+  for source in work.read { if !read.has(source) { read.add(source) } }
+  s.conversations[turn.route] =
+    Conversation(turn.conversation, turn.route, turn.provider, session ?? work.session ?? same?.session, s.now, (same?.turns ?? 0) + 1, read)
+}
+
+fn _open_follow_up(s: State, talked: Talked) {
+  let wait = s.settings.follow_up
+  if wait <= 0 || s.muted || s.routine != none {
+    s.phase = Listening
+    return
+  }
+  s.phase = FollowUp(talked.id, talked.route, s.now + wait)
+  s.tell(Wake(FollowUpEnd, s.now + wait))
+}
+/// Sail is done talking.
+fn after_talk(s: State, talk: Talk) { if let talked = talk.conversation { _open_follow_up(s, talked) } else { s.phase = Listening } }
+
+fn reply_failed(s: State, turn_id: text, why: TurnError) {
+  let work = work_on(s, turn_id) ?? return
+  let turn = work.turn.ended(Failed(s.now, why))
+  // A session the provider no longer knows must not be resumed again.
+  if why.code == "session_lost" && s.conversations[turn.route]?.id == turn.conversation { s.conversations.drop(turn.route) }
+  hush_talk(s, work)
+  drop_question(s, work, false, "The request ended.")
+  s.tell(Finished(turn))
+  s.tell(Play(ErrorSound))
+  s.last_turn = turn
+  s.phase = Listening
+}

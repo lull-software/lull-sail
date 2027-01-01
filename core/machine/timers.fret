@@ -1,0 +1,62 @@
+// The user's timers in the machine. They go on whatever else Sail does, also while it is muted.
+use ../phrases { is_hush }
+use ../protocol { RunningTimer }
+use ../timers/order { Steer, timer_order }
+use ../timers/plan { timer_title }
+use ../timers/timers { End, TimerSteering, most_timers, new_timer, next_alarm, ring_due, steer_timers }
+use ../wake_name { WakeWords }
+use ./cancel { cancel, drop }
+use ./state { Listening, NoWake, Play, RingSound, State, TimeUp, TimerTime, Wake }
+use ./talk { talk }
+
+fn set_timer(s: State, seconds: int, name: text?) {
+  if s.timers.size < most_timers { s.set_timers(s.timers + [new_timer(s.new_id(), seconds, name, s.now)]) }
+}
+fn steer_timer(s: State, how: TimerSteering, ids: [text]) = s.set_timers(steer_timers(s.timers, ids, how, s.now))
+
+/// Brings the one alarm in line with the timers.
+fn set_alarm(s: State) = s.tell(if let at = next_alarm(s.timers) { Wake(TimerTime, at) } else { NoWake(TimerTime) })
+
+fn ring(s: State) {
+  let due = ring_due(s.timers, s.now)
+  s.set_timers(due.timers)
+  for timer in due.up + due.missed { s.tell(TimeUp(timer)) }
+  // With a name there may be more than one, so Sail says which in place of the second ring.
+  let named = due.again.filter(t => (t.name ?? "") != "" && t.rang == 2)
+  if !named.empty && s.phase == Listening && s.settings.speak && !s.muted { talk(s, "Time is up. {named.map(t => timer_title(t)).join(". ")}.") }
+  else if !due.up.empty || !due.again.empty { s.tell(Play(RingSound)) }
+}
+fn rings(s: State) = s.timers.any(t => t.ringing)
+fn stop_ring(s: State) = s.set_timers(s.timers.filter(t => !t.ringing))
+
+/// What "stop", "stop the timer" or "stop all timers" ends while one rings.
+type StopsRing = Nothing | OnlyRinging | AllTimers
+fn stops_ring(t: text, wake: WakeWords): StopsRing {
+  if let order = timer_order(t, wake) {
+    match order.does {
+      Steer(how, which) => {
+        if how == End && which.all { return AllTimers }
+        if how == End && which.name == none && which.seconds == none { return OnlyRinging }
+      }
+      else => {}
+    }
+  }
+  if is_hush(t, wake) { OnlyRinging } else { Nothing }
+}
+/// "Stop" while a timer rings, also without the name. Says whether it was about that.
+fn hush_ring(s: State, t: text): bool {
+  if !rings(s) || (s.phase.draft?.has_content ?? false) { return false }
+  match stops_ring(t, s.settings.wake) {
+    Nothing => return false
+    OnlyRinging => stop_ring(s)
+    AllTimers => s.set_timers([])
+  }
+  // "Hey Sail" was a request that had yet to come. A question is no answer to "stop".
+  if s.phase.draft != none { drop(s) } else if s.phase.talk != none { cancel(s) }
+  true
+}
+
+/// What clients see of them, the one that is up first at the top.
+fn timers_shown(s: State): [RunningTimer] = s.timers.map(t => {
+  RunningTimer(t.id, t.name, t.seconds, if t.left == none { t.until } else { none }, t.left, t.ringing)
+}).sort(by: t => t.ends_at ?? infinity)
