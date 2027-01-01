@@ -1,0 +1,114 @@
+// One talk at a time, and the microphone never takes Sail's own voice for the user's. A stand-in model takes 100 ms for a sentence, and what it
+// says goes into a file.
+use ../core/spoken { English }
+use ../core/types { Heard }
+use ../engine/talking { Talking }
+use ../engine/voice
+use ../engine/voice { IntoFile, Maker, Speak, Voice, Words }
+use ./common/room { Room, room }
+use ./kit/stand_ins { new_folder, tone, until }
+
+fn _maker(): Maker = Maker(1000, (t, how, language) => { sleep(100); tone(0.5, 50) }, () => {})
+fn _voice(): Voice = Voice(() => Speak(0, 1, 1), IntoFile("{new_folder()}/said.wav"), Words(t => t.split(" "), (t, language) => language, (t, language) => t))
+fn _talking(r: Room, all: [text], voice: Voice? = _voice(), cancels = false, tail = 0): Talking = Talking(
+  voice, r.hearing(), () => cancels, echo => all.add("echo {echo}"), tail, id => all.add("spoken {id}"), why => all.add(why ?? "no problem"),
+)
+
+test "a talk is over after all that is added to it, and then Sail says so" {
+  swap voice.load_voice with _ => _maker()
+  let all: [text] = []
+  let t = _talking(room(), all)
+  let talk = start { t.say("a", "One.", true, English) }
+  t.say("a", "Two. Three.", false, English)
+  all.add("added")
+  check(t.busy())
+  sleep(250)
+  check(t.busy())
+  talk.wait
+  check(!t.busy() && all == ["added", "echo Heard", "no problem", "spoken a"])
+}
+test "a talk that is cut off is not spoken, and the next one goes on" {
+  swap voice.load_voice with _ => _maker()
+  let all: [text] = []
+  let t = _talking(room(), all)
+  let first = start { t.say("a", "One. Two. Three.", false, English) }
+  sleep(50)
+  t.hush("b", false)
+  t.hush("a", false)
+  let second = start { t.say("b", "One.", false, English) }
+  first.wait
+  check(t.busy() && !all.has("spoken a"))
+  second.wait
+  check(!t.busy() && all.last == "spoken b")
+  t.stop()
+}
+test "without a voice it says so, and goes on as if it was said" {
+  let all: [text] = []
+  _talking(room(), all, none).say("a", "One.", false, English)
+  check(all == ["Sail could not read the answer aloud (Sail has nowhere to play the voice.).", "spoken a"])
+}
+
+/// What the machine hears of a sentence that somebody says while Sail talks, when the talk then ends in this way.
+fn _heard_over(end: (Talking) => nothing): [text] {
+  let r = room()
+  let heard: [text] = []
+  r.told = (event, effects) => heard.add("{event}")
+  let t = _talking(r, [])
+  r.quiet()
+  r.holds = true
+  let talk = start { t.say("a", "One. Two.", false, English) }
+  r.say("Hey Sail, what is the tallest mountain in Europe")
+  r.quiet(20)
+  end(t)
+  talk.wait
+  r.let_all_go()
+  heard.filter(e => e.has("mountain"))
+}
+test "what the microphone heard of a talk is dropped, unless the user talked over it" {
+  swap voice.load_voice with _ => _maker()
+  check(_heard_over(t => {}).empty)
+  check(_heard_over(t => t.hush("a", false)).empty)
+  check(_heard_over(t => t.hush("a", true)).size == 1)
+}
+test "while Sail talks with its echo removed, what is left of it does not open the gate" {
+  swap voice.load_voice with _ => _maker()
+  let r = room()
+  let t = _talking(r, [], cancels: true)
+  let listener = r.hearing().listener()
+  let passes = () => {
+    let before = listener.vad_frames
+    // 14 dB over the room.
+    listener.push(tone(0.0015, 512))
+    listener.vad_frames > before
+  }
+  for _ in 0..60 { listener.push(tone(0.0003, 512)) }
+  t.say("a", "One.", false, English)
+  check(!passes())
+  // A second for the room, in which another talk may start.
+  sleep(700)
+  t.say("b", "One.", false, English)
+  sleep(600)
+  check(!passes())
+  sleep(600)
+  check(passes())
+}
+test "a talk is not over while the room still sounds, for at most a second" {
+  swap voice.load_voice with _ => _maker()
+  let r = room()
+  let all: [text] = []
+  let t = _talking(r, all, cancels: true)
+  let listener = r.hearing().listener()
+  for _ in 0..20 { listener.push(tone(0.3, 512)) }
+  start { t.say("a", "One.", false, English) }
+  sleep(400)
+  check(t.busy())
+  for _ in 0..20 { listener.push(tone(0.0003, 512)) }
+  sleep(100)
+  check(!t.busy())
+  for _ in 0..20 { listener.push(tone(0.3, 512)) }
+  start { t.say("b", "One.", false, English) }
+  sleep(900)
+  check(t.busy())
+  until(() => !t.busy())
+  check(all.last == "spoken b")
+}

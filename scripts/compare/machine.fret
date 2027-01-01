@@ -77,7 +77,8 @@ fn _say(s: State, v: Json, now: num): [Effect] {
   effects + step(s, Heard(Utterance((v.number("id") ?? 0).round, t, now), verdict), now)
 }
 
-fn _effect(e: Effect): Json = match e {
+/// As the TypeScript holds one.
+fn effect(e: Effect): Json = match e {
   Microphone(on) => object(["type": Words("mic"), "on": Yes(on)])
   Play(sound) => object(["type": Words("sound"), "sound": Words(name_of(_sounds, sound))])
   Wake(alarm, at) => object(["type": Words("timer"), "timer": Words(name_of(_alarms, alarm)), "at": Number(at)])
@@ -167,11 +168,11 @@ fn _state(s: State): Json = object([
 fn story(input: Json): Json {
   var n = 0
   let s = State(_settings(input.at("settings")), () => { n += 1; "id{n}" }, muted: input.yes("muted") ?? false, timers: timers_of(input.at("timers")))
-  let steps = [object(["effects": rows(start_effects(s), _effect), "state": _state(s)])]
+  let steps = [object(["effects": rows(start_effects(s), effect), "state": _state(s)])]
   for v in input.list("events") {
     let now = v.number("now") ?? 0
     let effects = if v.words("type") == "say" { _say(s, v, now) } else { step(s, _event(v), now) }
-    steps.add(object(["effects": rows(effects, _effect), "shown": _shown(s), "state": _state(s)]))
+    steps.add(object(["effects": rows(effects, effect), "shown": _shown(s), "state": _state(s)]))
   }
   object(["steps": rows(steps, one => one)])
 }

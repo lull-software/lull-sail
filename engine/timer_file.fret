@@ -1,0 +1,13 @@
+// The timers in a file, so that they still ring after Sail or the computer starts again.
+use ../core/timers/timers { Timer, timers_of }
+use ./paths
+use files
+use json
+use json { Many }
+
+fn read_timers(path: text): [Timer] = try timers_of(json.read(files.read(path))) else []
+fn save_timers(path: text, timers: [Timer]) {
+  if timers.empty { files.remove(path); return }
+  paths.make_private(files.folder_of(path))
+  files.write_private(path, Many(timers.map(t => t.json)).text())
+}

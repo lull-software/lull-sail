@@ -1,0 +1,47 @@
+// Finished requests only, one JSON object on each line. What was said around Sail is never written anywhere.
+use ../core/types { TurnRecord, record_of }
+use ./paths
+use files
+use json
+
+/// `size` is how many turns it keeps, as the config says at that moment.
+fn open_history(path: text, size: () => num): History {
+  let turns: [TurnRecord] = []
+  let said = try files.read(path) else ""
+  let lines = said.lines.filter(l => l != "")
+  for line in lines.cut(-max(size().floor, 1)) { if let turn = try record_of(json.read(line)) else none { turns.add(turn) } }
+  History(path, size, turns, lines.size, said != "" && !said.ends("\n"))
+}
+class History {
+  path: text
+  size: () => num
+  turns: [TurnRecord]
+  /// How many are in the file.
+  lines: int
+  /// Sail was stopped in the middle of writing the last one.
+  torn: bool
+
+  fn add(turn: TurnRecord) {
+    let keep = size()
+    if keep <= 0 { turns = []; return }
+    turns = turns + [turn]
+    if turns.size > keep { turns = turns.cut(-keep.floor) }
+    paths.make_private(files.folder_of(path))
+    lines++
+    let line = "{turn.json.text}\n"
+    // The file is trimmed once it is a fifth over the limit, so it never grows without end.
+    if !files.exists(path) { files.write_private(path, line) } else if torn || lines > keep * 1.2 {
+      files.write_private(path, turns.map(t => "{t.json.text}\n").join())
+      lines = turns.size
+    } else { files.append(path, line) }
+    torn = false
+  }
+  /// The newest ones, the last of them at the end.
+  fn list(most: int = 50): [TurnRecord] = turns.cut(-most)
+  fn clear {
+    turns = []
+    lines = 0
+    torn = false
+    files.remove(path)
+  }
+}

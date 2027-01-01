@@ -1,33 +1,15 @@
-// A stand-in for Silero hears speech in every loud frame, and ends it after as much silence as it was told.
-use ../engine/listener { Detector, listener, Listener, loudness }
+// The loudness gate and what the listener makes of the speech behind it.
+use ../engine/listener { listener, Listener }
+use ./kit/ear { ear }
 use ./kit/stand_ins { tone }
 
-class _Ear {
-  silence: num
-  _speech: [bytes] = []
-  _quiet = 0
-  _over: [bytes] = []
-  fn accept(frame: bytes) {
-    if loudness(frame) > -30 { _quiet = 0 } else { _quiet++ }
-    if _quiet == 0 || !_speech.empty { _speech.add(frame) }
-    if _quiet * 0.032 >= silence { flush() }
-  }
-  fn flush {
-    if !_speech.empty { _over.add(join_bytes(_speech)) }
-    _speech = []
-  }
-}
-fn _ear(silence: num, speech: num): Detector {
-  let e = _Ear(silence)
-  Detector(f => e.accept(f), () => !e._speech.empty, () => e._over.take(0), () => e.flush(), () => { e._speech = []; e._over = [] })
-}
 let _QUIET = tone(0.0003, 512)
 let _LOUD = tone(0.3, 512)
 fn _hears(l: Listener, frame: bytes, times: int) { for _ in 0..times { l.push(frame) } }
 
 test "a quiet room never reaches the model" {
   let said: [bytes] = []
-  let l = listener(_ear, () => {}, s => said.add(s))
+  let l = listener(ear, () => {}, s => said.add(s))
   _hears(l, _QUIET, 2000)
   check(l.frames == 2000 && l.vad_frames == 0 && said.empty)
   check((l.noise_floor_db + 70.8).abs < 0.5)
@@ -35,7 +17,7 @@ test "a quiet room never reaches the model" {
 test "speech comes out as one stretch, after what came just before it was heard too" {
   var started = 0
   let said: [bytes] = []
-  let l = listener(_ear, () => started++, s => said.add(s))
+  let l = listener(ear, () => started++, s => said.add(s))
   _hears(l, _QUIET, 50)
   _hears(l, _LOUD, 30)
   check(l.speaking && started == 1 && l.vad_frames == 38)
@@ -47,7 +29,7 @@ test "speech comes out as one stretch, after what came just before it was heard 
 }
 test "a pause passes on what was said so far, and going on takes it back" {
   let heard: [text] = []
-  let l = listener(_ear, () => {}, _ => heard.add("end"), s => heard.add("pause {div(s.size, 1024)}"), () => heard.add("on"))
+  let l = listener(ear, () => {}, _ => heard.add("end"), s => heard.add("pause {div(s.size, 1024)}"), () => heard.add("on"))
   _hears(l, _QUIET, 8)
   _hears(l, _LOUD, 20)
   _hears(l, _QUIET, 6)
@@ -57,14 +39,14 @@ test "a pause passes on what was said so far, and going on takes it back" {
 }
 test "long speech is not passed on at a pause" {
   let heard: [text] = []
-  let l = listener(_ear, () => {}, _ => heard.add("end"), _ => heard.add("pause"))
+  let l = listener(ear, () => {}, _ => heard.add("end"), _ => heard.add("pause"))
   _hears(l, _LOUD, 200)
   _hears(l, _QUIET, 40)
   check(heard == ["end"])
 }
 test "a single word comes with the sound from just before it" {
   let said: [bytes] = []
-  let l = listener(_ear, () => {}, s => said.add(s))
+  let l = listener(ear, () => {}, s => said.add(s))
   l.for_words(true)
   _hears(l, _QUIET, 50)
   _hears(l, _LOUD, 6)
@@ -73,7 +55,7 @@ test "a single word comes with the sound from just before it" {
 }
 test "nothing is left of what was said before a reset, and flush ends what is going on" {
   let said: [bytes] = []
-  let l = listener(_ear, () => {}, s => said.add(s))
+  let l = listener(ear, () => {}, s => said.add(s))
   _hears(l, _LOUD, 20)
   l.reset()
   _hears(l, _QUIET, 60)
@@ -83,7 +65,7 @@ test "nothing is left of what was said before a reset, and flush ends what is go
   check(said.size == 1 && !l.speaking)
 }
 test "asks for more loudness while Sail talks" {
-  let l = listener(_ear, () => {}, _ => {})
+  let l = listener(ear, () => {}, _ => {})
   _hears(l, _QUIET, 50)
   l.raise(70)
   _hears(l, _LOUD, 20)

@@ -1,0 +1,92 @@
+// One talk at a time: says what the state machine asks for, and keeps the microphone from taking Sail's own voice for the user's.
+use ../core/fields { name_of }
+use ../core/spoken { Lang, langs }
+use ../core/types as types
+use ./hearing { Hearing }
+use ./speakers { Echo, Heard, Removed, Silent }
+use ./voice { Talk, Voice }
+
+/// How long the room may echo the last word before Sail listens for a follow-up.
+let tail_ms = 300
+/// While Sail talks through the echo canceller: what is left of its voice must not open the gate.
+let _ECHO_MARGIN_DB = 11
+/// How long after a talk the room may go on, which would answer the follow-up.
+let _ROOM_MS = 1000
+
+class _Now {
+  id: text
+  talk: Talk? = none
+  stopped = false
+  /// The user talked over it, so what the microphone hears now is the user.
+  over = false
+}
+class Talking {
+  /// None when there is nowhere to play it.
+  voice: Voice?
+  hearing: Hearing
+  /// The microphone's echo canceller is on.
+  cancels_echo: () => bool
+  /// What the microphone hears of the talk that just started.
+  on_echo: (types.Echo) => nothing
+  /// How long the room may echo the last word: `tail_ms`, or 0 for a file.
+  tail: num
+  /// The talk ended by itself, or could not be said.
+  spoken: (text) => nothing
+  set_problem: (text?) => nothing
+  _now: _Now? = none
+  _talks = 0
+
+  /// Sail is saying something, or about to.
+  fn busy = _now != none
+  /// Says more in the talk with this id and goes on, or starts it and waits until it is over.
+  fn say(id: text, words: text, more: bool, lang: Lang) {
+    if let same = _at(id) { _add(same.talk, words, more, lang) } else { _start(id, words, more, lang) }
+  }
+  /// `over`: the user talked over it.
+  fn hush(id: text, over: bool) {
+    let mine = _at(id) ?? return
+    mine.over = over
+    _stop(mine)
+  }
+  fn pause(id: text) { _at(id)?.talk?.pause() }
+  fn resume(id: text) { _at(id)?.talk?.resume() }
+  fn stop { if let mine = _now { _stop(mine) } }
+
+  fn _at(id: text): _Now? = if _now?.id == id { _now } else { none }
+  fn _stop(mine: _Now) {
+    mine.stopped = true
+    mine.talk?.stop()
+  }
+  fn _add(talk: Talk?, words: text, more: bool, lang: Lang) {
+    talk?.add(words, name_of(langs, lang))
+    if !more { talk?.end() }
+  }
+  fn _start(id: text, words: text, more: bool, lang: Lang) {
+    _talks++
+    let number = _talks
+    hearing.listener().raise(if cancels_echo() { _ECHO_MARGIN_DB } else { 0 })
+    let mine = _Now(id)
+    _now = mine
+    try {
+      let talk = (voice ?? fail "Sail has nowhere to play the voice.").talk()
+      mine.talk = talk
+      start { on_echo(match talk.echo() { Heard => types.Heard, Removed => types.Removed, Silent => types.NoEcho }) }
+      _add(talk, words, more, lang)
+      talk.wait()
+      set_problem(none)
+    } catch why { set_problem("Sail could not read the answer aloud ({why}).") }
+    if !mine.stopped { sleep(tail) }
+    var waited = 0
+    while !mine.stopped && cancels_echo() && hearing.listener().voiced && waited < _ROOM_MS {
+      sleep(50)
+      waited += 50
+    }
+    if _now == mine {
+      _now = none
+      start { sleep(_ROOM_MS); if number == _talks { hearing.listener().raise(0) } }
+    }
+    // What the microphone hears after a talk was mostly the talk, unless the user talked over it.
+    if !mine.over { hearing.forget_own_voice() }
+    if !mine.stopped { spoken(id) }
+  }
+}

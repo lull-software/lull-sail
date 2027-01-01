@@ -1,0 +1,2 @@
+/// Of Lull Sail. package.json has the same one, for as long as the TypeScript is what runs.
+let version = "0.1.0"

@@ -1,0 +1,185 @@
+// The side in Fret of scripts/compare/engine.ts: reads a file with one input on each line, and writes one answer on each line of another.
+//
+//     fret run scripts/compare/engine.fret KIND INPUTS ANSWERS
+use ../../core/config { read }
+use ../../core/fields { all_words, object, words_or_null }
+use ../../core/intent { intents }
+use ../../core/machine/state { CancelSound, Changed, DoneSound, Effect, ErrorSound, Event, Heard, Mute, Rang, RingSound, ReplyDone, Sound, SpeechStarts, Spoken, StartRoutine, Stranger, Unmute, WakeSound }
+use ../../core/timers/timers { new_timer, timers_of }
+use ../../core/types { ForSail, Guides, Idea, Model, NotForSail, OwnPhrase, question_of, record_of, Verdict }
+use ../../engine/config_file { read_config, write_config }
+use ../../engine/feedback { feedback }
+use ../../engine/hearing { Meanings }
+use ../../engine/history { open_history }
+use ../../engine/my_voice { Lesson }
+use ../../engine/my_voice as voices
+use ../../engine/speaker { SpeakerModel }
+use ../../engine/timer_file { read_timers, save_timers }
+use ../../tests/common/room { no_comparing, room }
+use ./machine { effect }
+use ./shapes { guide, maybe, rows, verdict }
+use files
+use json
+use json { Json, Many, Nothing, Number, Things, Words, Yes }
+use system
+use time
+
+fn _content(path: text): Json = if files.exists(path) { Words(files.read(path)) } else { Nothing }
+fn _start_with(path: text, input: Json) { if let before = input.words("file") { files.write(path, before) } }
+
+// ---- files ----
+fn _config(input: Json): Json {
+  let path = "{files.temporary()}/deep/config.json"
+  files.make_folder(files.folder_of(path))
+  _start_with(path, input)
+  // What is wrong with JSON each side says in its own words.
+  let all = (problems: [text]) => all_words(problems.map(p => if p.starts("{path}: ") { "unreadable" } else { p }))
+  let first = read_config(path)
+  object([
+    "read": object(["config": first.config.json, "written": first.written, "problems": all(first.problems)]),
+    "patches": rows(input.list("patches"), patch => {
+      let done = try { let w = write_config(patch, path); object(["config": w.config.json, "problems": all(w.problems)]) } catch why { Words(why) }
+      object(["done": done, "file": _content(path)])
+    }),
+  ])
+}
+fn _history(input: Json): Json {
+  let path = "{files.temporary()}/history.jsonl"
+  _start_with(path, input)
+  let size = input.number("size") ?? 0
+  let h = open_history(path, () => size)
+  let before = rows(h.list(), r => r.json)
+  let steps = rows(input.list("turns"), t => {
+    h.add(record_of(t) ?? fail "no turn")
+    _content(path)
+  })
+  object([
+    "before": before, "steps": steps, "list": rows(h.list(3), r => r.json), "again": rows(open_history(path, () => size).list(1000), r => r.json),
+  ])
+}
+fn _timers(input: Json): Json {
+  let path = "{files.temporary()}/timers.json"
+  _start_with(path, input)
+  let timers = timers_of(input.at("timers"))
+  let before = rows(read_timers(path), t => t.json)
+  save_timers(path, timers)
+  object(["before": before, "file": _content(path), "again": rows(read_timers(path), t => t.json)])
+}
+
+// ---- what is shown ----
+let _sounds: [text: Sound] = ["wake": WakeSound, "done": DoneSound, "cancel": CancelSound, "error": ErrorSound, "ring": RingSound]
+fn _notice(input: Json): Json {
+  let f = feedback(() => read(input.at("config")).config, "{system.env("SHOWN") ?? ""}/sounds")
+  let words = (name: text) => input.words(name) ?? ""
+  match words("do") {
+    "notify" => f.notify(record_of(input.at("turn")) ?? fail "no turn")
+    "ask" => f.ask(question_of(input.at("question")) ?? fail "no question")
+    "warn" => f.warn(words("title"), words("body"))
+    "timeUp" => {
+      let seconds = (input.number("seconds") ?? 0).round
+      f.time_up(new_timer("t", seconds, input.words("name"), time.now() - (input.number("ago") ?? 0) - seconds * 1000))
+    }
+    else => f.tone(_sounds[words("sound")] ?? WakeSound)
+  }
+  Nothing
+}
+
+// ---- hearing ----
+fn _verdict(v: Verdict): Json {
+  let all = copy(verdict(v).things())
+  match v {
+    OwnPhrase(routine, named) => all["routine"] = object(["routine": Words(routine), "named": Yes(named)])
+    Guides(how) => all["steer"] = Words(guide(how))
+    else => {}
+  }
+  Things(all)
+}
+fn _event(event: Event): Json = match event {
+  Heard(u, v) => object(["type": Words("heard"), "utterance": object(["id": Number(u.id), "text": Words(u.text), "at": Number(u.at)]), "verdict": maybe(v, _verdict)])
+  Stranger(id, at) => object(["type": Words("heard"), "utterance": object(["id": Number(id), "text": Words(""), "at": Number(at)]), "stranger": Yes(true)])
+  SpeechStarts => Words("speechStart")
+  Mute => Words("mute")
+  Unmute => Words("unmute")
+  Rang(alarm) => Words("timeout")
+  Changed(settings) => Words("settings")
+  StartRoutine(name) => Words("routine")
+  ReplyDone(turn, reply, session) => Words("replyDone")
+  Spoken(id) => Words("spoken")
+  else => Words("other")
+}
+fn hearing(input: Json): Json {
+  let out: [Json] = []
+  let labels = input.things("labels")
+  let judge = (t: text) => {
+    let word = labels.keys.pick(w => t.lower.has(w))
+    let label = if let w = word { labels[w]?.words() ?? "" } else { "other" }
+    intents.keys.map(name => if name == label { 0.999 } else { 0.00001 })
+  }
+  let last = (t: text) => t.lower.split(" ").last?.replace(".", "")
+  let r = room(read(input.at("config")).config)
+  r.meanings = Meanings(judge, (t, phrases) => phrases.map(p => if last(p) == last(t) { 0.95 } else { 0.05 }))
+  r.music = () => input.yes("music") ?? false
+  r.gate = t => {
+    out.add(object(["gate": Words(t)]))
+    if t.has("broken") { fail "no answer" }
+    if t.has("note") { ForSail(Idea, true, Model, none, none) } else { NotForSail(Model, none) }
+  }
+  r.told = (event, effects) => out.add(object(["event": _event(event), "effects": rows(effects, effect)]))
+  r.told_problem = (part, why) => out.add(object(["problem": Words(part), "why": words_or_null(why)]))
+  r.writes = sound => out.add(object(["writes": Number(sound.size / 2)]))
+  let voices = voices.VoiceCheck(() => voices.Settings(r.strangers, 0.6), no_comparing, why => {}, () => {}, none)
+  r.check = voices
+  let recorded = (ids: [int]) => {
+    let kept = r.hearing().recorded(ids)
+    object(["samples": Number(kept.sound.size / 2), "words": Words(r.words_in(kept.sound)), "called": Yes(kept.called)])
+  }
+  r.runs = ids => out.add(object(["recorded": recorded(ids)]))
+  for op in input.list("story") {
+    let words = op.words("words") ?? ""
+    let frames = (op.number("frames") ?? 0).round
+    let on = op.yes("on") ?? false
+    match op.words("do") ?? "" {
+      "say" => r.say(words, frames)
+      "quiet" => r.quiet(frames)
+      "hold" => r.holds = true
+      "go" => r.let_go()
+      "free" => r.let_all_go()
+      "mute" => r.mute()
+      "unmute" => r.unmute()
+      "over" => r.hearing().forget_own_voice()
+      "settings" => r.change(read(op.at("config")).config)
+      "strangers" => r.strangers = on
+      "talks" => r.talks = on
+      "fail" => r.fails = "out of memory"
+      "learns" => voices.lesson = if on { Lesson("me", SpeakerModel(s => { out.add(object(["learns": Number(s.size / 2)])); none })) } else { none }
+      "routine" => r.apply(StartRoutine(words))
+      "reply" => if let turn = r.machine.working_on() { r.apply(ReplyDone(turn.id, words, "s")) }
+      "spoken" => {
+        let talk = r.machine.phase.talk?.id ?? r.machine.phase.work?.reading?.talk
+        if let id = talk { r.apply(Spoken(id)) }
+      }
+      else => fail "no such thing to do"
+    }
+    r.settle()
+  }
+  r.let_all_go()
+  out.add(object([
+    "utterances": Number(r.stats.utterances), "seconds": Number((r.stats.speech_seconds * 1000).round), "gated": Number(r.stats.gated),
+    "asked": Number(r.stats.model_calls), "kept": Many((1..40).map(id => recorded([id]))), "log": all_words(r.shown.filter(l => l.starts("speech:"))),
+  ]))
+  Many(out)
+}
+
+let args = system.args()
+let answer: (Json) => Json = match args[0] {
+  "config" => _config
+  "history" => _history
+  "timers" => _timers
+  "notices" => _notice
+  "hearing" => hearing
+  else => fail "no such kind: {args[0]}"
+}
+let _inputs = files.read(args[1]).split("\n").filter(l => l != "").map(l => json.read(l))
+/// Stories mostly wait, so they go on next to each other.
+let _answers = _inputs.map(one => start { answer(one).text() }).map(job => job.wait)
+files.write(args[2], _answers.join("\n"))

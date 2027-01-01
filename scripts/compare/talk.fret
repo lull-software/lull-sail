@@ -1,0 +1,91 @@
+// The talks of talk.ts in Fret, for scripts/compare/engine.ts. It is a test because only a test can put a stand-in in the place of a function.
+use ../../core/fields { all_words, name_of }
+use ../../core/spoken { English, langs, language_of, sentences, speakable }
+use ../../core/types as types
+use ../../engine/speakers
+use ../../engine/speakers { Heard, Outputs, Removed, Silent }
+use ../../engine/talking { Talking }
+use ../../engine/voice
+use ../../engine/voice { IntoFile, Maker, Speak, Speakers, Voice, Words }
+use ../../tests/common/room { room }
+use ../../tests/kit/stand_ins { tone }
+use files
+use json
+use json { Json }
+use system
+use time
+
+let _PLAYER = `PATH=/usr/bin; from=$(date +%s%3N); left=$((from + $(wc -c) / 2 - $(date +%s%3N)))
+[ $left -le 0 ] || sleep "$(printf '%d.%03d' $((left / 1000)) $((left % 1000)))"`
+let _echoes: [text: speakers.Echo] = ["heard": Heard, "removed": Removed, "none": Silent]
+let _core_echoes: [text: types.Echo] = ["heard": types.Heard, "removed": types.Removed, "none": types.NoEcho]
+/// What happened in each talk. The number of threads says which talk a model is for, and the picked speakers say what the microphone hears.
+let _told: [[text]] = []
+
+fn _maker(number: int, broken: bool): Maker = Maker(1000, (t, how, language) => {
+  // As the model it takes some time, so what the microphone hears is known first.
+  sleep(30)
+  _told[number].add("made {t}")
+  if broken { fail "out of memory" }
+  tone(0.5, 500)
+}, () => {})
+
+fn _talk(one: Json, number: int) {
+  let out = _told[number]
+  let r = room()
+  r.told = (event, effects) => match event { Heard(u, v) => out.add("heard {u.text}"), else => {} }
+  let kind = one.words("voice")
+  let lang = (name: text) => langs[name] ?? English
+  let plain = Words(sentences, (t, l) => name_of(langs, language_of(t, lang(l))), (t, l) => speakable(t, lang(l)))
+  let output = if kind == "file" { IntoFile("{files.temporary()}/said.wav") } else { Speakers(() => [one.words("echo") ?? "heard"]) }
+  let v = Voice(() => Speak(0, 1, number), output, plain)
+  let cancels = one.yes("cancels") ?? false
+  var mine: Talking? = none
+  let t = Talking(
+    if kind == "none" { none } else { v }, r.hearing(), () => cancels, e => out.add("echo {name_of(_core_echoes, e)}"), one.number("tail") ?? 300,
+    id => { out.add("spoken {id}"); r.talks = mine?.busy() ?? false }, why => out.add("problem {why ?? "null"}"),
+  )
+  mine = t
+  r.quiet()
+  let from = time.clock()
+  for op in one.list("ops") {
+    sleep(max(from + (op.number("at") ?? 0) - time.clock(), 0))
+    let what = op.words("do") ?? ""
+    let id = op.words("id") ?? ""
+    let words = op.words("words") ?? ""
+    out.add("{what} {id}")
+    match what {
+      "say" => start t.say(id, words, op.yes("more") ?? false, English)
+      "hush" => t.hush(id, op.yes("over") ?? false)
+      "pause" => t.pause(id)
+      "resume" => t.resume(id)
+      "stop" => t.stop()
+      else => {}
+    }
+    r.talks = t.busy()
+    match what {
+      "hold" => r.holds = true
+      "free" => r.let_all_go()
+      "hears" => { r.say(words); r.quiet() }
+      "noise" => r.say("la la la")
+      "quiet" => r.quiet()
+      "faint" => out.add("opens the gate: {r.faint()}")
+      else => {}
+    }
+    if what != "quiet" { out.add("busy {t.busy()}") }
+  }
+  sleep(3500)
+  out.add("busy {t.busy()}")
+}
+
+test "the talks" {
+  let talks = json.read(files.read(system.env("TALKS") ?? fail "TALKS says where the talks are")).list()
+  for _ in talks { _told.add([]) }
+  swap voice.load_voice with number => _maker(number, talks[number].words("voice") == "broken")
+  swap voice.player_command with (rate, speaker) => ["/bin/sh", "-c", _PLAYER]
+  swap speakers.find_outputs with picked => Outputs([none], _echoes[picked[0]] ?? Heard)
+  let all: [job<nothing>] = []
+  for one, i in talks { all.add(start _talk(one, i)) }
+  for talk in all { talk.wait }
+  files.write(system.env("TOLD") ?? fail "TOLD says where to write", _told.map(t => all_words(t).text()).join("\n"))
+}
