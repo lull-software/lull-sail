@@ -1,0 +1,14 @@
+// The providers, as the config has them.
+use ../../core/config { Config }
+use ../../core/types { Antigravity, Claude, Codex, Provider as ProviderId }
+use ./antigravity { antigravity_provider }
+use ./claude { Starts, claude_provider, write_mcp_config }
+use ./codex { codex_provider }
+use ./provider { Provider }
+
+/// Writes the file with the MCP servers too. `close` each one before they are made again for a new config.
+fn create_providers(config: Config, starts: Starts): [ProviderId: Provider] = [
+  Claude: claude_provider(config.clis.claude, write_mcp_config(config.tools, starts)),
+  Codex: codex_provider(config.clis.codex),
+  Antigravity: antigravity_provider(config.clis.antigravity),
+]

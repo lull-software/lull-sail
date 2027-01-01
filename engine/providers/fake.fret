@@ -1,0 +1,29 @@
+// Answers without a network or a subscription, for tests and replays. A request with "fail" in it fails, and "limit" fails as a usage limit.
+use ../../core/text { pieces }
+use ../../core/types { TurnError }
+use ./provider { Answered, Outcome, Provider, Refused, Reply, Run, aborted }
+
+fn fake_provider(delay_ms: num = 30): Provider {
+  var sessions = 0
+  Provider(() => [], (request, on_text) => {
+    let done: job<Outcome> = later()
+    var over = false
+    let end = (outcome: Outcome) => { over = true; give(done, outcome) }
+    start {
+      sleep(delay_ms)
+      let asked = request.prompt
+      if over { return }
+      if asked.lower.has("limit") { end(Refused(TurnError("limit", "Fake usage limit."))) }
+      else if asked.lower.has("fail") { end(Refused(TurnError("failed", "Fake failure."))) }
+      else {
+        let idea = request.instructions.has("Markdown note")
+        let said = if idea { "# {pieces(asked).cut(0, 6).join(" ")}\n\n{asked}\n\n- First step" } else { "You asked: {asked}" }
+        if request.resume == none { sessions++ }
+        let session = request.resume ?? "fake-{sessions}"
+        on_text(said, session)
+        end(Answered(Reply(said, session)))
+      }
+    }
+    Run(done, start { done.wait; return }, () => end(aborted))
+  })
+}

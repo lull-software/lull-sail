@@ -1,0 +1,73 @@
+// The programs that answer for Sail, such as the CLIs of the providers. Each runs in a process group of its own, so that stopping it also
+// stops what it started.
+use ./programs { last_words }
+use json
+use json { Json }
+use line { Line }
+use system
+use system { Program }
+
+/// What a program started as: its number, and our ends of what it reads, says and complains about.
+type Started { id: int, typed: int, out: int, err: int }
+rust "children.rs" {
+  fn launch(words: [text], folder: text, more: [text: text], typed: bool, ended: (int?) => nothing): Started
+  /// Starts a program in the place of this one: it says things where this one would, and hears the signals this one gets. Gives our end of what
+  /// it reads. When it cannot start, this program says why and ends with 1.
+  fn launch_inside(words: [text], ended: (int?) => nothing): int
+}
+
+/// What a program printed last can arrive after it stopped. A program it started may keep the output open.
+let _LAST_WORDS_MS = 200
+/// Ends a process group once nobody types into this any more, so also when Sail was killed. A line says that there is nothing to end.
+let _GUARD = `read -r _ || { kill -TERM -$1; sleep 2; kill -KILL -$1; }`
+
+type Exit {
+  /// None when something stopped it.
+  code: int?
+  /// The end of what it complained about.
+  err: text
+}
+class Child {
+  /// None when it was started with nothing to read.
+  typed: Line?
+  /// A program that could not start is over at once, with the reason as its complaint.
+  exited: job<Exit>
+  guard: Program?
+
+  /// Types into it. What it does not read any more is lost.
+  fn say(words: text) { try { typed?.say(words.bytes) } catch { none } }
+  /// Asks it and everything it started to stop, and stops them when they are still there after two seconds.
+  fn stop { guard?.typed.close() }
+}
+
+/// Starts a program without what a Claude Code session or Electron around Sail left in the environment. `more` is what it gets to know
+/// besides the rest. `hear` gets what it says, and has to read all of it.
+fn launch_child(words: [text], folder: text, hear: (Line) => nothing = _skip, more: [text: text] = [:], typed = true, patience = _LAST_WORDS_MS): Child {
+  let ended: job<int?> = later()
+  let p = try launch(words, folder, more, typed, code => give(ended, code)) catch why { return Child(none, start { Exit(none, why) }, none) }
+  let guard = system.launch("setsid sh -c {_GUARD} sh {p.id}")
+  let lines = [Line(p.out), Line(p.err)]
+  let heard = start hear(lines[0])
+  let complaint = start last_words(lines[1], 4096)
+  let input = if typed { Line(p.typed) } else { none }
+  let exited = start {
+    let code = ended.wait
+    try { guard.say("") } catch { none }
+    input?.close()
+    start { sleep(patience); for l in lines { l.close() } }
+    heard.wait
+    Exit(code, complaint.wait)
+  }
+  start { guard.wait(); for l in [guard.typed, guard.out, guard.err] { l.close() } }
+  Child(input, exited, guard)
+}
+
+fn _skip(out: Line) { while out.hear() != none {} }
+
+/// Hears JSON with one object on each line. Other lines are skipped: version managers print plain text before the CLI starts.
+fn json_lines(out: Line, hear: (Json) => nothing) {
+  while let part = out.until("\n") {
+    let line = part.text.trim
+    if line.starts("\{") { try { hear(json.read(line)) } catch { none } }
+  }
+}

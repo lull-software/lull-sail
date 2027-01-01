@@ -1,0 +1,91 @@
+// The side in Fret of scripts/compare/providers.ts: does the work in a file with a list of inputs, and writes the answers to another.
+use ../../core/config { Gate, Ollama, OpenAi, read }
+use ../../core/fields { all_words, object, texts, words_or_null }
+use ../../core/servers/server { Http }
+use ../../core/types { Provider, Verdict, providers }
+use ../../engine/gate_model { open_gate_model }
+use ../../engine/other_apps { other_servers }
+use ../../engine/providers/all { create_providers }
+use ../../engine/providers/claude { Starts, mcp_config }
+use ../../engine/providers/provider { Provider as Service, Request }
+use ../../engine/servers { check_servers, sign_in, sign_out }
+use ./shapes { maybe, rows, verdict }
+use files
+use json
+use json { Json, Many, Nothing, Things, Words }
+use system
+
+let args = system.args()
+let words = args.cut(2)
+let middle = words.find("--") ?? 0
+let starts = Starts(words.cut(0, middle), words.cut(middle + 1))
+
+fn failed(why: text) = object(["fail": Words(why)])
+fn service(input: Json): Service {
+  create_providers(read(input.at("config")).config, starts)[providers[input.words("provider") ?? ""] ?? fail "no provider"] ?? fail "no provider"
+}
+fn turn(input: Json): Json {
+  let one = service(input)
+  let asked = input.at("request")
+  let shown: [Json] = []
+  let tools: [text] = []
+  let request = Request(asked.words("prompt") ?? "", asked.words("instructions") ?? "", asked.words("resume"), asked.words("cwd") ?? "", name => tools.add(name))
+  let run = one.run(request, (t, session) => shown.add(Many([Words(t), words_or_null(session)])))
+  let outcome = match run.done.wait {
+    Answered(reply) => object(["text": Words(reply.text), "session": words_or_null(reply.session)])
+    Refused(why) => object(["code": Words(why.code), "message": Words(why.message)])
+  }
+  run.exited.wait
+  one.close()
+  object(["shown": Many(shown), "tools": all_words(tools), "outcome": outcome])
+}
+fn servers(input: Json): Json {
+  let set = read(object(["tools": object(["servers": input.at("servers")])])).config.tools.servers
+  let out: [text: Json] = [:]
+  for name, check in check_servers(set, input.words("command") ?? "", starts.mcp_run) { out[name] = check.json }
+  Things(out)
+}
+fn sign(input: Json): Json {
+  let name = input.words("name") ?? ""
+  let command = input.words("command") ?? ""
+  let into = try { sign_in(name, Http, input.words("url") ?? "", command); Nothing } catch why { failed(why) }
+  sign_out(name, command)
+  into
+}
+fn apps(input: Json): Json = rows(other_servers(input.words("home") ?? ""), found => {
+  let s = found.server
+  let fields = rows(s.fields, f => object(["key": Words(f.key), "value": Words(f.value), "prefix": Words(f.prefix)]))
+  object(["name": Words(s.name), "launch": s.launch.json, "fields": fields, "blanks": all_words(s.blanks), "from": all_words(found.from)])
+})
+fn gate(input: Json): Json {
+  let set = input.at("gate")
+  let api = if set.words("api") == "ollama" { Ollama } else { OpenAi }
+  let model = open_gate_model(
+    Gate(api, set.words("url") ?? "", set.words("model"), set.words("keepAlive") ?? ""), texts(input.at("names")) ?? [], input.yes("dutch") ?? false,
+  ) ?? return Nothing
+  object(["label": Words(model.label), "said": try verdict(model.classify(input.words("text") ?? "")) catch why { failed(why) }])
+}
+fn answer(input: Json): Json = match input.words("kind") ?? "" {
+  "turn" => turn(input)
+  "models" => try rows(service(input).models(), m => m.json) catch why { failed(why) }
+  "mcp" => Words(mcp_config(read(input.at("config")).config.tools, "/run/x/daemon.sock", starts).text())
+  "servers" => try servers(input) catch why { failed(why) }
+  "sign" => sign(input)
+  "apps" => apps(input)
+  "gate" => gate(input)
+  else => fail "no such kind"
+}
+
+let all = json.read(files.read(args[0])).list()
+let out = all.map(one => Nothing)
+var next = 0
+let work = (0..12).map(n => start {
+  while next < all.size {
+    let i = next
+    next++
+    out[i] = answer(all[i])
+  }
+})
+for one in work { one.wait }
+files.write(args[1], Many(out).text())
+system.exit(0)

@@ -1,0 +1,42 @@
+// The MCP servers the user set up in other apps on this computer.
+use ../core/fields { all_words, object }
+use ../core/servers/pasted { PastedServer, read_servers }
+use ./paths
+use files
+use json
+use json { Json, Many, Nothing, Words }
+use system
+
+type FoundServer {
+  server: PastedServer
+  /// The apps that have it.
+  from: [text]
+}
+
+/// Where each app keeps its servers on Linux, as its own documentation says.
+fn _apps(home: text): [text: text] {
+  let claude = system.env("CLAUDE_CONFIG_DIR") ?? ""
+  [
+    "Claude Code": "{if claude == "" { home } else { claude }}/.claude.json",
+    "Claude": "{home}/.config/Claude/claude_desktop_config.json",
+    "Gemini CLI": "{home}/.gemini/settings.json",
+    "Antigravity": "{home}/.gemini/config/mcp_config.json",
+  ]
+}
+
+/// The servers in the settings of other apps, keys included. Runs only when the user asks for it, and takes nothing else from those files.
+fn other_servers(home: text = system.env("HOME") ?? "/"): [FoundServer] {
+  let found: [text: FoundServer] = [:]
+  for app, file in _apps(home) {
+    let settings = try json.read(files.read(file)) else continue
+    let lists = [settings.at("mcpServers")]
+    // Claude Code also keeps servers for each folder. The ones for Sail's own folder are Sail's.
+    for folder, one in settings.things("projects") { if folder != paths.workspace() { lists.add(one.at("mcpServers")) } }
+    for server in lists.map(read_servers).flat {
+      let fields = server.fields.map(f => all_words([f.key, f.value, f.prefix]))
+      let key = Many([server.launch.json] + fields).text()
+      if let same = found[key] { if !same.from.has(app) { same.from.add(app) } } else { found[key] = FoundServer(server, [app]) }
+    }
+  }
+  found.values
+}
