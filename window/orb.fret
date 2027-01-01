@@ -1,0 +1,54 @@
+// A calm sign of what Sail is doing. It shows that somebody talks, never what.
+use ./headline { Shows }
+
+/// Light that falls on a ball from above: from `top` at its brightest to `low`.
+gpu fn _ball(at: vec2, size: vec2, top: color, low: color, height: num = 0.35): color {
+  let light = vec2(0.5, height)
+  let far = (at / size.x - light).length / (vec2(0.5, 1) - vec2(0, height)).length
+  mix(top, low, (far / 0.72).clamp(0, 1))
+}
+/// A ring of 4 px at the edge, or the part of it that goes around.
+gpu fn _ring(at: vec2, size: vec2, ink: color, part: bool): color {
+  let from = at - size / 2
+  let edge = smooth(57, 58, from.length) * (1 - smooth(61.5, 62.5, from.length))
+  let turn = (atan2(from.x, -from.y) / (2 * pi) + 1) % 1 * 360
+  let light = if part { (1 - (turn - 70).abs / 70).clamp(0, 1) } else { 1 }
+  ink.faded(edge * light)
+}
+
+component Orb(of: Shows) {
+  let ball = match of {
+    Offline | Muted => _ball(top: #111113, low: #111113)
+    Speaking | Talking => _ball(top: #3a3c42, low: #151618)
+    Capturing => _ball(top: #f2f3f5, low: #9a9da4, height: 0.3)
+    FollowUp => _ball(top: #26272b, low: #151618)
+    else => _ball(top: #26272b, low: #111113)
+  }
+  <div class="orb" class:listens={of == Listening} class:speaks={of == Speaking} class:takes={of == Capturing} class:talks={of == Talking} aria-hidden="true">
+    {#if of == Thinking}<div class="ring turns" paint={_ring(ink: #e6e7ea, part: true)}></div>{/if}
+    {#if of == FollowUp}<div class="ring" paint={_ring(ink: #3a3c42, part: false)}></div>{/if}
+    {#if of == Talking}<div class="ring wave"></div>{/if}
+    <div class="ball" paint={ball}></div>
+    {#if of == Muted}<div class="line"></div>{/if}
+  </div>
+  <style>
+    .orb { position: relative; flex: none; width: 112px; height: 112px; border-radius: 50%; transition: box-shadow 400ms ease }
+    .ball { position: absolute; inset: 0; border-radius: 50%; transition: transform 400ms ease }
+    .ring { position: absolute; inset: -6px; border-radius: 50% }
+    .listens { box-shadow: 0 0 48px rgba(230, 231, 234, 0.05) }
+    .listens .ball { animation: breathe 6s ease-in-out infinite }
+    .speaks { box-shadow: 0 0 52px rgba(230, 231, 234, 0.08) }
+    .speaks .ball { transform: scale(1.03) }
+    .takes { box-shadow: 0 0 56px rgba(230, 231, 234, 0.16) }
+    .takes .ball { animation: breathe 2.4s ease-in-out infinite }
+    .talks { box-shadow: 0 0 56px rgba(230, 231, 234, 0.12) }
+    .talks .ball { animation: breathe 1.2s ease-in-out infinite }
+    .turns { animation: turn 1.6s linear infinite }
+    .wave { border: 1px solid var(--mid); animation: wave 1.8s ease-out infinite }
+    /* The way a closed microphone is drawn. */
+    .line { position: absolute; left: 50%; top: 18%; width: 2px; height: 64%; background: var(--quiet); transform: rotate(45deg) }
+    @keyframes breathe { 50% { transform: scale(1.025) } }
+    @keyframes wave { from { transform: scale(0.95); opacity: 0.7 } to { transform: scale(1.22); opacity: 0 } }
+    @keyframes turn { to { transform: rotate(360deg) } }
+  </style>
+}

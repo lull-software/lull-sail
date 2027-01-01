@@ -1,0 +1,67 @@
+// A command of the user's own while Sail carries it out: the step, the time that is left, and the buttons to steer it.
+use /client/sail { sail }
+use /core/protocol { RunningRoutine, SteerRoutine }
+use /core/routines/steering { Steering }
+use /parts/left { left_of }
+use /parts/press { Button }
+use /parts/words { clock }
+use ./styles
+use ./width { up_to }
+
+component Running(r: RunningRoutine) {
+  let left = left_of(r.ends_at, r.left, r.seconds)
+  // A set of an exercise shows what it takes in the place of a time.
+  let big = if left != none { clock(left) } else { r.set?.each }
+  let steer = (how: Steering) => sail.does(SteerRoutine(how))
+  <section class="card" aria-label={r.name}>
+    <div class="top">
+      <h2>{r.label}</h2>
+      <span class="dim small">{if r.paused { "Paused · " }}Step {r.step} of {r.steps}</span>
+    </div>
+    {#if big != none}<p class="big" role={if left == none { "none" } else { "timer" }}>{big}</p>{/if}
+    {#if let set = r.set}{#if set.of > 1}
+      <div class="sets">
+        <span>Set {set.at} of {set.of}</span>
+        <span class="marks" aria-hidden="true">{#each 0..set.of as i}<span class="mark" class:on={i < set.at}></span>{/each}</span>
+      </div>
+    {/if}{/if}
+    {#if left != none}
+      <div class="track" aria-hidden="true"><div class="done" style:width="{100 - left / ((r.seconds ?? 1) * 10)}%"></div></div>
+    {/if}
+    {#if let next = r.next}<p class="dim small">Then {next}</p>{/if}
+    <div class="buttons" class:phone={up_to(520)} class:bare={!r.paused && !r.waiting}>
+      {#if r.paused}
+        <Button main does={() => steer(Resume)}>Go on</Button>
+      {:else if r.waiting}
+        <Button main does={() => steer(Next)}>Done</Button>
+      {/if}
+      {#if !r.paused}<Button does={() => steer(Pause)}>Pause</Button>{/if}
+      {#if r.workout}<Button does={() => steer(Back)}>Back</Button>{/if}
+      {#if !r.waiting || r.paused}<Button does={() => steer(Next)}>Next</Button>{/if}
+      <Button does={() => steer(Stop)}>Stop</Button>
+    </div>
+    {#if r.workout}
+      <p class="dim small">{if sail.now?.muted ?? false { "The microphone is closed, so use the buttons." } else {
+        "Or say \"next\", \"pause\", \"go on\", \"skip\", \"back\", \"how long left\" or \"stop the workout\"."
+      }}</p>
+    {/if}
+  </section>
+  <style>
+    section { display: grid; gap: 14px }
+    /* Clear of the cut corner. */
+    .top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 16px; padding-right: 8px }
+    h2 { font-size: 20px; font-weight: 400; color: var(--silver); overflow-wrap: anywhere }
+    .big { font-size: 64px; font-weight: 300; line-height: 1.1; color: var(--silver); font-variant-numeric: tabular-nums }
+    .sets { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px }
+    .marks { display: flex; flex-wrap: wrap; gap: 4px }
+    .mark { width: 18px; height: 4px; background: var(--track) }
+    .on { background: var(--soft) }
+    .track { height: 2px; background: var(--track) }
+    .done { height: 100%; background: var(--silver) }
+    .buttons { display: flex; flex-wrap: wrap; gap: 8px }
+    /* The first button lines up with the text when it has no ground of its own. */
+    .bare { margin-left: -16px }
+    .phone { gap: 8px 0 }
+    .phone button { padding: 0 10px }
+  </style>
+}

@@ -1,0 +1,45 @@
+// What Sail was asked before, the newest at the top. One of them can be open.
+use /client/sail { sail }
+use /core/messages { clip }
+use /parts/press { Button }
+use ./styles
+use ./turn { OneTurn }
+
+component Earlier {
+  state open = ""
+  <section aria-label="History">
+    <h2>History</h2>
+    {#if sail.history.empty}
+      <div class="empty">
+        <p>Nothing yet.</p>
+        <p class="dim">Questions and ideas you send show up here. Background talk never does.</p>
+      </div>
+    {:else}
+      <div class="list">
+        {#each sail.history.reverse() as t (t.turn.id)}
+          <div class="item" class:open={open == t.turn.id}>
+            {#if open == t.turn.id}
+              <OneTurn of={t} />
+              <div class="less"><Button aria-expanded={true} does={() => { open = "" }}>Show less</Button></div>
+            {:else}
+              <OneTurn of={t} short />
+              // Over the whole row, so that the row is one thing to press.
+              <button class="more" aria-expanded={false} aria-label="Show all of: {clip(t.turn.request ?? t.turn.heard, 80)}" onclick={open = t.turn.id}></button>
+            {/if}
+          </div>
+        {/each}
+      </div>
+    {/if}
+  </section>
+  <style>
+    section { display: grid; gap: 16px; align-content: start }
+    h2 { font-size: 15px; font-weight: 400; color: var(--soft) }
+    .list { display: grid; gap: 2px }
+    .item { position: relative; padding: 14px 16px; border-radius: var(--radius) }
+    .item:hover, .open { background: var(--surface) }
+    .open { display: grid; gap: 8px }
+    .more { position: absolute; inset: 0; width: 100%; border-radius: var(--radius) }
+    .less { margin-left: -16px }
+    .empty { display: grid; gap: 4px; padding: 16px 0 }
+  </style>
+}

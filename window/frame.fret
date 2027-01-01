@@ -1,0 +1,59 @@
+// The whole window: the bar at the top, what went wrong, and the page that is open.
+use /client/sail { sail }
+use /parts/icons { Icon }
+use /parts/press { Button }
+use ./chat { Chat }
+use ./history { Earlier }
+use ./home { Home }
+use ./logo { Logo }
+use ./settings/settings { Settings }
+use ./width { up_to }
+use ./view { Chat as ChatTab, History, Home as HomeTab, Tab, view }
+
+component Frame {
+  let tab: Tab? = if view.online && !view.settings { view.tab } else { none }
+  <div class="scrolls" bind:this={view.scrolls}>
+    <div class="app" class:narrow={up_to(820)} class:phone={up_to(520)} class:chat={tab == ChatTab}>
+      <header>
+        <div class="brand"><Logo /><span class="name">Lull Sail</span></div>
+        {#if view.online}
+          <nav aria-label="Pages">
+            {#each [HomeTab, ChatTab, History] as t}
+              <Button class="tab" aria-current={if tab == t { "page" } else { "false" }} does={() => view.go(t)}>{match t { Home => "Home", Chat => "Chat", History => "History" }}</Button>
+            {/each}
+          </nav>
+          <Button class="gear" title="Settings" aria-label="Settings" aria-pressed={view.settings} does={view.toggle_settings}><Icon of={Gear} size=18 line=2 /></Button>
+        {/if}
+      </header>
+      {#if sail.trouble != ""}<p class="trouble" role="alert">{sail.trouble}</p>{/if}
+      {#if view.online && view.settings}
+        {#if view.info != none}<Settings />{/if}
+      {:else if tab == ChatTab}
+        <Chat />
+      {:else if tab == History}
+        <Earlier />
+      {:else}
+        <Home />
+      {/if}
+    </div>
+  </div>
+  <style>
+    .scrolls { height: 100%; overflow-y: auto; background: var(--bg) }
+    .app { display: flex; flex-direction: column; gap: 16px; max-width: 784px; min-height: 100%; margin: 0 auto; padding: 0 32px 40px }
+    /* The box to type in reaches the bottom of the window. */
+    .chat { padding-bottom: 0 }
+    header {
+      position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex: none; height: 74px; padding: 18px 0 12px;
+      background: var(--bg);
+    }
+    nav { display: flex; gap: 4px }
+    .gear { display: grid; place-items: center; width: 40px; padding: 0 }
+    .brand { display: flex; align-items: center; gap: 12px; color: var(--silver) }
+    .trouble { padding: 10px 14px; background: var(--surface); color: var(--silver); font-weight: 500 }
+    .narrow { gap: 12px; padding-left: 18px; padding-right: 18px }
+    .narrow header { height: 64px; padding: 12px 0 8px }
+    /* Room for the three tabs and the gear on a phone. */
+    .phone .name { display: none }
+    .phone .tab { padding: 0 12px }
+  </style>
+}

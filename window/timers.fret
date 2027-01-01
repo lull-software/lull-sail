@@ -1,0 +1,81 @@
+// The timers that run, and the form to start one.
+use window
+use /client/sail { sail }
+use /core/protocol { RunningTimer, SetTimer, SteerTimer }
+use /core/timers/plan { timer_title }
+use /core/timers/timers { End, GoOn, Hold, TimerSteering, longest_timer_name }
+use /parts/left { left_of }
+use /parts/press { Button }
+use /parts/words { clock, seconds }
+use ./styles
+use ./when { when }
+use ./width { up_to }
+
+component OneTimer(t: RunningTimer) {
+  let steer = (how: TimerSteering) => sail.does(SteerTimer(how, t.id))
+  let name = timer_title(t)
+  <div class="timer" class:phone={up_to(520)} role="group" aria-label={name}>
+    <div>
+      <p class="name">{name}</p>
+      <p class="dim small">{if t.ringing { "" } else if let e = t.ends_at { "Rings at {when(e)}" } else { "Paused" }}</p>
+    </div>
+    <p class="left" class:up={t.ringing} role={if t.ringing { "alert" } else { "timer" }}>
+      {if t.ringing { "Time is up" } else { clock(left_of(t.ends_at, t.left, t.seconds) ?? 0) }}
+    </p>
+    <div class="buttons" class:bare={!t.ringing}>
+      {#if t.ringing}
+        <Button main does={() => steer(End)}>Stop</Button>
+      {:else}
+        {#if t.ends_at == none}<Button does={() => steer(GoOn)}>Go on</Button>{:else}<Button does={() => steer(Hold)}>Pause</Button>{/if}
+        <Button does={() => steer(End)}>Stop</Button>
+      {/if}
+    </div>
+  </div>
+  <style>
+    .timer { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 4px 24px }
+    .name { color: var(--silver); overflow-wrap: anywhere }
+    .left { font-size: 40px; font-weight: 300; line-height: 1.1; color: var(--silver); font-variant-numeric: tabular-nums }
+    .up { font-size: 24px }
+    .buttons { display: flex; justify-content: flex-end; gap: 8px; min-width: 176px }
+    .phone { grid-template-columns: minmax(0, 1fr) auto }
+    .phone .buttons { grid-column: 1 / -1; justify-content: flex-start; min-width: 0 }
+    /* The first button lines up with the text when it has no ground of its own. */
+    .phone .bare { margin-left: -16px }
+  </style>
+}
+
+component Timers(bind adds: bool) {
+  let timers = sail.now?.timers ?? []
+  state minutes = "10"
+  state name = ""
+  let wanted = seconds(minutes)
+  fn begin {
+    if !sail.does(SetTimer(wanted ?? return, name.trim)) { return }
+    adds = false
+    name = ""
+  }
+  {#if !timers.empty || adds}
+    <section class="card" aria-label="Timers">
+      <h2 class="small">{if timers.size > 1 { "Timers" } else { "Timer" }}</h2>
+      {#each timers as t (t.id)}<OneTimer {t} />{/each}
+      {#if adds}
+        <form class:phone={up_to(520)} onsubmit={begin()}>
+          <label class="minutes"><span class="small">Minutes</span><input bind:value={minutes} maxlength=8></label>
+          <label class="for"><span class="small">What for, if you like</span><input bind:value={name} maxlength={longest_timer_name} placeholder="Pasta"></label>
+          <Button main idle={wanted == none} does={begin}>Start</Button>
+          <Button does={() => { adds = false }}>Close</Button>
+        </form>
+      {/if}
+    </section>
+  {/if}
+  <style>
+    section { display: grid; gap: 16px }
+    h2 { font-weight: 400; color: var(--dim) }
+    form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px }
+    label { display: grid; gap: 4px }
+    input { width: 100%; height: 30px; padding: 0 8px; border: 0; border-radius: var(--radius); background: var(--elevated); color: var(--silver) }
+    .minutes { width: 96px }
+    .for { flex: 1; min-width: 160px }
+    .phone .for { flex-basis: 100% }
+  </style>
+}

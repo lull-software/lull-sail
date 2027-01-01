@@ -16,9 +16,11 @@ fn local_date(at: num): text {
   let order = _dates[language] ?? _dates[language.split("_")[0]] ?? "Y-MM-DD"
   order.replace("Y", "{day.year}").replace("MM", _two(day.month)).replace("DD", _two(day.day)).replace("M", "{day.month}").replace("D", "{day.day}")
 }
-fn local_time(at: num): text {
+/// Whether the clock goes to 12 and the month comes before the day.
+fn american = _language() == "en_US"
+fn local_time(at: num, seconds = true): text {
   let day = time.day(at)
-  let rest = ":{_two(day.minute)}:{_two(day.second)}"
-  if _language() == "en_US" { "{(day.hour + 11) % 12 + 1}{rest} {if day.hour < 12 { "AM" } else { "PM" }}" } else { _two(day.hour) + rest }
+  let rest = ":{_two(day.minute)}{if seconds { ":{_two(day.second)}" }}"
+  if american() { "{(day.hour + 11) % 12 + 1}{rest} {if day.hour < 12 { "AM" } else { "PM" }}" } else { _two(day.hour) + rest }
 }
 fn _two(n: int) = "{n}".pad(2, "0")

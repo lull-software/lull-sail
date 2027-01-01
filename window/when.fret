@@ -1,0 +1,12 @@
+// A moment as the lists show it: the time today, "Mon 14:05" this week, and "3 Dec 14:05" before that.
+use time
+use /cli/local { american, local_time }
+
+fn when(at: num): text {
+  let clock = local_time(at, seconds: false)
+  let day = time.day(at)
+  if day.date == time.day(time.now()).date { return clock }
+  if time.now() - at < 6 * 86400000 { return "{["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][day.weekday]} {clock}" }
+  let month = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][day.month - 1]
+  "{if american() { "{month} {day.day}" } else { "{day.day} {month}" }} {clock}"
+}

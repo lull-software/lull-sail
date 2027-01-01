@@ -1,0 +1,61 @@
+// What the first screen says that Sail is doing, and what its orb shows.
+use /client/sail { Link }
+use /core/messages { provider_name }
+use /core/protocol { Status }
+
+type Headline { title: text, sub: text = "" }
+type Shows = Offline | Muted | Listening | Speaking | Capturing | Thinking | FollowUp | Talking
+
+fn shows(s: Status?): Shows {
+  if s == none { return Offline }
+  if s.muted { return Muted }
+  if s.question != none { return FollowUp }
+  match s.phase {
+    Listening => if s.speaking { Speaking } else { Listening }
+    Capturing => Capturing
+    Thinking => Thinking
+    FollowUp => FollowUp
+    Talking => Talking
+  }
+}
+/// Whether Sail talks for the command under way, and not to read an answer.
+fn leads(s: Status) = s.routine != none && s.route == none
+
+fn headline(link: Link, s: Status?, can_start: bool, without_name: bool, hour: int): Headline {
+  match link {
+    Starting => return Headline("Starting", "Loading the speech models. This takes a few seconds.")
+    Offline(why) => return Headline("Lull Sail is not running", if why != "" { why } else if can_start {
+      "Start it to listen. It keeps running when you close this window."
+    } else { "Install it first. The README has the steps." })
+    else => none
+  }
+  if s == none { return Headline("Connecting") }
+  let provider = provider_name(s.provider)
+  if let q = s.question {
+    return Headline(if q.choices == none { "Say yes or no" } else { "Which one?" }, if s.muted { "The microphone is closed, so answer below." } else if q.choices != none {
+      "Say \"the first one\", or pick it below."
+    } else { "{provider} asks before it changes something." })
+  }
+  if s.phase == Listening && s.timers.any(t => t.ringing) {
+    return Headline("Time is up", if s.muted { "The microphone is closed, so stop it below." } else { "Say \"stop\", or stop it below." })
+  }
+  let hey = "\"Hey {if s.name == "" { "Sail" } else { s.name }}\""
+  let routine = s.routine
+  if s.muted && routine == none { return Headline("Muted", "The microphone is closed. You can still type.") }
+  match s.phase {
+    Listening => if routine != none { Headline(routine.name) } else {
+      Headline(
+        if hour < 12 { "Good morning" } else if hour < 18 { "Good afternoon" } else { "Good evening" },
+        "Sail is listening. " + if without_name { "Just ask, or say \"I got an idea\". When people are talking, start with {hey}." } else {
+          "Say {hey} to ask something, or \"I got an idea\" to keep one."
+        },
+      )
+    }
+    Capturing => Headline(if s.route == Idea { "Taking down your idea" } else { "Go on" }, if (s.draft?.text ?? "") == "" { "" } else { "\"{s.draft?.text ?? ""}\"" })
+    Thinking => Headline("Asking {provider}")
+    FollowUp => Headline("Anything else?", "Go on without {hey}, or say thanks.")
+    Talking => if routine != none && leads(s) { Headline(routine.name) } else {
+      Headline(if s.route == none { "Trying the voice" } else { "Reading the answer" }, "Say \"stop\" to cut it short.")
+    }
+  }
+}

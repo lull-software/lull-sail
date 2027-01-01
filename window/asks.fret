@@ -1,0 +1,43 @@
+// What a tool wants to do, and the user's yes or no.
+use /client/sail { sail }
+use /core/messages { provider_name }
+use /core/protocol { AnswerQuestion }
+use /parts/press { Button }
+use ./styles
+
+component Asks {
+  {#if let q = sail.now?.question}
+    <section aria-label={q.title}>
+      <p class="small dim">{provider_name(sail.now?.provider ?? Claude)} wants to</p>
+      <h2>{q.title}</h2>
+      {#if q.detail != ""}<p class="detail">{q.detail}</p>{/if}
+      {#if let choices = q.choices}
+        <div class="choices">
+          {#each choices as choice, i}
+            <button class="choice" onclick={sail.does(AnswerQuestion(true, i + 1, q.id))}><span class="dim">{i + 1}</span><span class="one">{choice}</span></button>
+          {/each}
+        </div>
+        <div class="answers"><Button does={() => sail.does(AnswerQuestion(false, none, q.id))}>None of these</Button></div>
+      {:else}
+        <div class="answers">
+          <Button main does={() => sail.does(AnswerQuestion(true, none, q.id))}>Allow</Button>
+          <Button does={() => sail.does(AnswerQuestion(false, none, q.id))}>Don't</Button>
+        </div>
+      {/if}
+      <p class="small dim">With no answer, Sail says no after a minute.</p>
+    </section>
+  {/if}
+  <style>
+    section { display: grid; gap: 8px; padding: 16px 18px; border-radius: var(--radius); background: var(--elevated); box-shadow: inset 2px 0 0 var(--silver) }
+    h2 { font-size: 18px; font-weight: 500; color: var(--silver) }
+    .detail { max-height: 240px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere }
+    .choices { display: grid; gap: 4px; margin-top: 6px }
+    .choice {
+      display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 8px 14px; border-radius: var(--radius); background: var(--surface);
+      color: var(--silver);
+    }
+    .choice:hover { background: var(--hover) }
+    .one { min-width: 0; overflow-wrap: anywhere }
+    .answers { display: flex; gap: 8px; margin-top: 6px }
+  </style>
+}

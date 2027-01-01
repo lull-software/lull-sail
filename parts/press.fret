@@ -10,6 +10,19 @@ component Press(does: () => nothing, main = false, idle = false) {
     .press:disabled { background: var(--hover); color: var(--edge) }
   </style>
 }
+/// As large as the window has them. A `solid` one stands on a ground of its own.
+component Button(does: () => nothing, main = false, solid = false, idle = false) {
+  <button class="button" class:main class:solid disabled={idle} onclick={does()}>{children}</button>
+  <style>
+    .button { height: 40px; padding: 0 16px; border-radius: var(--radius); color: var(--soft); white-space: nowrap }
+    .solid { height: 44px; background: var(--elevated) }
+    .button:hover, .button[aria-pressed="true"], .button[aria-current="page"] { background: var(--hover); color: var(--silver) }
+    .button:disabled { background: none; color: var(--quiet) }
+    .solid:disabled { background: var(--elevated) }
+    .main, .main:hover, .main:disabled { height: 44px; padding: 0 26px; border-radius: 0; background: var(--brushed); color: var(--bg); font-weight: 500; clip-path: var(--cut-small) }
+    .main:disabled { opacity: 0.5 }
+  </style>
+}
 component IconPress(icon: Shape, name: text, does: () => nothing, main = false, filled = false, on = false, idle = false) {
   <button class="icon" class:main class:on aria-label={name} title={name} disabled={idle} onclick={does()}><Icon of={icon} {filled} /></button>
   <style>

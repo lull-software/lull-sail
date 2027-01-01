@@ -1,0 +1,11 @@
+// What the window may open in another program: a note or a folder that is there, and a page on the web. Never a program.
+use files
+use system
+
+fn may_open(what: text): bool {
+  if what.starts("https://") { return true }
+  if !what.starts("/") || !files.exists(what) { return false }
+  let folder = try { files.list(what); true } else false
+  folder || what.ends(".md")
+}
+fn open(what: text) { if may_open(what) { system.open(what) } }
