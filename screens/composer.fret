@@ -1,12 +1,13 @@
 // Where a question or an idea is typed.
 use window
 use /client/sail { sail }
+use /core/protocol { Cancel, Say }
 use /parts/press { IconPress }
 use /parts/words { say }
 
 component Composer {
   let s = sail.now
-  let busy = s?.phase == Thinking || s?.phase == Talking || s?.turn?.stage == Waiting
+  let busy = s?.phase == Thinking || s?.phase == Talking || s?.turn?.status == Thinking || s?.turn?.status == Transcribing
   state idea = false
   state typed = ""
   state field = 0
@@ -15,7 +16,7 @@ component Composer {
   fn send {
     let what = typed.trim
     if what == "" || busy || s == none { return }
-    if sail.say(what, idea) { typed = "" }
+    if sail.does(Say(what, if idea { Idea } else { Ask }, false)) { typed = "" }
   }
   fn key(e: Key) { if e.key == "Enter" && !e.shift { e.prevent(); send() } }
 
@@ -30,7 +31,7 @@ component Composer {
         <button class="route" class:on={idea} aria-pressed={idea} onclick={idea = true}>{say("Idea", "Idee")}</button>
         <div class="room"></div>
         {#if busy}
-          <IconPress on icon={Stop} filled name={say("Stop", "Stoppen")} does={() => sail.cancel()} />
+          <IconPress on icon={Stop} filled name={say("Stop", "Stoppen")} does={() => sail.does(Cancel)} />
         {:else}
           <IconPress main icon={ArrowUp} name={say("Send", "Versturen")} idle={typed.trim == "" || s == none} does={send} />
         {/if}

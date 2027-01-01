@@ -1,15 +1,16 @@
 // The pop-up, worked the way a person does. What it asks of the daemon goes in a list instead.
 use /client/sail { Sail, ask, sail }
-use /client/status { Status }
+use /core/protocol { Method, Status }
 use /demo/made_up as made
 use /popup
 use json
+use json { Json, Nothing }
 use tester { click, fill, open, pass, press, sees, set_time }
 use time
 use window
 
 let asked: [text] = []
-fn _write_down(of: Sail, method: text, params: [text: json.Json]): json.Json { asked.add("{method} {json.Things(params).text()}"); json.Nothing }
+fn _write_down(of: Sail, method: Method): Json { asked.add("{method.called} {(method.params ?? Nothing).text()}"); Nothing }
 swap ask with _write_down
 fn begin(change: (Status) => nothing = s => { none }) {
   set_time(time.moment(2026, 12, 12, 17, 12))
@@ -24,13 +25,13 @@ test "a question is typed and sent, and an idea too" {
   press("Shift+Enter")
   check(asked.empty)
   press("Enter")
-  check(asked == [`say {"text":"How late is it?","route":"ask"}`])
+  check(asked == [`say {"text":"How late is it?","route":"ask","aloud":false}`])
   press("Enter")
   check(asked.size == 1)
   click("Idea")
   fill("Type an idea to keep", "A quiet fan")
   click("Send")
-  check(asked.last == `say {"text":"A quiet fan","route":"idea"}`)
+  check(asked.last == `say {"text":"A quiet fan","route":"idea","aloud":false}`)
 }
 test "what it is busy with can be stopped, and nothing else is sent" {
   begin(s => s.phase = Thinking)
@@ -38,7 +39,7 @@ test "what it is busy with can be stopped, and nothing else is sent" {
   press("Enter")
   check(asked.empty && sees("Asking Claude"))
   click("Stop")
-  check(asked == ["cancel \{}"])
+  check(asked == ["cancel null"])
 }
 test "a timer is set, paused and stopped" {
   begin()
@@ -47,7 +48,7 @@ test "a timer is set, paused and stopped" {
   fill("Minutes", "1:30")
   fill("What for", "Tea")
   press("Enter")
-  check(asked == [`setTimer {"seconds":300,"name":""}`, `setTimer {"seconds":90,"name":"Tea"}`] && !sees("Start"))
+  check(asked == [`setTimer {"seconds":300}`, `setTimer {"seconds":90,"name":"Tea"}`] && !sees("Start"))
   sail.now = made.with(s => s.timers = made.timers())
   check(sees("6:42") && sees("Rings at 17:18") && sees("18:40") && sees("Paused"))
   pass(2000)
@@ -55,13 +56,13 @@ test "a timer is set, paused and stopped" {
   click("Pause Pasta")
   click("Go on with 25 minutes")
   click("Stop Pasta")
-  check(asked.cut(2) == [`steerTimer {"id":"a","do":"pause"}`, `steerTimer {"id":"b","do":"resume"}`, `steerTimer {"id":"a","do":"stop"}`])
+  check(asked.cut(2) == [`steerTimer {"do":"pause","id":"a"}`, `steerTimer {"do":"resume","id":"b"}`, `steerTimer {"do":"stop","id":"a"}`])
 }
 test "a timer that rings" {
   begin(s => s.timers = [made.timer("a", "Pasta", 600, 0, ringing: true)])
   check(sees("Time is up") && sees("A timer rings"))
   click("Stop")
-  check(asked == [`steerTimer {"id":"a","do":"stop"}`])
+  check(asked == [`steerTimer {"do":"stop","id":"a"}`])
 }
 test "a question of a tool gets a yes, a no or a choice" {
   begin(s => s.question = made.question)
@@ -70,7 +71,7 @@ test "a question of a tool gets a yes, a no or a choice" {
   check(asked == [`answer {"allow":true,"question":"q"}`, `answer {"allow":false,"question":"q"}`])
   sail.now = made.with(s => s.question = made.pick)
   click("~/Notes/work/todo.md")
-  check(asked.last == `answer {"allow":true,"question":"p","choice":2}` && !sees("Allow"))
+  check(asked.last == `answer {"allow":true,"choice":2,"question":"p"}` && !sees("Allow"))
 }
 test "a workout is steered" {
   begin(s => s.routine = made.workout())
@@ -89,7 +90,7 @@ test "why something did not work is there to read" {
 test "only what is of today is in the chat" {
   begin()
   let old = made.turn("old", 60 * 20, "Something of yesterday", "Long gone.")
-  sail.turns = [old] + sail.turns
+  sail.history = [old] + sail.history
   check(!sees("Long gone.") && sees("Here is a draft:"))
 }
 test "Escape puts it away" {

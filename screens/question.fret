@@ -1,27 +1,28 @@
 // What a tool wants to do, and the user's yes or no.
 use /client/sail { sail }
-use /client/status { Question }
+use /core/messages { provider_name }
+use /core/protocol { AnswerQuestion }
+use /core/types { Provider, Question }
 use /parts/press { Press }
-use /parts/words
 use /parts/words { say }
 
-component Asks(q: Question, by: text) {
+component Asks(q: Question, by: Provider) {
   <div class="asks"><section aria-label={q.title}>
-    <p class="dim">{say("{words.provider(by)} wants to", "{words.provider(by)} wil")}</p>
+    <p class="dim">{say("{provider_name(by)} wants to", "{provider_name(by)} wil")}</p>
     <h2>{q.title}</h2>
     {#if q.detail != ""}<p class="detail">{q.detail}</p>{/if}
-    {#if q.choices.empty}
+    {#if q.choices == none}
       <div class="answers">
-        <Press main does={() => sail.answer(q.id, true)}>{say("Allow", "Toestaan")}</Press>
-        <Press does={() => sail.answer(q.id, false)}>{say("Don't", "Niet doen")}</Press>
+        <Press main does={() => sail.does(AnswerQuestion(true, none, q.id))}>{say("Allow", "Toestaan")}</Press>
+        <Press does={() => sail.does(AnswerQuestion(false, none, q.id))}>{say("Don't", "Niet doen")}</Press>
       </div>
     {:else}
       <div class="choices">
-        {#each q.choices as choice, i}
-          <button class="choice" onclick={sail.answer(q.id, true, i + 1)}><span class="dim">{i + 1}</span><span class="one">{choice}</span></button>
+        {#each q.choices ?? [] as choice, i}
+          <button class="choice" onclick={sail.does(AnswerQuestion(true, i + 1, q.id))}><span class="dim">{i + 1}</span><span class="one">{choice}</span></button>
         {/each}
       </div>
-      <div class="answers"><Press does={() => sail.answer(q.id, false)}>{say("None of these", "Geen van deze")}</Press></div>
+      <div class="answers"><Press does={() => sail.does(AnswerQuestion(false, none, q.id))}>{say("None of these", "Geen van deze")}</Press></div>
     {/if}
     <p class="dim">{say("With no answer, Sail says no after a minute.", "Zonder antwoord zegt Sail na een minuut nee.")}</p>
   </section></div>

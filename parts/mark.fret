@@ -1,7 +1,7 @@
 // The sign of Sail for in the bar of the desktop, drawn for what it does now.
 use tray
 use tray { Picture }
-use /client/status { Status }
+use /core/protocol { Status }
 
 type Mark = Off | Muted | Rests | Hears | Thinks | Talks | Calls
 fn of(s: Status?): Mark {

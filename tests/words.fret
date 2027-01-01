@@ -1,5 +1,4 @@
 // How the window writes times and answers.
-use /demo/made_up
 use /parts/words
 
 test "a clock" {
@@ -13,7 +12,4 @@ test "how long somebody typed" {
 test "an answer in parts" {
   let all = words.blocks("# A *lamp*\n\nIt **dims**.\n- one\n2. two\n#tag stays\n```sh\nls `x`\n\n  deep\n```\n```\nno end")
   check(all == [Title("A *lamp*"), Plain("It dims."), Item("one"), Item("two"), Plain("#tag stays"), Draft("ls `x`\n\n  deep"), Draft("no end")])
-}
-test "the welcome is not something the user said" {
-  check(words.welcomes(made_up.turn("w", 0, "It is 08:05. Welcome me.", "")) && !words.welcomes(made_up.turn("w", 0, "It is cold.", "")))
 }

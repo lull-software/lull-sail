@@ -1,4 +1,5 @@
 // Pictures of the pop-up in every state, for whoever changed something on it. scripts/popup-shots.sh runs this, and says where they go.
+use /core/protocol { DraftShown }
 use /demo/made_up as made
 use /popup
 use system
@@ -20,13 +21,13 @@ test "a workout" { begin(); made.show(made.with(s => s.routine = made.workout())
 test "a rest" { begin(); made.show(made.with(s => s.routine = made.rest()), made.turns()); take("rest") }
 test "a question" { begin(); made.show(made.with(s => { s.phase = Thinking; s.question = made.question }), made.turns()); take("question") }
 test "a choice" { begin(); made.show(made.with(s => { s.phase = Thinking; s.question = made.pick }), made.turns()); take("choice") }
-test "taking down" { begin(); made.show(made.with(s => { s.phase = Capturing; s.draft = "What is the weather in" }), made.turns()); take("hears") }
+test "taking down" { begin(); made.show(made.with(s => { s.phase = Capturing; s.draft = DraftShown(Ask, "What is the weather in") }), made.turns()); take("hears") }
 test "thinking" {
   begin()
-  let t = made.turn("now", 0, "And what should I wear tomorrow?", "", stage: Waiting)
-  made.show(made.with(s => { s.phase = Thinking; s.turn = t }), made.turns() + [t])
+  let t = made.turn("now", 0, "And what should I wear tomorrow?", "", status: Thinking)
+  made.show(made.with(s => { s.phase = Thinking; s.turn = t.turn }), made.turns() + [t])
   take("thinks")
 }
-test "failed" { begin(); made.show(made.status(), made.turns() + [made.turn("bad", 0, "What is on my calendar?", "", stage: Failed("limit"))]); take("failed") }
-test "a problem" { begin(); made.show(made.with(s => s.problems = ["Sail cannot hear you: no microphone is connected."]), made.turns()); take("problem") }
+test "failed" { begin(); made.show(made.status(), made.turns() + [made.turn("bad", 0, "What is on my calendar?", "", status: made.limit)]); take("failed") }
+test "a problem" { begin(); made.show(made.with(s => s.problems = [made.problem("Sail cannot hear you: no microphone is connected.")]), made.turns()); take("problem") }
 test "muted" { begin(); made.show(made.with(s => s.muted = true), made.turns()); take("muted") }

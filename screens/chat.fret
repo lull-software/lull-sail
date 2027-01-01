@@ -2,31 +2,36 @@
 use time
 use window
 use /client/sail { sail }
-use /client/status { Turn }
+use /core/prompts { is_welcome_request }
+use /core/types { TurnRecord }
 use /parts/press { Press }
 use /parts/words
 use /parts/words { say }
 
-component OneTurn(t: Turn) {
+component OneTurn(of: TurnRecord) {
+  let t = of.turn
+  let note = of.note
+  let said = (t.request ?? t.heard).trim
+  let waits = t.status == Thinking || t.status == Transcribing
+  let answered = t.status.word == "done"
   state copied = ""
   fn copy(what: text) { window.copy_text(what); copied = what; sleep(2000); copied = "" }
   <article>
-    {#if !words.welcomes(t)}
+    {#if !is_welcome_request(said)}
       <div class="mine">
-        {#if t.idea}<p class="kind">{say("Your idea", "Je idee")}</p>{/if}
-        <p class="said">{t.said}</p>
+        {#if t.route == Idea}<p class="kind">{say("Your idea", "Je idee")}</p>{/if}
+        <p class="said">{said}</p>
       </div>
     {/if}
     <div class="reply">
-      {#match t.stage}
-        {:case Failed(code)}
-          <p class="strong">{words.failure(code, t.provider)}</p>
-          {#if t.note != none}<p class="dim">{say("Your words are saved in the note.", "Je woorden staan in de notitie.")}</p>{/if}
-        {:case Cancelled}<p class="dim">{say("Cancelled.", "Geannuleerd.")}</p>
-        {:case Waiting}{#if t.reply.trim == ""}<p class="dim waits">{say("Waiting for the answer", "Wacht op het antwoord")}</p>{/if}
-        {:case Answered}
+      {#match t.status}
+        {:case Failed(at, why)}
+          <p class="strong">{words.failure(why.code, t.provider)}</p>
+          {#if note != none}<p class="dim">{say("Your words are saved in the note.", "Je woorden staan in de notitie.")}</p>{/if}
+        {:case Cancelled(at)}<p class="dim">{say("Cancelled.", "Geannuleerd.")}</p>
+        {:else}{#if waits && t.reply.trim == ""}<p class="dim waits">{say("Waiting for the answer", "Wacht op het antwoord")}</p>{/if}
       {/match}
-      {#if t.stage == Answered || t.stage == Waiting}
+      {#if waits || answered}
         {#each words.blocks(t.reply) as block}
           {#match block}
             {:case Title(w)}<h3>{w}</h3>
@@ -40,7 +45,7 @@ component OneTurn(t: Turn) {
           {/match}
         {/each}
       {/if}
-      <p class="dim">{time.day(t.at).time}{if t.idea && t.note != none && t.stage == Answered { say(", saved to your ideas", ", bewaard bij je ideeën") }}</p>
+      <p class="dim">{time.day(t.started_at).time}{if t.route == Idea && note != none && answered { say(", saved to your ideas", ", bewaard bij je ideeën") }}</p>
     </div>
   </article>
   <style>
@@ -66,22 +71,22 @@ component Chat {
   state me = 0
   let s = sail.now
   let today = time.day(time.now()).date
-  let turns = sail.turns.filter(t => time.day(t.at).date == today && t.said != "").sort(t => t.at)
-  let draft = if s?.phase == Capturing { s?.draft ?? "" } else { "" }
+  let turns = sail.turns.filter(t => time.day(t.turn.started_at).date == today && (t.turn.request ?? t.turn.heard).trim != "").sort(t => t.turn.started_at)
+  let draft = if s?.phase == Capturing { s?.draft?.text ?? "" } else { "" }
   // What came last is what it is about.
-  let news = [turns.size, turns.last?.reply?.size ?? 0, draft.size, if s?.question == none { 0 } else { 1 }, if window.shown() { 1 } else { 0 }]
+  let news = [turns.size, turns.last?.turn.reply.size ?? 0, draft.size, if s?.question == none { 0 } else { 1 }, if window.shown() { 1 } else { 0 }]
   effect { if news.size > 0 { sleep(0); window.scroll_to(me, 0, 1000000) } }
 
   <div class="chat" bind:this={me}>
     {#if s == none}
-      {#if sail.looked}
+      {#if sail.link != Connecting}
         <div class="empty">
           <p class="strong">{say("Sail is not running", "Sail draait niet")}</p>
           <p>{say("Start it with", "Start het met")} <span class="code">lull-sail daemon</span>{say(", or let it start when you log in with", ", of laat het starten als je inlogt met")} <span class="code">lull-sail service install</span>.</p>
         </div>
       {/if}
     {:else}
-      {#each turns as t (t.id)}<OneTurn {t} />{/each}
+      {#each turns as t (t.turn.id)}<OneTurn of={t} />{/each}
       {#if draft != ""}<p class="draft">{draft}</p>{/if}
       {#if turns.empty && draft == ""}
         <div class="empty">

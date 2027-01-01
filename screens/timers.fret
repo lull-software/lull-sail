@@ -2,42 +2,41 @@
 use time
 use window
 use /client/sail { sail }
-use /client/status { Timer }
+use /core/protocol { RunningTimer, SetTimer, SteerTimer }
+use /core/timers/timers { End, GoOn, Hold }
 use /parts/icons { Icon }
+use /parts/left { left_of, tick }
 use /parts/press { IconPress, Press }
 use /parts/words
 use /parts/words { say }
 
-/// The time as the timers show it. It only goes on while somebody looks and something runs.
-state now = time.now()
-fn tick { while true { now = time.now(); sleep(200) } }
-
-component OneTimer(t: Timer) {
-  let left = t.time.at(now)
-  let name = t.name ?? words.lasts(t.time.whole)
+component OneTimer(t: RunningTimer) {
+  let left = left_of(t.ends_at, t.left, t.seconds) ?? 0
+  let runs = t.ends_at != none
+  let name = t.name ?? words.lasts(t.seconds * 1000)
   <div class="timer" class:up={t.ringing} role="group" aria-label={name}>
     <div class="row">
       <div class="what">
         <p class="name">{name}</p>
         <p class="dim">
-          {if t.ringing { say("Time is up", "De tijd is om") } else if let e = t.time.ends { say("Rings at {time.day(e).time}", "Gaat af om {time.day(e).time}") } else { say("Paused", "Op pauze") }}
+          {if t.ringing { say("Time is up", "De tijd is om") } else if let e = t.ends_at { say("Rings at {time.day(e).time}", "Gaat af om {time.day(e).time}") } else { say("Paused", "Op pauze") }}
         </p>
       </div>
-      <p class="left" class:still={!t.time.runs && !t.ringing} role={if t.ringing { "alert" } else { "timer" }}>{words.clock(left)}</p>
+      <p class="left" class:still={!runs && !t.ringing} role={if t.ringing { "alert" } else { "timer" }}>{words.clock(left)}</p>
       {#if t.ringing}
-        <Press main does={() => sail.steer_timer(t.id, "stop")}>{say("Stop", "Stoppen")}</Press>
+        <Press main does={() => sail.does(SteerTimer(End, t.id))}>{say("Stop", "Stoppen")}</Press>
       {:else}
         <div class="buttons">
-          {#if t.time.runs}
-            <IconPress icon={Pause} filled name={say("Pause {name}", "Pauzeer {name}")} does={() => sail.steer_timer(t.id, "pause")} />
+          {#if runs}
+            <IconPress icon={Pause} filled name={say("Pause {name}", "Pauzeer {name}")} does={() => sail.does(SteerTimer(Hold, t.id))} />
           {:else}
-            <IconPress icon={Play} filled name={say("Go on with {name}", "Ga verder met {name}")} does={() => sail.steer_timer(t.id, "resume")} />
+            <IconPress icon={Play} filled name={say("Go on with {name}", "Ga verder met {name}")} does={() => sail.does(SteerTimer(GoOn, t.id))} />
           {/if}
-          <IconPress icon={Close} name={say("Stop {name}", "Stop {name}")} does={() => sail.steer_timer(t.id, "stop")} />
+          <IconPress icon={Close} name={say("Stop {name}", "Stop {name}")} does={() => sail.does(SteerTimer(End, t.id))} />
         </div>
       {/if}
     </div>
-    <div class="track" aria-hidden="true"><div style:width="{100 - left / t.time.whole * 100}%"></div></div>
+    <div class="track" aria-hidden="true"><div style:width="{100 - left / (t.seconds * 10)}%"></div></div>
   </div>
   <style>
     .timer { flex: none; background: var(--elevated); clip-path: var(--cut) }
@@ -62,12 +61,12 @@ component Timers {
   state name = ""
   state field = 0
   let wanted = words.seconds(typed)
-  let runs = window.shown() && (timers.any(t => t.time.runs) || sail.now?.routine?.time?.runs == true)
+  let runs = window.shown() && (timers.any(t => t.ends_at != none) || sail.now?.routine?.ends_at != none)
   effect { if runs { tick() } }
   effect { if asks { window.focus(field) } }
 
   fn begin {
-    if !sail.set_timer(wanted ?? return, name.trim) { return }
+    if !sail.does(SetTimer(wanted ?? return, name.trim)) { return }
     asks = false
     typed = ""
     name = ""
@@ -88,7 +87,7 @@ component Timers {
       <div class="quick">
         <span class="sign"><Icon of={Timer} /></span>
         {#each [1, 5, 10, 25] as m (m)}
-          <button class="chip" aria-label={say("Set a timer of {m} minutes", "Zet een timer van {m} minuten")} onclick={sail.set_timer(m * 60)}>{m} min</button>
+          <button class="chip" aria-label={say("Set a timer of {m} minutes", "Zet een timer van {m} minuten")} onclick={sail.does(SetTimer(m * 60, none))}>{m} min</button>
         {/each}
         <button class="chip" onclick={asks = true}>{say("Other", "Andere")}</button>
       </div>

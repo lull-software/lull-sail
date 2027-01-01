@@ -1,14 +1,15 @@
 // A command of the user's own while Sail carries it out: the step, the time that is left, and the buttons to steer it.
 use /client/sail { sail }
-use /client/status { Routine }
+use /core/protocol { RunningRoutine, SteerRoutine }
+use /core/routines/steering { Steering }
+use /parts/left { left_of }
 use /parts/press { IconPress, Press }
 use /parts/words
 use /parts/words { say }
-use ./timers
 
-component Running(r: Routine) {
-  let left = if let t = r.time { t.at(timers.now) } else { none }
-  let steer = (what: text) => sail.steer_routine(what)
+component Running(r: RunningRoutine) {
+  let left = left_of(r.ends_at, r.left, r.seconds)
+  let steer = (how: Steering) => sail.does(SteerRoutine(how))
   <section aria-label={r.name}>
     <div class="top">
       <h2>{r.label}</h2>
@@ -22,18 +23,18 @@ component Running(r: Routine) {
       </div>
       <div class="buttons">
         {#if r.paused}
-          <Press main does={() => steer("resume")}>{say("Go on", "Ga verder")}</Press>
+          <Press main does={() => steer(Resume)}>{say("Go on", "Ga verder")}</Press>
         {:else if r.waiting}
-          <Press main does={() => steer("next")}>{say("Done", "Klaar")}</Press>
+          <Press main does={() => steer(Next)}>{say("Done", "Klaar")}</Press>
         {/if}
-        {#if r.workout}<IconPress icon={Back} name={say("The step before", "De stap ervoor")} does={() => steer("back")} />{/if}
-        {#if !r.paused}<IconPress icon={Pause} filled name={say("Pause", "Pauze")} does={() => steer("pause")} />{/if}
-        {#if !r.waiting || r.paused}<IconPress icon={Skip} name={say("The next step", "De volgende stap")} does={() => steer("next")} />{/if}
-        <IconPress icon={Close} name={say("Stop {r.name}", "Stop {r.name}")} does={() => steer("stop")} />
+        {#if r.workout}<IconPress icon={Back} name={say("The step before", "De stap ervoor")} does={() => steer(Back)} />{/if}
+        {#if !r.paused}<IconPress icon={Pause} filled name={say("Pause", "Pauze")} does={() => steer(Pause)} />{/if}
+        {#if !r.waiting || r.paused}<IconPress icon={Skip} name={say("The next step", "De volgende stap")} does={() => steer(Next)} />{/if}
+        <IconPress icon={Close} name={say("Stop {r.name}", "Stop {r.name}")} does={() => steer(Stop)} />
       </div>
     </div>
     {#if left != none}
-      <div class="track" aria-hidden="true"><div style:width="{100 - left / (r.time?.whole ?? 1) * 100}%"></div></div>
+      <div class="track" aria-hidden="true"><div style:width="{100 - left / ((r.seconds ?? 1) * 10)}%"></div></div>
     {/if}
   </section>
   <style>

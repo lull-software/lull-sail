@@ -1,5 +1,6 @@
 // The top of the window: what Sail is doing, and the microphone.
 use /client/sail { sail }
+use /core/protocol { Toggle }
 use /parts/orb { Orb }
 use /parts/press { IconPress }
 use /parts/words
@@ -17,10 +18,10 @@ component Head {
     </div>
     {#if s != none}
       <IconPress icon={if muted { MicOff } else { Mic }} name={if muted { say("Unmute", "Weer luisteren") } else { say("Mute", "Dempen") }} on={muted}
-                 does={() => sail.toggle()} />
+                 does={() => sail.does(Toggle)} />
     {/if}
   </header>
-  {#each s?.problems ?? [] as problem (problem)}<p class="problem">{problem}</p>{/each}
+  {#each s?.problems ?? [] as problem (problem.code)}<p class="problem">{problem.message}</p>{/each}
   <style>
     header { display: flex; align-items: center; gap: 14px; padding: 16px 16px 14px 20px }
     .what { flex: 1; min-width: 0 }

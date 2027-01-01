@@ -5,7 +5,10 @@ use time
 use tray
 use tray { Look as Sign }
 use window
-use /client/sail { path, sail }
+use /client/sail { sail }
+use /core/protocol { Toggle }
+use /core/types { Claude }
+use /engine/paths
 use /parts/look { Look }
 use /parts/mark
 use /parts/words
@@ -24,7 +27,7 @@ if let odd = system.args().pick(w => w != "--quiet") {
 /// A test has no icon, no other pop-up and no daemon to think of.
 let _tested = system.env("FRET_TEST") != none
 /// Next to the socket of the daemon. Whoever starts the pop-up once more calls here.
-let _door = "{path()}.popup"
+let _door = "{paths.socket()}.popup"
 if !_tested {
   try { let l = line.reach(_door); if !_quiet { l.say("press\n".bytes) }; l.close(); system.exit() } catch { none }
 }
@@ -40,7 +43,7 @@ app "Lull Sail" {
     start { sail.follow() }
     start { try { line.listen_at(_door, l => { if l.until("\n") != none { press() } }) } catch why { print("a second pop-up can't reach this one: {why}") } }
     tray.icon(() => Sign("Lull Sail", mark.draw(mark.of(sail.now), window.dark()), hint: "Sail: {words.doing(sail.now)}"), b => match b {
-      Middle => sail.toggle()
+      Middle => sail.does(Toggle)
       else => press()
     })
     if !_quiet { start { window.show() } }
@@ -52,7 +55,7 @@ app "Lull Sail" {
     {#if sail.now != none}<Timers />{/if}
     {#if let r = sail.now?.routine}<Running {r} />{/if}
     <Chat />
-    {#if let q = sail.now?.question}<Asks {q} by={sail.now?.provider ?? ""} />{/if}
+    {#if let q = sail.now?.question}<Asks {q} by={sail.now?.provider ?? Claude} />{/if}
     <Composer />
   </Look>
   <style>
