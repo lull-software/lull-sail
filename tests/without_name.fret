@@ -1,0 +1,47 @@
+// A request without the name, which may not be for Sail at all.
+use ../core/config as config
+use ../core/machine/state { Answered, Asks, Listening, Quick, State }
+use ../core/tools { unasked_tools }
+use ../core/types { Ask, ForSail, Intent, Verdict }
+use ./common/story { At, ambient, asks, follows_until, for_sail, fresh, heard, replied, run, silent }
+use json
+
+let _unnamed: Verdict = ForSail(Ask, true, Intent, none, none)
+fn _asked = run([heard(0, "what is the capital of peru", _unnamed), silent(1200)])
+fn _tool(name: text) = At(1300, Asks("q", "Do it", "", name, none))
+
+test "tells the provider so, and not for one with the name" {
+  check(_asked().ran().unnamed)
+  check(!run([heard(0, "sail what is the capital of peru", for_sail)]).ran().unnamed)
+}
+test "leaves no trace when it was not for Sail" {
+  let asked = _asked()
+  let end = run([replied(2000, "✗", "s", asked.ran().turn.id)], asked.after)
+  check(end.after.phase == Listening && end.after.last_turn == none && end.effects.empty)
+}
+test "asks before a tool changes something, while one with the name does not" {
+  check(run([_tool("mcp__lull__open_app")], _asked().after).questions().size == 1)
+  check(run(asks("sail open the browser") + [_tool("mcp__lull__open_app")]).effects.has(Answered("q", true, "", none)))
+}
+test "turns off a lamp at once, but does not send a message without asking" {
+  let written = json.read(`{"tools": {"servers": {"hass": {"command": "x", "unasked": ["turn_off"]}, "slack": {"command": "x", "unasked": ["post"]}}}}`)
+  let asked = _asked().after
+  asked.settings.unasked = unasked_tools(config.read(written).config.tools)
+  check(run([_tool("mcp__hass__turn_off")], asked).effects == [Answered("q", true, "", none)])
+  check(run([_tool("mcp__slack__post")], asked).questions().size == 1)
+}
+test "does not wait for more after a short order, while one with the name does" {
+  let louder = (verdict: Verdict) => {
+    let start = run([heard(0, "turn it up", verdict)])
+    let turn = start.ran().turn.id
+    run([At(10, Quick(turn)), replied(20, "✓ Music at 50%.", turn: turn)], start.after).after
+  }
+  check(louder(_unnamed).phase == Listening)
+  check(follows_until(louder(for_sail)) != none)
+}
+test "knows how long it was quiet, also when nobody has spoken yet" {
+  check(fresh().silence_before(5000) == infinity)
+  let talk = run([heard(4000, "pass", ambient)])
+  check(talk.after.silence_before(16000) == 12000)
+  check(run([heard(15000, " ", ambient, 2)], talk.after).after.silence_before(16000) == 12000)
+}
