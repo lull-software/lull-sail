@@ -1,0 +1,27 @@
+// What came of starting an MCP server.
+use ../fields { object, texts }
+use json { Json, Many, Words, Yes }
+
+/// A tool an MCP server offers. `reads` when it only looks things up.
+type ServerTool { name: text, reads: bool }
+type ServerCheck =
+  Ready(tools: [ServerTool]) |
+  /// The user signs in to it in the browser first.
+  SignIn |
+  /// It wants a key in a header, and got none.
+  WantsKey |
+  Broken(why: text) {
+  fn json: Json = match self {
+    Ready(tools) => object(["state": Words("ready"), "tools": Many(tools.map(t => object(["name": Words(t.name), "reads": Yes(t.reads)])))])
+    SignIn => object(["state": Words("signIn")])
+    WantsKey => object(["state": Words("wantsKey")])
+    Broken(why) => object(["state": Words("failed"), "reason": Words(why)])
+  }
+}
+fn check_of(value: Json): ServerCheck? = match value.words("state") ?? "" {
+  "ready" => Ready(value.list("tools").map(t => ServerTool(t.words("name") ?? "", t.yes("reads") ?? false)))
+  "signIn" => SignIn
+  "wantsKey" => WantsKey
+  "failed" => Broken(value.words("reason") ?? "")
+  else => none
+}

@@ -1,0 +1,28 @@
+/// The length of a text as JSON and the app count it: an emoji takes two. Every limit in the protocol and the config counts this way.
+fn units(t: text): int {
+  var n = 0
+  for c in t { n += if c.code > 65535 { 2 } else { 1 } }
+  n
+}
+fn is_space(code: int) = code == 32 || code >= 9 && code <= 13 || code == 160 || code == 5760 || code >= 8192 && code <= 8202 || code == 8232 || code == 8233 || code == 8239 || code == 8287 || code == 12288 || code == 65279
+/// The words of a text as they were written, without the spaces between them.
+fn pieces(t: text): [text] {
+  let out: [text] = []
+  var open = false
+  var from = 0
+  var i = 0
+  for c in t {
+    if is_space(c.code) {
+      if open { out.add(t.cut(from, i)) }
+      open = false
+    } else if !open { open = true; from = i }
+    i++
+  }
+  if open { out.add(t.cut(from)) }
+  out
+}
+/// With single spaces, and none around it.
+fn on_one_line(t: text) = pieces(t).join(" ")
+
+fn is_letter(code: int) = code >= 97 && code <= 122
+fn is_digit(code: int) = code >= 48 && code <= 57

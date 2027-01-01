@@ -1,0 +1,8 @@
+// What the user says to a workout while it runs.
+
+/// What a client or the user does with a routine under way.
+type Steering = Pause | Resume | Next | Back | Stop
+let steerings: [text: Steering] = ["pause": Pause, "resume": Resume, "next": Next, "back": Back, "stop": Stop]
+
+/// `Skip` leaves a set out, with its rest. `Leave` does so with the whole exercise, and `Left` asks how long it still takes.
+type Guide = Steer(how: Steering) | Skip | Leave | Left

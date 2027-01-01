@@ -1,0 +1,6 @@
+/// The first words of a phrase, of which the rest may follow after a pause.
+type Begun {
+  text: text
+  /// How long nobody had spoken before them, in ms.
+  silence: num
+}

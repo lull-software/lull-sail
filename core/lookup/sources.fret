@@ -1,0 +1,15 @@
+// Where Sail looks something up: the town for the weather, the file or server with the user's tasks, the server with their mail. The
+// user says so once, in the settings or aloud.
+use ../fields { name_of, object }
+use json { Json, Words }
+
+type Kind = Weather | Tasks | Email | Calendar | Other
+let source_kinds: [text: Kind] = ["weather": Weather, "tasks": Tasks, "email": Email, "calendar": Calendar, "other": Other]
+type Source {
+  kind: Kind
+  /// Which of them, in the user's words, such as "school". Empty for all. Always there for `Other`.
+  about: text
+  /// A town for the weather. Else a file, the name of a server, or for `Other` a web page.
+  place: text
+  fn json: Json = object(["for": Words(name_of(source_kinds, kind)), "about": Words(about), "in": Words(place)])
+}

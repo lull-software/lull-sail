@@ -1,0 +1,96 @@
+// The user's timers. Several run at once, and each rings until it is stopped or for a minute.
+use ../fields { name_of, number_or_null, object, whole_from, words_or_null }
+use ./countdown { Countdown, countdown }
+use json { Json, Many, Nothing, Number, Things, Words, Yes }
+
+type Timer {
+  id: text
+  /// What it is for, such as "pasta".
+  name: text?
+  /// What it was set to.
+  seconds: int
+  clock: TimerClock
+
+  fn ringing = match clock { Counts(time) => false, Rings(until, times, next) => true }
+  /// How often it rang.
+  fn rang = match clock { Counts(time) => 0, Rings(until, times, next) => times }
+  fn until = match clock { Counts(time) => time.until, Rings(until, times, next) => until }
+  /// How much is left of a paused one, in ms.
+  fn left: num? = match clock { Counts(time) => time.left, else => none }
+  fn left_at(now: num): num = match clock { Counts(time) => time.left_at(now), Rings(until, times, next) => max(0, until - now) }
+  /// When it has something to do next. None while it is paused.
+  fn next: num? = match clock { Counts(time) => if time.left == none { time.until } else { none }, Rings(until, times, next) => next }
+  /// As the file keeps it.
+  fn json: Json = object([
+    "id": Words(id), "name": words_or_null(name), "seconds": Number(seconds),
+    "ringing": match clock { Counts(time) => Nothing, Rings(until, times, next) => object(["times": Number(times), "next": Number(next)]) },
+    "until": Number(until), "left": number_or_null(left),
+  ])
+}
+type TimerClock =
+  Counts(time: Countdown) |
+  /// Its time is up: how often it rang, and when it rings again.
+  Rings(until: num, times: int, next: num)
+
+/// What the user does with timers that are set.
+type TimerSteering = Hold | GoOn | End
+let timer_steerings: [text: TimerSteering] = ["pause": Hold, "resume": GoOn, "stop": End]
+
+let most_timers = 20
+let most_timer_seconds = 24 * 3600
+let longest_timer_name = 40
+let _ring_every = 3000
+let _rings = 20
+/// The computer slept through the end. After this long, nobody waits for the ring any more.
+let _too_late = 10 * 60000
+
+fn new_timer(id: text, seconds: int, name: text?, now: num) = Timer(id, name, seconds, Counts(countdown(seconds * 1000, now)))
+fn is_timer_time(seconds: int) = seconds >= 1 && seconds <= most_timer_seconds
+
+/// Pausing leaves a timer that rings alone: only stopping ends it.
+fn steer_timers(timers: [Timer], ids: [text], how: TimerSteering, now: num): [Timer] {
+  if how == End { return timers.filter(t => !ids.has(t.id)) }
+  timers.map(t => match t.clock {
+    Counts(time) if ids.has(t.id) => Timer(t.id, t.name, t.seconds, Counts(if how == Hold { time.held(now) } else { time.released(now) }))
+    else => t
+  })
+}
+
+/// When the first one has something to do. None when they are all paused.
+fn next_alarm(timers: [Timer]): num? = timers.map(t => t.next).filter(at => at != none).sort().first
+
+type Due {
+  /// All that are left, rung or not.
+  timers: [Timer]
+  /// Those that rang for the first time, those that rang once more, and those that are over for too long.
+  up: [Timer] = []
+  again: [Timer] = []
+  missed: [Timer] = []
+}
+/// Rings every timer that is due.
+fn ring_due(timers: [Timer], now: num): Due {
+  let due = Due([])
+  for t in timers {
+    if (t.next ?? infinity) > now { due.timers.add(t); continue }
+    if !t.ringing && now - t.until > _too_late { due.missed.add(t); continue }
+    if t.rang == _rings { continue }
+    let rung = Timer(t.id, t.name, t.seconds, Rings(t.until, t.rang + 1, now + _ring_every))
+    due.timers.add(rung)
+    if rung.rang == 1 { due.up.add(rung) } else { due.again.add(rung) }
+  }
+  due
+}
+
+/// The timers of a file, without what is not one. One that rang starts to ring again.
+fn timers_of(value: Json): [Timer] {
+  let out: [Timer] = []
+  for one in value.list() { if let t = _timer(one) { out.add(t) } }
+  out.cut(0, most_timers)
+}
+fn _timer(value: Json): Timer? {
+  let all = value.things()
+  let name = match all["name"] ?? return none { Words(t) => t, Nothing => none, else => return none }
+  let left = match all["left"] ?? return none { Number(n) => n, Nothing => none, else => return none }
+  let seconds = whole_from(all["seconds"], 1, most_timer_seconds) ?? return none
+  Timer(value.words("id") ?? return none, name, seconds, Counts(Countdown(value.number("until") ?? return none, left)))
+}

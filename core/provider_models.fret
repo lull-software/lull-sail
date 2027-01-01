@@ -1,0 +1,23 @@
+// The models a provider offers, and how long each can think.
+use ./fields { name_of, object, one_of }
+use json { Json, Many, Words }
+
+/// How long a model thinks before it answers.
+type Effort = Low | Medium | High | ExtraHigh | Most
+let effort_levels: [text: Effort] = ["low": Low, "medium": Medium, "high": High, "xhigh": ExtraHigh, "max": Most]
+
+type ProviderModel {
+  /// What the provider's CLI takes after --model.
+  id: text
+  name: text
+  /// One short line on what it is for. May be empty.
+  about: text
+  /// Empty when the model has no levels to choose from.
+  efforts: [Effort]
+  fn json: Json = object(["id": Words(id), "name": Words(name), "about": Words(about), "efforts": Many(efforts.map(e => Words(name_of(effort_levels, e))))])
+}
+fn model_of(value: Json): ProviderModel? {
+  let levels: [Effort] = []
+  for one in value.list("efforts") { if let e = one_of(effort_levels, one) { levels.add(e) } }
+  ProviderModel(value.words("id") ?? return none, value.words("name") ?? return none, value.words("about") ?? "", levels)
+}

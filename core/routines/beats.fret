@@ -1,0 +1,30 @@
+// A routine as the machine plays it: its steps cut into beats that each end in one way.
+use ./routine { Act }
+
+type Beat {
+  /// The user's step it belongs to, from 0.
+  step: int
+  label: text
+  does: Does
+  /// One set of an exercise.
+  set: SetAt? = none
+}
+type Does =
+  Tells(words: text) |
+  Acts(act: Act) |
+  Asks(request: text) |
+  Waits(wait: Pause) |
+  /// Until the user says that they are ready.
+  Readies(words: text)
+/// One set out of `of`, from 1. `each` is what one set takes: "12 reps".
+type SetAt { at: int, of: int, each: text }
+type Pause {
+  seconds: int
+  words: text? = none
+  /// The time starts once the words were said, and not along with them.
+  after = false
+  /// Sail counts the last seconds down.
+  count = false
+  /// Between two sets.
+  rest = false
+}

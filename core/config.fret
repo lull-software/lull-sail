@@ -1,0 +1,187 @@
+// The settings: what each of them is, what it is without the user, and how the config file and the socket write them.
+use ./fields { all_words, name_of, object, words_or_null }
+use ./lookup/sources { Source }
+use ./provider_models { Effort, effort_levels }
+use ./routines/routine { OwnCommand, routines_json }
+use ./servers/server { McpServer, servers_json }
+use ./types { Claude, Provider, providers }
+use json { Json, Many, Nothing, Number, Words, Yes }
+
+/// A speech model that runs inside the daemon (sherpa-onnx), or the server of whisper.cpp on the GPU.
+type Speech =
+  Sherpa(engine: Engine, threads: int) |
+  /// `server` is found on the PATH when it is just a name. `language` is a code such as "en", or "auto".
+  Whisper(server: text, model: WhisperModel, language: text, threads: int) {
+  fn json: Json = match self {
+    Sherpa(engine, threads) => object(["engine": Words(name_of(engines, engine)), "threads": Number(threads)])
+    Whisper(server, model, language, threads) => object([
+      "engine": Words("whisper.cpp"), "server": Words(server), "model": Words(name_of(whisper_models, model)), "language": Words(language),
+      "threads": Number(threads),
+    ])
+  }
+  /// Moonshine is English only.
+  fn hears_dutch = match self { Sherpa(engine, threads) => engine == Parakeet, else => true }
+}
+type Engine = MoonshineTiny | MoonshineBase | Parakeet
+let engines: [text: Engine] = ["moonshine-tiny-en": MoonshineTiny, "moonshine-base-en": MoonshineBase, "parakeet-v3": Parakeet]
+type WhisperModel = LargeTurbo | Small | Base
+let whisper_models: [text: WhisperModel] = ["whisper-large-v3-turbo": LargeTurbo, "whisper-small": Small, "whisper-base": Base]
+
+/// The preset voices of Supertonic 3, in the order of its speaker ids.
+let voices = ["F1", "F2", "F3", "F4", "F5", "M1", "M2", "M3", "M4", "M5"]
+let voice_model = "supertonic-3"
+/// Sail's own model, which tells what is for it (bench/intent).
+let intent_model = "intent-3"
+/// The best first. An older one works until the new one is downloaded.
+let intent_models = [intent_model, "intent-1"]
+/// Where phones reach Sail when the user picked no other port.
+let phone_port = 47800
+
+/// How a provider's CLI is started. None leaves the model and the effort to the CLI.
+type Cli { command: text, model: text? = none, effort: Effort? = none }
+type ClaudeCli {
+  command = "claude"
+  model = "sonnet"
+  effort: Effort? = none
+  tools = ["WebSearch", "WebFetch"]
+  /// Keep a Claude Code started for the next question.
+  ready = true
+}
+type Clis { claude = ClaudeCli(), codex = Cli("codex"), antigravity = Cli("agy") }
+
+type GateApi = Ollama | OpenAi
+let gate_apis: [text: GateApi] = ["ollama": Ollama, "openai": OpenAi]
+/// The local model that decides whether a sentence is for Sail.
+type Gate {
+  /// `Ollama` for its own API, `OpenAi` for any server that speaks like OpenAI's.
+  api: GateApi = Ollama
+  url = "http://127.0.0.1:11434"
+  /// None turns it off: then only the name and the idea phrases count.
+  model: text? = none
+  /// How long Ollama keeps the model loaded between calls.
+  keep_alive = "30m"
+}
+/// All of it in ms.
+type Timing {
+  /// Silence after the last speech before a request is sent.
+  end_silence = 1400.0
+  /// How long to wait for the request after an opener such as "hey Sail".
+  opener_wait = 7000.0
+  /// The longest one request may be taken down.
+  max_capture = 60000.0
+  /// How long after a reply speech counts as a follow-up without the name. 0 turns it off.
+  follow_up = 8000.0
+  /// How long after its last turn the session of a conversation is resumed.
+  conversation = 300000.0
+}
+type Speak {
+  /// Say the answer to a spoken request. Typed requests stay quiet.
+  enabled = true
+  voice = "F1"
+  /// 1 is the voice's own pace, 1.25 a quarter faster.
+  speed = 1.0
+  threads = 2
+  /// Talking over the voice pauses it. Only on headphones, or with the echo cancelled.
+  talk_over = true
+}
+/// Answer only the user, once Sail learned their voice.
+type MyVoiceOnly {
+  only = false
+  /// How much speech must sound like the user, up to 1. Higher keeps more people out.
+  match_at = 0.6
+}
+type Welcome {
+  enabled = true
+  /// One thing each, in the user's words, such as "The weather in Antwerp". Without any, Sail says nothing.
+  items: [text] = []
+}
+/// Lets phones the user paired reach Sail over the network. Nothing listens while it is off.
+type PhoneLink {
+  enabled = false
+  port = phone_port
+  /// The one address to listen on. Empty listens on every network, for near addresses only.
+  host = ""
+}
+type Tools {
+  servers: [text: McpServer] = [:]
+  /// Markdown and text files Claude may read. A path in the home folder starts with ~/.
+  files: [text] = []
+  sources: [Source] = []
+  t3 = false
+  desktop = false
+  /// Lull Music's MCP server, `lull-music-mcp`.
+  music = false
+  /// Claude may look up what was said in the two minutes before a request.
+  recall = false
+}
+
+type Config {
+  /// Names the assistant answers to. After a greeting, "Sail" also matches sale, sell and the like.
+  wake_words = ["sail"]
+  /// "Wake up, daddy's home" also wakes it.
+  wake_up = true
+  /// Requests in English count without the name when nobody was talking just before.
+  without_name = true
+  provider: Provider = Claude
+  clis = Clis()
+  /// Writes down every stretch of speech while idle. Cheap.
+  listen: Speech = Sherpa(MoonshineTiny, 1)
+  /// Writes a request down again before it is sent. None sends what `listen` made of it.
+  request: Speech? = none
+  gate = Gate()
+  /// Finished requests kept in the history file. 0 keeps none.
+  history_size = 500.0
+  timing = Timing()
+  sounds = true
+  /// How loud the chimes are, 1 to 100.
+  sound_volume = 50.0
+  notifications = true
+  speak = Speak()
+  my_voice = MyVoiceOnly()
+  /// The name of a PipeWire source, or none for the default microphone.
+  microphone: text? = none
+  /// PipeWire sinks Sail talks and chimes on, all at once. Empty plays on the default output.
+  speakers: [text] = []
+  start_muted = false
+  welcome = Welcome()
+  phone = PhoneLink()
+  routines: [text: OwnCommand] = [:]
+  tools = Tools()
+
+  /// Sail's own small model hears requests without the name, short orders, plain questions and commands.
+  fn uses_intent = without_name || tools.music || tools.desktop || !tools.sources.empty || !routines.empty
+
+  fn json: Json = object([
+    "wakeWords": all_words(wake_words), "wakeUp": Yes(wake_up), "withoutName": Yes(without_name), "provider": Words(name_of(providers, provider)),
+    "providers": object([
+      "claude": object([
+        "command": Words(clis.claude.command), "model": Words(clis.claude.model), "effort": _effort(clis.claude.effort),
+        "tools": all_words(clis.claude.tools), "ready": Yes(clis.claude.ready),
+      ]),
+      "codex": _cli(clis.codex), "antigravity": _cli(clis.antigravity),
+    ]),
+    "listen": listen.json, "request": if let speech = request { speech.json } else { Nothing },
+    "gate": object(["api": Words(name_of(gate_apis, gate.api)), "url": Words(gate.url), "model": words_or_null(gate.model), "keepAlive": Words(gate.keep_alive)]),
+    "historySize": Number(history_size),
+    "timing": object([
+      "endSilenceMs": Number(timing.end_silence), "openerWaitMs": Number(timing.opener_wait), "maxCaptureMs": Number(timing.max_capture),
+      "followUpMs": Number(timing.follow_up), "conversationMs": Number(timing.conversation),
+    ]),
+    "sounds": Yes(sounds), "soundVolume": Number(sound_volume), "notifications": Yes(notifications),
+    "speak": object([
+      "enabled": Yes(speak.enabled), "voice": Words(speak.voice), "speed": Number(speak.speed), "threads": Number(speak.threads),
+      "talkOver": Yes(speak.talk_over),
+    ]),
+    "myVoice": object(["only": Yes(my_voice.only), "match": Number(my_voice.match_at)]),
+    "microphone": words_or_null(microphone), "speakers": all_words(speakers), "startMuted": Yes(start_muted),
+    "welcome": object(["enabled": Yes(welcome.enabled), "items": all_words(welcome.items)]),
+    "phone": object(["enabled": Yes(phone.enabled), "port": Number(phone.port), "host": Words(phone.host)]),
+    "routines": routines_json(routines),
+    "tools": object([
+      "servers": servers_json(tools.servers), "files": all_words(tools.files), "sources": Many(tools.sources.map(s => s.json)), "t3": Yes(tools.t3),
+      "desktop": Yes(tools.desktop), "music": Yes(tools.music), "recall": Yes(tools.recall),
+    ]),
+  ])
+}
+fn _effort(one: Effort?): Json = if let e = one { Words(name_of(effort_levels, e)) } else { Nothing }
+fn _cli(cli: Cli): Json = object(["command": Words(cli.command), "model": words_or_null(cli.model), "effort": _effort(cli.effort)])

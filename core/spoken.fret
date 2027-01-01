@@ -1,0 +1,2 @@
+type Lang = English | Dutch
+let langs: [text: Lang] = ["en": English, "nl": Dutch]

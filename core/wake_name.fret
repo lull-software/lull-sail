@@ -1,0 +1,12 @@
+// The assistant's names in what was heard, also the way speech models misspell them.
+
+type WakeWords {
+  /// Names, as words joined by spaces. They count at the start of a sentence.
+  names: [text]
+  /// Names of five letters or more, without spaces. A spelling close to one makes the local model look.
+  near: [text]
+  /// "Sail" is one of the names.
+  sail: bool
+  /// How many words the longest name has.
+  longest: int
+}
