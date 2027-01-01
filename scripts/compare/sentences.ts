@@ -21,7 +21,7 @@ import { guessCategory, wordsIn } from '../../src/core/servers/categories.ts';
 import { readsByName } from '../../src/core/servers/check.ts';
 import { serverName } from '../../src/core/servers/pasted.ts';
 import * as spoken from '../../src/core/spoken.ts';
-import { normalize, words } from '../../src/core/text.ts';
+import { after, normalize, words } from '../../src/core/text.ts';
 import { timerHeard } from '../../src/core/timers/heard.ts';
 import { timerOrder } from '../../src/core/timers/order.ts';
 import { timeIn } from '../../src/core/timers/spoken-time.ts';
@@ -42,7 +42,7 @@ export interface SentenceInput {
 export const alike = (text: string, all: readonly string[]): number[] =>
 	all.map((p) => ([...(text + p)].reduce((sum, c) => sum + c.codePointAt(0)!, 0) % 40) / 40);
 
-const APPS = ['Firefox', 'Lull Music', 'Files', 'VS Code', 'The GIMP'].map((name) => ({ name }));
+const APPS = ['Firefox', 'Lull Music', 'Files', 'VS Code', 'The GIMP', 'Files Manager', 'GIMP', 'GIMP'].map((name) => ({ name }));
 
 export function sentence({ text: s, before, chances, silence, ...input }: SentenceInput): unknown {
 	const wake = names.wakeWords(input.names);
@@ -57,6 +57,7 @@ export function sentence({ text: s, before, chances, silence, ...input }: Senten
 	return {
 		normalize: n,
 		words: words(s),
+		after: [after('hey sail', s), after(s.split(' ').slice(0, 2).join(' '), s), after(s, before)],
 		nameWords: names.nameWords(s),
 		findWake: names.findWake(s, wake)?.rest,
 		findLaterWake: names.findLaterWake(s, wake),
@@ -121,7 +122,8 @@ export function sentence({ text: s, before, chances, silence, ...input }: Senten
 		meant: meantPhrase(s, routines, wake, alike),
 		phrase: heardPhrase({ text: s, silenceMs: silence, before: first }, routines, wake, alike),
 		noteTitle: noteTitle(s),
-		clip: clip(s, 12),
+		// Fret never cuts an emoji in half.
+		clip: clip(s, 12).replace(/[\ud800-\udbff]…$/, '…'),
 		welcome: isWelcomeRequest(s),
 		// An empty word is in no list, so Fret leaves it out.
 		wordsIn: wordsIn(s).filter(Boolean),

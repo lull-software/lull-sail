@@ -23,7 +23,7 @@ use ../../core/servers/categories { categories, guess_category, words_in }
 use ../../core/servers/check { reads_by_name }
 use ../../core/servers/pasted { server_name }
 use ../../core/spoken { Dutch, English, is_not_for_sail, language_of, plain_speech, quiet_reply, readable, sentences, speakable }
-use ../../core/text { normalize, words }
+use ../../core/text { after, normalize, words }
 use ../../core/timers/heard { timer_heard }
 use ../../core/timers/order { timer_order }
 use ../../core/timers/spoken_time { time_in }
@@ -62,7 +62,8 @@ fn sentence(input: Json): Json {
   let n = normalize(s)
   let first: Begun? = if input.yes("begun") ?? false { Begun(before, silence) } else { none }
   object([
-    "normalize": Words(n), "words": all_words(words(s)), "nameWords": all_words(name_words(s)),
+    "normalize": Words(n), "words": all_words(words(s)),
+    "after": all_words([after("hey sail", s), after(s.split(" ").cut(0, 2).join(" "), s), after(s, before)]), "nameWords": all_words(name_words(s)),
     "findWake": maybe(find_wake(s, wake), rest => all_words(rest)),
     "findLaterWake": maybe(find_later_wake(s, wake), l => object(["rest": all_words(l.rest), "before": Words(l.before), "said": Words(l.said)])),
     "hasHint": Yes(has_hint(s, wake)), "withoutName": all_words(without_name(s, wake)),
@@ -84,7 +85,7 @@ fn sentence(input: Json): Json {
     "parts": all_words(parts_of_request(s)), "partsListed": all_words(parts_of_request(s, true)), "together": Words(together([s, before])),
     "song": Yes(asks_song(n)), "namesMusic": Yes(names_music(s)), "percent": maybe(percent_in(n), p => Number(p)),
     "readPercent": maybe(read_percent(n), p => object(["percent": Number(p.percent), "length": Number(p.size)])),
-    "app": maybe(app_in(["Firefox", "Lull Music", "Files", "VS Code", "The GIMP"], s), i => Number(i)),
+    "app": maybe(app_in(["Firefox", "Lull Music", "Files", "VS Code", "The GIMP", "Files Manager", "GIMP", "GIMP"], s), i => Number(i)),
     "timer": maybe(timer_order(s, wake), shapes.timer_order), "timerHeard": maybe(timer_heard(s, wake), shapes.timer_order),
     "timeIn": maybe(time_in(n), t => object(["seconds": Number(t.seconds), "rest": Words(t.rest)])),
     "guide": maybe(guide_word(s, wake), g => object(["guide": Words(guide(g.guide)), "named": Yes(g.named)])), "saidBySail": Yes(said_by_sail(s, "{before}. {s}")),

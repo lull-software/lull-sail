@@ -109,10 +109,11 @@ let _line_goes_on = pattern("\\\\\\r?\\n")
 let _sets_env = pattern("^[A-Z_][A-Z0-9_]*=")
 /// The options of `claude mcp add` and its likes that take a value.
 let _take_a_value = word_list("-t --transport -s --scope -e --env -H --header --callback-port --client-id")
+let _first_space = pattern("^\\s+")
 /// Takes "KEY=value" or "Name: value" apart.
 fn _set(into: [text: text], word: text, between: text) {
   let at = word.find(between) ?? return
-  if at > 0 { into[word.cut(0, at)] = word.cut(at + 1) }
+  if at > 0 { into[word.cut(0, at)] = if between == ":" { _first_space.replace(word.cut(at + 1), hit => "") } else { word.cut(at + 1) } }
 }
 fn _from_command(source: text): [PastedServer] {
   let line = _line_goes_on.replace(source, hit => " ").split("\n").pick(l => l.trim != "" && !l.trim.starts("#")) ?? ""

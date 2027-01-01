@@ -38,7 +38,7 @@ import type { Echo, Question, TurnRecord } from '../../src/core/types.ts';
 import { parseVoiceprint, sameSpeaker, score } from '../../src/core/voiceprint.ts';
 import { wakeWords } from '../../src/core/wake-name.ts';
 import { serve } from '../../src/engine/server.ts';
-import { Dice, sentences } from './inputs.ts';
+import { Dice, sentences, type Choice } from './inputs.ts';
 
 type Any = Record<string, any>;
 const mapped = <T, R>(all: Record<string, T>, write: (one: T) => R): Record<string, R> =>
@@ -349,6 +349,8 @@ const SERVERS: Any = {
 	web: { url: 'ftp://x' },
 	kind: { url: 'https://x.y', type: 'ws' },
 	heads: { url: 'https://x.y', headers: { a: 1 } },
+	args: { command: 'x', args: 'a b' },
+	env: { command: 'x', env: { A: 1 } },
 	about: { command: 'x', about: LONG, category: 'nothing' },
 	lists: { command: 'x', allow: 'all' },
 	odd: 3
@@ -358,6 +360,8 @@ const SOURCES = [
 	{ for: 'weather', about: 'home', in: 'Gent' },
 	{ for: 'tasks', about: 'school', in: '~/School/todo.md' },
 	{ for: 'tasks', in: '/home/me/todo.md' },
+	{ for: 'weather', in: '/home/me' },
+	{ for: 'other', about: 'x', in: 'two words' },
 	{ for: 'tasks', in: 'my todo' },
 	{ for: 'email', in: 'mail' },
 	{ for: 'email', about: 'Work', in: 'outlook' },
@@ -393,6 +397,16 @@ const STEPS = [
 	{ do: 'exercise', name: 'Push-ups' },
 	{ do: 'run', command: 'rm' },
 	{ do: 'say', text: LONG.repeat(3) },
+	{ do: 'say' },
+	{ do: 'open', app: '' },
+	{ do: 'open', app: 'x'.repeat(101) },
+	{ do: 'music', play: 3 },
+	{ do: 'ask' },
+	{ do: 'exercise', sets: 2, reps: 3 },
+	{ do: 'exercise', name: 'Squats', sets: 21, reps: 3 },
+	{ do: 'exercise', name: 'Squats', rest: 901, reps: 3 },
+	{ do: 'exercise', name: 'Squats', reps: 501 },
+	{ do: 'exercise', name: 'Squats', seconds: 0 },
 	null,
 	'say hi'
 ];
@@ -442,6 +456,10 @@ const some = <T>(dice: Dice, all: readonly T[], most: number): T[] =>
 
 function routines(dice: Dice): unknown {
 	if (dice.chance(0.05)) return dice.pick(ODD);
+	if (dice.chance(0.03)) {
+		const one = (i: number) => [`n${i}`, { phrases: [`this is number ${i} now`], steps: [{ do: 'wait', seconds: 1 }] }];
+		return Object.fromEntries(Array.from({ length: 53 }, (_, i) => one(i)));
+	}
 	const names = ['work', 'Workout', 'Good night', ' ', 'x'.repeat(61), 'é t', 'again'];
 	return Object.fromEntries(
 		some(dice, names, 4).map((name) => [
@@ -472,7 +490,7 @@ function written(dice: Dice): unknown {
 		out.tools = {
 			...out.tools,
 			servers: Object.fromEntries(names.map((name) => [name, SERVERS[name]])),
-			sources: some(dice, dice.chance(0.5) ? SOURCES.slice(0, 7) : SOURCES, 6)
+			sources: dice.chance(0.03) ? Array.from({ length: 33 }, (_, i) => ({ for: 'other', about: `n${i}`, in: 'notion' })) : some(dice, dice.chance(0.5) ? SOURCES.slice(0, 7) : SOURCES, 6)
 		};
 	}
 	// TypeScript lets these through when they are no text. Fret leaves them out.
@@ -496,6 +514,11 @@ const PASTED = [
 	`claude mcp add-json weather '{"type":"sse","url":"https://weather.example/mcp"}'`,
 	'claude mcp add-json \'{"command":"x"}\'',
 	'claude mcp add lonely',
+	'claude mcp add --transport http',
+	'claude mcp add a -H "X-Key:  v" -e =x -s user https://a.b/mcp',
+	`A="x \\"y\\" \\$z" 'b c'd "e\\n"`,
+	'claude mcp remove x',
+	'{"command": []}',
 	'claude mcp add --scope user my tool-mcp a b --c',
 	'mcp add x y',
 	'npx -y @modelcontextprotocol/server-filesystem /path/to/folder',
@@ -531,7 +554,7 @@ const PASTED = [
 ];
 
 const MARKDOWN = [
-	'# Work', '## Marketing Website ASE ##', '### **Garden**', '#', '#no heading', '- [ ] call the garage', '- [x] paid the bill',
+	'```', '~~~',	'# Work', '## Marketing Website ASE ##', '### **Garden**', '#', '#no heading', '- [ ] call the garage', '- [x] paid the bill',
 	'  - [ ] ask for the price', '    - [ ] and the color', '* [ ] buy [[milk|oat milk]] 📅 2026-12-30', '1. [ ] write to [Ann](mailto:x) due: 2026-12-24',
 	'+ [-] dropped it', '- [ ] **fix** the `door` ⏳ 2027-01-02', '- a plain line', '', 'Some text', '\t- [ ] with a tab', '- [ ]', '- [/] half way', '> - [ ] quoted'
 ];
@@ -611,8 +634,8 @@ const INPUTS: [count: number, make: (dice: Dice, said: () => string) => Any][] =
 		now: START,
 		ids: some(dice, ['t0', 't1', 't2', 't3'], 3),
 		silent: dice.chance(0.3),
-		said: dice.chance(0.6) ? dice.pick(['stop the pasta timer', 'pause all timers', 'how long is left', 'set a timer for 90 seconds', 'Zet een timer van tien minuten voor de pasta', 'resume the timer', 'stop the alarm', 'cancel the ten minute timer', 'hoe lang nog']) : said(),
-		timers: dice.chance(0.02) ? dice.pick(ODD) : Array.from({ length: dice.chance(0.05) ? 24 : dice.below(5) }, (_, i) => dice.chance(0.05) ? dice.pick(ODD) : ({
+		said: dice.chance(0.6) ? dice.pick(['stop the pasta timer', 'pause all timers', 'how long is left', 'set a timer for 90 seconds', 'Zet een timer van tien minuten voor de pasta', 'resume the timer', 'stop the alarm', 'cancel the ten minute timer', 'hoe lang nog', 'stop de timer', 'pauzeer alle timers', 'hervat de timer', 'pauzeer de timer', 'set a timer for two minutes', 'zet een timer van een uur']) : said(),
+		timers: dice.chance(0.02) ? dice.pick(ODD) : Array.from({ length: dice.chance(0.08) ? 40 : dice.below(5) }, (_, i) => dice.chance(0.05) ? dice.pick(ODD) : ({
 			id: `t${i}`,
 			name: dice.pick([null, null, 'pasta', 'eggs', 'Tea', 3]),
 			seconds: dice.pick([1, 59, 60, 90, 119, 600, 3600, 5400, 7325, 86_400, 0, 2.5]),
@@ -680,7 +703,7 @@ const INPUTS: [count: number, make: (dice: Dice, said: () => string) => Any][] =
 	})],
 	[3000, (dice, said) => ({
 		kind: 'music', now: nowPlaying(dice), volume: dice.pick([0, 5, 50, 90, 100, 33.5]),
-		said: dice.chance(0.3) ? said() : dice.pick(['louder', 'a lot louder', 'turn it down a bit', 'zachter', 'volume to 30%', 'pause the music', 'zet de muziek op pauze', 'resume the music', 'next song', 'volgend nummer', 'previous song', 'what song is this', 'welk liedje is dit'])
+		said: dice.chance(0.3) ? said() : dice.pick(['louder', 'a lot louder', 'turn it down a bit', 'zachter', 'volume to 30%', 'pause the music', 'zet de muziek op pauze', 'resume the music', 'hervat de muziek', 'next song', 'volgend nummer', 'previous song', 'what song is this', 'welk liedje is dit'])
 	})],
 	[500, (dice) => {
 		const row = () => Array.from({ length: 4 }, () => dice.below(200) / 100 - (dice.chance(0.3) ? 1 : 0));
@@ -697,9 +720,9 @@ const INPUTS: [count: number, make: (dice: Dice, said: () => string) => Any][] =
 	[6000, request]
 ];
 
-export function values(): Any[] {
-	const dice = new Dice(3);
-	const all = sentences(false)
+export function values(choice: Choice): Any[] {
+	const dice = new Dice(choice.seed * 10 + 3);
+	const all = sentences(false, choice)
 		.map((s) => s.text)
 		.filter((text) => /\w{2}/.test(text));
 	return INPUTS.flatMap(([count, make]) =>

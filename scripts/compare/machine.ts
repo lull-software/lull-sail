@@ -20,7 +20,7 @@ import {
 import { beatTitle } from '../../src/core/routines/beats.ts';
 import { parseTimers } from '../../src/core/timers/timers.ts';
 import type { Echo, GateVerdict } from '../../src/core/types.ts';
-import { Dice, sentences } from './inputs.ts';
+import { Dice, sentences, type Choice } from './inputs.ts';
 import { alike } from './sentences.ts';
 
 interface Chosen {
@@ -158,7 +158,7 @@ function chosen(dice: Dice): Chosen {
 function oneStory(dice: Dice, said: string[]): Story {
 	const start = 1_800_000_000_000;
 	const timer = (i: number) => ({ id: `t${i}`, name: dice.pick([null, 'pasta']), seconds: 60, until: start + dice.pick([-700_000, -5, 4000, 90_000]), left: dice.pick([null, null, 9000]) });
-	const first = { settings: chosen(dice), muted: dice.chance(0.05), timers: dice.chance(0.2) ? [timer(1), timer(2)].slice(dice.below(2)) : [] };
+	const first = { settings: chosen(dice), muted: dice.chance(0.05), timers: dice.chance(0.2) ? Array.from({ length: dice.pick([1, 2, 2, 20]) }, (_, i) => timer(i)) : [] };
 	const play = new Play(first);
 	const events: Story['events'] = [];
 	const due = new Map<string, number>();
@@ -276,8 +276,8 @@ function oneStory(dice: Dice, said: string[]): Story {
 	return { ...first, events };
 }
 
-export function stories(): Story[] {
-	const dice = new Dice(4);
-	const said = sentences(false).map((s) => s.text);
-	return Array.from({ length: 4000 }, () => oneStory(dice, said));
+export function stories(choice: Choice): Story[] {
+	const dice = new Dice(choice.seed * 10 + 4);
+	const said = sentences(false, choice).map((s) => s.text);
+	return Array.from({ length: 3000 }, () => oneStory(dice, said));
 }

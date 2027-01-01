@@ -218,7 +218,8 @@ fn _heard(s: State, heard: Utterance, verdict: Verdict?) {
     }
     else => {}
   }
-  if owns_phase(s) && (is_hush(t, wake) || _hushed_over(s, t, s.phase.talk?.said ?? "")) {
+  let talk = s.phase.talk
+  if owns_phase(s) && (is_hush(t, wake) || talk != none && _hushed_over(s, t, talk.said)) {
     stop_routine(s)
     s.release([u.id])
     return
@@ -240,7 +241,7 @@ fn _heard(s: State, heard: Utterance, verdict: Verdict?) {
     }
   }
 }
-fn _hushed_over(s: State, t: text, said: text) = s.settings.talk_over != WithWords && said != "" && ends_in_hush(t, said)
+fn _hushed_over(s: State, t: text, said: text) = s.settings.talk_over != WithWords && ends_in_hush(t, said)
 
 fn _begin_request(s: State, u: Utterance, verdict: Verdict?) {
   if let route = verdict?.route {
