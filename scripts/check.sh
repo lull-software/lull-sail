@@ -13,7 +13,9 @@ found=$(grep -rnE '^use (files|web|line|bus|system|sound|data|window|time|secret
 [ -z "$found" ] || { printf 'the core does I/O or uses what is around it:\n%s\n' "$found" >&2; exit 1; }
 
 step code
-for program in *.fret; do scripts/fret.sh check "$program"; done
+# A program only reaches the files it uses, so the folders are checked as well.
+shopt -s globstar nullglob
+scripts/fret.sh check {core,engine,parts,screens}/**/*.fret *.fret
 scripts/fret.sh tidy --check
 
 step tests
