@@ -1,0 +1,26 @@
+// Claude Code offers every MCP server the folder it runs in, which MCP calls a root. A server that works in folders, such as the official
+// file server, then drops the folders the user gave it. For Sail that offer is an empty folder, so a server with a folder of its own never
+// gets it.
+use ./server { Launch }
+use json
+use json { Things }
+
+/// Whether the user gave the server a folder or a file, by an absolute path.
+fn has_folder(launch: Launch): bool = match launch {
+  Local(command, args, env) => args.any(a => a.starts("/") || a.starts("~/"))
+  else => false
+}
+
+/// A message from Claude Code to a server, without the offer of its own folder.
+fn without_folder(line: text): text {
+  if !line.has("\"roots\"") { return line }
+  let message = try { json.read(line) } else { return line }
+  if message.words("method") != "initialize" { return line }
+  match message.at("params.capabilities") {
+    Things(all) => {
+      all.drop("roots")
+      message.text()
+    }
+    else => line
+  }
+}

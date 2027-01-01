@@ -1,5 +1,6 @@
 // The daemon's API: JSON objects, one per line, over a Unix socket only the user can open. The app, the bar widget, the CLI and, for a
 // part of it, a paired phone use it. What goes over it is in docs/protocol.md. Readers ignore the fields that they don't know.
+use ./config
 use ./config { Config }
 use ./fields { all_words, is_object, name_of, number_or_null, object, one_of, shown, texts, whole, whole_from, words_or_null }
 use ./provider_models { ProviderModel, model_of }
@@ -324,6 +325,8 @@ type ConfigInfo {
   problems: [text]
   fn json: Json = object(["path": Words(path), "config": config.json, "problems": all_words(problems)])
 }
+fn config_info_of(value: Json): ConfigInfo? =
+  ConfigInfo(value.words("path") ?? return none, config.read(value.at("config")).config, texts(value.at("problems")) ?? [])
 /// What came of a question: `choice` is the one the user picked, counted from 1.
 type Outcome { allow: bool, reason: text, choice: int? = none }
 

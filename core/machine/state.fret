@@ -218,7 +218,6 @@ type Effect =
   /// Make these sentences now: a `Speak` with them soon after plays them without the wait.
   Prepare(words: text, lang: Lang)
 
-
 /// After this long without speech, someone who speaks may have just walked in.
 let _quiet = 5 * 60000
 /// "Wake up" and "daddy's home" belong together when they end this close to each other.
