@@ -206,7 +206,10 @@ class Install {
     for i in 0..10 {
       // The size comes before the file, as it is not known while the file comes in.
       let about = web.send(url, none, "HEAD")
-      if let next = about.head["location"] { url = next; continue }
+      if let next = about.head["location"] {
+        url = if next.starts("/") { url.split("/").cut(0, 3).join("/") + next } else { next }
+        continue
+      }
       let total = (about.head["content-length"] ?? "").int ?? 0
       let out = create(to)
       var done = 0

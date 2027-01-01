@@ -18,16 +18,18 @@ fn parts_of(sound: bytes): [bytes] {
   out
 }
 
-/// The model that tells voices apart, at `file` or else the installed one.
-fn load_speaker_model(file: text = model_file(speaker_model, "campplus.onnx")) = SpeakerModel(sherpa.voices(sherpa.library(), file))
 type SpeakerModel {
-  model: sherpa.Voices
   /// A vector of length 1 for each part, or none for speech too short to say anything about.
-  fn vectors(sound: bytes): [[num]]? {
+  vectors: (bytes) => [[num]]?
+}
+/// The model that tells voices apart, at `file` or else the installed one.
+fn load_speaker_model(file: text = model_file(speaker_model, "campplus.onnx")): SpeakerModel {
+  let model = sherpa.voices(sherpa.library(), file)
+  SpeakerModel(sound => {
     let out: [[num]] = []
     for part in parts_of(sound) { out.add(_unit(model.vector(part) ?? return none)) }
     out
-  }
+  })
 }
 fn _unit(v: [num]): [num] {
   let length = sqrt(v.sum(x => x * x))

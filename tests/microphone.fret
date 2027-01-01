@@ -1,0 +1,121 @@
+use ../engine/audio { EchoRemoval, frame_bytes, Microphone, read_wav, replay, wav }
+use ../engine/input { From, Input, Mic, Recording, Settings }
+use ./kit/stand_ins { alive, new_folder, stand_in, tone, until, why }
+use files
+use system
+
+/// A recorder that writes down what it was asked for, gives three frames and a half, and goes on until it is stopped.
+fn _recorder(folder: text, and_then: text = "exec sleep 60") {
+  files.write_bytes("{folder}/heard.raw", tone(0.1, 1792))
+  stand_in(folder, "pw-record", "echo $$ > {folder}/pid\necho \"$@\" > {folder}/asked\ncat {folder}/heard.raw\n{and_then}")
+}
+fn _pipewire(folder: text) {
+  stand_in(folder, "pipewire", "echo $$ > {folder}/canceller\nexec sleep 60")
+  stand_in(folder, "pw-link", "[ -f {folder}/canceller ] && echo lull-sail.echo:capture_MONO")
+}
+
+test "gives whole frames, and the recorder is gone once it is closed" {
+  let folder = new_folder()
+  swap system.env with n => if n == "PATH" { "{folder}/bin" } else { system.env(n) }
+  _recorder(folder)
+  let frames: [bytes] = []
+  let mic = Microphone("my-mic")
+  let listening = start mic.listen(f => frames.add(f))
+  until(() => frames.size == 3)
+  check(frames.all(f => f == tone(0.1, 512)))
+  check(files.read("{folder}/asked").has("--rate 16000 --channels 1 --format s16") && files.read("{folder}/asked").has("--target my-mic -"))
+  mic.close()
+  listening.wait
+  check(!alive("{folder}/pid") && frames.size == 3)
+}
+test "says why the recorder stopped, and that there is none" {
+  let folder = new_folder()
+  swap system.env with n => if n == "PATH" { "{folder}/bin" } else { system.env(n) }
+  check(why(() => Microphone(none).listen(_ => {})).has("No recorder found."))
+  _recorder(folder, "echo no such device >&2\nexit 3")
+  check(why(() => Microphone(none).listen(_ => {})) == "pw-record stopped (3): no such device")
+}
+test "records the microphone without the echo, until the canceller stops" {
+  let folder = new_folder()
+  swap system.env with n => if n == "PATH" { "{folder}/bin" } else { system.env(n) }
+  _recorder(folder)
+  _pipewire(folder)
+  let mic = Microphone(none, EchoRemoval(() => "room", "{folder}/run/echo.conf", _ => {}))
+  let listening = start why(() => mic.listen(_ => {}))
+  until(() => files.exists("{folder}/asked"))
+  check(mic.cancels == "room" && files.read("{folder}/asked").has("--target lull-sail.echo -"))
+  system.run("kill {files.read("{folder}/canceller").trim}")
+  check(listening.wait == "The echo canceller stopped.")
+  check(mic.cancels == none && !alive("{folder}/pid"))
+}
+test "records the microphone as it is when the echo cannot be removed, and with headphones" {
+  let folder = new_folder()
+  swap system.env with n => if n == "PATH" { "{folder}/bin" } else { system.env(n) }
+  _recorder(folder)
+  let failed: [text] = []
+  for output in ["room", none] {
+    files.remove("{folder}/asked")
+    let mic = Microphone(none, EchoRemoval(() => output, "{folder}/run/echo.conf", w => failed.add(w)))
+    let listening = start mic.listen(_ => {})
+    until(() => files.exists("{folder}/asked"))
+    check(!files.read("{folder}/asked").has("--target") && mic.cancels == none)
+    mic.close()
+    listening.wait
+  }
+  check(failed == ["no pipewire"])
+}
+
+fn _input(from: From, frames: [bytes], ends: [text?], problems: [text?]): Input {
+  let s = Settings(none, [], false)
+  Input(from, () => s, () => false, f => frames.add(f), () => {}, why => ends.add(why), p => problems.add(p), () => {}, _ => {})
+}
+test "muting closes the microphone, and unmuting opens it again" {
+  let folder = new_folder()
+  swap system.env with n => if n == "PATH" { "{folder}/bin" } else { system.env(n) }
+  _recorder(folder)
+  let frames: [bytes] = []
+  let i = _input(Mic, frames, [], [])
+  i.on()
+  until(() => frames.size == 3)
+  i.off()
+  until(() => !alive("{folder}/pid"))
+  i.on()
+  until(() => frames.size == 6)
+  i.stop()
+  until(() => !alive("{folder}/pid"))
+}
+test "a microphone that fails is a problem until it is heard again" {
+  let folder = new_folder()
+  swap system.env with n => if n == "PATH" { "{folder}/bin" } else { system.env(n) }
+  _recorder(folder, "exit 1")
+  let problems: [text?] = []
+  let i = _input(Mic, [], [], problems)
+  i.on()
+  until(() => problems.size == 1)
+  check(problems[0] == "pw-record stopped (1): no output")
+  _recorder(folder)
+  i.on()
+  until(() => problems.size == 2)
+  check(problems[1] == none)
+  i.stop()
+}
+test "a recording plays once, as fast as its frames are taken, and then says that it is over" {
+  let path = "{new_folder()}/said.wav"
+  files.write_bytes(path, wav(tone(0.1, 1792)))
+  let frames: [bytes] = []
+  let ends: [text?] = []
+  let i = _input(Recording(path, false), frames, ends, [])
+  check(i.audio_clock())
+  i.on()
+  until(() => ends == [none])
+  check(frames.size == 3 && frames[0].size == frame_bytes)
+}
+test "reads only WAV files that are like a microphone" {
+  let path = "{new_folder()}/said.wav"
+  files.write_bytes(path, wav(tone(0.1, 600)))
+  check(read_wav(path) == tone(0.1, 600))
+  files.write_bytes(path, wav(tone(0.1, 600), 44100))
+  check(why(() => read_wav(path)) == "{path} must be 16000 Hz mono, it is 44100 Hz")
+  files.write(path, "no sound")
+  check(why(() => replay(path, false, _ => {})) == "{path} is not a WAV file")
+}

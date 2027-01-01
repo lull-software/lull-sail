@@ -1,0 +1,55 @@
+use ../engine/echo { canceller_config, start_canceller }
+use ./kit/stand_ins { alive, new_folder, stand_in, until, why }
+use files
+use system
+
+/// What pipewire 1.6.12 prints when the echo canceller's library is missing.
+let _MISSING = [
+  "[E][09:26:21.360855] mod.rt       | [     module-rt.c:  295 pw_rtkit_bus_get()] Failed to connect to session bus",
+  "[E][09:26:21.361479] mod.echo-cancel | [module-echo-canc: 1510 pipewire__module_init()] aec plugin audio.aec not available library.name aec/libspa-aec-webrtc",
+  "[E][09:26:21.361513] pw.conf      | [          conf.c:  607 load_module()] 0x5580e9f5ca80: could not load mandatory module \"libpipewire-module-echo-cancel\": No such file or directory",
+]
+/// A pipewire that keeps its config and runs until it is stopped, and a pw-link that sees it.
+fn _pipewire(folder: text) {
+  stand_in(folder, "pipewire", "cp \"$2\" {folder}/seen.conf\necho $$ > {folder}/pid\nexec sleep 60")
+  stand_in(folder, "pw-link", "[ -f {folder}/pid ] && echo lull-sail.echo:capture_MONO")
+}
+
+test "takes the output by name, and the microphone by name or the default" {
+  let named = canceller_config("alsa_input.usb-Focusrite", "alsa_output.usb-Focusrite")
+  check(named.has("target.object = \"alsa_input.usb-Focusrite\""))
+  check(named.has("target.object = \"alsa_output.usb-Focusrite\""))
+  check(canceller_config(none, "room").split("target.object").size == 2)
+}
+test "starts once its microphone is there, and stops" {
+  let folder = new_folder()
+  swap system.env with n => if n == "PATH" { "{folder}/bin" } else { system.env(n) }
+  _pipewire(folder)
+  let c = start_canceller("mic", "room", "{folder}/run/echo.conf")
+  check(alive("{folder}/pid") && c.running())
+  check(files.read("{folder}/seen.conf").has("target.object = \"room\""))
+  c.stop()
+  c.ended()
+  until(() => !alive("{folder}/pid"))
+}
+test "stops when Sail is killed" {
+  let folder = new_folder()
+  _pipewire(folder)
+  let fret = system.env("FRET") ?? "fret"
+  let built = system.run("{fret} build --debug tests/kit/canceller.fret -o {folder}/sail")
+  check(built.code == 0)
+  let sail = system.launch("{folder}/sail {folder}", env: ["PATH": "{folder}/bin:{system.env("PATH") ?? ""}"])
+  start { while sail.err.hear() != none {} }
+  check(sail.hear() == "ready")
+  check(alive("{folder}/pid"))
+  sail.stop(patience: 0)
+  until(() => !alive("{folder}/pid"))
+}
+test "says why when PipeWire has no echo canceller" {
+  let folder = new_folder()
+  swap system.env with n => if n == "PATH" { "{folder}/bin" } else { system.env(n) }
+  _pipewire(folder)
+  files.write("{folder}/missing", _MISSING.join("\n"))
+  stand_in(folder, "pipewire", "cat {folder}/missing >&2\nexit 254")
+  check(why(() => start_canceller(none, "room", "{folder}/echo.conf")) == "aec plugin audio.aec not available library.name aec/libspa-aec-webrtc")
+}

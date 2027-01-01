@@ -79,16 +79,16 @@ fn replay(path: text, realtime: bool, on_frame: (bytes) => nothing, goes_on: () 
 // ---- the microphone ----
 /// The first recorder there is, asked for raw samples. None when there is none.
 fn _command(source: text?): [text]? {
-  if on_path("pw-record") != none {
+  if let p = on_path("pw-record") {
     let about = "\{ \"application.name\": \"Lull Sail\", \"node.description\": \"Lull Sail\" }"
-    let words = ["pw-record", "--raw", "--rate", "16000", "--channels", "1", "--format", "s16", "--latency", "64ms", "-P", about]
+    let words = [p, "--raw", "--rate", "16000", "--channels", "1", "--format", "s16", "--latency", "64ms", "-P", about]
     return words + (if let s = source { ["--target", s] } else { [] }) + ["-"]
   }
-  if on_path("parec") != none {
-    return ["parec", "--raw", "--rate=16000", "--channels=1", "--format=s16le"] + if let s = source { ["--device={s}"] } else { [] }
+  if let p = on_path("parec") {
+    return [p, "--raw", "--rate=16000", "--channels=1", "--format=s16le"] + if let s = source { ["--device={s}"] } else { [] }
   }
-  if on_path("arecord") != none {
-    return ["arecord", "-q", "-f", "S16_LE", "-r", "16000", "-c", "1", "-t", "raw"] + if let s = source { ["-D", s] } else { [] }
+  if let p = on_path("arecord") {
+    return [p, "-q", "-f", "S16_LE", "-r", "16000", "-c", "1", "-t", "raw"] + if let s = source { ["-D", s] } else { [] }
   }
   none
 }
@@ -131,7 +131,7 @@ class Microphone {
       rest = sound.cut(n * frame_bytes)
     }
     let code = p.wait()
-    let why = if _canceller?.running == false { "The echo canceller stopped." } else { "{words[0]} stopped ({code}): {_or(complaint.wait, "no output")}" }
+    let why = if _canceller?.running == false { "The echo canceller stopped." } else { "{files.name_of(words[0])} stopped ({code}): {_or(complaint.wait, "no output")}" }
     if !_closed { close(); fail why }
   }
   /// Whether the echo is removed from now on.

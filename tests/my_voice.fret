@@ -1,0 +1,94 @@
+use ../engine/models
+use ../engine/my_voice { Comparing, read_voiceprint, save_voiceprint, Settings, voice_check, VoiceCheck, Voiceprint }
+use ../engine/paths
+use ../engine/speaker
+use ../engine/speaker { parts_of, speaker_model, SpeakerModel }
+use ./kit/stand_ins { new_folder, tone, why }
+use files
+use system
+
+fn _comparing(): Comparing {
+  let alike = (a: [num], b: [num]) => a[0] * b[0] + a[1] * b[1]
+  Comparing(vectors => vectors[0], (parts, mine, other) => alike(parts[0], mine), (samples, least) => samples.all(s => alike(s, samples[0]) >= least))
+}
+/// A loud voice is the user's, a soft one somebody else's.
+fn _model() = SpeakerModel(sound => if sound[1] > 20 { [[1.0, 0.0]] } else { [[0.0, 1.0]] })
+fn _me() = tone(0.5, 32000)
+fn _brother() = tone(0.1, 32000)
+fn _check(problems: [text?]): VoiceCheck = voice_check(() => Settings(true, 0.6), _comparing(), p => problems.add(p), () => {})
+
+test "only the user can read the voiceprint" {
+  let path = "{new_folder()}/sub/voiceprint.json"
+  save_voiceprint(Voiceprint(speaker_model, [1.0, 0.0]), path)
+  check(system.run("stat -c %a {path}").out.trim == "600")
+  check(read_voiceprint(path)?.mine == [1.0, 0.0])
+  save_voiceprint(Voiceprint("older", [1.0, 0.0]), path)
+  check(read_voiceprint(path) == none)
+  for broken in ["\{", "\{\"model\":\"{speaker_model}\",\"mine\":[]}", "\{\"model\":\"{speaker_model}\",\"mine\":[1,0],\"other\":[1]}"] {
+    files.write(path, broken)
+    check(read_voiceprint(path) == none)
+  }
+}
+test "reads the file the TypeScript version writes" {
+  let path = "{new_folder()}/voiceprint.json"
+  files.write(path, "\{\"model\":\"{speaker_model}\",\"mine\":[0.6,0.8],\"other\":null}")
+  check(read_voiceprint(path)?.mine == [0.6, 0.8])
+}
+test "the parts of a sentence cover all of it, and the last one is as long as the others" {
+  let lengths = (s: int) => parts_of(new_bytes(s * 32000)).map(p => div(p.size, 32000))
+  check(lengths(1) == [1])
+  check(lengths(2) == [2])
+  check(lengths(5) == [2, 2, 2])
+}
+test "nobody is the user while Sail cannot tell" {
+  let path = "{new_folder()}/voiceprint.json"
+  swap paths.voiceprint with () => path
+  let problems: [text?] = []
+  let c = _check(problems)
+  check((problems[0] ?? "").has("lull-sail my-voice teach"))
+  check(!c.is_user(_me()))
+  // There is a voice, but no model.
+  save_voiceprint(Voiceprint(speaker_model, [1.0, 0.0]))
+  check(!_check(problems).is_user(_me()))
+  // The model fails.
+  swap models.is_installed with _ => true
+  swap speaker.load_speaker_model with () => SpeakerModel(_ => fail "broken")
+  check(!_check(problems).is_user(_me()))
+  check((problems.last ?? none) == "Sail could not compare voices (broken).")
+}
+test "learns a voice and then tells it from another" {
+  let path = "{new_folder()}/voiceprint.json"
+  swap paths.voiceprint with () => path
+  swap models.is_installed with _ => true
+  swap models.install with _ => {}
+  swap speaker.load_speaker_model with () => _model()
+  let c = _check([])
+  check(why(() => c.teach("other")) == "Teach Sail your own voice first.")
+  let lesson = start c.teach("me")
+  sleep(1)
+  c.learn(tone(0.5, 16000))
+  for _ in 0..8 { c.learn(_me()) }
+  lesson.wait
+  check(read_voiceprint()?.mine == [1.0, 0.0])
+  check(c.is_user(_me()) && c.last?.score == 1)
+  check(!c.is_user(_brother()) && c.last?.is_match == false)
+  c.forget()
+  check(!files.exists(path) && !c.is_user(_me()))
+}
+test "a lesson that hears two people, or is stopped, saves nothing" {
+  let path = "{new_folder()}/voiceprint.json"
+  swap paths.voiceprint with () => path
+  swap models.install with _ => {}
+  swap speaker.load_speaker_model with () => _model()
+  let c = _check([])
+  let mixed = start why(() => c.teach("me"))
+  sleep(1)
+  for _ in 0..7 { c.learn(_me()) }
+  c.learn(_brother())
+  check(mixed.wait.has("did not all sound like one person"))
+  let stopped = start why(() => c.teach("me"))
+  sleep(1)
+  c.stop_lesson("Stopped.")
+  check(stopped.wait == "Stopped.")
+  check(!files.exists(path) && c.lesson == none)
+}

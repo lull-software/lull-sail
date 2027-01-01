@@ -21,6 +21,7 @@ class Downloads {
   log: (text) => nothing
   /// The one under way.
   current: Download? = none
+  _runs = false
   _running: job<nothing>? = none
   _again = false
   _stopped = false
@@ -29,10 +30,11 @@ class Downloads {
   fn fetch {
     if _stopped { return }
     if let c = current { if !missing().has(c.id) { c.install.stop() } }
-    if _running != none { _again = true; return }
+    if _runs { _again = true; return }
+    _runs = true
     _running = start {
       _fetch_all()
-      _running = none
+      _runs = false
       changed()
       if _again { _again = false; fetch() }
     }

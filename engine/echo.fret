@@ -1,7 +1,7 @@
 // PipeWire's echo canceller, in a pipewire process of Sail's own. It takes the microphone and what one output plays, and gives the microphone
 // without that sound.
 use ./paths
-use ./programs { last_words, on_path }
+use ./programs { last_words, launch_tied, on_path }
 use files
 use system
 use time
@@ -39,29 +39,29 @@ context.modules = [
 }
 
 type Canceller {
-  _shell: system.Program
-  fn running = _shell.running()
+  _program: system.Program
+  fn running = _program.running()
   /// Waits until it is over.
-  fn ended { _shell.wait() }
-  fn stop { _shell.typed.close() }
+  fn ended { _program.wait() }
+  fn stop { _program.typed.close() }
 }
 
 /// Starts the canceller and waits until its microphone is there to record. Fails when PipeWire has no echo canceller or it did not come up.
 fn start_canceller(mic: text?, output: text, file: text): Canceller {
-  if on_path("pipewire") == none || on_path("pw-link") == none { fail "no pipewire or pw-link" }
+  let pipewire = on_path("pipewire") ?? fail "no pipewire"
+  let pw_link = on_path("pw-link") ?? fail "no pw-link"
   paths.make_private(files.folder_of(file))
   files.write_private(file, canceller_config(mic, output))
-  // The shell stops the canceller when Sail's end of the pipe closes, even if Sail is killed.
-  let script = `exec 3<&0; pipewire -c "$1" & p=$!; { read -r _ <&3; kill $p; } & wait $p`
-  let shell = system.launch("sh -c {script} sh {file}")
-  let complaint = start last_words(shell.err)
-  let out = Canceller(shell)
+  let p = launch_tied([pipewire, "-c", file])
+  start last_words(p.out)
+  let complaint = start last_words(p.err)
+  let out = Canceller(p)
   let until = time.clock() + _READY_MS
-  while shell.running() && time.clock() < until {
-    if _is_there() { return out }
+  while p.running() && time.clock() < until {
+    if _is_there(pw_link) { return out }
     sleep(100)
   }
-  let stopped = !shell.running()
+  let stopped = !p.running()
   out.stop()
   let said = complaint.wait.lines.pick(l => l.starts("[E]") && !l.has("rtkit"))
   if let l = said { fail _bare(l) }
@@ -73,7 +73,7 @@ fn _bare(line: text): text {
   let parts = l.around(": ") ?? return l
   if parts[0].starts("0x") && !parts[0].has(" ") { parts[1] } else { l }
 }
-fn _is_there: bool {
-  let r = system.run("pw-link -o")
+fn _is_there(pw_link: text): bool {
+  let r = system.run("{pw_link} -o")
   r.code == 0 && r.out.lines.any(l => l.starts("{source}:"))
 }

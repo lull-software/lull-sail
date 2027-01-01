@@ -48,8 +48,8 @@ fn parse_sinks(dump: Json): [Speaker] {
 }
 
 fn _dump: Json {
-  if on_path("pw-dump") == none { fail "Sail needs PipeWire (pw-dump)." }
-  let p = system.launch("pw-dump --no-colors")
+  let pw_dump = on_path("pw-dump") ?? fail "Sail needs PipeWire (pw-dump)."
+  let p = system.launch("{pw_dump} --no-colors")
   p.typed.close()
   start { sleep(3000); if p.running { p.stop(patience: 0) } }
   let complaint = start _all(p.err)

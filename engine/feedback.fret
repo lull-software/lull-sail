@@ -48,9 +48,9 @@ fn chime(sound: text, volume: int): bytes {
 fn _player(path: text, speaker: text?): [text]? {
   let on = (word: text) => if let s = speaker { ["{word}{s}"] } else { [] }
   // The name the voice has: PipeWire remembers a volume per name, and any script is "pw-play".
-  if on_path("pw-play") != none { return ["pw-play", "-P", "\{ \"application.name\": \"Lull Sail\" }"] + on("--target=") + [path] }
-  if on_path("paplay") != none { return ["paplay"] + on("--device=") + [path] }
-  if on_path("aplay") != none { return ["aplay", "-q", path] }
+  if let p = on_path("pw-play") { return [p, "-P", "\{ \"application.name\": \"Lull Sail\" }"] + on("--target=") + [path] }
+  if let p = on_path("paplay") { return [p] + on("--device=") + [path] }
+  if let p = on_path("aplay") { return [p, "-q", path] }
   none
 }
 

@@ -2,14 +2,13 @@
 use ./audio { silence, wav }
 use ./models { is_installed, model, model_file }
 use ./paths
-use ./programs { last_words, on_path }
+use ./programs { last_words, launch_tied, on_path }
 use ./sherpa
 use files
 use json
 use line { Line }
 use line
 use secret { random_bytes }
-use system
 
 /// Which model listens. `Inside` is one that runs in Sail itself: "moonshine-tiny-en", "moonshine-base-en" or "parakeet-v3".
 type Ear = Inside(model: text, threads: int) | Whisper(model: text, threads: int, language: text = "auto", server: text = "whisper-server") {
@@ -105,17 +104,16 @@ fn _whisper(label: text, id: text, threads: int, language: text, server: text, n
   paths.make_private(folder)
   let at = "{folder}/whisper-{random_bytes(4).hex}.sock"
   let file = model_file(id, model(id).files[0].name)
-  let p = system.launch("{program} -m {file} -t {threads} -l {language} -nt --host {at}")
-  p.typed.close()
+  let p = launch_tied([program, "-m", file, "-t", "{threads}", "-l", language, "-nt", "--host", at])
   start last_words(p.out)
   start last_words(p.err)
   let close = () => {
-    start p.stop()
+    p.typed.close()
     files.remove(at)
   }
   var tries = 0
   while (try { _ask(at, "GET", "/").status } else 0) != 200 {
-    if !p.running { fail "whisper-server exited while starting" }
+    if !p.running { close(); fail "whisper-server exited while starting" }
     tries++
     if tries > 600 { close(); fail "whisper-server did not start within 30 s" }
     sleep(50)

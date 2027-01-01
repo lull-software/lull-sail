@@ -1,0 +1,153 @@
+// A stand-in model makes each sentence half a second of one level, 0.1 for the first, 0.2 for the second, at 1000 samples a second. A stand-in
+// player keeps what it was sent and plays it in real time, as pw-play does.
+use ../engine/audio { read_wav, sample }
+use ../engine/speakers
+use ../engine/speakers { Heard, Outputs, Silent }
+use ../engine/voice
+use ../engine/voice { IntoFile, Maker, pause_s, Speak, Speakers, trim, Voice, Words }
+use ./kit/stand_ins { new_folder, tone, why }
+use files
+
+let _RATE = 1000
+let _HALF = 500
+let _PLAYER = `from=$(date +%s%3N)
+to="$1/$(date +%s%N).raw"
+cat > "$to"
+left=$((from + $(wc -c < "$to") / 2 - $(date +%s%3N)))
+[ $left -le 0 ] || sleep "$(printf '%d.%03d' $((left / 1000)) $((left % 1000)))"`
+
+fn _level(t: text): num = match t { "One." => 0.1, "Two." => 0.2, "Three." => 0.3, else => 0.9 }
+fn _maker(made: [text]): Maker = Maker(_RATE, (t, how, language) => { made.add(t); tone(_level(t), _HALF) }, () => {})
+fn _voice(): Voice {
+  let words = Words(t => t.split(" "), (t, language) => language, (t, language) => t)
+  Voice(() => Speak(0, 1, 1), Speakers(() => []), words)
+}
+fn _streams(folder: text): [bytes] = files.walk(folder).filter(f => f.ends(".raw")).sort().map(f => files.read_bytes(f))
+/// The levels in the order they are heard, without the silence between them.
+fn _levels(sound: bytes): [int] {
+  let out: [int] = []
+  var before = 0
+  for i in 0..div(sound.size, 2) {
+    let now = (sample(sound, i) / 3276.7).round
+    if now != 0 && now != before { out.add(now) }
+    before = now
+  }
+  out
+}
+
+test "says sentences made ahead without making them again" {
+  let folder = new_folder()
+  let made: [text] = []
+  swap voice.load_voice with _ => _maker(made)
+  swap voice.player_command with (rate, speaker) => ["sh", "-c", _PLAYER, "sh", folder]
+  swap speakers.find_outputs with _ => Outputs([none], Silent)
+  let v = _voice()
+  v.prepare("One. Two.", "en")
+  sleep(50)
+  check(made == ["One.", "Two."])
+  let talk = v.talk()
+  talk.add("One. Two. Three.", "en")
+  talk.end()
+  talk.wait()
+  check(made == ["One.", "Two.", "Three."])
+  check(_levels(_streams(folder)[0]) == [1, 2, 3])
+}
+test "plays every sentence with a pause between them" {
+  let folder = new_folder()
+  let made: [text] = []
+  swap voice.load_voice with _ => _maker(made)
+  swap voice.player_command with (rate, speaker) => ["sh", "-c", _PLAYER, "sh", folder]
+  swap speakers.find_outputs with _ => Outputs([none], Silent)
+  let talk = _voice().talk()
+  talk.add("One. Two.", "en")
+  talk.end()
+  talk.wait()
+  check(talk.echo() == Silent)
+  let played = _streams(folder)
+  check(played.size == 1)
+  check(_levels(played[0]) == [1, 2])
+  check(div(played[0].size, 2) == 2 * _HALF + (pause_s * _RATE).round)
+}
+test "goes quiet on pause, and says the sentence it cut off again on resume" {
+  let folder = new_folder()
+  let made: [text] = []
+  swap voice.load_voice with _ => _maker(made)
+  swap voice.player_command with (rate, speaker) => ["sh", "-c", _PLAYER, "sh", folder]
+  swap speakers.find_outputs with _ => Outputs([none], Silent)
+  let talk = _voice().talk()
+  talk.add("One. Two. Three.", "en")
+  talk.end()
+  // The second sentence starts 1.1 s in.
+  sleep(1500)
+  talk.pause()
+  sleep(300)
+  check(_streams(folder).size == 1)
+  talk.resume()
+  talk.wait()
+  check(_levels(_streams(folder)[1]) == [2, 3])
+}
+test "is not over while it is paused, and stops at once" {
+  let folder = new_folder()
+  let made: [text] = []
+  swap voice.load_voice with _ => _maker(made)
+  swap voice.player_command with (rate, speaker) => ["sh", "-c", _PLAYER, "sh", folder]
+  swap speakers.find_outputs with _ => Outputs([none], Silent)
+  let talk = _voice().talk()
+  talk.pause()
+  talk.add("One.", "en")
+  talk.end()
+  var over = false
+  start { talk.wait(); over = true }
+  sleep(800)
+  check(!over)
+  talk.stop()
+  talk.wait()
+  check(_streams(folder).empty)
+}
+test "a talk that is cut off leaves no player behind, and the next one waits for it" {
+  let folder = new_folder()
+  let made: [text] = []
+  swap voice.load_voice with _ => _maker(made)
+  swap voice.player_command with (rate, speaker) => ["sh", "-c", _PLAYER, "sh", folder]
+  swap speakers.find_outputs with _ => Outputs([none], Silent)
+  let v = _voice()
+  let first = v.talk()
+  first.add("One. Two. Three.", "en")
+  first.end()
+  let second = v.talk()
+  second.add("Two.", "en")
+  second.end()
+  sleep(400)
+  check(_streams(folder).size == 1)
+  first.stop()
+  first.wait()
+  second.wait()
+  check(_levels(_streams(folder)[1]) == [2])
+}
+test "says why it cannot speak" {
+  swap voice.load_voice with _ => fail "no voice here"
+  let talk = _voice().talk()
+  talk.add("One.", "en")
+  talk.end()
+  check(why(() => talk.wait()) == "no voice here")
+  check(talk.echo() == Heard)
+}
+test "writes what it says into a file, without the silence around each sentence" {
+  let folder = new_folder()
+  let edge = tone(0, 40)
+  swap voice.load_voice with _ => Maker(16000, (t, how, language) => join_bytes([edge, tone(_level(t), 200), edge]), () => {})
+  let path = "{folder}/said.wav"
+  let words = Words(t => t.split(" "), (t, language) => language, (t, language) => t)
+  let talk = Voice(() => Speak(0, 1, 1), IntoFile(path), words).talk()
+  talk.add("One. Two.", "en")
+  talk.end()
+  talk.wait()
+  let said = read_wav(path)
+  check(_levels(said) == [1, 2])
+  check(div(said.size, 2) == 400 + (pause_s * 16000).round)
+}
+test "cuts off only what is quiet" {
+  check(trim(tone(0, 100)).size == 0)
+  check(trim(tone(0.004, 100)).size == 0)
+  check(trim(tone(0.01, 100)).size == 200)
+}

@@ -1,0 +1,34 @@
+use ../engine/audio { sample }
+use ../engine/feedback { chime, play }
+use ./kit/stand_ins { new_folder, stand_in, until }
+use files
+use system
+
+fn _peak(sound: bytes): int = (0..div(sound.size, 2)).fold(0, (most, i) => max(most, sample(sound, i).abs))
+
+test "a chime is as loud as the setting says" {
+  let full = _peak(chime("wake", 100))
+  check(full > 3277)
+  check((_peak(chime("wake", 50)) / full - 0.1).abs < 0.005)
+  check(_peak(chime("wake", 5)) / full < 0.02)
+}
+test "plays a chime on the default output, and makes its file once" {
+  let folder = new_folder()
+  swap system.env with n => if n == "PATH" { "{folder}/bin" } else { system.env(n) }
+  stand_in(folder, "pw-play", "for f; do :; done\necho \"$f\" >> {folder}/played")
+  play("wake", 50, [], "{folder}/sounds")
+  until(() => files.exists("{folder}/played"))
+  let path = files.read("{folder}/played").trim
+  check(path == "{folder}/sounds/wake-50.wav")
+  check(files.read_bytes(path).cut(44) == chime("wake", 50))
+  files.write(path, "kept")
+  play("wake", 50, [], "{folder}/sounds")
+  until(() => files.read("{folder}/played").lines.size == 2)
+  check(files.read(path) == "kept")
+}
+test "stays silent without a player" {
+  let folder = new_folder()
+  swap system.env with n => if n == "PATH" { "{folder}/bin" } else { system.env(n) }
+  play("wake", 50, [], "{folder}/sounds")
+  check(!files.exists("{folder}/sounds"))
+}

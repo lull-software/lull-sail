@@ -1,0 +1,9 @@
+// Starts the echo canceller and waits to be killed.
+use ../../engine/echo { start_canceller }
+use ../../engine/programs
+use system
+
+let folder = system.args()[0]
+start_canceller(none, "room", "{folder}/echo.conf")
+print("ready")
+sleep(60000)

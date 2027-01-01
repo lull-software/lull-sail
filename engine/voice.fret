@@ -67,31 +67,34 @@ fn trim(sound: bytes): bytes {
 /// How to play raw samples on one output device, or on the default one.
 fn player_command(rate: int, speaker: text?): [text] {
   let on = (word: text) => if let s = speaker { ["{word}{s}"] } else { [] }
-  if on_path("pw-play") != none {
+  if let p = on_path("pw-play") {
     let about = "\{ \"application.name\": \"Lull Sail\", \"node.description\": \"Lull Sail\" }"
-    return ["pw-play", "--raw", "--rate", "{rate}", "--channels", "1", "--format", "s16", "-P", about] + on("--target=") + ["-"]
+    return [p, "--raw", "--rate", "{rate}", "--channels", "1", "--format", "s16", "-P", about] + on("--target=") + ["-"]
   }
-  if on_path("paplay") != none { return ["paplay", "--raw", "--rate={rate}", "--channels=1", "--format=s16le", "--client-name=Lull Sail"] + on("--device=") }
-  if on_path("aplay") != none { return ["aplay", "-q", "-t", "raw", "-f", "S16_LE", "-r", "{rate}", "-c", "1"] }
+  if let p = on_path("paplay") { return [p, "--raw", "--rate={rate}", "--channels=1", "--format=s16le", "--client-name=Lull Sail"] + on("--device=") }
+  if let p = on_path("aplay") { return [p, "-q", "-t", "raw", "-f", "S16_LE", "-r", "{rate}", "-c", "1"] }
   fail "No audio player found: install pipewire (pw-play)."
 }
 /// A program that plays what it gets. What it has no room for yet waits here, so nobody else waits.
 class _Player {
   program: Program
   _waiting: [bytes] = []
-  _busy: job<nothing>? = none
+  _sends = false
+  _sending: job<nothing>? = none
   fn play(sound: bytes) {
     _waiting.add(sound)
-    if _busy == none { _busy = start _send() }
+    if _sends { return }
+    _sends = true
+    _sending = start _send()
   }
   fn _send {
     // It may be gone already, when it was stopped.
     try { while let sound = _waiting.take(0) { program.typed.say(sound) } } catch { _waiting.clear() }
-    _busy = none
+    _sends = false
   }
   /// Waits until all of it was heard.
   fn finish {
-    while let b = _busy { b.wait }
+    while _sends { _sending?.wait }
     program.typed.close()
     program.wait()
   }
