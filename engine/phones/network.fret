@@ -1,0 +1,55 @@
+// Where a phone can reach this computer, and who is near enough to try.
+use ../../core/pattern { pattern }
+use files
+use json
+use system
+
+fn _is_tailscale(a: int, b: int) = a == 100 && b >= 64 && b <= 127
+/// Home networks and Tailscale. A computer with a public address stays closed to the internet.
+fn is_near(address: text): bool {
+  if address == "::1" { return true }
+  if let parts = _four(if address.starts("::ffff:") { address.cut(7) } else { address }) {
+    let a = parts[0]
+    let b = parts[1]
+    return a == 127 || a == 10 || a == 172 && b >= 16 && b <= 31 || a == 192 && b == 168 || a == 169 && b == 254 || _is_tailscale(a, b)
+  }
+  // fc00::/7 is for networks at home, and fe80::/10 for one cable.
+  let group = address.lower.around(":")?.first ?? return false
+  group.size == 4 && (group.starts("fc") || group.starts("fd") || ["fe8", "fe9", "fea", "feb"].has(group.cut(0, 3)))
+}
+fn _four(address: text): [int]? {
+  let parts = address.split(".").map(p => p.int ?? -1)
+  if parts.size == 4 && parts.all(n => n >= 0 && n <= 255) { parts } else { none }
+}
+
+/// A network this computer is on, by the name of its card and the address it has there.
+type Card { name: text, address: text }
+/// Networks of containers and virtual machines, which no phone is on.
+let _VIRTUAL = ["docker", "br-", "veth", "virbr", "podman", "cni", "lxc", "waydroid", "vmnet"]
+
+fn _cards: [Card] {
+  let out: [Card] = []
+  for card in json.read(system.run("ip -j -4 addr show up").out).list() {
+    let flags = card.list("flags").map(f => f.words() ?? "")
+    if flags.has("LOOPBACK") || flags.has("NO-CARRIER") { continue }
+    for a in card.list("addr_info") { if let at = a.words("local") { out.add(Card(card.words("ifname") ?? "", at)) } }
+  }
+  out
+}
+fn host_name = files.read("/proc/sys/kernel/hostname").trim
+
+/// The home network first, then Tailscale, then the name, which outlives a new address.
+fn reachable_at(cards: [Card] = try _cards() else [], has_mdns: bool = files.exists("/run/avahi-daemon/socket")): [text] {
+  let near = cards.filter(c => !_VIRTUAL.any(v => c.name.starts(v)) && is_near(c.address)).map(c => c.address)
+  let over_tailscale = (address: text) => { let parts = _four(address) ?? return false; _is_tailscale(parts[0], parts[1]) }
+  near.filter(a => !over_tailscale(a)) + near.filter(over_tailscale) + if has_mdns { ["{host_name().split(".")[0]}.local"] } else { [] }
+}
+
+let _ufw_is_on = pattern("^ENABLED=yes", lines: true)
+/// The command that opens the port, when ufw is on and has no rule for it.
+fn firewall_hint(port: int, folder: text = "/etc/ufw"): text? {
+  let read = (name: text) => try files.read("{folder}/{name}") else ""
+  if !_ufw_is_on.fits(read("ufw.conf")) { return none }
+  let opens = pattern(`^-A .*--dports? (?:\\S*,)?${port}(?:,\\S*)? .*-j ACCEPT`, lines: true)
+  if opens.fits(read("user.rules")) { none } else { "sudo ufw allow {port}/tcp" }
+}

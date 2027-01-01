@@ -1,0 +1,240 @@
+// Lets paired phones in over the network. TLS 1.3 does the encryption: the phone checks the PC's key against the one in the pairing code,
+// and then proves itself with a key of its own. Until it did, a connection can say one short line and gets a few seconds for it.
+use ../../core/config { PhoneLink as Settings }
+use ../../core/phones { Invite as Pairing, PairingCode, code_text, invite_text, phone_methods, phone_params, pin_hex, random_secret }
+use ../../core/protocol { Hello, Invite, PairingInvite, Phone, Problem, Request, ServerEvent, longest_line }
+use ../../core/text { units }
+use ../dictation { Dictation }
+use ../lines { Conversation, Gives, Refuses, Said, refused }
+use ./certificate { fingerprint }
+use ./network { firewall_hint, host_name, is_near, reachable_at }
+use ./store { PairedPhone, PhoneStore, open_store, same }
+use ./tls
+use line
+use line { Door, Line }
+use secret { random_bytes }
+use time
+
+let _PAIRING_MS = 5 * 60000
+let _MOST_WRONG_CODES = 10
+let _MOST_PHONES = 20
+let _PROVE_WITHIN_MS = 5000
+let _MOST_STRANGERS = 32
+let _MOST_STRANGERS_PER_ADDRESS = 6
+let _LONGEST_STRANGER_LINE = 1024
+/// A phone asks for the status every few seconds, so a silent one is gone.
+let _SILENT_MS = 60000
+let _LOOK_EVERY_MS = 500
+let _REQUESTS_AT_ONCE = 40.0
+let _REQUESTS_PER_SECOND = 10
+
+/// What phones get at, once the daemon runs.
+type Api {
+  answer: (Request, Dictation) => Said
+  subscribe: ((ServerEvent) => nothing) => (() => nothing)
+  transcribe: (bytes) => text
+}
+type Opened { door: Door, at: text, port: int }
+type Count { paired: int, connected: int }
+
+/// The code on the screen, which lets one phone in.
+class Code {
+  secret: text
+  expires_at: num
+  wrong = 0
+}
+/// Somebody who called. A stranger, until it has a `phone`.
+class Guest {
+  from: text
+  talk: Conversation
+  since = time.clock()
+  phone: PairedPhone? = none
+  _requests = _REQUESTS_AT_ONCE
+  _counted_at = time.clock()
+
+  /// Whether it may ask one thing more now.
+  fn may_ask: bool {
+    let now = time.clock()
+    _requests = min(_REQUESTS_AT_ONCE, _requests + (now - _counted_at) / 1000 * _REQUESTS_PER_SECOND)
+    _counted_at = now
+    if _requests < 1 { return false }
+    _requests -= 1
+    true
+  }
+  fn is_late: bool {
+    let now = time.clock()
+    if phone == none { now - since >= _PROVE_WITHIN_MS } else { now - talk.used_at >= _SILENT_MS }
+  }
+}
+
+class PhoneLink {
+  settings: () => Settings
+  /// `phones.json`.
+  file: text
+  set_problem: (text?) => nothing
+  changed: () => nothing
+  _api: Api? = none
+  _store: PhoneStore? = none
+  _open: Opened? = none
+  _code: Code? = none
+  _strangers: [Guest] = []
+  _connected: [text: Guest] = [:]
+  _turning: job<nothing>? = none
+  _looks = false
+
+  /// From here on phones can get in, while the settings let them.
+  fn start_with(api: Api) {
+    _api = api
+    refresh()
+  }
+  fn stop {
+    _api = none
+    refresh()
+  }
+  /// Follows the settings: opens, moves or closes the port. One change at a time, or two could hold it at once.
+  fn refresh {
+    while let before = _turning { before.wait }
+    let mine: job<nothing> = later()
+    _turning = mine
+    let why = try { _follow(); none } catch why { why }
+    _turning = none
+    give(mine, none)
+    if let w = why { fail w }
+  }
+  fn _follow {
+    let s = settings()
+    let api = if s.enabled { _api } else { none }
+    let at = if api == none { "" } else { "{s.host}:{s.port}" }
+    if (_open?.at ?? "") == at { return }
+    _close()
+    if api == none { return set_problem(none) }
+    let why = try { _open = _listen(s, at, api); none } catch why { why }
+    set_problem(if why == none { none } else if why.has("already in use") {
+      "Phones cannot connect: another program uses port {s.port}. Pick another in phone.port."
+    } else { "Phones cannot connect: {why}" })
+  }
+  fn _listen(s: Settings, at: text, api: Api): Opened {
+    let identity = _the_store().identity()
+    let server = tls.library().server(identity.key, identity.cert)
+    // Without an address of its own it is for IPv6 and IPv4 together, or for IPv4 where there is no IPv6.
+    let door = if s.host != "" { line.door(s.port, s.host) } else { try line.door(s.port, "::") catch { line.door(s.port, "0.0.0.0") } }
+    start { while let l = door.next() { start _welcome(l, server, api) } }
+    Opened(door, at, tls.port_of(door.file))
+  }
+  fn _close {
+    _code = none
+    _open?.door.close()
+    _open = none
+    for guest in _strangers + _connected.values { guest.talk.close() }
+  }
+  fn _the_store: PhoneStore {
+    if let s = _store { return s }
+    let s = open_store(file)
+    _store = s
+    s
+  }
+
+  fn _welcome(l: Line, server: tls.Server, api: Api) {
+    let from = tls.caller(l.file) ?? ""
+    if !is_near(from) || _strangers.size >= _MOST_STRANGERS || _strangers.count(g => g.from == from) >= _MOST_STRANGERS_PER_ADDRESS {
+      return l.close()
+    }
+    let guest = Guest(from, Conversation(l, server.session(), _LONGEST_STRANGER_LINE))
+    _strangers.add(guest)
+    _look_after()
+    let dictation = Dictation(api.transcribe)
+    guest.talk.answer(request => _answer(guest, request, dictation, api), api.subscribe)
+    dictation.drop()
+    _strangers.remove(guest)
+    let id = guest.phone?.id ?? return
+    if _connected[id] != guest { return }
+    _connected.drop(id)
+    changed()
+  }
+  /// Hangs up on strangers that take too long, and on phones that are gone.
+  fn _look_after {
+    if _looks { return }
+    _looks = true
+    start {
+      while !_strangers.empty || !_connected.empty {
+        sleep(_LOOK_EVERY_MS)
+        for guest in _strangers + _connected.values { if guest.is_late { guest.talk.close() } }
+      }
+      _looks = false
+    }
+  }
+
+  fn _answer(guest: Guest, request: Request, dictation: Dictation, api: Api): Said {
+    if guest.phone == none { return if request.called == "pair" { _pair(guest, request) } else { _let_back_in(guest, request) } }
+    if !guest.may_ask { return refused("too_fast", "Too many requests. Wait a moment.") }
+    if !phone_methods.has(request.called) { return refused("not_allowed", "A phone may only use {phone_methods.join(", ")}.") }
+    api.answer(Request(request.id, request.called, phone_params(request.called, request.params)), dictation)
+  }
+  fn _let_back_in(guest: Guest, request: Request): Said {
+    let key = if request.called == "hello" { request.params.words("key") } else { none }
+    let phone = if let k = key { _the_store().with_key(k) } else { none }
+    if let p = phone { _admit(guest, p, none) } else { _turn_away("not_paired", "This phone is not paired with this PC.") }
+  }
+  fn _pair(guest: Guest, request: Request): Said {
+    let code = _code
+    if code == none || time.now() > code.expires_at { return _turn_away("no_pairing", "This code is no longer valid. Make a new one on the PC.") }
+    if !same(request.params.words("code") ?? "", code.secret) {
+      code.wrong++
+      if code.wrong >= _MOST_WRONG_CODES { _code = none }
+      return _turn_away("wrong_code", "That is not the code on the PC.")
+    }
+    let store = _the_store()
+    if store.phones.size >= _MOST_PHONES { return _turn_away("too_many", "At most {_MOST_PHONES} phones. Remove one on the PC first.") }
+    _code = none
+    let new = store.add(_clean_name(request.params.words("name") ?? ""))
+    _admit(guest, new.phone, new.key)
+  }
+  fn _turn_away(code: text, message: text): Said = Refuses(Problem(code, message), hang_up: true)
+  fn _admit(guest: Guest, phone: PairedPhone, key: text?): Said {
+    guest.phone = phone
+    guest.talk.longest = longest_line
+    _strangers.remove(guest)
+    let before = _connected[phone.id]
+    _connected[phone.id] = guest
+    before?.talk.close()
+    changed()
+    Gives(Hello(key, host_name(), _open?.port ?? settings().port, _hosts()))
+  }
+  fn _hosts: [text] { let host = settings().host; if host == "" { reachable_at() } else { [host] } }
+
+  // A damaged file is a problem on screen, not a status that fails.
+  fn count = Count(_store?.phones.size ?? 0, _connected.size)
+  fn list: [Phone] = _the_store().phones.map(p => Phone(p.id, p.name, p.added_at, _connected.has(p.id)))
+  /// A new code, which takes the place of the last.
+  fn pair: Said {
+    refresh()
+    let hosts = _hosts()
+    let port = _open?.port ?? return refused("phones_off", "Turn on phones first.")
+    if hosts.empty { return refused("no_network", "This PC is on no home network and not on Tailscale.") }
+    let random = random_bytes(8)
+    let code = Code(random_secret((0..8).map(i => random[i])), time.now().floor + _PAIRING_MS)
+    _code = code
+    let shown = PairingCode(fingerprint(_the_store().identity()).cut(0, pin_hex), code.secret)
+    Gives(Invite(PairingInvite(code_text(shown), invite_text(Pairing(shown, port, hosts)), hosts, port, code.expires_at, firewall_hint(port))))
+  }
+  fn remove(id: text) {
+    _the_store().remove(id)
+    _connected[id]?.talk.close()
+    changed()
+  }
+}
+
+/// The name of a phone without what nobody can see, in at most 40 characters.
+fn _clean_name(name: text): text {
+  let out: [text] = []
+  var size = 0
+  for c in name { if !_is_hidden(c.code) { out.add(c) } }
+  let plain: [text] = []
+  for c in out.join("").trim { size += units(c); if size > 40 { break }; plain.add(c) }
+  if plain.empty { "Phone" } else { plain.join("") }
+}
+/// Control characters, marks for the layout, and letters that only one program knows.
+fn _is_hidden(code: int): bool =
+  code < 32 || code >= 127 && code < 160 || code == 173 || code == 0x61c || code == 0x180e || code >= 0x200b && code <= 0x200f ||
+  code >= 0x202a && code <= 0x202e || code >= 0x2060 && code <= 0x206f || code >= 0xe000 && code <= 0xf8ff || code == 0xfeff ||
+  code >= 0xfff0 && code <= 0xfffb || code >= 0xe0000

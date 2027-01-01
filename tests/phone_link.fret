@@ -1,0 +1,234 @@
+// Phones over the network: who gets in, and what they may do. The phone is the client that comes with OpenSSL.
+use ../core/config { PhoneLink as PhoneSettings }
+use ../core/phones { PairingCode, code_of, phone_methods }
+use ../core/protocol { Invite, NoAnswer, PairingInvite, ServerEvent, StatusChanged, Written }
+use ../engine/lines { Gives, Refuses, Said }
+use ../engine/phones/certificate { fingerprint }
+use ../engine/phones/link { Api, PhoneLink }
+use ../engine/phones/network { Card, firewall_hint, is_near, reachable_at }
+use ../engine/phones/store { open_store }
+use ../engine/phones/tls
+use ./kit/daemon { status }
+use ./kit/stand_ins { new_folder, until, why }
+use files
+use json
+use json { Json }
+use line
+use system
+use system { Program }
+use time
+
+class Pc {
+  folder: text
+  link: PhoneLink
+  settings: PhoneSettings
+  /// What the link says is wrong, the last at the end.
+  problems: [text?]
+  calls: [text] = []
+  listeners: [int: (ServerEvent) => nothing] = [:]
+
+  fn begin {
+    link.start_with(Api(
+      answer: (request, dictation) => { calls.add("{request.called} {request.params.text()}"); Gives(NoAnswer) },
+      subscribe: send => { listeners[1] = send; () => { listeners.drop(1) } },
+      transcribe: _ => "",
+    ))
+  }
+  fn invite: PairingInvite = match link.pair() { Gives(answer) => match answer { Invite(i) => i, else => fail "no invite" }, Refuses(why, hang_up) => fail why.message }
+  fn problem = problems.last ?? ""
+  fn port = invite().port
+}
+fn _new_pc: Pc {
+  let folder = new_folder()
+  let settings = PhoneSettings(true, 0, "127.0.0.1")
+  let problems: [text?] = []
+  Pc(folder, PhoneLink(() => settings, "{folder}/phones.json", why => problems.add(why), () => {}), settings, problems)
+}
+fn _pc: Pc { let pc = _new_pc(); pc.begin(); pc }
+
+class Caller {
+  program: Program
+  fn ask(method: text, params: text = "\{}"): Json = says("\{\"id\":1,\"method\":\"{method}\",\"params\":{params}}")
+  fn says(said: text): Json {
+    try program.say(said) catch {}
+    json.read(program.hear() ?? return json.Nothing)
+  }
+  fn code(method: text, params: text = "\{}") = ask(method, params).words("error/code") ?? "none"
+  /// The PC hung up.
+  fn is_gone = program.hear() == none
+}
+fn _call(port: int, version: text = "-tls1_3"): Caller {
+  let program = system.launch("openssl s_client -connect 127.0.0.1:{port} -quiet {version}")
+  start { while let _ = program.err.hear() {} }
+  Caller(program)
+}
+fn _secret(invite: PairingInvite) = code_of(invite.code)?.secret ?? ""
+fn _pair(pc: Pc): text {
+  let invite = pc.invite()
+  let phone = _call(invite.port)
+  phone.ask("pair", "\{\"code\":\"{_secret(invite)}\",\"name\":\"Pixel\"}").words("result/key") ?? fail "not paired"
+}
+fn _hello(pc: Pc, key: text): Caller {
+  let phone = _call(pc.port())
+  check(phone.ask("hello", "\{\"key\":\"{key}\"}").words("result/pc") != none)
+  phone
+}
+
+test "nothing listens while phones are off" {
+  let pc = _new_pc()
+  pc.settings.enabled = false
+  pc.begin()
+  check(why(() => pc.invite()) == "Turn on phones first." && !files.exists("{pc.folder}/phones.json"))
+  pc.settings.enabled = true
+  pc.link.refresh()
+  let phone = _hello(pc, _pair(pc))
+  let port = pc.port()
+  pc.settings.enabled = false
+  pc.link.refresh()
+  check(phone.is_gone())
+  check(why(() => line.call("127.0.0.1", port)).has("connection refused"))
+}
+test "a phone pairs once and comes back with its own key" {
+  let pc = _pc()
+  let invite = pc.invite()
+  let secret = _secret(invite)
+  let first = _call(invite.port)
+  let hello = first.ask("pair", "\{\"code\":\"{secret}\",\"name\":\" Pi\u{200b}xel\\u0007 \"}").at("result")
+  let key = hello.words("key") ?? ""
+  check(key.size == 43 && hello.list("hosts") == [json.Words("127.0.0.1")] && hello.number("port") == invite.port)
+  check(_call(invite.port).code("pair", "\{\"code\":\"{secret}\"}") == "no_pairing")
+  check(pc.link.list().map(p => "{p.name} {p.connected}") == ["Pixel true"])
+  first.program.stop()
+  until(() => pc.link.count().connected == 0)
+  let again = _hello(pc, key)
+  // A phone has one connection, so the one before it goes.
+  let other = _hello(pc, key)
+  check(again.is_gone() && pc.link.count().connected == 1 && pc.link.count().paired == 1)
+  let kept = files.read("{pc.folder}/phones.json")
+  check(!kept.has(key) && system.run("stat -c %a {pc.folder}/phones.json").out.trim == "600")
+  check(fingerprint(open_store("{pc.folder}/phones.json").identity()).starts(code_of(invite.code)?.pin ?? "x"))
+  other.program.stop()
+}
+test "a stranger gets one short line" {
+  let pc = _pc()
+  let port = pc.port()
+  for params in ["\{\"key\":\"{"A".repeat(43)}\"}", "\{}", "\{\"key\":4}"] {
+    let stranger = _call(port)
+    check(stranger.code("hello", params) == "not_paired" && stranger.is_gone())
+  }
+  check(_call(port).code("status") == "not_paired")
+  check(_call(port).says("x".repeat(2000)).words("error/code") == "too_long")
+  check(pc.calls == [])
+}
+test "ten wrong codes end the code" {
+  let pc = _pc()
+  let invite = pc.invite()
+  let secret = _secret(invite)
+  let port = invite.port
+  for _ in 0..10 { check(_call(port).code("pair", "\{\"code\":\"{secret.cut(0, 7)}*\"}") == "wrong_code") }
+  check(_call(port).code("pair", "\{\"code\":\"{secret}\"}") == "no_pairing" && pc.link.list() == [])
+}
+test "a code is over after five minutes" {
+  let pc = _pc()
+  let invite = pc.invite()
+  let secret = _secret(invite)
+  let port = invite.port
+  swap time.now with () => time.now() + 5 * 60000 + 1
+  check(_call(port).code("pair", "\{\"code\":\"{secret}\"}") == "no_pairing")
+}
+test "a phone that is removed is cut off at once" {
+  let pc = _pc()
+  let key = _pair(pc)
+  let phone = _hello(pc, key)
+  phone.ask("subscribe")
+  check(pc.listeners.size == 1)
+  for _, send in pc.listeners { send(StatusChanged(status())) }
+  check(json.read(phone.program.hear() ?? "").words("event") == "status")
+  pc.link.remove(pc.link.list()[0].id)
+  check(phone.is_gone())
+  until(() => pc.listeners.empty)
+  check(_call(pc.port()).code("hello", "\{\"key\":\"{key}\"}") == "not_paired")
+}
+test "a phone does what phones may do, and nothing else" {
+  let pc = _pc()
+  let phone = _hello(pc, _pair(pc))
+  for method in ["configure", "config", "checkServers", "signIn", "ask", "recent", "teachVoice", "clearHistory", "phones", "pairPhone", "removePhone", "", "pair"] {
+    check(phone.code(method) == "not_allowed")
+  }
+  check(pc.calls == [])
+  for method in phone_methods { check(phone.code(method) == "none") }
+  check(pc.calls.size == phone_methods.size)
+  pc.calls.clear()
+  phone.ask("say", `{"text":"hi","route":"ask","aloud":true}`)
+  check(pc.calls == [`say {"text":"hi","route":"ask"}`])
+}
+test "a phone that asks too much has to wait" {
+  let pc = _pc()
+  let phone = _hello(pc, _pair(pc))
+  let codes = (0..80).map(_ => phone.code("status"))
+  let refused = codes.count(c => c == "too_fast")
+  check(refused > 20 && refused < 41 && codes.cut(0, 40).all(c => c == "none"))
+}
+test "a stranger that says nothing has five seconds" {
+  let pc = _pc()
+  let port = pc.port()
+  let begun = time.clock()
+  let silent = line.call("127.0.0.1", port)
+  let more = (0..5).map(_ => line.call("127.0.0.1", port))
+  // The seventh of one address goes at once.
+  check((try line.call("127.0.0.1", port).hear() catch { none }) == none && time.clock() - begun < 2000)
+  check((try silent.hear() catch { none }) == none)
+  check(time.clock() - begun > 4500 && time.clock() - begun < 7000)
+  check(more.all(l => (try l.hear() catch { none }) == none) && _call(port).code("status") == "not_paired")
+}
+test "only TLS 1.3" {
+  let pc = _pc()
+  check(_call(pc.port()).code("hello") == "not_paired" && _call(pc.port(), "-tls1_2").ask("hello") == json.Nothing)
+  let plain = line.call("127.0.0.1", pc.port())
+  plain.say("\{\"method\":\"hello\"}\n".bytes)
+  while let b = try plain.hear() catch { none } { check(!b.text.has("error")) }
+}
+test "says so when the port is taken, and lets nobody in with a damaged file" {
+  let pc = _pc()
+  let other = _new_pc()
+  other.settings.port = pc.port()
+  other.begin()
+  check(other.problem.has("another program uses port {other.settings.port}"))
+  for bad in ["\{\"phones\": [", "[]", `{"key":"a","cert":"b"}`, `{"key":"a","cert":"b","phones":[{"id":"x"}]}`] {
+    let broken = _new_pc()
+    files.write("{broken.folder}/phones.json", bad)
+    broken.begin()
+    check(broken.problem.has("is damaged") && why(() => broken.invite()) == "Turn on phones first.")
+    check(files.read("{broken.folder}/phones.json") == bad && broken.link.count().paired == 0)
+  }
+}
+test "no phones without OpenSSL, and Sail goes on" {
+  let pc = _new_pc()
+  let none_here = why(() => tls.open(["libssl.so.none"]))
+  check(none_here == "OpenSSL 3 is not installed")
+  swap tls.library with () => tls.open(["libssl.so.none"])
+  pc.begin()
+  check(pc.problem == "Phones cannot connect: OpenSSL 3 is not installed")
+}
+
+test "only near addresses" {
+  for a in ["192.168.1.4", "::ffff:10.0.0.4", "100.101.1.1", "fe80::1", "fd12:3456::1", "127.0.0.1", "::1", "172.31.0.1"] { check(is_near(a)) }
+  for a in ["8.8.8.8", "::ffff:8.8.8.8", "2a02:1810::1", "172.32.0.1", "100.128.0.1", "fd::1", "10.0.0", "10.0.0.256", "", "x"] { check(!is_near(a)) }
+}
+test "offers the home network, then Tailscale, then the name" {
+  let cards = [Card("tailscale0", "100.80.1.2"), Card("docker0", "172.17.0.1"), Card("wan0", "81.82.83.84"), Card("wlan0", "192.168.1.20")]
+  let found = reachable_at(cards, true)
+  check(found.cut(0, 2) == ["192.168.1.20", "100.80.1.2"] && found.size == 3 && found[2].ends(".local"))
+}
+test "names the command that opens a closed firewall" {
+  let folder = new_folder()
+  let ufw = (conf: text, rules: text) => {
+    files.write("{folder}/ufw.conf", conf)
+    files.write("{folder}/user.rules", rules)
+    firewall_hint(47800, folder) ?? "open"
+  }
+  check(ufw("ENABLED=no\n", "") == "open" && ufw("# x\nENABLED=yes\n", "") == "sudo ufw allow 47800/tcp")
+  check(ufw("ENABLED=yes\n", "-A ufw-user-input -p tcp --dport 47800 -j ACCEPT\n") == "open")
+  check(ufw("ENABLED=yes\n", "-A ufw-user-input -p tcp -m multiport --dports 80,47800,90 -j ACCEPT\n") == "open")
+  check(ufw("ENABLED=yes\n", "-A ufw-user-input -p tcp --dport 478 -j ACCEPT\n") != "open")
+}

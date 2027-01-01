@@ -1,0 +1,37 @@
+// The certificate the PC shows a phone. The phone knows the key in it from the pairing code and checks nothing else, so this is only the
+// envelope TLS wants around that key.
+use ./tls { library }
+use secret { hash_bytes }
+
+type Identity {
+  /// The private key and the certificate for it, as PEM.
+  key: text
+  cert: text
+}
+
+/// One piece of a certificate: what it is, how long it is, and what is in it.
+fn _piece(tag: text, parts: [bytes]): bytes {
+  let body = join_bytes(parts)
+  let n = body.size
+  let size = if n < 128 { _hex(n, 2) } else if n < 256 { "81{_hex(n, 2)}" } else { "82{_hex(n, 4)}" }
+  join_bytes([from_hex(tag + size), body])
+}
+fn _hex(n: int, digits: int): text = if digits == 0 { "" } else { _hex(n >> 4, digits - 1) + "0123456789abcdef".cut(n & 15, (n & 15) + 1) }
+let _LIST = "30"
+
+/// A certificate for a public key, signed by `sign`.
+fn certificate(public_key: bytes, sign: (bytes) => bytes): text {
+  let signed_with = _piece(_LIST, [from_hex("06082a8648ce3d040302")])
+  let name = _piece(_LIST, [_piece("31", [_piece(_LIST, [from_hex("0603550403"), _piece("0c", ["Lull Sail".bytes])])])])
+  let valid = _piece(_LIST, [_piece("17", ["000101000000Z".bytes]), _piece("18", ["99991231235959Z".bytes])])
+  let body = _piece(_LIST, [_piece("02", [from_hex("01")]), signed_with, name, valid, name, public_key])
+  let all = _piece(_LIST, [body, signed_with, _piece("03", [from_hex("00"), sign(body)])]).base64
+  let lines = (0..(all.size / 64).ceil).map(i => all.cut(i * 64, i * 64 + 64))
+  "-----BEGIN CERTIFICATE-----\n{lines.join("\n")}\n-----END CERTIFICATE-----\n"
+}
+fn new_identity: Identity {
+  let key = library().new_key()
+  Identity(key, certificate(library().public_key(key), what => library().sign(key, what)))
+}
+/// What a phone recognises the PC by: the SHA-256 of its public key, in hex.
+fn fingerprint(identity: Identity): text = hash_bytes(library().public_key(identity.key)).hex

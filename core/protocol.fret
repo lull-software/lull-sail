@@ -350,7 +350,9 @@ type Answer =
   /// A part of a model. `size` is that of the whole file in bytes.
   FilePart(size: int, data: bytes) |
   Phones(phones: [Phone]) |
-  Invite(invite: PairingInvite) {
+  Invite(invite: PairingInvite) |
+  /// For a phone that got in: where the PC is now, and when it just paired the key that it keeps.
+  Hello(key: text?, pc: text, port: int, hosts: [text]) {
   fn json: Json = match self {
     NoAnswer => Nothing
     TheStatus(status) => status.json
@@ -370,6 +372,9 @@ type Answer =
     FilePart(size, data) => object(["size": Number(size), "data": Words(data.base64)])
     Phones(phones) => Many(phones.map(p => p.json))
     Invite(invite) => invite.json
+    Hello(key, pc, port, hosts) => object([
+      "key": if let k = key { Words(k) } else { none }, "pc": Words(pc), "protocol": Number(protocol_version), "port": Number(port), "hosts": all_words(hosts),
+    ])
   }
 }
 
@@ -477,8 +482,14 @@ type Method =
 }
 fn _maybe(t: text?): Json? = if let some = t { Words(some) } else { none }
 
-/// A request as it was read: what to do, or why not. `id` is a number or a text, and comes back with the answer.
-type Request { id: Json, method: Read }
+/// A request as it came in. `id` is a number or a text, and comes back with the answer.
+type Request {
+  id: Json
+  called: text
+  params: Json
+  /// What to do, or why not.
+  fn method: Read = method_of(called, params)
+}
 type Read = Good(method: Method) | Refused(why: Problem)
 fn _bad(message: text): Read = Refused(Problem("bad_request", message))
 
@@ -487,7 +498,7 @@ fn request_of(line: text): Request? {
   let value = try { json.read(line) } catch { return none }
   let called = value.words("method") ?? return none
   let id = match value.at("id") { Number(n) => Number(n), Words(t) => Words(t), else => Number(0) }
-  Request(id, method_of(called, value.at("params")))
+  Request(id, called, value.at("params"))
 }
 /// What a client asks for, checked. What depends on how things stand now, such as whether a routine is there, is for the daemon.
 fn method_of(called: text, params: Json): Read {
