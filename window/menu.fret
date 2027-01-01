@@ -1,0 +1,45 @@
+// The menu of an icon in the bar of a Linux desktop, in the language that every bar speaks with its icons (com.canonical.dbusmenu).
+use bus { Answer, Bus, Said, Value, pair }
+
+/// One line of a menu. One without words is a line between two groups.
+type Item { words: text = "", does: () => nothing = _nothing, on = true }
+fn _nothing { none }
+
+let _kind = "(ia\{sv}av)"
+let menu_path = "/MenuBar"
+let _part = "com.canonical.dbusmenu"
+
+fn _about(item: Item) = List(if item.words == "" { [pair("type", "s", Text("separator"))] } else { [pair("label", "s", Text(item.words)), pair("enabled", "b", Yes(item.on))] })
+/// The number of an item is its place, from 1. The menu itself is 0.
+fn _layout(items: [Item], id: int): Value = if id == 0 {
+  List([Int(0), List([pair("children-display", "s", Text("submenu"))]), List(items.map((item, i) => Any(_kind, List([Int(i + 1), _about(item), List([])]))))])
+} else { List([Int(id), _about(items[id - 1]), List([])]) }
+
+class Menu {
+  on: Bus
+  items: () => [Item]
+  _version = 1
+
+  fn answer(said: Said): Answer? = match said.name {
+    "GetLayout" => Answer("u{_kind}", [Int(_version), _layout(items(), said.values[0].int)])
+    "GetGroupProperties" => {
+      let all = items()
+      let asked = said.values[0].list.map(v => v.int)
+      Answer("a(ia\{sv})", [List((1..=all.size).filter(id => asked.empty || asked.has(id)).map(id => List([Int(id), _about(all[id - 1])])))])
+    }
+    "Event" => { _heard(said.values[0].int, said.values[1].text); Answer() }
+    "EventGroup" => { for e in said.values[0].list { _heard(e.list[0].int, e.list[1].text) }; Answer("ai", [List([])]) }
+    "AboutToShow" => Answer("b", [Yes(false)])
+    "AboutToShowGroup" => Answer("aiai", [List([]), List([])])
+    "GetAll" => Answer("a\{sv}", [List(_facts.map(f => pair(f.name, f.kind, f.what)))])
+    "Get" => { let f = _facts.pick(f => f.name == said.values[1].text) ?? return none; Answer("v", [Any(f.kind, f.what)]) }
+    "Introspect" => Answer("s", [Text(_words)])
+    else => none
+  }
+  fn _heard(id: int, what: text) { if what == "clicked" && id > 0 { let item = items()[id - 1]; if item.on { start item.does() } } }
+  /// The bar asks for the menu again.
+  fn changed { _version += 1; on.tell(menu_path, _part, "LayoutUpdated", "ui", [Int(_version), Int(0)]) }
+}
+type _Fact { name: text, kind: text, what: Value }
+let _facts = [_Fact("Version", "u", Int(3)), _Fact("TextDirection", "s", Text("ltr")), _Fact("Status", "s", Text("normal")), _Fact("IconThemePath", "as", List([]))]
+let _words = `<node><interface name="com.canonical.dbusmenu"><property name="Version" type="u" access="read"/><property name="TextDirection" type="s" access="read"/><property name="Status" type="s" access="read"/><property name="IconThemePath" type="as" access="read"/><method name="GetLayout"><arg type="i" direction="in"/><arg type="i" direction="in"/><arg type="as" direction="in"/><arg type="u" direction="out"/><arg type="(ia{sv}av)" direction="out"/></method><method name="GetGroupProperties"><arg type="ai" direction="in"/><arg type="as" direction="in"/><arg type="a(ia{sv})" direction="out"/></method><method name="Event"><arg type="i" direction="in"/><arg type="s" direction="in"/><arg type="v" direction="in"/><arg type="u" direction="in"/></method><method name="EventGroup"><arg type="a(isvu)" direction="in"/><arg type="ai" direction="out"/></method><method name="AboutToShow"><arg type="i" direction="in"/><arg type="b" direction="out"/></method><method name="AboutToShowGroup"><arg type="ai" direction="in"/><arg type="ai" direction="out"/><arg type="ai" direction="out"/></method><signal name="LayoutUpdated"><arg type="u"/><arg type="i"/></signal></interface></node>`
