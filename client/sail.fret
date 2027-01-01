@@ -1,0 +1,112 @@
+// The Sail daemon as a window sees it: what it does now, the turns, and what can be asked of it. It looks for the daemon until it is there,
+// and again when it went away.
+use json
+use json { Json, Number, Things, Words, Yes }
+use line
+use line { Line }
+use system
+use ./status { Status, Turn, status as read_status, turn as status_turn }
+
+/// Where the daemon listens, as in docs/protocol.md.
+fn path: text {
+  if let p = system.env("LULL_SAIL_SOCKET") { if p != "" { return p } }
+  if let run = system.env("XDG_RUNTIME_DIR") { if run != "" { return "{run}/lull-sail/daemon.sock" } }
+  "/tmp/lull-sail-{system.run("id -u").out.trim}/daemon.sock"
+}
+
+class Sail {
+  /// None while there is no daemon.
+  state now: Status? = none
+  state turns: [Turn] = []
+  /// Why the last thing that was asked did not work.
+  state trouble = ""
+  /// It looked for the daemon at least once.
+  state looked = false
+  _line: Line? = none
+  _asked = 0
+  _answers: [int: job<Json>] = [:]
+
+  /// Goes on for as long as the program runs.
+  fn follow(where: text = path()) {
+    var pause = 500
+    while true {
+      try { _talk(line.reach(where)); pause = 500 } catch { none }
+      looked = true
+      now = none
+      sleep(pause)
+      pause = min(pause * 2, 8000)
+    }
+  }
+  fn _talk(l: Line) {
+    _line = l
+    let hears = start { while let said = l.until("\n") { _hear(said.text) } }
+    try {
+      _status(_ask("subscribe"))
+      looked = true
+      turns = _ask("history", ["limit": Number(100)]).list().map(status_turn).filter(t => t != none)
+      hears.wait
+    } catch why { print("the daemon: {why}") }
+    l.close()
+    _line = none
+    let left = _answers
+    _answers = [:]
+    for id, answer in left { give(answer, Things(["error": Things(["message": Words("Sail stopped.")])])) }
+  }
+  fn _hear(said: text) {
+    let j = try json.read(said) catch { return }
+    match j.words("event") ?? "" {
+      "status" => _status(j.at("data"))
+      "turn" => _keep(status_turn(j.at("data")) ?? return)
+      else => {
+        let id = (j.number("id") ?? return).round
+        let answer = _answers[id] ?? return
+        _answers.drop(id)
+        give(answer, j)
+      }
+    }
+  }
+  fn _status(j: Json) {
+    now = read_status(j) ?? return
+    if let t = now?.turn { _keep(t) }
+  }
+  /// Puts a turn in its place. The one of the history knows its note, which that of the status does not.
+  fn _keep(t: Turn) {
+    let before = turns.pick(o => o.id == t.id)
+    if before == none { turns = turns + [t]; return }
+    if t.note == none { t.note = before.note }
+    if before != t { turns = turns.map(o => if o.id == t.id { t } else { o }) }
+  }
+  fn _ask(method: text, params: [text: Json] = [:]): Json {
+    let l = _line ?? fail "Sail is not running."
+    _asked++
+    let answer: job<Json> = later()
+    _answers[_asked] = answer
+    l.say("{Things(["id": Number(_asked), "method": Words(method), "params": Things(params)]).text()}\n".bytes)
+    let said = answer.wait
+    if said.at("error").there() { fail said.words("error/message") ?? "Sail could not do that." }
+    said.at("result")
+  }
+  /// Asks for something that changes what Sail does. Gives whether it did.
+  fn does(method: text, params: [text: Json] = [:]): bool {
+    try {
+      _status(ask(self, method, params))
+      trouble = ""
+      true
+    } catch why { trouble = why; false }
+  }
+
+  fn toggle = does("toggle")
+  fn cancel = does("cancel")
+  fn say(words: text, idea: bool) = does("say", ["text": Words(words), "route": Words(if idea { "idea" } else { "ask" })])
+  fn answer(question: text, allow: bool, choice: int? = none) {
+    let params: [text: Json] = ["allow": Yes(allow), "question": Words(question)]
+    if let c = choice { params["choice"] = Number(c) }
+    does("answer", params)
+  }
+  fn set_timer(seconds: int, name: text = "") = does("setTimer", ["seconds": Number(seconds), "name": Words(name)])
+  fn steer_timer(id: text, what: text) = does("steerTimer", ["id": Words(id), "do": Words(what)])
+  fn steer_routine(what: text) = does("steerRoutine", ["do": Words(what)])
+}
+/// A function by itself, so that a test can put another one in its place.
+fn ask(of: Sail, method: text, params: [text: Json]): Json = of._ask(method, params)
+let sail = Sail()

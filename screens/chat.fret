@@ -1,0 +1,101 @@
+// The questions of today with their answers, the newest at the bottom.
+use time
+use window
+use /client/sail { sail }
+use /client/status { Turn }
+use /parts/press { Press }
+use /parts/words
+use /parts/words { say }
+
+component OneTurn(t: Turn) {
+  state copied = ""
+  fn copy(what: text) { window.copy_text(what); copied = what; sleep(2000); copied = "" }
+  <article>
+    {#if !words.welcomes(t)}
+      <div class="mine">
+        {#if t.idea}<p class="kind">{say("Your idea", "Je idee")}</p>{/if}
+        <p class="said">{t.said}</p>
+      </div>
+    {/if}
+    <div class="reply">
+      {#match t.stage}
+        {:case Failed(code)}
+          <p class="strong">{words.failure(code, t.provider)}</p>
+          {#if t.note != none}<p class="dim">{say("Your words are saved in the note.", "Je woorden staan in de notitie.")}</p>{/if}
+        {:case Cancelled}<p class="dim">{say("Cancelled.", "Geannuleerd.")}</p>
+        {:case Waiting}{#if t.reply.trim == ""}<p class="dim waits">{say("Waiting for the answer", "Wacht op het antwoord")}</p>{/if}
+        {:case Answered}
+      {/match}
+      {#if t.stage == Answered || t.stage == Waiting}
+        {#each words.blocks(t.reply) as block}
+          {#match block}
+            {:case Title(w)}<h3>{w}</h3>
+            {:case Plain(w)}<p>{w}</p>
+            {:case Item(w)}<p class="item">{w}</p>
+            {:case Draft(w)}
+              <div class="draft">
+                <p class="said">{w}</p>
+                <div class="end"><Press does={() => copy(w)}>{if copied == w { say("Copied", "Gekopieerd") } else { say("Copy", "Kopieer") }}</Press></div>
+              </div>
+          {/match}
+        {/each}
+      {/if}
+      <p class="dim">{time.day(t.at).time}{if t.idea && t.note != none && t.stage == Answered { say(", saved to your ideas", ", bewaard bij je ideeën") }}</p>
+    </div>
+  </article>
+  <style>
+    article { display: flex; flex-direction: column; gap: 10px }
+    .mine { align-self: flex-end; max-width: 86%; padding: 9px 20px 9px 14px; background: var(--hover-strong); color: var(--silver); clip-path: var(--cut-small) }
+    .kind { font-size: 12px; color: var(--soft) }
+    .said { white-space: pre-wrap; overflow-wrap: anywhere }
+    .reply { display: flex; flex-direction: column; gap: 6px; padding-right: 12px; overflow-wrap: anywhere; color: var(--mid) }
+    h3 { font-size: 16px; font-weight: 500; line-height: 1.4; color: var(--silver) }
+    .item { position: relative; padding-left: 16px }
+    .item::before { content: ''; position: absolute; left: 1px; top: 10px; width: 6px; height: 1px; background: var(--soft) }
+    .draft { padding: 12px 14px 6px; border-radius: var(--radius); background: var(--elevated) }
+    .end { display: flex; justify-content: flex-end; margin-right: -8px }
+    /* No red: a problem is brighter and heavier. */
+    .strong { color: var(--silver); font-weight: 500 }
+    .dim { font-size: 12px; color: var(--dim) }
+    .waits { font-size: 14px; animation: glow 1.8s ease-in-out infinite }
+    @keyframes glow { 50% { opacity: 0.45 } }
+  </style>
+}
+
+component Chat {
+  state me = 0
+  let s = sail.now
+  let today = time.day(time.now()).date
+  let turns = sail.turns.filter(t => time.day(t.at).date == today && t.said != "").sort(t => t.at)
+  let draft = if s?.phase == Capturing { s?.draft ?? "" } else { "" }
+  // What came last is what it is about.
+  let news = [turns.size, turns.last?.reply?.size ?? 0, draft.size, if s?.question == none { 0 } else { 1 }, if window.shown() { 1 } else { 0 }]
+  effect { if news.size > 0 { sleep(0); window.scroll_to(me, 0, 1000000) } }
+
+  <div class="chat" bind:this={me}>
+    {#if s == none}
+      {#if sail.looked}
+        <div class="empty">
+          <p class="strong">{say("Sail is not running", "Sail draait niet")}</p>
+          <p>{say("Start it with", "Start het met")} <span class="code">lull-sail daemon</span>{say(", or let it start when you log in with", ", of laat het starten als je inlogt met")} <span class="code">lull-sail service install</span>.</p>
+        </div>
+      {/if}
+    {:else}
+      {#each turns as t (t.id)}<OneTurn {t} />{/each}
+      {#if draft != ""}<p class="draft">{draft}</p>{/if}
+      {#if turns.empty && draft == ""}
+        <div class="empty">
+          <p class="strong">{say("Nothing yet today", "Vandaag nog niets")}</p>
+          <p>{say("Type a question below, or say \"Hey {s.name}\" and ask it out loud.", "Typ hieronder een vraag, of zeg \"Hey {s.name}\" en stel ze hardop.")}</p>
+        </div>
+      {/if}
+    {/if}
+  </div>
+  <style>
+    .chat { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 22px; padding: 16px 20px 18px; overflow-y: auto; background: var(--bg); user-select: text }
+    .empty { margin: auto 0; display: flex; flex-direction: column; gap: 4px; padding: 0 12px; text-align: center; color: var(--dim) }
+    .strong { color: var(--mid) }
+    .code { color: var(--silver) }
+    .draft { align-self: flex-end; max-width: 86%; padding: 9px 14px; color: var(--soft); overflow-wrap: anywhere }
+  </style>
+}

@@ -1,0 +1,78 @@
+// What the window makes of what the daemon says, and what it says back.
+use files
+use json
+use json { Json, Number, Things, Words }
+use line
+use line { Line }
+use /client/sail { Sail }
+use /client/status { status }
+
+let said = `{"name":"Sail","muted":false,"phase":"thinking","route":"idea","provider":"codex","draft":null,"extra":[1],
+  "turn":{"id":"a","route":"ask","provider":"codex","heard":"hey","request":null,"reply":"","status":"failed","error":{"code":"limit","message":"no"},"startedAt":5,"typed":true},
+  "question":{"id":"q","title":"Which?","detail":"","choices":["one","two"],"askedAt":1},
+  "routine":{"name":"Push day","step":2,"steps":6,"label":"Push-ups","endsAt":null,"left":null,"seconds":null,"paused":false,"waiting":true,"workout":true,"set":{"at":2,"of":3,"each":"12 reps"},"next":null},
+  "timers":[{"id":"t","name":null,"seconds":60,"endsAt":1000000,"left":null,"ringing":false},{"id":"p","name":"Tea","seconds":60,"endsAt":null,"left":4000,"ringing":false}],
+  "problems":[{"code":"mic","message":"No microphone."}]}`
+
+test "a status is read whole" {
+  let s = status(json.read(said)) ?? fail "it is a status"
+  check(s.phase == Thinking && s.idea && s.provider == "codex" && s.problems == ["No microphone."])
+  check(s.turn?.said == "hey" && s.turn?.stage == Failed("limit"))
+  check(s.question?.choices == ["one", "two"])
+  check(s.routine?.set?.each == "12 reps" && s.routine?.time == none && s.routine?.waiting == true)
+  check(s.timers[0].time.at(970000) == 30000 && s.timers[0].time.at(2000000) == 0 && s.timers[1].time.at(0) == 4000)
+}
+test "what is no status is none, and what is odd in it does no harm" {
+  check(status(json.read(`{"muted":true}`)) == none)
+  let s = status(json.read(`{"phase":"dancing","timers":[{"id":3},"x"],"turn":{"id":7},"problems":"many","question":{}}`)) ?? fail "it is a status"
+  check(s.phase == Listening && s.timers.empty && s.turn == none && s.problems.empty && s.question == none)
+}
+
+/// A daemon that knows two turns. What it was asked goes in `asked`, and after "cancel" it hangs up.
+fn daemon(where: text, asked: [Json]) {
+  let turn = (id: text, reply: text, how: text, at: num) => Things(
+    ["id": Words(id), "request": Words("{id}?"), "reply": Words(reply), "status": Words(how), "startedAt": Number(at), "note": Words("/n/{id}.md")],
+  )
+  let now = (phase: text) => Things(["phase": Words(phase), "turn": Things(["id": Words("b"), "request": Words("b?"), "reply": Words(phase), "status": Words("thinking"), "startedAt": Number(2)])])
+  let tell = (l: Line, j: Json) => l.say("{j.text()}\n".bytes)
+  line.listen_at(where, l => {
+    while let t = l.until("\n") {
+      let call = json.read(t.text)
+      asked.add(call)
+      let id = call.at("id")
+      match call.words("method") ?? "" {
+        "subscribe" => tell(l, Things(["id": id, "result": now("listening")]))
+        "history" => tell(l, Things(["id": id, "result": json.Many([turn("a", "one", "done", 1), turn("b", "two", "done", 2)])]))
+        "say" => { tell(l, Things(["event": Words("status"), "data": now("thinking")])); tell(l, Things(["id": id, "result": Things(["turnId": Words("b")])])) }
+        "cancel" => return
+        else => tell(l, Things(["id": id, "error": Things(["code": Words("busy"), "message": Words("20 timers run already.")])]))
+      }
+    }
+  })
+}
+fn soon(is: () => bool) { for i in 0..150 { if is() { return }; sleep(20) }; fail "that did not come" }
+
+test "it follows the daemon, asks it things, and finds it again" {
+  let where = "{files.temporary()}/d.sock"
+  let asked: [Json] = []
+  let s = Sail()
+  start { s.follow(where) }
+  soon(() => s.looked)
+  check(s.now == none && !s.toggle() && s.trouble == "Sail is not running.")
+
+  start { daemon(where, asked) }
+  soon(() => s.turns.size == 2)
+  check(s.now?.phase == Listening && s.turns.map(t => t.note) == ["/n/a.md", "/n/b.md"])
+
+  check(s.say("more", true) && s.trouble == "")
+  check(s.now?.phase == Thinking && s.turns[1].reply == "thinking" && s.turns[1].note == "/n/b.md")
+  let last = asked.last ?? fail "it was asked"
+  check(last.words("method") == "say" && last.words("params/text") == "more" && last.words("params/route") == "idea")
+
+  check(!s.set_timer(60) && s.trouble == "20 timers run already.")
+  check(asked.last?.number("params/seconds") == 60)
+
+  check(!s.cancel() && s.trouble == "Sail stopped.")
+  soon(() => s.now != none)
+  check(asked.count(c => c.words("method") == "subscribe") == 2)
+}
