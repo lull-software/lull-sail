@@ -1,0 +1,111 @@
+// What the daemon says, read from its JSON (docs/protocol.md). What is missing or of another kind gets a plain value, so a daemon of
+// another version never stops the window.
+use json { Json }
+
+type Phase = Listening | Capturing | Thinking | Followup | Talking
+type Stage = Waiting | Answered | Failed(code: text) | Cancelled
+
+type Turn {
+  id: text
+  idea: bool
+  provider: text
+  said: text
+  reply: text
+  stage: Stage
+  at: num
+  typed: bool
+  /// The idea note it wrote.
+  note: text?
+}
+/// A tool call that waits for a yes.
+type Question { id: text, title: text, detail: text, choices: [text] }
+/// How much time something has: until a moment, or so much while it is paused. In milliseconds, as in all that follows.
+type Time {
+  ends: num?
+  left: num?
+  whole: num
+  fn at(now: num): num = if let e = ends { (e - now).clamp(0, whole) } else { left ?? whole }
+  let runs = ends != none
+}
+type Timer { id: text, name: text?, time: Time, ringing: bool }
+type Set { at: int, of: int, each: text }
+type Routine {
+  name: text
+  label: text
+  step: int
+  steps: int
+  time: Time?
+  paused: bool
+  waiting: bool
+  workout: bool
+  set: Set?
+  next: text?
+}
+type Status {
+  name: text
+  muted: bool
+  phase: Phase
+  /// Somebody talks. It never says what.
+  speaking: bool
+  /// What is being taken down is an idea.
+  idea: bool
+  provider: text
+  draft: text
+  turn: Turn?
+  question: Question?
+  routine: Routine?
+  timers: [Timer]
+  problems: [text]
+}
+
+fn _phase(name: text): Phase = match name {
+  "capturing" => Capturing
+  "thinking" => Thinking
+  "followup" => Followup
+  "talking" => Talking
+  else => Listening
+}
+fn _time(j: Json): Time? {
+  let seconds = j.number("seconds") ?? return none
+  Time(ends: j.number("endsAt"), left: j.number("left"), whole: seconds * 1000)
+}
+fn turn(j: Json): Turn? {
+  let id = j.words("id") ?? return none
+  Turn(
+    id, idea: j.words("route") == "idea", provider: j.words("provider") ?? "claude",
+    said: (j.words("request") ?? j.words("heard") ?? "").trim, reply: j.words("reply") ?? "",
+    stage: match j.words("status") ?? "" {
+      "done" => Answered
+      "failed" => Failed(j.words("error/code") ?? "")
+      "cancelled" => Cancelled
+      else => Waiting
+    },
+    at: j.number("startedAt") ?? 0, typed: j.yes("typed") == true, note: j.words("note"),
+  )
+}
+fn _question(j: Json): Question? {
+  let title = j.words("title") ?? return none
+  Question(j.words("id") ?? "", title, j.words("detail") ?? "", j.list("choices").map(c => c.words() ?? ""))
+}
+fn _timer(j: Json): Timer? {
+  let time = _time(j) ?? return none
+  Timer(j.words("id") ?? return none, j.words("name"), time, ringing: j.yes("ringing") == true)
+}
+fn _set(j: Json): Set? = Set((j.number("at") ?? return none).round, (j.number("of") ?? 1).round, j.words("each") ?? "")
+fn _routine(j: Json): Routine? {
+  let name = j.words("name") ?? return none
+  Routine(
+    name, j.words("label") ?? name, (j.number("step") ?? 1).round, (j.number("steps") ?? 1).round, _time(j),
+    paused: j.yes("paused") == true, waiting: j.yes("waiting") == true, workout: j.yes("workout") == true, set: _set(j.at("set")), next: j.words("next"),
+  )
+}
+/// None when it is not a status.
+fn status(j: Json): Status? {
+  let phase = j.words("phase") ?? return none
+  Status(
+    name: j.words("name") ?? "Sail", muted: j.yes("muted") == true, phase: _phase(phase), speaking: j.yes("speaking") == true,
+    idea: j.words("route") == "idea", provider: j.words("provider") ?? "claude", draft: j.words("draft/text") ?? "", turn: turn(j.at("turn")),
+    question: _question(j.at("question")), routine: _routine(j.at("routine")), timers: j.list("timers").map(_timer).filter(t => t != none),
+    problems: j.list("problems").map(p => p.words("message") ?? "").filter(m => m != ""),
+  )
+}

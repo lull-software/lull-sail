@@ -125,7 +125,7 @@ It does not protect against someone who photographs the pairing code and uses it
 
 ## Why a daemon and not the Electron app
 
-The daemon has to run all day. Electron costs a browser's memory and wakes up for rendering; the bar widget and the CLI need no window at all. So the daemon is plain Node, and the app and the bar widget are clients that can come and go. The daemon has no UI dependencies.
+The daemon has to run all day. Electron costs a browser's memory and wakes up for rendering; the pop-up and the CLI need no browser at all. So the daemon is plain Node, and the app and the pop-up are clients that can come and go. The daemon has no UI dependencies.
 
 ## Why CLIs and not APIs
 

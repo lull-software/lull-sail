@@ -1,0 +1,22 @@
+// What can be pressed. Only the one thing to do next is of brushed silver.
+use ./icons { Icon, Shape }
+
+component Press(does: () => nothing, main = false, idle = false) {
+  <button class="press" class:main disabled={idle} onclick={does()}>{children}</button>
+  <style>
+    .press { height: 32px; padding: 0 12px; border-radius: var(--radius); color: var(--soft); font-size: 13px; white-space: nowrap }
+    .press:hover { background: var(--hover-strong); color: var(--silver) }
+    .main, .main:hover { padding: 0 18px; background: var(--brushed); color: var(--bg); font-weight: 500; clip-path: var(--cut-small) }
+    .press:disabled { background: var(--hover); color: var(--edge) }
+  </style>
+}
+component IconPress(icon: Shape, name: text, does: () => nothing, main = false, filled = false, on = false, idle = false) {
+  <button class="icon" class:main class:on aria-label={name} title={name} disabled={idle} onclick={does()}><Icon of={icon} {filled} /></button>
+  <style>
+    .icon { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: var(--radius); color: var(--soft) }
+    .icon:hover { background: var(--hover-strong); color: var(--silver) }
+    .on { color: var(--silver); background: var(--track) }
+    .main, .main:hover { background: var(--brushed); color: var(--bg) }
+    .icon:disabled { background: var(--hover); color: var(--quiet) }
+  </style>
+}

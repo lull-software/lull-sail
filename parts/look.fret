@@ -1,0 +1,13 @@
+// The colors and the type of Lull (lull-software/lull-brand, tokens.css), for everything in it. Change the brand there first.
+component Look {
+  <div class="look">{children}</div>
+  <style>
+    .look {
+      position: fixed; inset: 0; display: flex; flex-direction: column; background: var(--surface); color: var(--mid);
+      --bg: #0a0a0b; --surface: #111113; --elevated: #151618; --hover: #1b1c1f; --hover-strong: #1e1f23; --track: #26272b; --quiet: #3a3c42;
+      --edge: #6a6d75; --dim: #7e8189; --soft: #9a9da4; --mid: #c2c5cb; --silver: #e6e7ea; --brushed: linear-gradient(180deg, #f2f3f5, #c2c5cb);
+      --radius: 2px; --cut: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 0 100%);
+      --cut-small: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+    }
+  </style>
+}

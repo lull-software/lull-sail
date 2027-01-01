@@ -1,0 +1,30 @@
+// A calm sign of what Sail is doing. It shows that somebody talks, never what.
+use /client/sail { sail }
+use /parts/mark
+
+component Orb {
+  let is = mark.of(sail.now)
+  let talks = sail.now?.speaking ?? false
+  <div class="orb" class:off={is == Off || is == Muted} class:talks class:hears={is == Hears} class:busy={is == Thinks} class:reads={is == Talks}
+       class:calls={is == Calls} aria-hidden="true">
+    <div class="core"></div>
+    {#if is == Thinks}
+      <svg width=36 height=36 viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width=2 stroke-linecap="round"><path d="M18 2a16 16 0 0 1 16 16" /></svg>
+    {/if}
+  </div>
+  <style>
+    .orb { position: relative; flex: none; width: 36px; height: 36px; display: grid; place-items: center }
+    .core {
+      width: 28px; height: 28px; border-radius: 50%; background: linear-gradient(180deg, var(--edge), var(--track));
+      transition: background 400ms ease, transform 400ms ease;
+    }
+    .talks .core { background: linear-gradient(180deg, var(--soft), var(--quiet)); transform: scale(1.06) }
+    .off .core { background: var(--track) }
+    .hears .core, .calls .core { background: var(--brushed); animation: breathe 2.4s ease-in-out infinite }
+    .reads .core { background: linear-gradient(180deg, var(--mid), var(--edge)); animation: breathe 1.2s ease-in-out infinite }
+    .busy .core { transform: scale(0.8) }
+    svg { position: absolute; inset: 0; color: var(--silver); animation: turn 1.4s linear infinite }
+    @keyframes breathe { 50% { transform: scale(1.1) } }
+    @keyframes turn { to { transform: rotate(360deg) } }
+  </style>
+}

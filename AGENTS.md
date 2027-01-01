@@ -4,7 +4,7 @@ Guide for coding agents (and people) working in this repository.
 
 ## What this is
 
-Lull Sail is a voice assistant daemon for Linux, written in TypeScript and run by Node directly (type stripping, no build step). It listens all the time, transcribes locally and sends only requests to Claude Code, Codex or Antigravity, the CLIs the user is signed in to. Clients (the CLI, an Electron app, an Omarchy bar widget) talk to the daemon over a Unix socket. A phone the user paired reaches a part of it over the network, once the user turns that on.
+Lull Sail is a voice assistant daemon for Linux, written in TypeScript and run by Node directly (type stripping, no build step). It listens all the time, transcribes locally and sends only requests to Claude Code, Codex or Antigravity, the CLIs the user is signed in to. Clients (the CLI, an Electron app, a pop-up in Fret) talk to the daemon over a Unix socket. A phone the user paired reaches a part of it over the network, once the user turns that on.
 
 ## Rules
 
@@ -20,9 +20,9 @@ Lull Sail is a voice assistant daemon for Linux, written in TypeScript and run b
 
 ## The move to Fret
 
-Sail moves from TypeScript to Fret (https://github.com/trueferret-labs/fret), one part at a time. Until the last part is over, the TypeScript in `src/`, `app/`, `mobile/` and `omarchy/` is what runs, and it says how each part has to behave.
+Sail moves from TypeScript to Fret (https://github.com/trueferret-labs/fret), one part at a time. Until the last part is over, the TypeScript in `src/`, `app/` and `mobile/` is what runs, and it says how each part has to behave.
 
-- The Fret code sits in folders at the root: `core/` is `src/core/`, `engine/` is `src/engine/`, and `parts/` and `screens/` are what people see. Each program is a `.fret` file at the root. `tests/` has its tests, and `static/` its pictures.
+- The Fret code sits in folders at the root: `core/` is `src/core/`, `engine/` is `src/engine/`, `client/` is what a window needs of the daemon, and `parts/` and `screens/` are what people see. Each program is a `.fret` file at the root. `tests/` has its tests, and `static/` its pictures.
 - `core/` stays pure: rule 2 above holds for it, and `scripts/check.sh` checks it. It is given the time and new ids.
 - The config file, the history, the timers, `phones.json`, the voiceprint, the models and the socket protocol keep their format, so both versions read the same files and old clients keep working.
 - A part is over when both versions give the same answer to the same input. The program that compares them comes with the part.
@@ -44,6 +44,7 @@ Sail moves from TypeScript to Fret (https://github.com/trueferret-labs/fret), on
 - A job from `start` that nobody waits for has to catch its failure, or that ends the program.
 - After a change to either daemon, run `node scripts/compare/daemon.ts --session <session.wav>`, and once with `realtime`. Run nothing else next to it. `bench/session.py` makes the recording.
 - After a change to either version of these, run what compares them: `node scripts/socket.ts`, `node scripts/compare/providers.ts --turns 800`, `node scripts/compare/tools.ts` or `node scripts/compare/engine.ts`. Each ends with 1 when they differ, needs `npm ci`, and uses stand-ins for every other program. Run them one at a time: on a busy computer the TypeScript misses the last words of a CLI.
+- After a change to what the pop-up shows, run `scripts/popup-shots.sh <folder>` and look at every picture.
 - `scripts/check.sh` runs every check of the Fret code. `scripts/fret.sh` finds the compiler: `FRET`, the `PATH`, or the one a checkout of Fret builds.
 
 ## Repo map
@@ -81,7 +82,10 @@ mobile/              the phone app: Capacitor with Svelte 5, one web view for bo
                      half offers: the pinned connection (LinkPlugin), the microphone and the voice (VoicePlugin)
                      and the ring of a timer (TimerPlugin), in Java and in Swift.
                      scripts/fake-pc.ts is a PC to try it with, and the iOS workflow drives the app against it in a simulator
-omarchy/             the Omarchy bar widget (QML), with its own AGENTS.md; manifest.json at the root
+popup.fret           the pop-up in the corner of the screen, with its icon in the bar. In Fret, as is what follows
+client/              what a window needs of the daemon: its socket, and the status read from JSON
+parts/, screens/     what the pop-up shows: the look, the icons and the words in English and Dutch, and its screens
+demo/                made-up things for the tests and the pictures
 ```
 
 ## Checks
