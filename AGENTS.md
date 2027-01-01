@@ -33,10 +33,13 @@ Sail moves from TypeScript to Fret (https://github.com/trueferret-labs/fret), on
 - The tests of `core/` are ported to `tests/*.fret`, with what they share in `tests/common/`.
 - `engine/server.fret` is the socket, `lines` what goes over it, `client` its client, and `phones/` the phone link. `phones/tls.rs` opens the system's OpenSSL once phones are on, and never touches the network itself.
 - `engine/children.fret` starts the programs that answer for Sail. Start such a program only through it: it gives each a process group of its own, which ends when Sail stops or is killed, and takes out what a Claude Code session left in the environment.
-- `engine/providers/` has the CLIs, `servers`, `sign_outs` and `other_apps` the user's MCP servers, and `gate_model` the local model. `mcp_run.fret` is `src/mcp-run.ts`.
+- `engine/providers/` has the CLIs, `servers`, `sign_outs` and `other_apps` the user's MCP servers, and `gate_model` the local model.
 - `engine/` also has `hearing` (from sound to a verdict), `talking`, `clock`, `cpu`, `config_file`, `history`, `timer_file`, and the notifications in `feedback`. What they need of other parts, they are given.
 - `engine/own_tools` is `lull-sail mcp`: the server is `mcp`, and each group of tools has a file of its own. `lookups`, `orders`, `notes` and `routine_steps` are what the daemon does without a provider.
 - Run a test only through `scripts/test.sh`, which takes the network away. A program is started by the real `PATH`, so a stand-in is only used when it is started by its whole path. Only `engine/disk.fret` declares `disk.rs`.
+- `lull_sail.fret` is the `lull-sail` command and the one program to install. `cli/` has a file for each part of it, and `lull-sail mcp-run` is `src/mcp-run.ts`. Print only through `cli/terminal.fret`.
+- Keep work out of a `let` at the top of a file: each one runs at the start of every command, and Claude waits for `lull-sail mcp`. That is why `core/pattern.fret` reads a pattern the first time it is used.
+- `node scripts/compare/cli.ts [NAME...]` compares the commands on made-up computers, offline. With zbarimg it also reads the QR codes back.
 - After a change to either version of these, run what compares them: `node scripts/socket.ts`, `node scripts/compare/providers.ts --turns 800`, `node scripts/compare/tools.ts` or `node scripts/compare/engine.ts`. Each ends with 1 when they differ, needs `npm ci`, and uses stand-ins for every other program. Run them one at a time: on a busy computer the TypeScript misses the last words of a CLI.
 - `scripts/check.sh` runs every check of the Fret code. `scripts/fret.sh` finds the compiler: `FRET`, the `PATH`, or the one a checkout of Fret builds.
 
