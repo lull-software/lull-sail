@@ -2,6 +2,7 @@
 use /parts/press { Button }
 use ../view { view }
 use ../width { up_to }
+use ./history_page { HistoryPage }
 use ./pages { pages }
 use ./status_page { StatusPage }
 
@@ -13,6 +14,7 @@ component Settings {
     </nav>
     <div class="page">
       {#match view.page}
+        {:case "History"}{#if let c = view.config}<HistoryPage config={c} />{/if}
         {:case "Status"}<StatusPage />
         {:else}
       {/match}

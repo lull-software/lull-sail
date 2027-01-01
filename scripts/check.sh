@@ -15,7 +15,7 @@ found=$(grep -rnE '^use (files|web|line|bus|system|sound|data|window|time|secret
 step code
 # A program only reaches the files it uses, so the folders are checked as well.
 shopt -s globstar nullglob
-scripts/fret.sh check {cli,client,core,demo,engine,parts,screens,scripts}/**/*.fret *.fret
+scripts/fret.sh check {cli,client,core,demo,engine,parts,screens,scripts,window}/**/*.fret *.fret
 scripts/fret.sh tidy --check
 
 step tests

@@ -1,0 +1,22 @@
+use ../styles
+
+/// A setting that is on or off, with its words and more about it below. With `some` it is neither: a part of what it stands for is on.
+component Check(title: text, checked: bool, onchange: (bool) => nothing, about = "", some = false, idle = false) {
+  <button type="button" class="check" role="checkbox" aria-checked={if some { "mixed" } else { "{checked}" }} disabled={idle} onclick={onchange(!checked)}>
+    <span class="box" class:on={checked && !some}>{#if some}<span class="part"></span>{:else if checked}<span class="tick"></span>{/if}</span>
+    <span class="words">
+      <span>{title}</span>
+      {#if about != ""}<span class="dim small">{about}</span>{/if}
+      {children}
+    </span>
+  </button>
+  <style>
+    .check { display: flex; align-items: flex-start; gap: 14px; width: 100%; min-height: 32px; color: var(--mid) }
+    .check:disabled { opacity: 0.5 }
+    .box { display: grid; place-items: center; flex: none; width: 16px; height: 16px; margin-top: 5px; border: 1px solid var(--edge); border-radius: var(--radius) }
+    .on { background: #d6d8dd; border-color: #d6d8dd }
+    .tick { width: 10px; height: 10px; background: var(--bg); clip-path: polygon(10% 52%, 22% 40%, 41% 59%, 78% 18%, 90% 30%, 41% 82%) }
+    .part { width: 8px; height: 2px; background: #d6d8dd }
+    .words { display: grid; min-width: 0; overflow-wrap: anywhere }
+  </style>
+}

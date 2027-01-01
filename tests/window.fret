@@ -9,6 +9,7 @@ use json
 use json { Json, Many, Nothing }
 use tester { click, click_at, fill, open, pass, press, scroll, sees, set_time, size }
 use time
+use /window/settings/pages { pages }
 use /window/opening { open as open_it }
 use /window/view { view }
 
@@ -45,11 +46,24 @@ test "the tabs, the settings, and back to the tab they were opened from" {
   click("History")
   check(sees("How long do I boil an egg for a soft yolk?") && !sees("Good afternoon"))
   click("Settings")
+  click("Status")
   check(sees("Running") && sees("Local model") && !sees("boil an egg"))
   click("Settings")
   check(sees("How long do I boil an egg for a soft yolk?"))
   made.show(none)
   check(sees("Lull Sail is not running") && !sees("History"))
+}
+test "the history is kept or not, and cleared only after a yes" {
+  begin()
+  click("Settings")
+  click("Keep a history of what you asked")
+  check(asked.last == `configure {"patch":{"historySize":0}}`)
+  click("Clear history")
+  click("Keep it")
+  check(!sees("This cannot be undone") && !asked.has("clearHistory \{}"))
+  click("Clear history")
+  click("Clear history")
+  check((asked.last ?? "").starts("clearHistory") && sail.history.empty)
 }
 test "a question is typed and sent, and an idea too" {
   begin()
@@ -176,7 +190,7 @@ test "every size has every screen" {
   for w in [360, 390, 520, 640, 820, 1100] {
     size(w, 760)
     for tab in ["Chat", "History", "Home"] { click(tab) }
-    click("Settings")
+    for page in pages { view.open_page(page); pass(1) }
     check(sees("Running"))
     click("Settings")
   }

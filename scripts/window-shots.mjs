@@ -417,11 +417,16 @@ const stories = {
 		await shot('history-open', { fullPage: true });
 
 		await press('Settings');
+		await press('Status');
 		await text('Running');
 		await shot('settings-status', { fullPage: true });
+		await press(/^History$/, '.settings button');
+		await press('Clear history');
+		await text('This cannot be undone');
+		await shot('settings-clear', { fullPage: true });
 		// The lit gear goes back to the tab the settings were opened from.
 		await press('Settings');
-		await gone('Running');
+		await gone('This cannot be undone');
 		await press('Home');
 	},
 	async workout() {

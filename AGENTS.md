@@ -44,7 +44,8 @@ Sail moves from TypeScript to Fret (https://github.com/trueferret-labs/fret), on
 - A job from `start` that nobody waits for has to catch its failure, or that ends the program.
 - After a change to either daemon, run `node scripts/compare/daemon.ts --session <session.wav>`, and once with `realtime`. Run nothing else next to it. `bench/session.py` makes the recording.
 - After a change to either version of these, run what compares them: `node scripts/socket.ts`, `node scripts/compare/providers.ts --turns 800`, `node scripts/compare/tools.ts` or `node scripts/compare/engine.ts`. Each ends with 1 when they differ, needs `npm ci`, and uses stand-ins for every other program. Run them one at a time: on a busy computer the TypeScript misses the last words of a CLI.
-- After a change to what the pop-up shows, run `scripts/popup-shots.sh <folder>` and look at every picture.
+- `popup.fret` is the pop-up and `sail_window.fret` the desktop window. Both share `client/` (the connection), `parts/` and `screens/`. What only the window needs is in `window/`. Use no `@media` or `vh` there, but `up_to` in `window/width.fret`.
+- After a change to what the pop-up shows, run `scripts/popup-shots.sh <folder>`, and for the window `scripts/window-shots.sh <folder>`. Look at every picture.
 - `scripts/check.sh` runs every check of the Fret code. `scripts/fret.sh` finds the compiler: `FRET`, the `PATH`, or the one a checkout of Fret builds.
 
 ## Repo map
