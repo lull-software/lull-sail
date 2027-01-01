@@ -1,5 +1,6 @@
 // A routine as the machine plays it: its steps cut into beats that each end in one way.
-use ./routine { Act }
+use ../timers/countdown { duration }
+use ./routine { Act, Each, Exercise, Music, Named, Open, PauseMusic, Reps, Request, ResumeMusic, RoutineStep, Say, Seconds, Volume, Wait }
 
 type Beat {
   /// The user's step it belongs to, from 0.
@@ -8,6 +9,11 @@ type Beat {
   does: Does
   /// One set of an exercise.
   set: SetAt? = none
+  /// "Squats, set 2 of 3".
+  fn title: text {
+    let one = set ?? return label
+    if one.of > 1 { "{label}, set {one.at} of {one.of}" } else { label }
+  }
 }
 type Does =
   Tells(words: text) |
@@ -27,4 +33,79 @@ type Pause {
   count = false
   /// Between two sets.
   rest = false
+}
+
+/// How a workout ends when the user gave it no words of its own for that.
+let _last = "That was the last one. Well done."
+let how_to_go_on = "Say \"next\" when you are done."
+
+/// With an exercise in it, a routine is a workout: Sail leads the user through it by voice.
+fn is_workout(beats: [Beat]) = beats.any(b => b.set != none)
+
+fn beats_of(steps: [RoutineStep]): [Beat] {
+  var last = -1
+  for s, i in steps { match s { Exercise(name, sets, each, rest) => last = i, else => {} } }
+  let count = last >= 0
+  let beats: [Beat] = []
+  for s, step in steps {
+    let one = (does: Does) => beats.add(Beat(step, step_label(s), does))
+    match s {
+      Say(words) => one(Tells(words))
+      Request(words) => one(Asks(words))
+      Wait(seconds) => one(Waits(Pause(seconds, count: count)))
+      Does(act) => one(Acts(act))
+      // Nobody rests after the last set of all.
+      Exercise(name, sets, each, rest) => for i in 1..sets + 1 { _set(beats, step, name, SetAt(i, sets, _each(each)), each, if step == last && i == sets { 0 } else { rest }) }
+    }
+  }
+  _tell_how_to_go_on(beats)
+  _say_what_follows(beats)
+  if count && last == steps.size - 1 { beats.add(Beat(last, "Done", Tells(_last))) }
+  beats
+}
+fn _set(beats: [Beat], step: int, name: text, set: SetAt, each: Each, rest: int) {
+  let beat = Beat(step, name, Readies(""), set)
+  let words = "{beat.title}. {set.each}."
+  beat.does = match each {
+    Reps(n) => Readies(words)
+    Seconds(n) => Waits(Pause(n, "{words} Go!", after: true, count: true))
+  }
+  beats.add(beat)
+  if rest > 0 { beats.add(Beat(step, "Rest", Waits(Pause(rest, count: true, rest: true)))) }
+}
+fn _tell_how_to_go_on(beats: [Beat]) {
+  for b in beats {
+    match b.does {
+      Readies(words) => { b.does = Readies("{words} {how_to_go_on}"); return }
+      else => {}
+    }
+  }
+}
+fn _say_what_follows(beats: [Beat]) {
+  for b, i in beats {
+    let next = beats.at(i + 1)
+    match b.does {
+      Waits(wait) if wait.rest => wait.words = "Rest for {duration(wait.seconds)}.{if next?.set != none { " Then {next?.title ?? ""}." }}"
+      else => {}
+    }
+  }
+}
+
+fn _each(each: Each): text = match each { Reps(n) => "{n} {if n == 1 { "rep" } else { "reps" }}", Seconds(n) => duration(n) }
+/// A step in a few words, for while it goes on.
+fn step_label(s: RoutineStep): text = match s { Exercise(name, sets, each, rest) => name, else => describe_step(s) }
+/// All there is to a step, for the user to read before they save it.
+fn describe_step(s: RoutineStep): text = match s {
+  Say(words) => "Say \"{words}\""
+  Request(words) => "Ask \"{words}\""
+  Wait(seconds) => "Wait {duration(seconds)}"
+  Does(act) => match act {
+    Open(app) => "Open {app}"
+    Volume(percent) => "Set the volume to {percent}%"
+    Music(play) => match play { PauseMusic => "Pause the music", ResumeMusic => "Play the music again", Named(name) => "Play {name}" }
+  }
+  Exercise(name, sets, each, rest) => {
+    let all = if sets > 1 { "{sets} sets of {_each(each)}" } else { _each(each) }
+    "{name}, {all}{if rest > 0 { ", {duration(rest)} of rest" }}"
+  }
 }

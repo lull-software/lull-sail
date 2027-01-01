@@ -1,0 +1,43 @@
+// Questions about the song that plays, and whether a sentence is about music at all.
+use ../pattern { Pattern, pattern }
+use ../text { normalize }
+use ./words { Filler, phrases_of }
+
+let _song = "(?:song|track|tune|nummer|liedje|lied|plaat)"
+let _artist = "(?:band|artist|singer|group|artiest|groep|zanger|zangeres)"
+let _this = "(?:this|that|it|dit|dat|deze|die)"
+let _now = "(?: (?:now|right now|on|again|here|nu|hier|ook weer|ook alweer|alweer|weer|eigenlijk))*"
+let _what_song = [
+  "(?:what|which) (?:{_song}|music) (?:is|am i) (?:{_this}|playing|on|hearing|listening to)",
+  "(?:whats|what is) (?:playing|{_this} {_song}(?: called)?|the (?:name|title) of (?:the|this|that) {_song}|the {_song}(?: called)?)",
+  "what (?:is )?(?:this|that|the) {_song} (?:is )?(?:called)?",
+  "who (?:sings|is singing) (?:this|that|it)(?: {_song})?",
+  "who (?:plays|made|performs|is playing) (?:this|that) {_song}",
+  "(?:whos|who is) (?:singing|the {_artist}(?: (?:of|on) (?:this|that) {_song})?|{_this} by|this {_song} by|singing (?:this|that)(?: {_song})?)",
+  "(?:the )?(?:name|title) of (?:this|that) {_song}",
+  "(?:what|which) {_artist} is (?:this|that|it|playing|singing)",
+  "(?:welk|welke|wat voor) (?:{_song}|{_artist}|muziek) (?:is )?(?:dit|dat|speelt er|staat er (?:nu )?op|hoor ik)(?: is)?",
+  "van wie (?:is )?(?:dit|dat)(?: {_song})?(?: is)?",
+  "wie (?:zingt|zong) (?:er|dit|dat|hier)(?: {_song})?",
+  "wie is de {_artist}",
+  "wat (?:speelt er|staat er (?:nu )?op|hoor ik|is dit voor (?:een )?(?:{_song}|muziek)|voor (?:{_song}|muziek) is dit)",
+  "hoe heet (?:dit|dat|het|deze|die|de) (?:{_song}|{_artist})",
+  "wat is (?:de naam|de titel) van dit {_song}",
+].map(p => pattern("^(?:{p}){_now}$"))
+let _before = pattern(
+  "^(?:(?:{phrases_of(Filler)}|do you know|can you tell me|tell me|any idea|weet je|weet jij|zeg me|vertel eens|" +
+    "(?:this|that) (?:is|sounds) (?:nice|good|great|cool)|(?:dit|dat) is (?:leuk|goed|mooi|tof)|(?:i )?(?:like|love) this(?: one| song)?) )+",
+)
+let _after = pattern("(?: (?:{phrases_of(Filler)}))+$")
+
+/// "What song is this?"
+fn asks_song(n: text): bool {
+  let question = _after.replace(_before.replace(n, hit => ""), hit => "")
+  _what_song.any(p => p.fits(question) || p.fits(n))
+}
+
+let _about_music = pattern("(?:^| )(?:music|muziek|volume|{_song}|zingt|sings)(?: |$)")
+fn about_music(n: text) = _about_music.fits(n)
+let _music = pattern("(?:^| )(?:music|muziek|{_song})(?: |$)")
+/// "Turn the music up" while no music plays is not about the computer's volume.
+fn names_music(t: text) = _music.fits(normalize(t))

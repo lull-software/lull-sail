@@ -1,0 +1,66 @@
+// "Pause the music and set a timer for ten minutes" asks for two things. Sail does them itself only when it knows every part, so "a recipe
+// with salt and pepper" goes to the provider in one piece.
+use ../pattern { pattern }
+use ../spoken { quiet_reply }
+use ../text { normalize }
+
+let _and = "(?:and then|and also|oh and|and|then|also|plus)"
+let _joined = pattern("(?:[.,;?!]\\s*|\\s+){_and}[\\s,]+|[.;?!]\\s+(?=\\S)", fold: true)
+let _listed = pattern("(?:[.,;?!]\\s*|\\s+){_and}[\\s,]+|[.;?!]\\s+(?=\\S)|,\\s+", fold: true)
+let _first = pattern("^\\s*(?:{_and}[\\s,]+)+", fold: true)
+let _inside = pattern(" {_and} ", fold: true)
+/// Says nothing by itself: "Okay, so, pause the music".
+let _nothing = pattern(
+  "^(?:(?:uh|um|oh|ah|ok|okay|so|well|now|right|alright|hey|hi|hello|sail|please|thanks|thank you|yes|yeah|yo|ugh|man|also|and|" +
+    "good (?:morning|afternoon|evening|night)) ?)+$",
+)
+/// Points back at an earlier part: "will it rain in Dublin, and what time is it there".
+let _points_back = pattern("(?:^| )(?:who|whose|there$)")
+/// The rest waits for this part: "if it rains, stop the music", "wait ten minutes and play it".
+let _comes_first = pattern(
+  "^(?:if (?!you )|when(?! (?:is|will|do|does|did|are|am|was)(?: |$))(?!s )|once |unless |until |after |before |while |wait |as soon as )",
+)
+let _most = 4
+
+/// The things a sentence may ask, one after the other. One when nothing joins them.
+fn parts_of_request(t: text, commas = false): [text] {
+  let said = _first.replace(t, hit => "")
+  let parts = (if commas { _listed } else { _joined }).split(said).map(p => p.trim).filter(p => normalize(p) != "" && !_nothing.fits(normalize(p)))
+  for part, i in parts {
+    let words = normalize(part)
+    if _comes_first.fits(words) || i > 0 && _points_back.fits(words) { return [said] }
+  }
+  if parts.size < 2 || parts.size > _most { [said] } else { parts }
+}
+
+/// One answer from several. Orders that were carried out are said aloud only next to a real answer.
+fn together(replies: [text]): text {
+  let quiet = replies.map(quiet_reply)
+  if quiet.all(q => q != none) { return "✓ {quiet.filter(q => q != none).join(" ")}" }
+  replies.map((reply, i) => quiet[i] ?? reply).join("\n")
+}
+
+/// What Sail knows about one thing that was asked. `act` carries it out. Without it, only the provider can.
+type Step {
+  act: A?
+  /// What Sail looked up, for when the provider has to answer.
+  found: text?
+}
+/// What Sail does for a sentence: one thing, or several when it knows every one of them. Not `whole` when it only looked up a part, for
+/// the provider that answers.
+type Steps { steps: [Step<A>], whole: bool }
+/// `is_one`: the rules know the whole sentence, as in "turn it down and keep it low".
+fn steps_of(t: text, step_for: (text) => Step<A>?, is_one: (text) => bool): Steps<A> {
+  var looked: [Step<A>] = []
+  let one = is_one(t)
+  for parts in if one { [] } else { [parts_of_request(t), parts_of_request(t, true)] } {
+    if parts.size == 1 { continue }
+    let steps = parts.map(step_for).filter(s => s != none)
+    if steps.size == parts.size && steps.all(s => s.act != none) { return Steps(steps, true) }
+    if looked.empty { looked = steps.filter(s => s.found != none) }
+  }
+  if !looked.empty { return Steps(looked, false) }
+  let step = step_for(_first.replace(t, hit => "")) ?? return Steps([], true)
+  // The intent model hears "next song, and remember this one" as an order to skip.
+  if step.found == none && !one && _inside.fits(t) { Steps([], true) } else { Steps([step], true) }
+}

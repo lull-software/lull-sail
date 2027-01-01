@@ -1,7 +1,10 @@
 // A command the user made: what they say, and what Sail then does. On screen it is "Your own commands". Never a step that runs a shell
 // command, a script or an MCP tool.
-use ../fields { all_words, object }
-use json { Json, Many, Number, Things, Words, Yes }
+use ../fields { all_words, is_object, object, whole_from }
+use ../phrases { is_cancel, is_hush, is_no, is_yes }
+use ../text { on_one_line, units }
+use ../wake_name { WakeWords, name_words }
+use json { Json, Many, Nothing, Number, Things, Words, Yes }
 
 type RoutineStep =
   Say(words: text) |
@@ -56,4 +59,94 @@ fn routines_json(routines: [text: OwnCommand]): Json {
   let out: [text: Json] = [:]
   for name, one in routines { out[name] = one.json }
   Things(out)
+}
+
+let most_routines = 50
+let most_steps = 60
+let most_phrases = 8
+let longest_phrase = 100
+let longest_routine_name = 60
+let longest_say = 500
+let longest_app = 100
+let longest_play = 200
+let longest_request = 1000
+let longest_exercise = 80
+/// In seconds.
+let longest_wait = 3600
+let longest_rest = 900
+let most_sets = 20
+let most_reps = 500
+
+/// A phrase as it is compared with what was heard.
+fn plain_phrase(phrase: text) = name_words(phrase).join(" ")
+let _nobody = WakeWords([], [], false, 1)
+/// Words Sail needs for itself, such as "stop".
+fn _is_taken(phrase: text) = is_hush(phrase, _nobody) || is_cancel(phrase, _nobody) || is_yes(phrase, _nobody) || is_no(phrase, _nobody)
+
+fn _words(value: Json, name: text, most: int): text {
+  let t = on_one_line(value.words(name) ?? "")
+  if t == "" || units(t) > most { fail "{name} must be 1 to {most} characters" }
+  t
+}
+/// One that may be left out has an `other`.
+fn _whole(value: Json, name: text, low: int, high: int, other: int? = none): int {
+  if other != none && !value.things().has(name) { return other }
+  whole_from(value.at(name), low, high) ?? fail "{name} must be a whole number from {low} to {high}"
+}
+/// A step as the config writes it. It fails with what is wrong with it.
+fn step_of(value: Json): RoutineStep {
+  if !is_object(value) { fail "expected an object with \"do\"" }
+  match value.words("do") ?? "" {
+    "say" => Say(_words(value, "text", longest_say))
+    "open" => Does(Open(_words(value, "app", longest_app)))
+    "music" => Does(Music(play_of(_words(value, "play", longest_play))))
+    "volume" => Does(Volume(_whole(value, "percent", 0, 100)))
+    "ask" => Request(_words(value, "request", longest_request))
+    "wait" => Wait(_whole(value, "seconds", 1, longest_wait))
+    "exercise" => {
+      let name = _words(value, "name", longest_exercise)
+      let sets = _whole(value, "sets", 1, most_sets, 1)
+      let rest = _whole(value, "rest", 0, longest_rest, 0)
+      let counted = value.things().has("reps")
+      if counted == value.things().has("seconds") { fail "give either reps or seconds" }
+      Exercise(name, sets, if counted { Reps(_whole(value, "reps", 1, most_reps)) } else { Seconds(_whole(value, "seconds", 1, longest_wait)) }, rest)
+    }
+    else => fail "\"do\" must be say, open, music, volume, ask, wait or exercise"
+  }
+}
+
+/// The commands of a config. One that is wrong is left out as a whole, and `problems` says why.
+fn routines_of(value: Json, problems: [text]): [text: OwnCommand] {
+  let out: [text: OwnCommand] = [:]
+  if !is_object(value) { problems.add("routines: expected an object") }
+  let names = value.things().keys
+  if names.size > most_routines { problems.add("routines: at most {most_routines}") }
+  // Which command has a phrase already.
+  let owners: [text: text] = [:]
+  for name in names.cut(0, most_routines) {
+    try {
+      let one = _command(name, value.things()[name] ?? Nothing, owners)
+      for p in one.phrases { owners[plain_phrase(p)] = name }
+      out[name] = one
+    } catch why { problems.add("routines.{name}: {why}") }
+  }
+  out
+}
+fn _command(name: text, value: Json, owners: [text: text]): OwnCommand {
+  if name == "" || on_one_line(name) != name || units(name) > longest_routine_name || name == "__proto__" {
+    fail "the name must be 1 to {longest_routine_name} characters, without spaces around it"
+  }
+  if !is_object(value) { fail "expected an object" }
+  let set = value.things()
+  let given = match set["phrases"] ?? Many([]) { Many(list) => list.map(p => on_one_line(p.words() ?? "")), else => [""] }
+  if given.size > most_phrases || given.any(p => plain_phrase(p) == "" || units(p) > longest_phrase) {
+    fail "phrases: at most {most_phrases}, each 1 to {longest_phrase} characters"
+  }
+  if let taken = given.pick(_is_taken) { fail "Sail needs \"{taken}\" itself. Pick another phrase" }
+  if let twice = given.pick(p => owners.has(plain_phrase(p))) { fail "\"{twice}\" already belongs to \"{owners[plain_phrase(twice)] ?? ""}\"" }
+  let steps = value.list("steps")
+  if steps.empty || steps.size > most_steps { fail "steps: give 1 to {most_steps}" }
+  let parsed: [RoutineStep] = []
+  for one, i in steps { parsed.add(try { step_of(one) } catch why { fail "step {i + 1}: {why}" }) }
+  OwnCommand(value.yes("enabled") ?? true, given, parsed)
 }

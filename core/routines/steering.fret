@@ -1,4 +1,7 @@
-// What the user says to a workout while it runs.
+// What the user says to a workout while it runs. The whole sentence must be one of these.
+use ../pattern { pattern }
+use ../spoken { sentences }
+use ../wake_name { WakeWords, greetings, name_words, without_name }
 
 /// What a client or the user does with a routine under way.
 type Steering = Pause | Resume | Next | Back | Stop
@@ -6,3 +9,47 @@ let steerings: [text: Steering] = ["pause": Pause, "resume": Resume, "next": Nex
 
 /// `Skip` leaves a set out, with its rest. `Leave` does so with the whole exercise, and `Left` asks how long it still takes.
 type Guide = Steer(how: Steering) | Skip | Leave | Left
+
+/// What to say for one of them, in both languages.
+type GuideWords { guide: Guide, english: [text], dutch: [text] }
+let guide_words = [
+  GuideWords(Steer(Pause), ["pause", "pause it", "pause the workout", "hold on", "wait", "wait a moment"],
+    ["pauze", "even pauze", "wacht even", "even wachten"]),
+  GuideWords(Steer(Resume), ["go on", "continue", "resume", "carry on", "keep going", "I'm back"],
+    ["ga door", "ga verder", "we gaan verder"]),
+  GuideWords(Steer(Next), ["next", "done", "I'm done", "all done", "finished", "I'm finished", "ready", "I'm ready"],
+    ["klaar", "ik ben klaar", "volgende", "gedaan"]),
+  GuideWords(Skip, ["skip", "skip it", "skip this", "skip this one", "skip this set", "skip the rest"],
+    ["sla over", "sla deze over", "overslaan"]),
+  GuideWords(Leave, ["skip this exercise", "skip the exercise", "next exercise"], ["volgende oefening", "sla deze oefening over"]),
+  GuideWords(Steer(Back), ["back", "go back", "one back", "previous"], ["terug", "ga terug", "vorige"]),
+  GuideWords(Left, ["how long left", "how long is left", "how much longer", "how much time is left"], ["hoe lang nog", "hoeveel tijd nog"]),
+  GuideWords(Steer(Stop), ["stop the workout", "stop my workout"], ["stop de training", "stop de workout"]),
+]
+let _means = _all_of_them()
+fn _all_of_them(): [text: Guide] {
+  // What the listening models write for "how long left".
+  let out: [text: Guide] = ["how long less": Left]
+  for one in guide_words { for p in one.english + one.dutch { out[_plain(name_words(p))] = one.guide } }
+  out
+}
+
+fn _plain(words: [text]): text {
+  let all = words.filter(w => !greetings.has(w))
+  // The listening model may write a short word many times.
+  let said = all.filter((w, i) => i == 0 || w != all[i - 1]).join(" ")
+  if said.starts("i am ") { "im {said.cut(5)}" } else { said }
+}
+let _around = pattern("^(?:and|now|please|just|lets|en|nu) | (?:please|now|then|again|nu|maar|alsjeblieft)$")
+
+/// `named`: it was said to Sail by its name.
+type GuideHeard { guide: Guide, named: bool }
+fn guide_word(t: text, wake: WakeWords): GuideHeard? {
+  let words = without_name(t, wake)
+  let said = _plain(words)
+  let guide = _means[said] ?? _means[_around.replace(said, hit => "")] ?? return none
+  GuideHeard(guide, words.size < name_words(t).size)
+}
+
+/// Sail said this itself, as a sentence of its own.
+fn said_by_sail(t: text, said: text) = sentences(said).any(s => name_words(s) == name_words(t))

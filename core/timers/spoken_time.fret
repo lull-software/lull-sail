@@ -1,0 +1,94 @@
+// Lengths of time in normalized words: "ten minutes", "an hour and a half", "anderhalf uur".
+use ../orders/percent { spoken_numbers }
+use ../pattern { Hit, Pattern, pattern }
+
+let _numbers = _all_numbers()
+fn _all_numbers(): [text: int] {
+  let out = copy(spoken_numbers)
+  let more = [
+    "a": 1, "an": 1, "eleven": 11, "twelve": 12, "thirteen": 13, "fourteen": 14, "sixteen": 16, "seventeen": 17, "eighteen": 18,
+    "nineteen": 19, "elf": 11, "twaalf": 12, "dertien": 13, "veertien": 14, "zestien": 16, "zeventien": 17, "achttien": 18, "negentien": 19,
+  ]
+  for word, n in more { out[word] = n }
+  out
+}
+fn is_number(word: text) = _numbers.has(word)
+fn _number_of(word: text): num = _numbers[word] ?? word.int ?? 0
+let _number = "(\\d\{1,4\}|{_numbers.keys.sort(by: k => -k.size).join("|")})"
+
+let _hour = "hours?|hrs?|uur|uren|uurtjes?"
+let _minute = "minutes?|mins?|minuut|minuten|minuutjes?"
+let _unit = "({_hour}|{_minute}|seconds?|secs?|seconden?|secondes|secondjes)(?= |$)"
+let _hours = pattern("^(?:{_hour})$")
+let _minutes = pattern("^(?:{_minute})$")
+fn _seconds_in(unit: text): num = if _hours.fits(unit) { 3600 } else if _minutes.fits(unit) { 60 } else { 1 }
+
+/// One part of a length, and how many seconds it is. What fits most words comes first.
+type _Shape { fits: Pattern, seconds: (Hit) => num }
+fn _fixed(source: text, seconds: num) = _Shape(pattern(source), hit => seconds)
+fn _times(source: text, times: num) = _Shape(pattern(source), hit => _seconds_in(hit.group(1) ?? "") * times)
+fn _counted(source: text, more: num) = _Shape(pattern(source), hit => (_number_of(hit.group(1) ?? "") + more) * _seconds_in(hit.group(2) ?? ""))
+let _shapes = [
+  _fixed("^(?:(?:a|one) )?quarter (?:of )?(?:an )?hour", 900),
+  _fixed("^three quarters of an hour", 2700),
+  _fixed("^(?:een )?halfuur(?:tje)?", 1800),
+  _fixed("^(?:een )?kwartier(?:tje)?", 900),
+  _fixed("^(?:drie kwartier|driekwartier)", 2700),
+  _times("^(?:half (?:an?|een) |(?:an? |een )?half ){_unit}", 0.5),
+  _times("^(?:anderhalf|anderhalve|one and a half) {_unit}", 1.5),
+  _counted("^{_number}(?: and a half| en (?:een )?(?:half|halve)| ?enhalve| ?enhalf) {_unit}", 0.5),
+  _counted("^{_number} {_unit} and a half", 0.5),
+  _counted("^(?:a |one |een )?(?:hundred|honderd)(?: and | en | )?{_number} {_unit}", 100),
+  _counted("^{_number} {_unit}", 0),
+]
+type _Length { seconds: num, size: int }
+fn _length_at(n: text): _Length? {
+  for shape in _shapes {
+    let hit = shape.fits.find(n) ?? continue
+    if hit.to == n.size || n.cut(hit.to, hit.to + 1) == " " { return _Length(shape.seconds(hit), hit.to) }
+  }
+  none
+}
+
+let _bare = pattern("^{_number}(?= (?:timer|countdown)|$)")
+type TimeIn {
+  seconds: num
+  /// The sentence with `#` in the place of the time.
+  rest: text
+}
+/// The one length of time in a sentence. None when it holds none, or more than one.
+fn time_in(n: text): TimeIn? {
+  let words = n.split(" ")
+  let rest: [text] = []
+  var found: num? = none
+  var i = 0
+  while i < words.size {
+    var seconds: num = 0
+    var at = i
+    while true {
+      let skip = if at > i && at < words.size && (words[at] == "and" || words[at] == "en") { 1 } else { 0 }
+      let after = words.cut(at + skip).join(" ")
+      let part = _length_at(after) ?? break
+      seconds += part.seconds
+      at += skip + after.cut(0, part.size).split(" ").size
+    }
+    if at == i {
+      rest.add(words[i])
+      i++
+      continue
+    }
+    // "Two minutes thirty": the unit of the last part is left out.
+    if let last = _bare.find(words.cut(at).join(" ")) {
+      let bare = _number_of(last.whole)
+      if seconds % 60 == 0 && bare >= 10 && bare < 60 {
+        seconds += bare * if seconds % 3600 == 0 { 60 } else { 1 }
+        at += last.whole.split(" ").size
+      }
+    }
+    if found != none { return none }
+    found = seconds
+    rest.add("#")
+    i = at
+  }
+  TimeIn(found ?? return none, rest.join(" "))
+}
