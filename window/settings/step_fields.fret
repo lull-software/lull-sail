@@ -1,0 +1,72 @@
+// What there is to fill in for one step of a command.
+use /client/sail { sail }
+use /core/messages { provider_name }
+use /core/routines/routine {
+  longest_app, longest_exercise, longest_play, longest_request, longest_rest, longest_say, longest_wait, most_reps, most_sets,
+}
+use /core/timers/countdown { duration }
+use ../styles
+use ./amount { Amount }
+use ./editing
+use ./steps { Draft }
+
+component StepFields(of: Draft) {
+  let provider = if let s = sail.now { provider_name(s.provider) } else { "the provider" }
+  let named = of.words != "pause" && of.words != "resume"
+  let waits = of.amount.trim.num ?? 0
+  fn count(reps: bool) { of.reps = reps; of.amount = if reps { "10" } else { "30" } }
+
+  {#snippet choice(label: text, on: bool, pick: () => nothing)}
+    <button type="button" class="voice" role="radio" aria-checked={on} onclick={pick()}>{label}</button>
+  {/snippet}
+  {#match of.kind.does}
+    {:case "say"}
+      <textarea class="field area" bind:value={of.words} maxlength={longest_say} rows=1 placeholder="Good luck today." aria-label="What Sail says"></textarea>
+    {:case "open"}
+      <input class="field" bind:value={of.words} maxlength={longest_app} placeholder="Firefox" aria-label="Name of the app">
+      <span class="dim small">The name in your launcher.</span>
+    {:case "music"}
+      <div class="row" role="radiogroup" aria-label="What the music does">
+        {choice("Play", named, () => { if !named { of.words = "" } })}
+        {choice("Pause", of.words == "pause", () => { of.words = "pause" })}
+        {choice("Go on", of.words == "resume", () => { of.words = "resume" })}
+      </div>
+      {#if named}
+        <input class="field" bind:value={of.words} maxlength={longest_play} placeholder="Focus" aria-label="Name of the vibe or playlist">
+        <span class="dim small">A vibe or a playlist in Lull Music, by its name there.</span>
+      {/if}
+    {:case "volume"}
+      <label class="number"><div class="amount"><Amount bind:value={of.amount} low=0 high=100 /></div><span>percent, for the whole computer</span></label>
+    {:case "ask"}
+      <textarea class="field area" bind:value={of.words} maxlength={longest_request} rows=1 placeholder="What is in my calendar today?" aria-label="What to ask"></textarea>
+      <span class="dim small">Goes to {provider}, as if you asked it. Sail reads the answer.</span>
+    {:case "wait"}
+      <label class="number">
+        <div class="amount"><Amount bind:value={of.amount} low=1 high={longest_wait} /></div><span>seconds{if waits > 119 { ", so {duration(waits.round)}" }}</span>
+      </label>
+    {:else}
+      <input class="field" bind:value={of.words} maxlength={longest_exercise} placeholder="Squats" aria-label="Name of the exercise">
+      <div class="row" role="radiogroup" aria-label="How a set is counted">
+        {choice("Count reps", of.reps, () => count(true))}
+        {choice("Count seconds", !of.reps, () => count(false))}
+      </div>
+      <div class="numbers">
+        <label><span class="small">Sets</span><Amount bind:value={of.sets} low=1 high={most_sets} /></label>
+        <label>
+          <span class="small">{if of.reps { "Reps" } else { "Seconds" }}</span>
+          <Amount bind:value={of.amount} low=1 high={if of.reps { most_reps } else { longest_wait }} />
+        </label>
+        <label><span class="small">Rest (sec)</span><Amount bind:value={of.rest} low=0 high={longest_rest} /></label>
+      </div>
+      <span class="dim small">Sail counts the time down. Say "next" after a set, or "pause", "skip", "back" or "how long left".</span>
+  {/match}
+  <style>
+    .field { background: var(--bg) }
+    .row { display: flex; flex-wrap: wrap; gap: 4px }
+    .row .voice { background: var(--surface) }
+    .row .voice:hover, .row .voice[aria-checked="true"] { background: var(--hover) }
+    .number { display: flex; align-items: center; gap: 12px }
+    .amount { flex: none; width: 96px }
+    .numbers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; gap: 8px }
+  </style>
+}

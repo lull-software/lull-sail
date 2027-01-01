@@ -1,0 +1,131 @@
+// Making a command of the user's own, or changing one.
+use /client/sail { sail }
+use /core/fields { all_words, object }
+use /core/routines/phrase { needs_name }
+use /core/routines/routine { OwnCommand, longest_phrase, longest_routine_name, most_phrases, most_steps, routines_json, routines_of }
+use /core/text { on_one_line }
+use /parts/press { Button }
+use ../styles
+use ../view { view }
+use ./editing
+use ./step_fields { StepFields }
+use ./steps { Draft, draft_of, kinds, new_draft }
+use json { Many, Nothing, Things, Yes }
+
+/// `saved` is the name of the command it changes, or none for a new one.
+component CommandEditor(saved: text?, name: text, command: OwnCommand, done: () => nothing) {
+  state called = name
+  state phrases: [text] = if command.phrases.empty { [""] } else { copy(command.phrases) }
+  state steps: [Draft] = command.steps.map(draft_of)
+  state problem = ""
+  state removing = false
+
+  fn move(from: int, to: int) {
+    let all = steps.cut(0)
+    all.insert(to, all.take(from) ?? return)
+    steps = all
+  }
+  /// The command as it will be saved. It fails with what is still wrong with it.
+  fn made(title: text): OwnCommand {
+    if title == "" { fail "Give it a name." }
+    let all = routines_json(view.config?.routines ?? [:]).things()
+    if let old = saved { all.drop(old) }
+    if all.keys.any(n => n.lower == title.lower) { fail "You already have a command with this name." }
+    if steps.empty { fail "Add at least one step." }
+    all[title] = object(["enabled": Yes(command.enabled), "phrases": all_words(phrases.filter(p => p.trim != "")), "steps": Many(steps.map(s => s.json()))])
+    let problems: [text] = []
+    if let good = routines_of(Things(all), problems)[title] { return good }
+    let what = (problems.last ?? "").replace("routines.{title}: ", "")
+    let parts = what.around(": ") ?? [what]
+    let at = if parts[0].starts("step ") { parts[0].cut(5).int } else { none }
+    fail if at != none { "Step {at}: {steps[at - 1].kind.needs}." } else { "{what}." }
+  }
+  fn save {
+    let title = on_one_line(called)
+    problem = ""
+    let good = try made(title) catch why { problem = why; return }
+    let change = [title: good.json]
+    if saved != none && saved != title { change[saved] = Nothing }
+    if view.configure(object(["routines": Things(change)])) { done() }
+  }
+  fn remove { if view.configure(object(["routines": object([saved ?? "": Nothing])])) { done() } }
+
+  <form class="editor" aria-label={if saved != none { "Change {saved}" } else { "Make a command" }} oninput={problem = ""} onsubmit={save()}>
+    <label class="text">
+      <span>Name</span>
+      <input class="field" autofocus bind:value={called} maxlength={longest_routine_name} placeholder="Let's get to work">
+    </label>
+
+    <div class="text" role="group" aria-label="When you say">
+      <span>When you say</span>
+      {#each phrases as phrase, i}
+        <div class="phrase">
+          <input class="field" bind:value={phrases[i]} maxlength={longest_phrase} placeholder="Wake up! Let's get to work" aria-label="Sentence {i + 1}">
+          {#if phrases.size > 1}<Button aria-label="Remove sentence {i + 1}" does={() => phrases.take(i)}>Remove</Button>{/if}
+        </div>
+        {#if phrase.trim != "" && needs_name(phrase)}
+          <span class="dim small">This one is short, so say "Hey {sail.now?.name ?? "Sail"}" first. Four words or more work without it.</span>
+        {/if}
+      {/each}
+      {#if phrases.size < most_phrases}
+        <div><button class="voice" type="button" onclick={phrases.add("")}>Add another sentence</button></div>
+        <span class="dim small">In English, Sail also starts it when you say it a little differently. Two or three sentences help it.</span>
+      {/if}
+    </div>
+
+    <div class="text" role="group" aria-label="Sail does this">
+      <span>Sail does this</span>
+      {#if !steps.empty}
+        <div class="steps">
+          {#each steps as step, i (step.id)}
+            <div class="step">
+              <div class="head">
+                <span class="kind">{i + 1}. {step.kind.label}</span>
+                <div class="moves">
+                  <Button class="move" aria-label="Move step {i + 1} up" idle={i == 0} does={() => move(i, i - 1)}>Up</Button>
+                  <Button class="move" aria-label="Move step {i + 1} down" idle={i == steps.size - 1} does={() => move(i, i + 1)}>Down</Button>
+                  <Button class="move" aria-label="Remove step {i + 1}" does={() => steps.take(i)}>Remove</Button>
+                </div>
+              </div>
+              <StepFields of={step} />
+            </div>
+          {/each}
+        </div>
+      {/if}
+      {#if steps.size < most_steps}
+        <span class="dim small">Add a step</span>
+        <div class="row" role="group" aria-label="Add a step">
+          {#each kinds as kind}<button class="voice" type="button" onclick={() => { steps.add(new_draft(kind)); problem = "" }}>{kind.label}</button>{/each}
+        </div>
+      {/if}
+    </div>
+
+    {#if problem != ""}<p class="wrong small" role="alert">{problem}</p>{/if}
+    {#if removing}
+      <div class="confirm wrong" role="group" aria-label="Remove {saved ?? ""}?">
+        <p>Remove {saved ?? ""}?</p>
+        <div class="buttons"><Button does={remove}>Remove</Button><Button does={() => { removing = false }}>Keep it</Button></div>
+      </div>
+    {:else}
+      <div class="buttons">
+        <Button main does={save}>Save</Button>
+        <Button does={done}>Cancel</Button>
+        {#if saved != none}<Button class="end" does={() => { removing = true }}>Remove</Button>{/if}
+      </div>
+    {/if}
+  </form>
+  <style>
+    .editor { gap: 24px }
+    .text, .steps, .step { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px }
+    .phrase { display: flex; align-items: center; gap: 4px }
+    .phrase .field { flex: 1; width: 0 }
+    .step { padding: 6px 14px 14px; border-radius: var(--radius); background: var(--elevated) }
+    .head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 8px }
+    .kind { color: var(--silver) }
+    .moves { display: flex; margin-right: -10px }
+    .move { padding: 0 10px; font-size: 14px }
+    .row { display: flex; flex-wrap: wrap; gap: 4px }
+    .confirm { display: grid; gap: 10px }
+    .end { margin-left: auto }
+  </style>
+}

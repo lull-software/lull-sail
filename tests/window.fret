@@ -55,7 +55,7 @@ test "the tabs, the settings, and back to the tab they were opened from" {
 }
 test "the history is kept or not, and cleared only after a yes" {
   begin()
-  click("Settings")
+  view.open_page("History")
   click("Keep a history of what you asked")
   check(asked.last == `configure {"patch":{"historySize":0}}`)
   click("Clear history")

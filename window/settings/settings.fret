@@ -2,9 +2,12 @@
 use /parts/press { Button }
 use ../view { view }
 use ../width { up_to }
+use ./commands_page { CommandsPage }
 use ./history_page { HistoryPage }
 use ./pages { pages }
+use ./phone_page { PhonePage }
 use ./status_page { StatusPage }
+use ./tools_page { ToolsPage }
 
 component Settings {
   <div class="settings" class:narrow={up_to(640)}>
@@ -14,6 +17,9 @@ component Settings {
     </nav>
     <div class="page">
       {#match view.page}
+        {:case "Commands"}{#if let c = view.config}<CommandsPage config={c} />{/if}
+        {:case "Tools"}{#if let c = view.config}<ToolsPage config={c} />{/if}
+        {:case "Phone"}{#if let c = view.config}<PhonePage config={c} />{/if}
         {:case "History"}{#if let c = view.config}<HistoryPage config={c} />{/if}
         {:case "Status"}<StatusPage />
         {:else}

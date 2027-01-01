@@ -1,0 +1,21 @@
+// The keys of a tool. Nobody can read them from the screen.
+use /core/servers/pasted { Field }
+use ../styles
+use ./editing
+
+/// `named` are the keys that came with a name. The user names the others.
+component KeyFields(bind fields: [Field], named: [text]) {
+  {#each fields as f, i}
+    {#if !named.has(f.key) && f.key != "Authorization"}
+      <label class="text">
+        <span>Name of the key</span>
+        <input class="field" value={f.key} onchange={e => { fields[i].key = e.value }} placeholder="API_KEY">
+      </label>
+    {/if}
+    <label class="text">
+      <span>{if f.key == "Authorization" || f.key == "" { "Key" } else { f.key }}</span>
+      <input class="field" type="password" bind:value={fields[i].value}>
+    </label>
+  {/each}
+  <style> .text { display: grid; gap: 6px } </style>
+}

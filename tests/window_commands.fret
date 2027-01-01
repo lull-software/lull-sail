@@ -1,0 +1,106 @@
+// The Commands page of the settings: what each press asks of the daemon, and what it says is still wrong.
+use /client/sail { ask }
+use /demo/made_up as made
+use tester { click, fill, press, sees }
+use ./common/settings_page as page
+use ./common/settings_page { answer, asked, begin, last }
+swap ask with answer
+
+let _two = `{"routines":{
+  "Work":{"enabled":true,"phrases":["Time to work on it","Work"],"steps":[{"do":"open","app":"Firefox"},{"do":"volume","percent":40}]},
+  "Rest":{"enabled":false,"phrases":[],"steps":[{"do":"music","play":"pause"}]}}}`
+let _work = `"phrases":["Time to work on it","Work"],"steps":[{"do":"open","app":"Firefox"},{"do":"volume","percent":40}]`
+fn _saved(name: text, what: text, more = "") = `configure {"patch":{"routines":{"${name}":{${what}}${more}}}}`
+
+test "a command is turned on and off, done now, and not twice at a time" {
+  begin("Commands", _two)
+  check(sees("\"Time to work on it\" or \"Work\"") && sees("Starts only from here") && sees("Open Firefox · Set the volume to 40%"))
+  click("Work")
+  check(last() == _saved("Work", `"enabled":false,${_work}`))
+  click("Do Rest now")
+  check(last() == `runRoutine {"name":"Rest"}`)
+  begin("Commands", _two, s => s.routine = made.workout())
+  click("Do Rest now")
+  check(asked.empty)
+  click("Done")
+  check(asked == [`steerRoutine {"do":"next"}`])
+}
+test "a new name takes the place of the old one" {
+  begin("Commands", _two)
+  click("Change Work")
+  fill("Name", "  The   office ")
+  click("Move step 2 up")
+  click("Remove sentence 2")
+  click("Save")
+  check(last() == _saved("The office", `"enabled":true,"phrases":["Time to work on it"],"steps":[{"do":"volume","percent":40},{"do":"open","app":"Firefox"}]`, `,"Work":null`))
+  check(sees("The office") && !sees("Add a step"))
+}
+test "a command goes only after a yes" {
+  begin("Commands", _two)
+  click("Change Rest")
+  // The first one is of its step.
+  click("Remove", 2)
+  click("Keep it")
+  check(asked.empty)
+  click("Remove", 2)
+  click("Remove", 2)
+  check(asked == [`configure {"patch":{"routines":{"Rest":null}}}`] && !sees("Starts only from here") && !sees("Add a step"))
+}
+test "a command with every kind of step" {
+  begin("Commands", "\{}")
+  click("Make a command")
+  press("E")
+  fill("Sentence 1", "Do every step there is")
+  click("Add another sentence")
+  for kind in ["Say", "Open app", "Music", "Volume", "Ask", "Wait", "Exercise"] { click(kind) }
+  fill("What Sail says", "Good luck.")
+  fill("Name of the app", "Firefox")
+  fill("Name of the vibe or playlist", "Focus")
+  fill("percent, for the whole computer", "39")
+  press("ArrowUp")
+  fill("What to ask", "Any mail?")
+  fill("Name of the exercise", "Squats")
+  click("Count seconds")
+  fill("Sets", "1")
+  press("ArrowDown")
+  fill("Seconds", "45")
+  press("Enter")
+  check(asked.size == 1 && last() == _saved("E", [
+    `"enabled":true,"phrases":["Do every step there is"],"steps":[{"do":"say","text":"Good luck."},{"do":"open","app":"Firefox"}`,
+    `{"do":"music","play":"Focus"},{"do":"volume","percent":40},{"do":"ask","request":"Any mail?"},{"do":"wait","seconds":60}`,
+    `{"do":"exercise","name":"Squats","sets":1,"seconds":45,"rest":60}]`,
+  ].join(",")))
+}
+test "it says what is still wrong, until somebody types" {
+  begin("Commands", _two)
+  click("Make a command")
+  click("Save")
+  check(sees("Give it a name."))
+  fill("Name", "work")
+  check(!sees("Give it a name."))
+  click("Save")
+  check(sees("You already have a command with this name."))
+  fill("Name", "New")
+  click("Save")
+  check(sees("Add at least one step."))
+  let wrong = [
+    "Say": "write what Sail says.", "Open app": "write the name of the app.", "Music": "write the name of a vibe or a playlist.",
+    "Ask": "write what you want to ask.", "Exercise": "give it a name, 1 to 20 sets",
+  ]
+  for step, needs in wrong {
+    click(step)
+    click("Save")
+    check(sees("Step 1: {needs}"))
+    click("Remove step 1")
+  }
+  check(asked.empty)
+}
+test "what the daemon refuses stays open, to save again" {
+  begin("Commands", _two)
+  click("Workout")
+  page.refused = "configure"
+  click("Save")
+  check(sees("The disk is full.") && sees("Add a step"))
+  click("Save")
+  check(!sees("The disk is full.") && !sees("Add a step") && sees("Workout"))
+}

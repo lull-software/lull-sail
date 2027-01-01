@@ -1,0 +1,251 @@
+// Adding a tool: one Sail knows, what the page of another one says to copy, or one from another app on this computer.
+use files
+use window
+use /client/sail { sail }
+use /core/servers/categories { Category }
+use /core/servers/check { Broken, Ready, SignIn, WantsKey, first_rules }
+use /core/servers/known { Address, Asks, Folder, Key, KnownServer, SigningIn, key_field, known_servers }
+use /core/servers/pasted { Field, PastedServer, read_pasted, server_name, with_fields }
+use /core/servers/server { Launch, Local, McpServer, Online, Rules, is_web_address, longest_about }
+use /engine/other_apps { FoundServer, other_servers }
+use /engine/servers { site_of }
+use /parts/press { Button }
+use ../opening { open }
+use ../styles
+use ../view { view }
+use ../width { columns }
+use ./editing
+use ./key_fields { KeyFields }
+use ./own_tools { own_tools, servers_patch }
+
+type _Step = Filling | Checking | SigningOn
+fn _how(asks: Asks) = match asks { SigningIn => "Wants a sign-in", Key => "Wants a key", Address => "Wants its address", Folder => "Pick one" }
+fn _starts(l: Launch) = match l { Online(kind, url, headers) => url, Local(command, args, env) => ([command] + args).join(" ") }
+
+component AddServer(added: (text) => nothing, done: () => nothing) {
+  state known: KnownServer? = none
+  state address = ""
+  state folder = ""
+  /// The tools of other apps, once the user asked for them, and the one picked.
+  state others: [FoundServer]? = none
+  state other: FoundServer? = none
+  state pasted = ""
+  state pick = 0
+  let options = read_pasted(pasted)
+  let chosen: PastedServer? = if let o = other { o.server } else { options.at(pick) }
+
+  state name = ""
+  state fields: [Field] = []
+  state step: _Step = Filling
+  state problem = ""
+  state failed = false
+
+  let servers = view.config?.tools.servers ?? [:]
+  let taken = servers.has(name)
+  let base: Launch? = if let k = known {
+    match k.launch { Online(kind, url, headers) => Online(kind, address.trim, headers), Local(command, args, env) => Local(command, args + [folder], env) }
+  } else { chosen?.launch }
+  let launch: Launch? = if let b = base { with_fields(b, fields) } else { none }
+  let online = launch?.online ?? false
+  /// The site it is on. None for a program, and while the address is none.
+  let site: text? = match launch { Online(kind, url, headers) => if is_web_address(url) && site_of(url) != "" { site_of(url) } else { none }, else => none }
+  let key_missing = known != none && fields.any(f => f.value.trim == "") && !(known.asks == Address && address.trim.starts("https:"))
+  let blanks = if known == none { chosen?.blanks ?? [] } else { [] }
+  let complete = launch != none && (!online || site != none) && name != "" && !taken && !key_missing && blanks.empty
+
+  fn free_name(wanted: text): text {
+    var free = wanted
+    var n = 2
+    while servers.has(free) { free = "{wanted}-{n}"; n++ }
+    free
+  }
+  fn read(option: int) {
+    pick = option
+    problem = ""
+    failed = false
+    name = if let c = chosen { free_name(c.name) } else { "" }
+    fields = copy(chosen?.fields ?? [])
+  }
+  fn choose(k: KnownServer) {
+    if k.asks == Folder {
+      var picked: text? = none
+      sail.tries(() => { picked = files.choose_folder("Choose a folder Sail may use") })
+      folder = picked ?? return
+    }
+    known = k
+    name = free_name(if folder == "" { k.name } else { server_name(folder.split("/").last ?? "") })
+    address = match k.launch { Online(kind, url, headers) => url, else => "" }
+    let wants_key = k.asks == Key || k.asks == Address
+    fields = if wants_key { [copy(key_field)] } else { [] }
+    if !wants_key { add() }
+  }
+  /// With its keys, because a second account is the same program with another key.
+  let have = servers.values.map(s => s.launch)
+  fn look_around { problem = ""; try { others = other_servers() } catch why { problem = why } }
+  fn take_over(o: FoundServer) {
+    other = o
+    read(0)
+    if complete && fields.all(f => f.value != "") { add() }
+  }
+
+  /// Goes up when the user stops, so that what still runs does nothing more.
+  var run = 0
+  /// The sign-in to forget when the tool is not added after all.
+  var signed_in = ""
+  fn stop {
+    run++
+    if signed_in != "" { own_tools.sign_out(signed_in) }
+    signed_in = ""
+    step = Filling
+  }
+  window.when_gone(stop)
+  fn use_key { stop(); problem = ""; failed = false; fields = [copy(key_field)] }
+  fn send {
+    if chosen != none && known == none { name = server_name(name) }
+    if complete { add() }
+  }
+  /// Starts it, signs in when it wants that, and adds it with what a new tool may do.
+  fn add {
+    let adding = launch ?? return
+    if step != Filling { return }
+    run++
+    let mine = run
+    let called = name
+    let about = if folder == "" { "" } else { "the files in {folder}".cut(0, longest_about) }
+    let category = known?.category
+    let server = (found) => { let r = first_rules(called, found, category); McpServer(adding, Rules(r.enabled, r.allow, r.unasked, r.category, about)) }
+    problem = ""
+    failed = false
+    try {
+      step = Checking
+      var found = own_tools.check_one(called, server([]))
+      if mine != run { return }
+      if found == SignIn {
+        step = SigningOn
+        signed_in = called
+        own_tools.sign_in(called, server([]))
+        if mine != run { return }
+        step = Checking
+        found = own_tools.check_one(called, server([]))
+        if mine != run { return }
+      }
+      match found {
+        Ready(tools) => if view.configure(servers_patch([called: server(tools).json])) { signed_in = ""; return added(called) }
+        WantsKey => {
+          if fields.empty { fields = [copy(key_field)] }
+          problem = "It wants a key. The page of the tool says how to get one."
+        }
+        Broken(why) => { failed = true; problem = why }
+        SignIn => { failed = true; problem = "The sign-in did not work. Try it again." }
+      }
+    } catch why {
+      if mine != run { return }
+      failed = true
+      problem = why
+    }
+    step = Filling
+  }
+
+  <form class="editor" aria-label="Add a tool" onsubmit={send()}>
+    {#if known != none}
+      <p class="title" tabindex="-1" autofocus>{if folder == "" { known.label } else { folder }}</p>
+      {#if let help = known.help}<p class="dim small">{help}</p>{/if}
+      {#if known.asks == Address}
+        <label class="text"><span>Address</span><input class="field" bind:value={address} disabled={step != Filling}></label>
+      {/if}
+    {:else if let o = other}
+      <p class="title" tabindex="-1" autofocus>{o.server.name}</p>
+      <p class="dim small long">{_starts(o.server.launch)}</p>
+    {:else}
+      <div class="known" style:grid-template-columns={columns(140, 4, inside: 36)} role="group" aria-label="Known tools">
+        {#each known_servers as k, i (k.label)}
+          {let there = k.asks != Folder && servers.has(k.name)}
+          <button type="button" class="voice" autofocus={i == 0} disabled={there || step != Filling} onclick={choose(k)}>
+            <span>{k.label}</span><span class="dim small">{if there { "Added" } else { _how(k.asks) }}</span>
+          </button>
+        {/each}
+      </div>
+      <label class="text">
+        <span>Or paste what the page of another tool says</span>
+        <textarea class="field area" bind:value={pasted} oninput={read(0)} disabled={step != Filling} placeholder="https://mcp.example.com/mcp" rows=2
+                  aria-label="Or paste what the page of another tool says"></textarea>
+        <span class="dim small">Its link, its command or its JSON. Look for "MCP server" or "Claude Code" on that page.</span>
+      </label>
+      {#if pasted.trim != "" && chosen == none}<p class="wrong small" role="status">Sail cannot read this. Copy the whole piece, with every bracket.</p>{/if}
+      {#if options.size > 1}
+        <div class="text">
+          <span>Which one?</span>
+          <div class="known" style:grid-template-columns={columns(140, 4, inside: 36)} role="radiogroup" aria-label="Which one?">
+            {#each options as o, i}<button type="button" class="voice" role="radio" aria-checked={pick == i} disabled={step != Filling} onclick={read(i)}>{o.name}</button>{/each}
+          </div>
+        </div>
+      {/if}
+      {#if chosen != none}
+        <label class="text">
+          <span>Name</span>
+          <input class="field" bind:value={name} onchange={() => { name = server_name(name) }} disabled={step != Filling} maxlength=40 aria-label="Name">
+          {#if taken && step == Filling}<span class="wrong small">You already have a tool with this name.</span>{/if}
+        </label>
+      {:else if others == none}
+        <div class="text">
+          <div><button class="voice" type="button" onclick={look_around}>Look in your other apps</button></div>
+          <span class="dim small">
+            Reads the tools you set up in Claude Code, Claude, Gemini CLI and Antigravity on this computer, with their keys. They stay here until you add one.
+          </span>
+        </div>
+      {:else if others.empty}
+        <p class="small" role="status">Found no tools in Claude Code, Claude, Gemini CLI or Antigravity.</p>
+      {:else}
+        <div class="text">
+          <span>Tools in your other apps</span>
+          <div class="others" role="list" aria-label="Tools in your other apps">
+            {#each others as o}
+              {let there = have.has(with_fields(o.server.launch, o.server.fields))}
+              {let from = o.from.join(", ")}
+              <div class="other" role="listitem">
+                <div><p>{o.server.name}</p><p class="dim small">{from}</p><p class="dim small long">{_starts(o.server.launch)}</p></div>
+                <Button aria-label="Add {o.server.name} from {from}" idle={there} does={() => take_over(o)}>{if there { "Added" } else { "Add" }}</Button>
+              </div>
+            {/each}
+          </div>
+        </div>
+      {/if}
+    {/if}
+
+    {#if launch != none && step == Filling}
+      <KeyFields bind:fields={fields} named={(chosen?.fields ?? []).map(f => f.key)} />
+      {#if let page = known?.key_page}<div><button class="voice" type="button" onclick={open(page)}>Make a key in your browser</button></div>{/if}
+      {#if !blanks.empty}
+        <p class="wrong small" role="status">{if other != none { "Sail does not know what {blanks.join(" and ")} stands for. Paste it with your own instead." } else {
+          "First replace {blanks.join(" and ")} in the text above with your own."
+        }}</p>
+      {/if}
+    {/if}
+
+    {#if step == SigningOn}<p class="small" role="status">Sign in in your browser, and Sail adds it. Claude Code keeps the sign-in. Sail never sees it.</p>
+    {:else if step == Checking}
+      <p class="small" role="status">{if site != none { "Connecting to {site}." } else { "Starting it. The first time can take a minute." }}</p>
+    {:else if problem != ""}<p class="wrong small" role="status">{problem}</p>
+    {:else if launch != none && !online}<p class="dim small">Sail starts this program on your computer. Only add one you trust.</p>
+    {:else if site != none}
+      <p class="dim small">Sail connects to {site}. What you ask of this tool goes there.{if fields.empty { " If it wants a sign-in, your browser opens." }}</p>
+    {/if}
+
+    <div class="buttons">
+      {#if launch != none && step == Filling}<Button main idle={!complete} does={send}>{if failed { "Try again" } else { "Add" }}</Button>{/if}
+      {#if step == SigningOn || failed && site != none && fields.empty}<Button does={use_key}>Use a key</Button>{/if}
+      {#if failed && site == none && known == none}<Button does={() => fields.add(Field("", ""))}>Add a key</Button>{/if}
+      <Button does={done}>Cancel</Button>
+    </div>
+  </form>
+  <style>
+    .editor { gap: 18px }
+    .title { color: var(--silver); font-weight: 500; overflow-wrap: anywhere; outline: none }
+    .text { display: grid; gap: 6px }
+    .known { display: grid; gap: 4px }
+    .known .voice { display: grid; text-align: left }
+    .others { display: grid; gap: 4px }
+    .other { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 8px 0 8px 12px; border-radius: var(--radius); background: var(--elevated) }
+    .long { overflow-wrap: anywhere }
+  </style>
+}

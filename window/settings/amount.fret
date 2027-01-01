@@ -1,0 +1,17 @@
+use ../styles
+use ./editing
+
+/// A whole number to type. The arrow keys go one up and down. No `type="number"`: Fret would put a number in `value`, and the program stops at
+/// the next thing done with that text.
+component Amount(bind value: text, low: int, high: int) {
+  fn key(e: Key) {
+    let by = match e.key { "ArrowUp" => 1, "ArrowDown" => -1, else => return }
+    e.prevent()
+    value = "{((value.trim.num ?? low) + by).round.clamp(low, high)}"
+  }
+  <input class="field" bind:value={value} onkeydown={key}>
+  <style>
+    /* So that three in a row ask for no more room than there is. */
+    .field { width: 0; min-width: 100%; background: var(--bg) }
+  </style>
+}

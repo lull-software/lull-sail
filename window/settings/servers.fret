@@ -1,0 +1,84 @@
+// The MCP servers the user added.
+use /core/servers/categories { kind_of }
+use /core/servers/check { ServerCheck }
+use /core/servers/server { McpServer, Rules }
+use /parts/press { Button }
+use ../styles
+use ../view { view }
+use ../width { up_to }
+use ./add_server { AddServer }
+use ./check { Check }
+use ./editing
+use ./own_tools { own_tools, servers_patch }
+use ./section { Section }
+use ./server_editor { ServerEditor }
+
+fn _what_it_does(allow: [text], check: ServerCheck?): text {
+  if allow.empty { return "Added. It asks you each time. Choose Change to let it do more." }
+  let changes = match check { Ready(tools) => tools.size > allow.size, else => false }
+  "Added. It looks things up without asking{if changes { ", and asks before it changes something" }}."
+}
+fn _trouble(check: ServerCheck?): text = match check {
+  Broken(why) => "Does not work now. {why}"
+  SignIn => "Wants you to sign in. Choose Change to do that."
+  WantsKey => "Wants a key. Choose Change to fill it in."
+  else => ""
+}
+fn _about(r: Rules) = [kind_of(r.category).label, r.about].filter(t => t != "").join(", ")
+
+component Servers {
+  let servers = view.config?.tools.servers ?? [:]
+  /// The tool being changed.
+  state open: text? = none
+  state adding = false
+  state added = ""
+  /// The button that takes the place of the one just pressed, so that the keyboard stays in the list.
+  state next = ""
+  // A sign-in runs out and a program moves, so each look at this page finds out what works.
+  let on = servers.keys.filter(n => servers[n]?.rules.enabled ?? false).map(n => "{n} {servers[n]?.json.text() ?? ""}").join("\n")
+  effect { if on != "" { try { own_tools.check_all() } catch {} } }
+
+  fn turn(name: text, s: McpServer, on: bool) {
+    let r = s.rules
+    view.configure(servers_patch([name: McpServer(s.launch, Rules(on, r.allow, r.unasked, r.category, r.about)).json]))
+  }
+
+  <Section title="Your own tools">
+    <p class="dim small">Connect anything that has an MCP server, such as Notion, GitHub or Home Assistant.</p>
+    {#each servers.keys as name (name)}{#if let s = servers[name]}
+      {#if open == name}
+        <ServerEditor {name} server={s} done={() => { open = none }} />
+      {:else}
+        {let wrong = if s.rules.enabled { _trouble(own_tools.checks[name]) } else { "" }}
+        <div class="server" class:narrow={up_to(640)}>
+          <Check title={name} about={_about(s.rules)} checked={s.rules.enabled} onchange={on => turn(name, s, on)}>
+            {#if wrong != ""}<span class="wrong small">{wrong}</span>
+            {:else if added == name}<span class="small" role="status">{_what_it_does(s.rules.allow, own_tools.checks[name])}</span>{/if}
+          </Check>
+          <div class="does">
+            <Button autofocus={next == "change {name}"} aria-label="Change {name}" does={() => { next = ""; open = name }}>Change</Button>
+            <Button aria-label="Remove {name}" does={() => { next = "undo {name}"; added = ""; own_tools.remove(name, s) }}>Remove</Button>
+          </div>
+        </div>
+      {/if}
+    {/if}{/each}
+    {#each own_tools.removed.filter(n => !servers.has(n)) as name (name)}
+      <div class="item">
+        <span role="status">Removed {name}. You can undo this for five minutes.</span>
+        <Button autofocus={next == "undo {name}"} aria-label="Undo removing {name}" does={() => { next = "change {name}"; own_tools.undo(name) }}>Undo</Button>
+      </div>
+    {/each}
+    {#if adding}
+      <AddServer added={name => { adding = false; added = name }} done={() => { adding = false }} />
+    {:else}
+      <div><button class="voice" type="button" onclick={() => { adding = true; added = "" }}>Add a tool</button></div>
+    {/if}
+  </Section>
+  <style>
+    .server { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px }
+    .does { display: flex; flex: none; margin-top: -6px }
+    /* Below the words, or a problem would run over many short lines. */
+    .narrow { display: grid; gap: 0 }
+    .narrow .does { margin: 0 0 0 14px }
+  </style>
+}

@@ -1,0 +1,107 @@
+// Changing a tool the user added: its keys, what it is for, and what it may do without asking.
+use /core/servers/categories { Category, kinds }
+use /core/servers/check { ServerCheck }
+use /core/servers/known { key_field }
+use /core/servers/pasted { Field, to_fields, with_fields }
+use /core/servers/server { Launch, McpServer, Rules, longest_about }
+use /parts/press { Button }
+use ../styles
+use ../view { view }
+use ../width { columns }
+use ./editing
+use ./free_tools { FreeTools }
+use ./key_fields { KeyFields }
+use ./own_tools { own_tools, servers_patch }
+
+type _Busy = Idle | Checking | SigningIn
+type _Found { launch: Launch, check: ServerCheck }
+
+component ServerEditor(name: text, server: McpServer, done: () => nothing) {
+  let named = to_fields(server.launch).map(f => f.key)
+  state fields: [Field] = to_fields(server.launch)
+  state category: Category = server.rules.category
+  state about = server.rules.about
+  state allow: [text] = copy(server.rules.allow)
+  state unasked: [text] = copy(server.rules.unasked)
+  let launch = with_fields(server.launch, fields)
+
+  state busy: _Busy = Idle
+  state problem = ""
+  // What was checked goes with it, so that another key asks for a new check.
+  state found: _Found? = none
+  let check: ServerCheck? = if found?.launch == launch { found?.check } else { none }
+  let tools = match check { Ready(tools) => tools, else => [] }
+  let wants_sign_in = check == SignIn
+  let broken = match check { Broken(why) => why, else => none }
+
+  fn now(enabled: bool) = McpServer(launch, Rules(enabled, allow, unasked, category, about.trim))
+  fn use_key { problem = ""; fields = [copy(key_field)] }
+  fn look {
+    let mine = launch
+    busy = Checking
+    problem = ""
+    try {
+      let result = own_tools.check_one(name, now(true))
+      if mine == launch {
+        found = _Found(mine, result)
+        if result == WantsKey && fields.empty { use_key() }
+      }
+    } catch why { problem = why }
+    busy = Idle
+  }
+  fn sign_in {
+    busy = SigningIn
+    problem = ""
+    try { own_tools.sign_in(name, now(true)) } catch why { problem = why; busy = Idle; return }
+    look()
+  }
+  fn cancel { if busy == SigningIn { own_tools.sign_out(name) }; done() }
+  fn save { if busy == Idle && view.configure(servers_patch([name: now(server.rules.enabled).json])) { done() } }
+  start { look() }
+
+  <form class="editor" aria-label="Change {name}" onsubmit={save()}>
+    <p class="title">{name}</p>
+    <KeyFields bind:fields={fields} {named} />
+
+    {#if problem != ""}<p class="wrong small" role="status">{problem}</p>
+    {:else if busy == Checking}<p class="small" role="status">Looking at what it can do.</p>
+    {:else if busy == SigningIn}<p class="small" role="status">Sign in in your browser. This page goes on when you are done.</p>
+    {:else if wants_sign_in}
+      <p class="small" role="status">It wants you to sign in. Your browser opens, and Claude Code keeps the sign-in. Sail never sees it.</p>
+    {:else if check == WantsKey}<p class="wrong small" role="status">It wants a key. The page of the tool says how to get one.</p>
+    {:else if broken != none}<p class="wrong small" role="status">{broken}</p>{/if}
+
+    <div class="text">
+      <span>What is it for?</span>
+      <div class="row" style:grid-template-columns={columns(150, 4, inside: 36)} role="radiogroup" aria-label="What is it for?">
+        {#each kinds as k (k.name)}
+          <button type="button" class="voice" role="radio" aria-checked={category == k.category} onclick={category = k.category}>{k.label}</button>
+        {/each}
+      </div>
+    </div>
+    <label class="text">
+      <span>In your own words</span>
+      <input class="field" bind:value={about} maxlength={longest_about} placeholder="My mail at work" aria-label="In your own words">
+      <span class="dim small">Claude reads this with every question, so it knows at once when to use the tool.</span>
+    </label>
+
+    {#if !tools.empty}<FreeTools {tools} {category} bind:allow={allow} bind:unasked={unasked} />{/if}
+
+    <div class="buttons">
+      {#if wants_sign_in || busy == SigningIn}
+        <Button main idle={busy != Idle} does={sign_in}>Sign in</Button>
+        {#if busy == Idle}<Button does={use_key}>Use a key</Button>{/if}
+      {/if}
+      <Button main idle={busy != Idle} does={save}>Save</Button>
+      {#if tools.empty && !wants_sign_in}<Button idle={busy != Idle} does={look}>Check it again</Button>{/if}
+      {#if broken != none && !launch.online}<Button does={() => fields.add(Field("", ""))}>Add a key</Button>{/if}
+      <Button does={cancel}>Cancel</Button>
+    </div>
+  </form>
+  <style>
+    .editor { gap: 18px }
+    .title { color: var(--silver); font-weight: 500; overflow-wrap: anywhere }
+    .text { display: grid; gap: 6px }
+    .row { display: grid; gap: 4px }
+  </style>
+}

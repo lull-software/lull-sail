@@ -1,0 +1,40 @@
+// The window with a daemon that keeps its config, for the tests of the pages of the settings. A test puts `answer` in the place of `ask`.
+use /client/sail { Sail }
+use /core/config { read }
+use /core/protocol { ConfigInfo, Method, Status }
+use /demo/made_up as made
+use /engine/config_file { merge_patch }
+use /sail_window
+use json
+use json { Json, Nothing }
+use tester { open, set_time }
+use time
+use /window/view { view }
+
+let asked: [text] = []
+var config: Json = Nothing
+/// What a method answers, by its name.
+let answers: [text: Json] = [:]
+/// The method that fails once, as it does when the disk is full.
+var refused = ""
+/// The method that waits for somebody in a browser.
+var slow = ""
+
+fn answer(of: Sail, method: Method): Json {
+  let name = method.called
+  if name != "config" && name != "models" { asked.add("{name} {(method.params ?? Nothing).text()}") }
+  if name == refused { refused = ""; fail "The disk is full." }
+  if name == slow { sleep(600000) }
+  if name == "configure" { config = merge_patch(config, method.params?.at("patch") ?? Nothing) }
+  if name == "config" || name == "configure" { ConfigInfo("/c.json", read(config).config, []).json } else { answers[name] ?? Nothing }
+}
+fn begin(page: text, with: text, change: (Status) => nothing = s => { none }) {
+  config = json.read(with)
+  set_time(time.moment(2026, 12, 12, 17, 12))
+  open(1100, 3000)
+  made.show(made.with(change), made.turns())
+  view.open_page(page)
+  asked.clear()
+}
+/// The last thing that was asked, apart from the look at what works, which follows every change of the servers.
+fn last = asked.filter(a => a != "checkServers \{}").last ?? ""

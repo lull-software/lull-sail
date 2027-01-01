@@ -3,3 +3,11 @@ use window
 /// Whether the window is at most this wide, for a class. A Fret program stops when the pointer moves between a new size and its first picture
 /// while a style has an `@media` or a `vh`, so there are none.
 fn up_to(width: num) = window.width() <= width
+
+/// As many columns of at least this wide as fit on a page of the settings, for `grid-template-columns`. `inside` is what the grounds around
+/// them take. Instead of `repeat(auto-fill, …)`, which stops the program in a grid that measures what is in it.
+fn columns(least: num, gap: num, inside: num = 0): text {
+  let w = window.width()
+  let page = min(w, 784) - if w <= 640 { 36 } else if w <= 820 { 204 } else { 232 } - inside
+  "repeat({max(1, ((page + gap) / (least + gap)).floor)}, minmax(0, 1fr))"
+}
