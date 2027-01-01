@@ -1,0 +1,343 @@
+// Reads answers aloud. Each sentence is made while the one before it plays, so the first words come within a second however long the answer is.
+// An answer that is still streaming in is said as its sentences come.
+use ./audio { sample, silence, wav }
+use ./models { is_installed, model }
+use ./programs { last_words, on_path }
+use ./sherpa
+use ./speakers { Echo, find_outputs, Heard }
+use files
+use system
+use system { Program }
+use time
+
+let voice_model = "supertonic-3"
+/// Supertonic's flow steps per sentence: 5 reads as clearly as its default 8 at 60% of the time.
+let _STEPS = 5
+/// Silence between sentences. Longer than the voice detector's 0.5 s, so the echo of each sentence ends a stretch of speech and a "stop" said
+/// over the answer is heard a sentence later.
+let pause_s = 0.6
+/// Supertonic pads each sentence with half a second of silence on both ends. This is 0.5% of the loudest there is.
+let _QUIET = 164
+/// How far ahead of the player Sail keeps silence while it waits for the next sentence.
+let _AHEAD_S = 0.15
+/// How far behind what was written the player is: PipeWire starting the stream and its buffer.
+let _LAG_S = 0.15
+/// Sentences made ahead and not said yet are kept up to this many, the oldest dropped first.
+let _AHEAD_MAX = 8
+
+/// How it sounds. They are asked for on every use: a new voice takes effect at once, and new threads on the next load.
+type Speak {
+  /// The place of the voice in VOICES of the core.
+  voice: int
+  speed: num
+  threads: int
+}
+/// Where it goes: to the output devices picked in the config, which are asked for before each talk, or into a WAV file for tests.
+type Output = Speakers(picked: () => [text]) | IntoFile(path: text)
+/// What the core knows of texts (core/spoken).
+type Words {
+  sentences: (text) => [text]
+  /// The language of a sentence, or else the one of the talk.
+  language_of: (text, text) => text
+  /// A sentence with its numbers written the way the voice reads them right.
+  speakable: (text, text) => text
+}
+
+/// A model that reads aloud.
+type Maker {
+  /// Samples in a second.
+  rate: int
+  make: (text, Speak, text) => bytes
+  close: () => nothing
+}
+fn load_voice(threads: int): Maker {
+  if !is_installed(voice_model) { fail "The {voice_model} voice is not installed." }
+  let reader = sherpa.supertonic(sherpa.library(), model(voice_model).folder(), threads)
+  Maker(reader.rate(), (words, how, language) => reader.make(words, how.voice, how.speed, _STEPS, language), () => reader.close())
+}
+
+fn trim(sound: bytes): bytes {
+  var from = 0
+  var to = div(sound.size, 2)
+  while from < to && sample(sound, from).abs < _QUIET { from++ }
+  while to > from && sample(sound, to - 1).abs < _QUIET { to-- }
+  sound.cut(2 * from, 2 * to)
+}
+
+/// How to play raw samples on one output device, or on the default one.
+fn player_command(rate: int, speaker: text?): [text] {
+  let on = (word: text) => if let s = speaker { ["{word}{s}"] } else { [] }
+  if on_path("pw-play") != none {
+    let about = "\{ \"application.name\": \"Lull Sail\", \"node.description\": \"Lull Sail\" }"
+    return ["pw-play", "--raw", "--rate", "{rate}", "--channels", "1", "--format", "s16", "-P", about] + on("--target=") + ["-"]
+  }
+  if on_path("paplay") != none { return ["paplay", "--raw", "--rate={rate}", "--channels=1", "--format=s16le", "--client-name=Lull Sail"] + on("--device=") }
+  if on_path("aplay") != none { return ["aplay", "-q", "-t", "raw", "-f", "S16_LE", "-r", "{rate}", "-c", "1"] }
+  fail "No audio player found: install pipewire (pw-play)."
+}
+/// A program that plays what it gets. What it has no room for yet waits here, so nobody else waits.
+class _Player {
+  program: Program
+  _waiting: [bytes] = []
+  _busy: job<nothing>? = none
+  fn play(sound: bytes) {
+    _waiting.add(sound)
+    if _busy == none { _busy = start _send() }
+  }
+  fn _send {
+    // It may be gone already, when it was stopped.
+    try { while let sound = _waiting.take(0) { program.typed.say(sound) } } catch { _waiting.clear() }
+    _busy = none
+  }
+  /// Waits until all of it was heard.
+  fn finish {
+    while let b = _busy { b.wait }
+    program.typed.close()
+    program.wait()
+  }
+  fn stop {
+    _waiting.clear()
+    program.typed.close()
+    start program.stop()
+  }
+}
+fn _new_player(rate: int, speaker: text?): _Player {
+  let p = system.launch(system.command(player_command(rate, speaker)))
+  for l in [p.out, p.err] { start last_words(l) }
+  _Player(p)
+}
+
+type _Made { key: text, sound: job<bytes> }
+class Voice {
+  settings: () => Speak
+  output: Output
+  words: Words
+  /// How long the model stays loaded after its last use.
+  idle_ms: num = 600000
+  _maker: job<Maker>? = none
+  _threads = 0
+  _uses = 0
+  _talking = 0
+  /// One sentence at a time on the one model, for talks and for sentences made ahead alike.
+  _making: job<bytes>? = none
+  _ahead: [_Made] = []
+  _last: Talk? = none
+  _written: [bytes] = []
+
+  fn _load: Maker {
+    _rest_later()
+    let threads = settings().threads
+    if let m = _maker { if threads == _threads { return m.wait } }
+    _threads = threads
+    let mine = start { load_voice(threads) }
+    _maker = mine
+    try { mine.wait } catch why {
+      if _maker == mine { _maker = none }
+      fail why
+    }
+  }
+  /// A model that nobody uses for a while gives its memory back, also one loaded for an answer that is never read aloud.
+  fn _rest_later {
+    _uses++
+    let mine = _uses
+    start {
+      sleep(idle_ms)
+      if mine == _uses && _talking == 0 { close() }
+    }
+  }
+  fn close {
+    let maker = _maker
+    let making = _making
+    _maker = none
+    _ahead = []
+    start {
+      try { making?.wait } catch { none }
+      try { maker?.wait.close() } catch { none }
+    }
+  }
+  /// Loads the model now, so the first answer does not wait for it.
+  fn warm { start { try { _load() } catch { none } } }
+  fn _key(sentence: text, language: text): text {
+    let s = settings()
+    "{s.voice} {s.speed} {language} {sentence}"
+  }
+  fn _make(maker: Maker, sentence: text, otherwise: text): _Made {
+    let language = words.language_of(sentence, otherwise)
+    let plain = words.speakable(sentence, language)
+    let key = _key(plain, language)
+    if let known = _ahead.pick(m => m.key == key) {
+      _ahead = _ahead.filter(m => m.key != key)
+      return known
+    }
+    let how = settings()
+    let before = _making
+    let sound = start {
+      try { before?.wait } catch { none }
+      trim(maker.make(plain, how, language))
+    }
+    _making = sound
+    _Made(key, sound)
+  }
+  /// Makes these sentences now, for a talk that says them soon.
+  fn prepare(t: text, language: text) {
+    start {
+      try {
+        let maker = _load()
+        for sentence in words.sentences(t) { _ahead = (_ahead + [_make(maker, sentence, language)]).cut(-_AHEAD_MAX) }
+      } catch { none }
+    }
+  }
+  /// Starts a talk, after the one before it. It gets its text with `add`, and is over some time after `end`.
+  fn talk: Talk {
+    let before = _last
+    let mine = Talk(self)
+    _last = mine
+    start {
+      if let b = before { try { b.wait() } catch { none } }
+      _talking++
+      let why = try { mine._say(); none } catch why { why }
+      _talking--
+      _rest_later()
+      mine._over(why)
+    }
+    mine
+  }
+}
+
+type _Text { words: text, language: text }
+/// One answer that is read aloud.
+class Talk {
+  voice: Voice
+  _done: job<nothing> = later()
+  _echo: job<Echo> = later()
+  _knows_echo = false
+  _texts: [_Text] = []
+  _ended = false
+  _stopped = false
+  _paused = false
+  _resting: job<nothing>? = none
+  _rate = 0
+  _players: [_Player] = []
+  /// The sentences made so far, and how many of them went to the players.
+  _made: [bytes] = []
+  _sent = 0
+  /// When each sentence starts in what these players got, how long all of that is, and when it began.
+  _starts: [num] = []
+  _queued = 0.0
+  _since = 0.0
+
+  /// Gives it more to say, in the language "en" or "nl".
+  fn add(words: text, language: text) {
+    if words.trim != "" { _texts.add(_Text(words, language)) }
+    _nudge()
+  }
+  /// Nothing more follows: the talk is over once all of it is said.
+  fn end { _ended = true; _nudge() }
+  /// Quiet at once, and for good.
+  fn stop {
+    _stopped = true
+    _hush()
+    _nudge()
+  }
+  /// Quiet at once. The talk goes on making sentences, and is not over while it is paused.
+  fn pause {
+    _paused = true
+    if _players.empty { return }
+    let heard = (time.clock() - _since) / 1000 - _LAG_S
+    _sent -= _starts.size - max(_starts.count(at => at <= heard) - 1, 0)
+    _hush()
+  }
+  /// Plays again from the start of the sentence the pause cut off.
+  fn resume { _paused = false; _nudge() }
+  /// Waits until the last sound has played, or until it was stopped. Fails with why it could not be said.
+  fn wait { _done.wait }
+  /// What the microphone hears of it. Waits until that is known.
+  fn echo: Echo = _echo.wait
+
+  fn _hush {
+    for p in _players { p.stop() }
+    _players = []
+  }
+  fn _nudge { if let r = _resting { _resting = none; give(r, none) } }
+  /// Waits for more text or for somebody to resume, and not longer than this.
+  fn _rest(ms: num) {
+    let mine: job<nothing> = later()
+    _resting = mine
+    start { sleep(ms); if _resting == mine { _nudge() } }
+    mine.wait
+  }
+  fn _tell(echo: Echo) { if !_knows_echo { _knows_echo = true; give(_echo, echo) } }
+  fn _over(why: text?) {
+    _tell(Heard)
+    if let w = why { give_up(_done, w) } else { give(_done, none) }
+  }
+  fn _play(sound: bytes) {
+    if _queued == 0 { _since = time.clock() }
+    _queued += sound.size / (2 * _rate)
+    for p in _players { p.play(sound) }
+  }
+  /// Gives the players what was made for them.
+  fn _flush(targets: job<[text?]>) {
+    if _paused || _stopped || _sent == _made.size { return }
+    if _players.empty {
+      let speakers = targets.wait
+      if _paused || _stopped { return }
+      _players = speakers.map(s => _new_player(_rate, s))
+      _queued = 0.0
+      _starts = []
+    }
+    while _sent < _made.size {
+      if !_starts.empty { _play(silence(pause_s, _rate)) }
+      _starts.add(_queued)
+      _play(_made[_sent])
+      _sent++
+    }
+  }
+  fn _say {
+    let maker = voice._load()
+    _rate = maker.rate
+    match voice.output {
+      IntoFile(path) => _write(maker, path)
+      Speakers(picked) => _read_aloud(maker, picked)
+    }
+  }
+  fn _read_aloud(maker: Maker, picked: () => [text]) {
+    // PipeWire answers while the first sentence is made, so asking it adds no wait.
+    let targets = start {
+      let found = find_outputs(picked())
+      _tell(found.echo)
+      found.targets
+    }
+    while !_stopped {
+      if let next = _texts.take(0) {
+        for sentence in voice.words.sentences(next.words) {
+          if _stopped { return }
+          _made.add(voice._make(maker, sentence, next.language).sound.wait)
+          _flush(targets)
+        }
+        continue
+      }
+      _flush(targets)
+      if _ended && !_paused {
+        for p in _players { p.finish() }
+        // A pause while the last sentences played waits for the resume.
+        if !_paused { return }
+      }
+      // The player's stream must not run dry while the next sentence is made, so it gets silence.
+      let ahead = _queued - (time.clock() - _since) / 1000
+      if !_players.empty && ahead < _AHEAD_S { _play(silence(_AHEAD_S, _rate)) }
+      _rest(if _paused { 1000 } else { 50 })
+    }
+  }
+  fn _write(maker: Maker, path: text) {
+    while !_stopped {
+      if let next = _texts.take(0) {
+        for sentence in voice.words.sentences(next.words) {
+          let sound = voice._make(maker, sentence, next.language).sound.wait
+          if _stopped { return }
+          voice._written = voice._written + (if voice._written.empty { [] } else { [silence(pause_s, _rate)] }) + [sound]
+        }
+      } else if _ended { files.write_bytes(path, wav(join_bytes(voice._written), _rate)); return } else { _rest(1000) }
+    }
+  }
+}
