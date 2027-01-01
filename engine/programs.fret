@@ -4,11 +4,12 @@ use line { Line }
 use system
 use system { Program }
 
-/// Where a command is that can be run, or none. One with a `/` in it is a path already.
+rust "programs.rs" { fn runs(path: text): bool }
+
+/// Where a command is that can be run, or none. One with a `/` in it is a path already. It does not wait for anything.
 fn on_path(command: text): text? {
   if command.has("/") { return if files.exists(command) { files.full(command) } else { none } }
-  let places = (system.env("PATH") ?? "").split(":").filter(f => f != "").map(f => "{f}/{command}")
-  places.pick(p => files.exists(p) && system.run("test -f {p} -a -x {p}").code == 0)
+  (system.env("PATH") ?? "").split(":").filter(f => f != "").map(f => "{f}/{command}").pick(runs)
 }
 
 /// Starts a program that stops when `typed` of it is closed, and so also when Sail ends or is killed.

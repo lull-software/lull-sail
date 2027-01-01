@@ -1,0 +1,8 @@
+// Starts a program that starts another, as a provider's CLI does with its tools, and waits to be killed.
+use ../../engine/children { launch_child }
+use system
+
+let folder = system.args()[0]
+launch_child(["sh", "-c", "(trap '' TERM; echo > tool; exec sleep 60) & echo $! > inner; echo $$ > outer; wait"], folder)
+print("ready")
+sleep(60000)
