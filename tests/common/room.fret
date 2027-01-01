@@ -1,0 +1,152 @@
+// A room that Sail hears: frames go through the listener, a stand-in writes them down, and the real gate and machine take it from there, as the
+// daemon wires them. What is said is in the sound itself, as how loud it is.
+use ../../core/config { Config, machine_settings }
+use ../../core/machine/machine { step }
+use ../../core/machine/state { Changed, Effect, Event, Microphone, Mute, NoWake, Rang, Release, Run, State, Unmute, Wake }
+use ../../core/machine/timers { rings }
+use ../../core/protocol { Stats }
+use ../../core/routines/beats { is_workout }
+use ../../core/text { normalize }
+use ../../core/types { Removed, Verdict }
+use ../../engine/audio { sample }
+use ../../engine/clock { Clock, audio_clock }
+use ../../engine/hearing { Hearing, Meanings }
+use ../../engine/my_voice as voices
+use ../../engine/my_voice { Comparing, VoiceCheck }
+use ../kit/ear { ear }
+
+let _FRAME = 512
+let _FRAME_MS = 32
+let _LOUD = 10000
+/// Nobody in the tests has a voice to compare.
+let no_comparing = Comparing(all => [], (parts, mine, other) => 0, (all, least) => true)
+
+fn _frame(level: int): bytes {
+  let out = new_bytes(2 * _FRAME)
+  for i in 0.._FRAME { out[2 * i] = level & 255; out[2 * i + 1] = level >> 8 }
+  out
+}
+let _quiet = _frame(10)
+
+class Room {
+  config: Config
+  machine: State
+  /// What happens, and what Sail has to do for it.
+  told: (Event, [Effect]) => nothing = (e, f) => {}
+  told_problem: (text, text?) => nothing = (part, why) => {}
+  /// The utterances of each request.
+  runs: ([int]) => nothing = ids => {}
+  /// Each sound that is written down.
+  writes: (bytes) => nothing = s => {}
+  meanings: Meanings? = none
+  gate: ((text) => Verdict)? = none
+  music: () => bool = () => false
+  /// With a voice model, when Sail has to tell the user from others. Without one everybody is a stranger while `strangers` is on.
+  check: VoiceCheck? = none
+  strangers = false
+  /// Sail reads aloud.
+  talks = false
+  /// Nothing is written down until `let_go`. The sound goes on, as it does with a microphone.
+  holds = false
+  /// Why the next sound cannot be written down.
+  fails: text? = none
+  said: [text] = []
+  problems: [text: text] = [:]
+  /// Everything that went to the log or was shown as a problem.
+  shown: [text] = []
+  stats = Stats()
+  _clock: Clock? = none
+  _hearing: Hearing? = none
+  _held: [job<nothing>] = []
+
+  fn clock: Clock {
+    let it = _clock ?? audio_clock(alarm => apply(Rang(alarm)), 1000000)
+    _clock = it
+    it
+  }
+  fn hearing: Hearing {
+    let it = _hearing ?? Hearing(
+      ear, clock(), () => config, () => machine, e => apply(e), s => _write(s), () => meanings, () => gate, () => music(), _voices(), () => talks, stats,
+      (part, why) => _problem(part, why), () => {}, line => shown.add(line),
+    )
+    _hearing = it
+    it
+  }
+  fn _voices: VoiceCheck = check ?? VoiceCheck(() => voices.Settings(strangers, 0.6), no_comparing, why => {}, () => {}, none)
+  fn _problem(part: text, why: text?) {
+    told_problem(part, why)
+    if let w = why { problems[part] = w; shown.add(w) } else { problems.drop(part) }
+  }
+  fn _write(sound: bytes): text {
+    writes(sound)
+    if holds {
+      let mine: job<nothing> = later()
+      _held.add(mine)
+      mine.wait
+    }
+    if let why = fails { fails = none; fail why }
+    words_in(sound)
+  }
+  /// What was said in a sound.
+  fn words_in(sound: bytes): text {
+    let out: [int] = []
+    for i in 0..div(sound.size, 2 * _FRAME) {
+      let level = sample(sound, i * _FRAME)
+      if level >= _LOUD && out.last != level { out.add(level) }
+    }
+    out.map(l => said[div(l - _LOUD, 100)]).join(" ")
+  }
+
+  fn apply(event: Event) {
+    let effects = copy(step(machine, event, clock().now()))
+    hearing().listener().for_words(rings(machine) || machine.routine != none && is_workout(machine.routine?.beats ?? []))
+    told(event, effects)
+    _do(effects)
+  }
+  fn _do(effects: [Effect]) {
+    for e in effects {
+      match e {
+        Microphone(on) => hearing().listener().reset()
+        Wake(alarm, at) => clock().set(alarm, at)
+        NoWake(alarm) => clock().clear(alarm)
+        Release(ids) => hearing().release(ids)
+        Run(turn, utterances, resume, unnamed) => runs(utterances)
+        else => {}
+      }
+    }
+  }
+  fn _push(frame: bytes) {
+    if !machine.muted { hearing().listener().push(frame) }
+    clock().advance(_FRAME_MS)
+    if !holds { hearing().caught_up() }
+  }
+  /// Somebody says this.
+  fn say(words: text, frames = 20) {
+    said.add(words)
+    let frame = _frame(_LOUD + 100 * (said.size - 1))
+    for _ in 0..frames { _push(frame) }
+  }
+  /// Nobody says anything. 4 frames make a pause, and 16 the end of what was said.
+  fn quiet(frames = 40) {
+    for _ in 0..frames { _push(_quiet) }
+    settle()
+  }
+  /// Whether a sound of 14 dB over the room opens the gate.
+  fn faint: bool {
+    let before = hearing().listener().vad_frames
+    hearing().listener().push(_frame(50))
+    hearing().listener().vad_frames > before
+  }
+  /// Writes down the first sound that waits for it.
+  fn let_go { if let first = _held.take(0) { give(first, none) }; settle() }
+  fn let_all_go { holds = false; while !_held.empty { let_go() }; hearing().caught_up() }
+  fn settle { sleep(2) }
+  fn mute { apply(Mute) }
+  fn unmute { apply(Unmute) }
+  fn change(to: Config) { config = to; apply(Changed(machine_settings(to, true, Removed))) }
+}
+/// A room with nobody in it yet. What is set on it counts from the first sound on.
+fn room(config: Config = Config()): Room {
+  var n = 0
+  Room(config, State(machine_settings(config, true, Removed), () => { n += 1; "id{n}" }, muted: config.start_muted))
+}

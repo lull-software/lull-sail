@@ -1,0 +1,297 @@
+// From sound to the state machine, in the order it was said, and what was not for Sail stays in memory.
+use ../core/config { Config, MyVoiceOnly }
+use ../core/intent { Intent, OpenApp, Request, Talk, VolumeDown, VolumeUp, intents }
+use ../core/machine/state { Event, Heard, Quick, ReplyDone, Run, Stranger }
+use ../core/types { Ask, ForSail, Model, nothing_heard }
+use ../engine/audio { seconds }
+use ../engine/hearing { Meanings }
+use ../engine/models
+use ../engine/speaker
+use ../engine/my_voice { Comparing, Lesson, Settings, VoiceCheck, Voiceprint }
+use ../engine/speaker { SpeakerModel, speaker_model }
+use ./common/room { no_comparing, Room, room }
+
+/// What the machine gets to hear: who said what, and where it goes.
+fn _heard(r: Room): [text] {
+  let all: [text] = []
+  r.told = (event, effects) => {
+    match event {
+      Heard(u, verdict) => all.add("{u.id} {u.text}{if verdict?.route == none { "" } else { " > {verdict?.by}" }}")
+      Stranger(id, at) => all.add("{id} someone else")
+      else => {}
+    }
+    for e in effects { match e { Run(turn, utterances, resume, unnamed) => all.add("asks {turn.heard}"), else => {} } }
+  }
+  all
+}
+fn _meanings(of: (text) => Intent): Meanings = Meanings(t => intents.values.map(i => if i == of(t) { 0.999 } else { 0.00001 }), (t, all) => all.map(_ => 0.0))
+
+test "what ends while an earlier sentence is still being written down comes out in the order it was said" {
+  let r = room()
+  let all = _heard(r)
+  r.quiet()
+  r.holds = true
+  r.say("The train was late again")
+  r.quiet()
+  r.say("Hey Sail, what is the tallest mountain in Europe")
+  r.quiet()
+  r.say("And what about Asia")
+  r.quiet()
+  check(all == [])
+  r.let_all_go()
+  check(all == [
+    "1 The train was late again",
+    "2 Hey Sail, what is the tallest mountain in Europe > Wake",
+    "asks Hey Sail, what is the tallest mountain in Europe",
+    "3 And what about Asia",
+    "asks Hey Sail, what is the tallest mountain in Europe And what about Asia",
+  ])
+  check(r.stats.utterances == 3 && r.stats.gated == 1 && r.stats.speech_seconds > 1.9)
+}
+test "a short order is carried out in the pause after it, and not once more when the speech ends" {
+  let r = room()
+  let all = _heard(r)
+  r.quiet()
+  r.say("Hey Sail, pause the music")
+  r.quiet(6)
+  check(all == ["1 Hey Sail, pause the music > Wake", "asks Hey Sail, pause the music"])
+  r.quiet()
+  check(all.size == 2 && r.stats.utterances == 1)
+}
+test "what follows an order in the same breath is heard by itself, and is for Sail too" {
+  let r = room()
+  r.meanings = _meanings(t => if t.has("louder") { VolumeUp } else { OpenApp })
+  let all = _heard(r)
+  r.quiet()
+  r.say("Hey Sail, make it louder")
+  r.quiet(6)
+  let turn = r.machine.working_on()?.id ?? fail "nothing was asked"
+  r.apply(Quick(turn))
+  r.apply(ReplyDone(turn, "✓ Louder.", none))
+  r.say("and open Firefox")
+  r.quiet()
+  check(all == ["1 Hey Sail, make it louder > Wake", "asks Hey Sail, make it louder", "2 and open Firefox > Intent", "asks and open Firefox"])
+}
+test "nobody is cut short: who goes on after a pause is heard once, with all of it" {
+  let r = room()
+  let all = _heard(r)
+  r.quiet()
+  r.say("Hey Sail, what is the tallest")
+  r.quiet(6)
+  r.say("mountain in Europe")
+  r.quiet()
+  check(all == ["1 Hey Sail, what is the tallest mountain in Europe > Wake", "asks Hey Sail, what is the tallest mountain in Europe"])
+}
+test "who goes on while the local model thinks about an order is heard once, with all of it" {
+  let r = room(Config(without_name: false))
+  r.meanings = _meanings(t => VolumeUp)
+  r.gate = _ => { sleep(30); ForSail(Ask, true, Model, none, none) }
+  let all = _heard(r)
+  r.quiet()
+  r.holds = true
+  r.say("Assistant, make it louder")
+  r.quiet(6)
+  r.let_go()
+  r.say("when the film starts")
+  r.quiet(6)
+  sleep(50)
+  check(all.empty && r.stats.model_calls == 1)
+  r.quiet()
+  r.let_all_go()
+  check(all == ["1 Assistant, make it louder when the film starts > Model", "asks Assistant, make it louder when the film starts"])
+}
+test "a mute drops what was still being written down, and what comes after it is heard" {
+  let r = room()
+  let all = _heard(r)
+  r.quiet()
+  r.holds = true
+  r.say("Hey Sail, what is the tallest mountain in Europe")
+  r.quiet()
+  r.say("Hey Sail, half a")
+  r.mute()
+  r.say("Hey Sail, nobody hears this")
+  r.quiet()
+  r.let_all_go()
+  check(all == [])
+  r.unmute()
+  r.quiet()
+  r.say("Hey Sail, what is the deepest lake in Europe")
+  r.quiet()
+  check(all == ["1 Hey Sail, what is the deepest lake in Europe > Wake", "asks Hey Sail, what is the deepest lake in Europe"])
+}
+test "what was heard while Sail talked is gone once it stops" {
+  let r = room()
+  let all = _heard(r)
+  r.quiet()
+  r.holds = true
+  r.say("The capital of Australia is Canberra")
+  r.quiet()
+  r.say("It was chosen")
+  r.hearing().forget_own_voice()
+  r.let_all_go()
+  r.quiet()
+  check(all == [])
+  r.say("Hey Sail, what is the tallest mountain in Europe")
+  r.quiet()
+  check(all.size == 2)
+}
+test "other settings count for what is still being written down, which is heard once" {
+  let r = room()
+  let all = _heard(r)
+  r.quiet()
+  r.holds = true
+  r.say("Hey Jarvis, what is the tallest mountain in Europe")
+  r.quiet()
+  r.change(Config(wake_words: ["jarvis"]))
+  r.let_all_go()
+  check(all == ["1 Hey Jarvis, what is the tallest mountain in Europe > Wake", "asks Hey Jarvis, what is the tallest mountain in Europe"])
+}
+
+test "the sound of a request is there until it is released, with a gap between its parts" {
+  let r = room()
+  r.quiet()
+  r.say("We were talking about it. Hey Sail")
+  r.quiet(20)
+  r.say("How high is the Eiffel Tower")
+  r.quiet(20)
+  let hearing = r.hearing()
+  let both = hearing.recorded([1, 2])
+  let apart = seconds(hearing.recorded([1]).sound) + seconds(hearing.recorded([2]).sound)
+  check(both.called && r.words_in(both.sound) == "We were talking about it. Hey Sail How high is the Eiffel Tower")
+  check((seconds(both.sound) - apart - 0.25).abs < 0.001)
+  check(!hearing.recorded([2]).called)
+  hearing.release([1, 2])
+  check(hearing.recorded([1, 2]).sound.size == 0)
+}
+test "what the gate drops is in no message and no sound of it is kept" {
+  let secret = "My sister left a note with her recipe"
+  let r = room(Config(without_name: true))
+  let told = (why: text) => r.shown.has(why)
+  r.gate = _ => fail "no answer in time"
+  _heard(r)
+  r.quiet()
+  r.say(secret)
+  r.quiet()
+  check(r.stats.model_calls == 1 && told("The local model did not answer (no answer in time)."))
+  r.fails = "it ran out of memory"
+  r.say(secret)
+  r.quiet()
+  check(told("Transcription failed: it ran out of memory"))
+  // Something in the gate breaks.
+  r.meanings = Meanings(_ => fail "the model is gone", (t, all) => fail "the model is gone")
+  r.say(secret)
+  r.quiet()
+  check(told("speech: the model is gone"))
+  check(!r.shown.any(l => l.has("sister") || l.has("recipe")))
+  check(r.hearing().recorded([1, 2, 3]).sound.size == 0)
+  // And it still hears.
+  r.meanings = none
+  r.say("Hey Sail, what is the tallest mountain in Europe")
+  r.quiet()
+  check(r.problems.keys == ["gate"])
+}
+
+// ---- only the user ----
+test "what someone else says is never written down" {
+  let r = room()
+  var written = 0
+  r.writes = _ => written++
+  let all = _heard(r)
+  r.strangers = true
+  r.quiet()
+  r.say("Hey Sail, pause the music")
+  r.quiet()
+  r.say("Hey Sail, what is on my list")
+  r.quiet()
+  check(all == ["1 someone else", "2 someone else"] && written == 0)
+  check(r.hearing().recorded([1, 2]).sound.size == 0)
+}
+test "with a voice to know, the user is heard, and everyone is dropped when Sail cannot tell" {
+  var like: () => [[num]]? = () => [[1]]
+  swap models.is_installed with _ => true
+  swap speaker.load_speaker_model with () => SpeakerModel(_ => like())
+  let r = room(Config(my_voice: MyVoiceOnly(true)))
+  let comparing = Comparing(all => all[0], (parts, mine, other) => parts[0][0] * mine[0], (all, least) => true)
+  let check_voice = VoiceCheck(() => Settings(true, 0.6), comparing, why => { if let w = why { r.shown.add(w) } }, () => {}, Voiceprint(speaker_model, [1]))
+  check_voice.refresh()
+  r.check = check_voice
+  var written = 0
+  r.writes = _ => written++
+  let all = _heard(r)
+  let say = () => { written = 0; all.clear(); r.say("Hey Sail, what is on my list"); r.quiet(200) }
+  r.quiet()
+  say()
+  check(all.size == 2 && written > 0)
+  // Someone else, a sentence too short to tell, a model that breaks, and no voiceprint.
+  like = () => [[0.5]]
+  say()
+  check(all.size == 1 && written == 0)
+  like = () => none
+  say()
+  check(all.size == 1 && written == 0)
+  like = () => fail "the model is gone"
+  say()
+  check(all.size == 1 && written == 0 && r.shown.has("Sail could not compare voices (the model is gone)."))
+  // Sail is muted before it can tell.
+  like = () => { sleep(30); [[0.5]] }
+  written = 0
+  all.clear()
+  r.holds = true
+  r.say("Hey Sail, what is on my list")
+  r.quiet()
+  r.mute()
+  r.let_all_go()
+  check(all.empty && written == 0)
+  r.unmute()
+  like = () => [[1]]
+  check_voice.print = none
+  say()
+  check(all.size == 1 && written == 0)
+}
+test "the sentences of a lesson are not written down" {
+  let r = room()
+  let learned: [num] = []
+  let model = SpeakerModel(s => { learned.add(seconds(s)); none })
+  let voices = VoiceCheck(() => Settings(false, 0.6), no_comparing, why => {}, () => {}, none)
+  voices.lesson = Lesson("me", model)
+  r.check = voices
+  r.writes = _ => fail "it was written down"
+  let all = _heard(r)
+  r.quiet()
+  r.say("The quick brown fox jumps over the lazy dog", 60)
+  r.quiet()
+  check(all == [] && learned.size == 1 && r.shown == [])
+}
+
+// ---- without the name ----
+test "the local model only gets what may have been the name" {
+  let r = room(Config(without_name: false))
+  let asked: [text] = []
+  r.gate = t => { asked.add(t); if t.has("boiling") { ForSail(Ask, true, Model, none, none) } else { nothing_heard } }
+  let all = _heard(r)
+  r.quiet()
+  for t in ["The train was late again", "We left a note at the shop", "The assistant knows the boiling point"] { r.say(t); r.quiet(8 * 31) }
+  check(asked == ["We left a note at the shop", "The assistant knows the boiling point"])
+  check(all.filter(l => l.has(">")) == ["3 The assistant knows the boiling point > Model"])
+}
+test "a request without the name needs silence before it, but an order to the music only needs music" {
+  var plays = false
+  let config = Config()
+  config.tools.music = true
+  let r = room(config)
+  r.music = () => plays
+  r.meanings = _meanings(t => if t.has("down") { VolumeDown } else if t.has("?") { Request } else { Talk })
+  let all = _heard(r)
+  r.quiet(200)
+  r.say("I liked that film")
+  r.quiet(20)
+  r.say("Why is the sky blue?")
+  r.quiet(20)
+  r.say("Turn it down a bit")
+  r.quiet(20)
+  check(!all.any(l => l.has(">")))
+  plays = true
+  r.say("Turn it down a bit")
+  r.quiet(200)
+  check(all.filter(l => l.has(">")) == ["4 Turn it down a bit > Intent"])
+}

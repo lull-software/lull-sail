@@ -1,0 +1,27 @@
+// A stand-in for Silero: it hears speech in every loud frame, and ends it after as much silence as it was told.
+use ../../engine/listener { Detector, loudness }
+
+class _Ear {
+  silence: num
+  _speech: [bytes] = []
+  _quiet = 0
+  _over: [bytes] = []
+  fn accept(frame: bytes) {
+    if loudness(frame) > -30 { _quiet = 0 } else { _quiet++ }
+    if _quiet == 0 || !_speech.empty { _speech.add(frame) }
+    if _quiet * 0.032 >= silence { flush() }
+  }
+  fn flush {
+    if !_speech.empty { _over.add(join_bytes(_speech)) }
+    _speech = []
+  }
+  fn reset {
+    _speech = []
+    _over = []
+    _quiet = 0
+  }
+}
+fn ear(silence: num, speech: num): Detector {
+  let e = _Ear(silence)
+  Detector(f => e.accept(f), () => !e._speech.empty, () => e._over.take(0), () => e.flush(), () => e.reset())
+}

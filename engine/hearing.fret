@@ -1,0 +1,242 @@
+// From sound to the state machine: the listener cuts out speech, the listening model writes it down, and the gate says whether it was for Sail.
+// What was said stays in here. The sound goes once the state machine has no more use for it.
+use ../core/config { Config }
+use ../core/gate { rule_gate }
+use ../core/intent { is_for_sail }
+use ../core/machine/routine { guide_in, phrase_in }
+use ../core/machine/state { Capturing, Event, FollowUp, Heard, Listening, Never, SpeechStarts, State, Stranger, Talking, Thinking }
+use ../core/orders/heard { short_order, steers_music }
+use ../core/protocol { Stats }
+use ../core/routines/phrase { Half, Whole }
+use ../core/text { after }
+use ../core/types { Ask, ForSail, Guides, Intent, OwnPhrase, Utterance, Verdict, nothing_heard }
+use ./audio { seconds, silence }
+use ./clock { Clock }
+use ./listener { Detector, Listener, listener as new_listener }
+use ./my_voice { VoiceCheck }
+
+/// Between the utterances of one request, before it is written down again.
+let _GAP_S = 0.25
+let _without_name: Verdict = ForSail(Ask, true, Intent, none, none)
+
+/// What the intent model says: how likely each label is, and how likely each phrase means the same as a text.
+type Meanings { judge: (text) => [num], alike: (text, [text]) => [num] }
+/// The sound of a request. `called`: it also holds the talk before the name.
+type Recorded { sound: bytes, called: bool }
+
+/// What was heard up to a pause in the speech that is under way.
+class _Pause {
+  text = ""
+  /// The speaker went on, so there is more than `text`.
+  went_on = false
+  /// Sail carried `text` out already.
+  acted = false
+}
+type _Kept { sound: bytes, at: num, called: bool }
+
+class Hearing {
+  detector: (num, num) => Detector
+  clock: Clock
+  config: () => Config
+  machine: () => State
+  apply: (Event) => nothing
+  /// The listening model of this moment.
+  transcribe: (bytes) => text
+  /// None while that model is not there.
+  meanings: () => Meanings?
+  /// The local model, or none when there is none. It fails when it does not answer.
+  gate_model: () => ((text) => Verdict)?
+  music_plays: () => bool
+  voices: VoiceCheck
+  /// Sail reads something aloud right now.
+  talking: () => bool
+  stats: Stats
+  /// Which part has the problem, and what it is, or none when it is over.
+  set_problem: (text, text?) => nothing
+  changed: () => nothing
+  log: (text) => nothing
+
+  _listener: Listener? = none
+  /// The sound of utterances, in memory only, until the state machine releases it.
+  _kept: [int: _Kept] = [:]
+  _last_id = 0
+  /// Goes up when Sail stops talking: speech heard before that was mostly its own voice.
+  _round = 0
+  _pause: _Pause? = none
+  _todo: [() => nothing] = []
+  _works = false
+  _work: job<nothing>? = none
+
+  /// Gets the frames, and cuts out speech.
+  fn listener: Listener {
+    if let it = _listener { return it }
+    let it = new_listener(detector, () => _starts(), s => _segment(s), s => _pauses(s), () => _goes_on())
+    _listener = it
+    it
+  }
+  /// Waits until everything heard so far is handled.
+  fn caught_up { while _works { _work?.wait } }
+  /// Sail stopped talking: what was heard until now was mostly its own voice.
+  fn forget_own_voice {
+    listener().reset()
+    _round++
+  }
+  fn recorded(ids: [int]): Recorded {
+    let found = ids.map(id => _kept[id]).filter(k => k != none)
+    let sound: [bytes] = []
+    for k in found {
+      if !sound.empty { sound.add(silence(_GAP_S)) }
+      sound.add(k.sound)
+    }
+    Recorded(join_bytes(sound), found.any(k => k.called))
+  }
+  fn release(ids: [int]) { for id in ids { _kept.drop(id) } }
+
+  // ---- what the listener hears ----
+  fn _starts {
+    _pause = none
+    apply(SpeechStarts)
+  }
+  fn _segment(sound: bytes) {
+    let at = clock.now()
+    let during = _round
+    let before = _pause
+    _pause = none
+    _later(() => _heard(sound, at, during, before))
+  }
+  fn _pauses(sound: bytes) {
+    // One order per breath: what follows one that was carried out comes with the whole.
+    if !_awaits_request() || _pause?.acted == true { return }
+    let at = clock.now()
+    let during = _round
+    let mine = _Pause()
+    _pause = mine
+    _later(() => _heard_so_far(sound, at, during, mine))
+  }
+  fn _goes_on { if let p = _pause { p.went_on = true } }
+  fn _awaits_request: bool = match machine().phase {
+    Listening => true
+    FollowUp(conversation, route, until) => true
+    Capturing(draft) => !draft.has_content
+    else => false
+  }
+  /// One stretch after the other, in the order they were said.
+  fn _later(work: () => nothing) {
+    _todo.add(work)
+    if !_works { _works = true; _work = start _work_off() }
+  }
+  fn _work_off {
+    // The listener is done with its frame first.
+    sleep(0)
+    while let work = _todo.take(0) { try { work() } catch why { log("speech: {why}") } }
+    _works = false
+  }
+
+  // ---- from sound to a verdict ----
+  fn _write_down(sound: bytes): text {
+    try {
+      let said = transcribe(sound)
+      set_problem("listen", none)
+      said
+    } catch why {
+      set_problem("listen", "Transcription failed: {why}")
+      ""
+    }
+  }
+  /// Carries a short order out in the pause after it, before it is sure that the user stopped.
+  fn _heard_so_far(sound: bytes, at: num, during: int, mine: _Pause) {
+    if mine.went_on || during != _round || voices.lesson != none || !voices.is_user(sound) { return }
+    mine.text = _write_down(sound)
+    if mine.went_on || mine.text == "" || !_awaits_request() { return }
+    let from = _start_of(sound, at)
+    // The rest of one of the user's own phrases may follow.
+    match phrase_in(machine(), mine.text, from) { Half(begun) => return, else => {} }
+    if short_order(mine.text, machine().settings.wake, meanings()?.judge) == none { return }
+    let verdict = _gate(mine.text, at, from)
+    if mine.went_on || during != _round || !_awaits_request() { return }
+    if machine().phase == Listening && !(verdict?.route == Ask && verdict?.complete == true) { return }
+    mine.acted = true
+    _understood(sound, mine.text, at, verdict)
+  }
+  fn _heard(sound: bytes, at: num, during: int, before: _Pause?) {
+    if during != _round { return }
+    stats.utterances++
+    stats.speech_seconds += seconds(sound)
+    if voices.lesson != none { voices.learn(sound); return }
+    let acted = before?.acted == true
+    let whole = before?.went_on == false
+    if acted && whole { return }
+    if !voices.is_user(sound) {
+      if during != _round || machine().muted { return }
+      _last_id++
+      apply(Stranger(_last_id, at))
+      return
+    }
+    let known = if whole { before?.text ?? "" } else { "" }
+    let all = if known != "" { known } else { _write_down(sound) }
+    let said = if acted { after(before?.text ?? "", all) } else { all }
+    if acted && said == "" { return }
+    var verdict = if said == "" { none } else { _gate(said, at, _start_of(sound, at)) }
+    // "Turn it up", which was for Sail, "and open Firefox": the same breath, so also for Sail.
+    if acted && verdict != none && verdict.route == none {
+      if let m = meanings() { if is_for_sail(m.judge(all), infinity) { verdict = _without_name } }
+    }
+    if during == _round { _understood(sound, said, at, verdict) }
+  }
+  fn _understood(sound: bytes, said: text, at: num, verdict: Verdict?) {
+    if verdict?.route != none { stats.gated++ }
+    if machine().muted { return }
+    _last_id++
+    let stale = clock.now() - config().timing.max_capture - 60000
+    for id in _kept.keys { if (_kept[id]?.at ?? 0) < stale { _kept.drop(id) } }
+    _kept[_last_id] = _Kept(sound, at, verdict?.call != none)
+    apply(Heard(Utterance(_last_id, said, at), verdict))
+  }
+  fn _start_of(sound: bytes, at: num) = at - seconds(sound) * 1000
+
+  // ---- the gate ----
+  /// The user's own phrases come before everything Sail knows by itself, such as "wake up".
+  fn _gate(said: text, at: num, from: num): Verdict? {
+    let s = machine()
+    if let guide = guide_in(s, said) { return Guides(guide) }
+    let listens = match s.phase { Thinking(work) => false, Talking(talk) => false, else => true }
+    let over = (s.phase.talk != none || talking()) && s.settings.talk_over != Never
+    let phrase = if listens || over { phrase_in(s, said, from, meanings()?.alike) } else { none }
+    match phrase {
+      Whole(routine, named) => OwnPhrase(routine, named)
+      Half(begun) => (_gate_without(said, at, from) ?? nothing_heard).with_begun(begun)
+      none => _gate_without(said, at, from)
+    }
+  }
+  /// The gate runs while idle, after a reply to catch a switch to the other route, and while Sail talks and may be talked over, to hear its name.
+  fn _gate_without(said: text, at: num, from: num): Verdict? {
+    let s = machine()
+    let idle = s.phase == Listening
+    let over = s.settings.talk_over != Never && match s.phase { Talking(talk) => true, Thinking(work) => talking(), else => false }
+    let follows = match s.phase { FollowUp(conversation, route, until) => true, else => false }
+    if !idle && !follows && !over { return none }
+    let model = if idle { gate_model() } else { none }
+    let rule = rule_gate(said, s.settings.wake, model != none, s.room(at))
+    if idle && rule?.route == none && _for_sail_unnamed(said, from) { return _without_name }
+    if rule != none || model == none { rule } else { _ask_model(model, said) }
+  }
+  /// Whether a sentence without the name is for Sail all the same.
+  fn _for_sail_unnamed(said: text, from: num): bool {
+    let c = config()
+    if !c.without_name { return false }
+    let chances = (meanings() ?? return false).judge(said)
+    is_for_sail(chances, machine().silence_before(from)) || c.tools.music && steers_music(chances, said) && music_plays()
+  }
+  fn _ask_model(model: (text) => Verdict, said: text): Verdict {
+    stats.model_calls++
+    try {
+      let verdict = model(said)
+      set_problem("gate", none)
+      verdict
+    } catch why {
+      set_problem("gate", "The local model did not answer ({why}).")
+      changed()
+      nothing_heard
+    }
+  }
+}
