@@ -1,0 +1,162 @@
+// Sound, as Sail has it everywhere: 16-bit samples of one channel in `bytes`, 16,000 a second from a microphone.
+use ./echo
+use ./echo { Canceller }
+use ./programs { last_words, on_path }
+use files
+use system
+use time
+
+let sample_rate = 16000
+/// 32 ms, the window Silero VAD works on.
+let frame_bytes = 1024
+
+fn seconds(sound: bytes, rate: int = sample_rate) = sound.size / (2 * rate)
+fn silence(seconds: num, rate: int = sample_rate) = new_bytes(2 * (seconds * rate).round)
+/// The sample at a place that counts in samples.
+fn sample(sound: bytes, at: int): int {
+  let n = sound[2 * at] | sound[2 * at + 1] << 8
+  if n > 32767 { n - 65536 } else { n }
+}
+
+// ---- WAV files ----
+fn _read(b: bytes, at: int, size: int) = (0..size).fold(0, (n, i) => n | b[at + i] << 8 * i)
+fn _number(n: int, size: int): bytes {
+  let out = new_bytes(size)
+  for i in 0..size { out[i] = n >> 8 * i & 255 }
+  out
+}
+
+/// A WAV file in memory.
+fn wav(sound: bytes, rate: int = sample_rate): bytes {
+  join_bytes([
+    "RIFF".bytes,
+    _number(36 + sound.size, 4),
+    "WAVEfmt ".bytes,
+    _number(16, 4),
+    _number(1, 2),
+    _number(1, 2),
+    _number(rate, 4),
+    _number(rate * 2, 4),
+    _number(2, 2),
+    _number(16, 2),
+    "data".bytes,
+    _number(sound.size, 4),
+    sound,
+  ])
+}
+/// The sound of a WAV file, which has to be what a microphone gives.
+fn read_wav(path: text): bytes {
+  let b = files.read_bytes(path)
+  if b.size < 12 || b.cut(0, 4).text != "RIFF" || b.cut(8, 12).text != "WAVE" { fail "{path} is not a WAV file" }
+  var at = 12
+  while at + 8 <= b.size {
+    let size = _read(b, at + 4, 4)
+    match b.cut(at, at + 4).text {
+      "fmt " => {
+        let rate = _read(b, at + 12, 4)
+        if _read(b, at + 10, 2) != 1 || rate != sample_rate { fail "{path} must be {sample_rate} Hz mono, it is {rate} Hz" }
+        if _read(b, at + 22, 2) != 16 { fail "{path} must have 16-bit samples" }
+      }
+      "data" => { return b.cut(at + 8, at + 8 + size) }
+      else => {}
+    }
+    at += 8 + size + (size & 1)
+  }
+  fail "{path} holds no sound"
+}
+/// Plays a WAV file as if it came from the microphone: at real speed, or as fast as `on_frame` takes it, which is waited for. Used by the
+/// end-to-end test and for demos. It stops early once `goes_on` says no.
+fn replay(path: text, realtime: bool, on_frame: (bytes) => nothing, goes_on: () => bool = () => true) {
+  let sound = read_wav(path)
+  let from = time.clock()
+  for i in 0..div(sound.size, frame_bytes) {
+    if realtime { sleep(max(from + i * seconds(sound.cut(0, frame_bytes)) * 1000 - time.clock(), 0)) }
+    if !goes_on() { return }
+    on_frame(sound.cut(i * frame_bytes, (i + 1) * frame_bytes))
+  }
+}
+
+// ---- the microphone ----
+/// The first recorder there is, asked for raw samples. None when there is none.
+fn _command(source: text?): [text]? {
+  if on_path("pw-record") != none {
+    let about = "\{ \"application.name\": \"Lull Sail\", \"node.description\": \"Lull Sail\" }"
+    let words = ["pw-record", "--raw", "--rate", "16000", "--channels", "1", "--format", "s16", "--latency", "64ms", "-P", about]
+    return words + (if let s = source { ["--target", s] } else { [] }) + ["-"]
+  }
+  if on_path("parec") != none {
+    return ["parec", "--raw", "--rate=16000", "--channels=1", "--format=s16le"] + if let s = source { ["--device={s}"] } else { [] }
+  }
+  if on_path("arecord") != none {
+    return ["arecord", "-q", "-f", "S16_LE", "-r", "16000", "-c", "1", "-t", "raw"] + if let s = source { ["-D", s] } else { [] }
+  }
+  none
+}
+
+/// The echo of Sail's own voice, which is taken out of what the microphone hears.
+type EchoRemoval {
+  /// The output to remove the echo of, or none when the microphone hears none.
+  output: () => text?
+  /// Where the canceller gets its settings.
+  file: text
+  /// Hears why the canceller cannot start. The microphone is then recorded as it is.
+  failed: (text) => nothing
+}
+
+/// The microphone, from when it opens until `close`. To open it again, make a new one.
+class Microphone {
+  source: text?
+  removal: EchoRemoval? = none
+  /// The output whose echo is removed now.
+  cancels: text? = none
+  _closed = false
+  _recorder: system.Program? = none
+  _canceller: Canceller? = none
+
+  /// Gives each frame to `on_frame` until somebody closes it. Fails when it stops by itself.
+  fn listen(on_frame: (bytes) => nothing) {
+    var target = source
+    if let r = removal { if on_path("pw-record") != none && _cancel(r) { target = echo.source } }
+    if _closed { return }
+    let words = _command(target) ?? fail "No recorder found. Install PipeWire (pw-record), PulseAudio (parec) or ALSA (arecord)."
+    let p = system.launch(system.command(words))
+    _recorder = p
+    p.typed.close()
+    let complaint = start last_words(p.err)
+    var rest = new_bytes(0)
+    while let more = p.out.hear() {
+      let sound = join_bytes([rest, more])
+      let n = div(sound.size, frame_bytes)
+      for i in 0..n { if !_closed { on_frame(sound.cut(i * frame_bytes, (i + 1) * frame_bytes)) } }
+      rest = sound.cut(n * frame_bytes)
+    }
+    let code = p.wait()
+    let why = if _canceller?.running == false { "The echo canceller stopped." } else { "{words[0]} stopped ({code}): {_or(complaint.wait, "no output")}" }
+    if !_closed { close(); fail why }
+  }
+  /// Whether the echo is removed from now on.
+  fn _cancel(r: EchoRemoval): bool {
+    try {
+      let output = r.output() ?? return false
+      if _closed { return false }
+      let c = echo.start_canceller(source, output, r.file)
+      _canceller = c
+      if _closed { c.stop(); return false }
+      cancels = output
+      // Without it the recorder would hear nothing, or another microphone.
+      start { c.ended(); cancels = none; _recorder?.stop() }
+      true
+    } catch why {
+      if !_closed { r.failed(why) }
+      false
+    }
+  }
+  /// Closes the microphone, so that nothing is recorded any more.
+  fn close {
+    _closed = true
+    if let p = _recorder { start p.stop() }
+    _canceller?.stop()
+    cancels = none
+  }
+}
+fn _or(t: text, otherwise: text) = if t == "" { otherwise } else { t }

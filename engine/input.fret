@@ -1,0 +1,112 @@
+// Where the sound comes from: the microphone, which is closed while Sail is muted and tried again when it fails, or a WAV file for tests.
+use ./audio { EchoRemoval, Microphone, replay }
+use ./speakers
+use ./paths
+
+type From = Mic | Recording(path: text, realtime: bool)
+/// What the config says about the sound that comes in.
+type Settings {
+  /// None for the default one.
+  microphone: text?
+  /// The output devices picked for Sail's voice.
+  speakers: [text]
+  /// Only while Sail may be talked over: the canceller costs about 1% of a core.
+  removes_echo: bool
+}
+
+let _RETRY_MS = 5000
+
+class Input {
+  from: From
+  settings: () => Settings
+  muted: () => bool
+  /// Gets each frame. A fast replay waits for it, so that it never runs ahead of transcription.
+  on_frame: (bytes) => nothing
+  /// The sound was or will be cut off, so half a sentence is not to be finished.
+  on_break: () => nothing
+  /// The file is over, with what went wrong.
+  on_end: (text?) => nothing
+  set_problem: (text?) => nothing
+  changed: () => nothing
+  log: (text) => nothing
+  _mic: Microphone? = none
+  _replays = false
+  _broken = false
+  _echo_failed = false
+  _opened = 0
+
+  /// A fast file replay: time moves with the samples.
+  fn audio_clock = match from { Recording(_, realtime) => !realtime, Mic => false }
+  fn on {
+    match from {
+      Recording(path, realtime) => { if !_replays { _replays = true; on_break(); start _replay(path, realtime) } }
+      Mic => { if _mic == none { on_break(); start _listen() } }
+    }
+  }
+  /// Closes the microphone. A file goes on: its frames are ignored while muted.
+  fn off {
+    _opened++
+    let mic = _mic ?? return
+    _mic = none
+    mic.close()
+    on_break()
+  }
+  fn _replay(path: text, realtime: bool) {
+    let why = try { replay(path, realtime, on_frame, () => _replays); none } catch why { why }
+    if _replays { _replays = false; on_end(why) }
+  }
+  fn _listen {
+    _opened++
+    let mine = _opened
+    let mic = _new_microphone()
+    _mic = mic
+    try { mic.listen(f => _heard(f)) } catch why {
+      if _mic != mic { return }
+      _mic = none
+      _broken = true
+      log("microphone: {why}")
+      set_problem(why)
+      changed()
+      // PipeWire restarts, a USB microphone comes back: try again while unmuted.
+      sleep(_RETRY_MS)
+      if mine == _opened && !muted() { on() }
+    }
+  }
+  fn _heard(frame: bytes) {
+    if _broken {
+      _broken = false
+      set_problem(none)
+      changed()
+    }
+    on_frame(frame)
+  }
+  fn _new_microphone: Microphone {
+    let s = settings()
+    let failed = (why: text) => {
+      _echo_failed = true
+      log("echo canceller: {why}. Sail can be talked over on headphones only.")
+    }
+    let removal = EchoRemoval(() => speakers.echo_output(s.speakers), paths.echo_config(), failed)
+    Microphone(s.microphone, if s.removes_echo && !_echo_failed { removal } else { none })
+  }
+  /// The echo canceller runs, for some output.
+  fn cancels_echo = _mic?.cancels != none
+  /// The voice plays where the microphone hears it, so the canceller has to be on that output.
+  fn follow_echo {
+    let s = settings()
+    if _mic == none || _echo_failed || !s.removes_echo { return }
+    let output = try speakers.echo_output(s.speakers) else none
+    if output != none && _mic != none && output != _mic?.cancels { off(); on() }
+  }
+  /// Starts the microphone again with the settings as they are now.
+  fn renew {
+    _echo_failed = false
+    if _mic != none { off(); on() }
+  }
+  fn stop {
+    _replays = false
+    _opened++
+    _mic?.close()
+    _mic = none
+  }
+}
