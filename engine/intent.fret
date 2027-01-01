@@ -1,0 +1,90 @@
+// Runs Sail's own small model (bench/intent): what a sentence is about, and whether it means the same as another one.
+use ./models { model_file }
+use files
+
+rust "intent.rs" {
+  type Encoder {
+    fn line: [num]
+    fn read(ids: [int]): Meaning
+  }
+  fn open(path: text, vocabulary: int, labels: [int]): Encoder
+}
+type Meaning { scores: [num], direction: [num] }
+
+let _MAX_TOKENS = 40
+/// How many labels each model since intent-1 has, the newest first.
+let _LABELS = [17, 11]
+let _MAX_PHRASES = 1000
+
+/// Loads a model that is installed. `plain` writes a text the way the model saw it in training: `model_text` of the core.
+fn load_intent(id: text, plain: (text) => text): IntentModel = intent_model(model_file(id, "weights.bin"), model_file(id, "vocab.txt"), plain)
+fn intent_model(weights: text, vocabulary: text, plain: (text) => text): IntentModel {
+  let vocab: [text: int] = [:]
+  for piece, id in files.read(vocabulary).trim.split("\n") { vocab[piece] = id }
+  IntentModel(open(weights, vocab.size, _LABELS), vocab, plain)
+}
+class IntentModel {
+  encoder: Encoder
+  vocab: [text: int]
+  plain: (text) => text
+  _last: text? = none
+  _meaning = Meaning([], [])
+  _saved: [text: [num]] = [:]
+
+  fn _read(t: text): Meaning {
+    if _last != t {
+      _meaning = encoder.read(word_pieces(plain(t), vocab))
+      _last = t
+    }
+    _meaning
+  }
+  fn _direction(phrase: text): [num] {
+    if let known = _saved[phrase] { return known }
+    let found = _read(phrase).direction
+    if _saved.size >= _MAX_PHRASES { _saved = [:] }
+    _saved[phrase] = found
+    found
+  }
+  /// How likely each label is, in the order of INTENTS in the core. A model from before intent-3 stops at `open_app`.
+  fn judge(t: text): [num] = _chances(_read(t).scores)
+  /// How likely each phrase means the same as the text, 0 to 1. A model from before intent-2 cannot tell and says 0. SAME_COMMAND in the
+  /// core is how sure it must be.
+  fn alike(t: text, phrases: [text]): [num] {
+    let line = encoder.line()
+    if line.empty { return phrases.map(_ => 0.0) }
+    let wanted = phrases.map(p => _direction(p))
+    let mine = _read(t).direction
+    wanted.map(w => {
+      var cosine = 0.0
+      for x, i in w { cosine += x * mine[i] }
+      1 / (1 + exp(-(line[0] * cosine + line[1])))
+    })
+  }
+}
+
+/// BERT's tokens: the longest known piece first, and the rest of a word as "##" pieces.
+fn word_pieces(t: text, vocab: [text: int]): [int] {
+  let id = (piece: text) => vocab[piece] ?? fail "the vocabulary has no {piece}"
+  let found = [id("[CLS]")]
+  for word in t.split(" ").filter(w => w != "") { for piece in _pieces(word, vocab) ?? [id("[UNK]")] { found.add(piece) } }
+  found.cut(0, _MAX_TOKENS - 1) + [id("[SEP]")]
+}
+/// None when a part of the word is not known.
+fn _pieces(word: text, vocab: [text: int]): [int]? {
+  let out: [int] = []
+  var start = 0
+  while start < word.size {
+    let mark = if start > 0 { "##" } else { "" }
+    var end = word.size
+    while end > start && !vocab.has("{mark}{word.cut(start, end)}") { end-- }
+    out.add(vocab["{mark}{word.cut(start, end)}"] ?? return none)
+    start = end
+  }
+  out
+}
+fn _chances(scores: [num]): [num] {
+  let top = scores.fold(scores[0], (a, b) => max(a, b))
+  let e = scores.map(s => exp(s - top))
+  let all = e.sum()
+  e.map(x => x / all)
+}

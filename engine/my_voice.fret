@@ -1,0 +1,146 @@
+// Tells the user from everyone else, and learns what the user sounds like.
+use ./audio { seconds }
+use ./models { install, is_installed }
+use ./paths
+use ./speaker { load_speaker_model, speaker_model, SpeakerModel }
+use files
+use time
+
+/// How long Sail waits for the next sentence while it learns a voice.
+let _TEACH_WAIT_MS = 60000
+/// Sentences of one lesson that match less than this came from two people.
+let _SAME_SPEAKER = 0.5
+
+/// What a voice sounds like, as numbers. Vectors of two models cannot be compared. `other` is someone who sounds like the user.
+type Voiceprint { model: text, mine: [num], other: [num]? = none }
+/// How the core compares voices (core/voiceprint), and how much it wants to hear before it knows one.
+type Comparing {
+  average: ([[num]]) => [num]
+  /// How much the parts of a sentence sound like `mine` and not like `other`, up to 1.
+  score: ([[num]], [num], [num]?) => num
+  same_speaker: ([[num]], num) => bool
+  samples: int = 8
+  min_seconds: num = 1.5
+}
+type Settings {
+  only: bool
+  /// How much speech has to sound like the user.
+  match_from: num
+}
+
+fn read_voiceprint(path: text = paths.voiceprint()): Voiceprint? {
+  let print: Voiceprint = try from_json(files.read(path)) else return none
+  let whole = !print.mine.empty && (print.other == none || print.other?.size == print.mine.size)
+  if whole && print.model == speaker_model { print } else { none }
+}
+fn save_voiceprint(print: Voiceprint, path: text = paths.voiceprint()) {
+  paths.make_private(files.folder_of(path))
+  files.write_private(path, to_json(print))
+}
+
+type Last { score: num, is_match: bool, at: num }
+class Lesson {
+  /// "me" or "other".
+  who: text
+  model: SpeakerModel
+  samples: [[num]] = []
+  over: job<nothing> = later()
+  is_over = false
+  _wait = 0
+  fn end(why: text? = none) {
+    if is_over { return }
+    is_over = true
+    if let w = why { give_up(over, w) } else { give(over, none) }
+  }
+  fn wait_for_sample {
+    _wait++
+    let mine = _wait
+    start {
+      sleep(_TEACH_WAIT_MS)
+      if mine == _wait { end("Sail heard no sentence for a minute, so it stopped. Nothing was saved.") }
+    }
+  }
+}
+
+fn voice_check(settings: () => Settings, comparing: Comparing, set_problem: (text?) => nothing, changed: () => nothing): VoiceCheck {
+  let c = VoiceCheck(settings, comparing, set_problem, changed, read_voiceprint())
+  c.refresh()
+  c
+}
+class VoiceCheck {
+  settings: () => Settings
+  comparing: Comparing
+  set_problem: (text?) => nothing
+  changed: () => nothing
+  print: Voiceprint?
+  /// What it made of the last sentence.
+  last: Last? = none
+  lesson: Lesson? = none
+  _model: SpeakerModel? = none
+
+  /// Follows the settings and a model that just came in.
+  fn refresh {
+    let only = settings().only
+    _model = if only && is_installed(speaker_model) { _model ?? load_speaker_model() } else { none }
+    if !only { last = none }
+    let lost = only && print == none
+    set_problem(if lost { "Sail answers only your voice but does not know it, so it ignores everyone. Run: lull-sail my-voice teach" } else { none })
+  }
+  /// No for everyone when Sail cannot tell, so a missing file or model lets nobody in.
+  fn is_user(sound: bytes): bool {
+    let s = settings()
+    if !s.only { return true }
+    let like = try { _score(sound) } catch why {
+      set_problem("Sail could not compare voices ({why}).")
+      0.0
+    }
+    let is_match = like >= s.match_from
+    last = Last((100 * like).round / 100, is_match, time.now())
+    changed()
+    is_match
+  }
+  fn _score(sound: bytes): num {
+    let parts = _model?.vectors(sound) ?? return 0.0
+    let p = print ?? return 0.0
+    comparing.score(parts, p.mine, p.other)
+  }
+  /// Takes a sentence as one of the lesson that goes on.
+  fn learn(sound: bytes) {
+    let mine = lesson ?? return
+    if seconds(sound) < comparing.min_seconds { return }
+    let parts = mine.model.vectors(sound) ?? return
+    if lesson != mine || mine.is_over { return }
+    mine.samples.add(comparing.average(parts))
+    if mine.samples.size < comparing.samples { mine.wait_for_sample() } else { mine.end() }
+    changed()
+  }
+  /// Learns the voice of "me" or "other" from the sentences that come next, and waits until it knows it.
+  fn teach(who: text) {
+    if who == "other" && print == none { fail "Teach Sail your own voice first." }
+    install(speaker_model)
+    if lesson != none { fail "Sail is learning a voice already." }
+    let mine = Lesson(who, _model ?? load_speaker_model())
+    lesson = mine
+    mine.wait_for_sample()
+    changed()
+    let why = try { mine.over.wait; none } catch why { why }
+    lesson = none
+    changed()
+    if let w = why { fail w }
+    if !comparing.same_speaker(mine.samples, _SAME_SPEAKER) {
+      fail "The sentences did not all sound like one person. Nothing was saved. Try again with nobody else talking."
+    }
+    let learned = comparing.average(mine.samples)
+    let new = match print {
+      none => Voiceprint(speaker_model, learned)
+      else => if who == "me" { Voiceprint(speaker_model, learned, print?.other) } else { Voiceprint(speaker_model, print?.mine ?? [], learned) }
+    }
+    print = new
+    save_voiceprint(new)
+  }
+  fn stop_lesson(why: text) { lesson?.end(why) }
+  fn forget {
+    files.remove(paths.voiceprint())
+    print = none
+  }
+}
