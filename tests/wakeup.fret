@@ -1,0 +1,60 @@
+// Waking Sail without its name: "wake up, daddy's home".
+use ../core/gate { rule_gate }
+use ../core/machine/machine { step }
+use ../core/machine/state { Heard, State }
+use ../core/prompts { instructions_for }
+use ../core/types { Ask, ForSail, Room, Utterance, WakeUp }
+use ./common/story { ambient, fresh, heard, run, settings }
+
+type Talk { at: num, words: text }
+/// Hears each sentence at its time and tells which ones woke Sail.
+fn _woke(talk: [Talk], s: State = fresh()): [text] {
+  let out: [text] = []
+  for t in talk {
+    let verdict = rule_gate(t.words, s.settings.wake, false, s.room(t.at)) ?? fail "no model here"
+    if verdict.route != none { out.add(t.words) }
+    step(s, Heard(Utterance(1, t.words, t.at), verdict), t.at)
+  }
+  out
+}
+let _chat = Talk(0, "Did you feed the cat this morning")
+let _minute = 60000
+
+test "hears \"wake up, daddy's home\" at any time, as a whole request" {
+  let calls = [
+    "Wake up, daddy's home.", "Wake up, Daddy is home!", "Wake up, we've got work to do.", "Wakker worden, ik ben thuis.",
+    "Wakkerwoord ik ben thuis.", "Wakker wordt, ik ben thuis.", "Good morning, Sail.", "Wake up, sale.",
+  ]
+  check(calls.filter(words => _woke([_chat, Talk(5000, words)]) != [words]) == [])
+  let whole = ForSail(Ask, true, WakeUp, none, none)
+  check(calls.filter(words => rule_gate(words, settings.wake, true, Room(false, "")) != whole) == [])
+  check(_woke([_chat, Talk(5000, "Wake up, Sail, what's the weather?")]).size == 1)
+}
+test "hears the two halves with a pause between them" {
+  check(_woke([_chat, Talk(5000, "Wake up."), Talk(7000, "Daddy's home.")]) == ["Daddy's home."])
+  check(_woke([_chat, Talk(5000, "Wake up."), Talk(30000, "Daddy's home.")]) == [])
+}
+test "takes looser words only when nobody has spoken for five minutes" {
+  let calls = ["I'm back.", "Are you there?", "Rise and shine.", "Systems on, I am at my desk", "Ben je daar nog?"]
+  check(calls.filter(words => _woke([_chat, Talk(_minute, words)]) != []) == [])
+  check(calls.filter(words => _woke([_chat, Talk(5 * _minute, words)]) != [words]) == [])
+  check(calls.filter(words => _woke([Talk(0, words)]) != [words]) == [])
+}
+test "leaves people to each other, also after a quiet while" {
+  let others = [
+    "Wake up, sweetie, you'll be late for school.", "Daddy's home, kids!", "Wake up, Neo.", "Hello?", "Good morning.", "I'm in sales.",
+    "Wake me up at seven tomorrow.", "Is papa al thuis?",
+  ]
+  check(others.filter(words => _woke([Talk(0, words)]) != []) == [])
+}
+test "is off when the user turned it off, and keeps no text of talk that was not a call" {
+  let off = copy(settings)
+  off.wake_up = false
+  check(_woke([Talk(0, "Wake up, daddy's home.")], fresh(off)) == [])
+  let s = run([heard(0, _chat.words, ambient)]).after
+  check(s.recent.empty && s.last_heard?.call == "" && s.last_heard?.begun == none)
+}
+test "tells the provider how to answer a call" {
+  check(instructions_for(Ask, ["sail"]).has("wake up, daddy's home") && !instructions_for(Ask, ["sail"]).has("only wakes you"))
+  check(instructions_for(Ask, ["sail"], ["The weather"]).has("only wakes you"))
+}
