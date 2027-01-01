@@ -1,0 +1,40 @@
+// What `lull-sail mcp` runs: Sail's own MCP server, with the groups of tools that are on.
+use ../core/tools { describe_tool }
+use ./commands { command_tools, describe_command }
+use ./desktop { describe_desktop, desktop_tools }
+use ./mcp { Asking, Daemon, Tool, approve_tool, serve_mcp }
+use ./recall { recall_tool }
+use ./source_tool { describe_source, source_tool }
+use ./t3 { describe_t3, t3_tools }
+use ./text_files { TextFiles }
+use ./timer_tools { timer_tools }
+use ./weather { WeatherService }
+use ./welcome { describe_welcome, welcome_tool }
+use json { Json }
+use system
+
+/// Serves until Claude hangs up. `call` asks the daemon something and gives its answer, or fails with its message.
+fn serve_own_tools(call: (text, Json) => Json, version: text, weather = WeatherService()) { serve_mcp(own_tools(call, weather), version) }
+
+/// The daemon that started this sets a variable for each group of tools that is on.
+fn own_tools(call: (text, Json) => Json, weather: WeatherService): [Tool] {
+  let daemon = Daemon(call)
+  let text_files = TextFiles(daemon)
+  let on = (group: text) => system.env("LULL_{group}") == "1"
+  let t3 = on("T3")
+  let desktop = on("DESKTOP")
+  let describe = (tool: text, input: Json) => {
+    describe_welcome(tool, input) ?? describe_command(daemon, tool, input) ?? describe_source(tool, input) ?? text_files.describe(tool, input) ??
+      (if t3 { describe_t3(tool, input) } else { none }) ?? (if desktop { describe_desktop(tool, input) } else { none }) ?? _plainly(tool, input)
+  }
+  let tools = [approve_tool(daemon, describe), welcome_tool(daemon)] + command_tools(daemon) + timer_tools(daemon) +
+    [source_tool(daemon, weather)] + text_files.tools
+  if t3 { for tool in t3_tools(daemon) { tools.add(tool) } }
+  if desktop { for tool in desktop_tools() { tools.add(tool) } }
+  if on("RECALL") { tools.add(recall_tool(daemon)) }
+  tools
+}
+fn _plainly(tool: text, input: Json): Asking {
+  let it = describe_tool(tool, input)
+  Asking(it.title, it.detail)
+}

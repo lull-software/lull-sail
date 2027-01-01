@@ -1,0 +1,174 @@
+// The apps and the volume of this computer. Each tool runs one fixed program with arguments Sail checked, so Claude never runs a command
+// of its own.
+use ../core/fields { object }
+use ../core/messages { clip }
+use ../core/orders/command { QuickCommand }
+use ../core/orders/open_app { app_in }
+use ../core/orders/plan { volume_step }
+use ../core/pattern { pattern }
+use ../core/spoken { Dutch, Lang }
+use ./mcp { Asking, Tool, field, full_name, takes }
+use ./names { words_of }
+use ./paths { given, home }
+use ./programs { on_path, run_command }
+use files
+use json { Json, Number, Words }
+
+/// What came of an order that Sail carried out itself. Without a `reply` it went wrong halfway, and the provider hears so in `note`.
+type Happened { reply: text?, note: text }
+
+// ---- apps ----
+type App { id: text, name: text, file: text }
+
+/// The name a launcher shows for an entry. None for one that it hides.
+fn entry_name(entry: text): text? {
+  let fields: [text: text] = [:]
+  var inside = false
+  for line in entry.lines {
+    if line.starts("[") {
+      if inside { break }
+      inside = line.trim == "[Desktop Entry]"
+    } else if inside {
+      let parts = line.around("=") ?? continue
+      let key = parts[0].trim
+      if line.starts(key) && !fields.has(key) { fields[key] = parts[1].trim }
+    }
+  }
+  if fields["Type"] != "Application" || fields["NoDisplay"] == "true" || fields["Hidden"] == "true" || fields["Name"] == "" { none }
+  else { fields["Name"] }
+}
+
+/// Every `.desktop` file in a folder, by its path in there. `above` are the folders it is in, for a link that leads back to one.
+fn _entries(folder: text, within = "", above: [text] = []): [text] {
+  let here = try files.full(folder) else return []
+  if above.has(here) { return [] }
+  let out: [text] = []
+  for entry in try files.list(folder) else [] {
+    let name = within + entry.name
+    if name.ends(".desktop") { out.add(name) }
+    else { for inner in _entries("{folder}/{entry.name}", "{name}/", above + [here]) { out.add(inner) } }
+  }
+  out
+}
+/// The user's own folder comes first, and its entries hide the system's, as in a launcher.
+fn list_apps: [App] {
+  let own = given("XDG_DATA_HOME") ?? "{home()}/.local/share"
+  let seen: [text: App?] = [:]
+  for place in [own] + (given("XDG_DATA_DIRS") ?? "/usr/local/share:/usr/share").split(":") {
+    let folder = "{place}/applications"
+    for path in _entries(folder).sort() {
+      let id = path.replace("/", "-")
+      if seen.has(id) { continue }
+      let file = "{folder}/{path}"
+      let name = try entry_name(files.read(file)) else none
+      seen[id] = if name != none { App(id, name, file) } else { none }
+    }
+  }
+  seen.values.filter(app => app != none)
+}
+
+fn _plain(name: text) = words_of(if name.lower.ends(".desktop") { name.cut(0, -8) } else { name }).join(" ")
+/// The apps a name may mean: one when it is sure.
+fn find_apps(apps: [App], name: text): [App] {
+  let want = _plain(name)
+  if want == "" { return [] }
+  let called = (app: App) => [_plain(app.name), _plain(app.id)]
+  if let exact = apps.pick(app => called(app).any(w => w == want || w.ends(" {want}"))) { return [exact] }
+  apps.filter(app => called(app).any(w => w.has(want)))
+}
+
+/// Starts the app in a unit of its own, so it outlives Sail's service and Claude Code.
+fn _launch(app: App, run: (text, [text]) => text) {
+  if on_path("uwsm") != none { run("uwsm", ["app", "-t", "service", "--", app.id]) }
+  else { run("systemd-run", ["--user", "--collect", "--quiet", "-p", "ExitType=cgroup", "--", "gio", "launch", app.file]) }
+}
+
+/// Opens the installed app with this name, and says what it opened.
+fn open_app(name: text, run: (text, [text]) => text = run_command, apps: [App] = list_apps()): text {
+  let found = find_apps(apps, name)
+  if found.empty { fail "No app is called \"{clip(name, 80)}\"." }
+  if found.size > 1 { fail "More than one app has that name: {found.cut(0, 8).map(a => a.name).join(", ")}. Pick one." }
+  _launch(found[0], run)
+  "Opened {found[0].name}."
+}
+
+/// Opens the app a sentence names. None when it does not name exactly one. `start` is asked just before, and can still call it off.
+fn open_named(t: text, lang: Lang, start: () => bool, run: (text, [text]) => text = run_command, apps: [App] = list_apps()): Happened? {
+  let app = apps[app_in(apps.map(a => a.name), t) ?? return none]
+  if !start() { return none }
+  try { _launch(app, run) } catch { return Happened(none, "tried to open {app.name}, but it did not start") }
+  Happened(if lang == Dutch { "✓ {app.name} geopend." } else { "✓ Opened {app.name}." }, "opened {app.name}")
+}
+
+// ---- the volume ----
+let _sink = "@DEFAULT_AUDIO_SINK@"
+
+/// Sets the volume of the default output, which also unmutes it.
+fn set_level(percent: num, run: (text, [text]) => text = run_command) {
+  run("wpctl", ["set-volume", "-l", "1.0", _sink, (percent / 100).fixed(2)])
+  run("wpctl", ["set-mute", _sink, "0"])
+}
+
+type Volume { level: int, muted: bool }
+let _volume = pattern(`Volume:\\s*([\\d.]+)(\\s*\\[MUTED\\])?`)
+fn parse_volume(out: text): Volume? {
+  let hit = _volume.find(out) ?? return none
+  Volume(((hit.group(1)?.num ?? return none) * 100).round, hit.group(2) != none)
+}
+
+/// Changes the volume of the default output, for "louder" while Lull Music plays nothing.
+fn quick_volume(command: QuickCommand, start: () => bool, run: (text, [text]) => text = run_command): Happened? {
+  let now = parse_volume(try run("wpctl", ["get-volume", _sink]) else "") ?? return none
+  let to = volume_step(command.order, now.level) ?? return none
+  if !start() { return none }
+  try { set_level(to, run) } catch { return Happened(none, "tried to set the volume to {to}%, but it may not have worked") }
+  Happened(
+    if command.lang == Dutch { "✓ Volume op {to}%." } else { "✓ Volume at {to}%." },
+    "changed the volume of the computer from {now.level}% to {to}%",
+  )
+}
+
+// ---- for Claude ----
+/// The question for a tool here that changes something. None for any other tool.
+fn describe_desktop(tool: text, input: Json): Asking? {
+  if tool == full_name("open_app") {
+    let name = clip(input.words("name") ?? "", 200)
+    return Asking("Open {if name == "" { "an app" } else { name }}")
+  }
+  if tool != full_name("set_volume") { return none }
+  if input.yes("mute") == true { return Asking("Mute the sound") }
+  Asking(if let level = input.number("level") { "Set the volume to {level.round}%" } else { "Change the volume" })
+}
+
+fn desktop_tools(run: (text, [text]) => text = run_command, apps: () => [App] = list_apps): [Tool] {
+  let say_volume = () => {
+    let now = parse_volume(run("wpctl", ["get-volume", _sink])) ?? fail "PipeWire did not say the volume."
+    if now.muted { "The sound is muted, at {now.level}%." } else { "The volume is {now.level}%." }
+  }
+  let between = (low: int, high: int) => object(["type": Words("number"), "minimum": Number(low), "maximum": Number(high)])
+  [
+    Tool("get_volume", "Says how loud the default output is.", takes(), args => say_volume(), reads: true),
+    Tool(
+      "open_app",
+      "Opens an installed app by the name its launcher shows, such as Firefox or Spotify. The user may be asked first.",
+      takes(["name": field("string", "The name of the app.")], ["name"]), args => open_app(args.words("name") ?? "", run, apps()),
+    ),
+    Tool(
+      "set_volume",
+      "Sets the volume of the default output: to a level from 0 to 100, or up or down by a change, which also unmutes it; or mutes or " +
+        "unmutes it. The user may be asked first.",
+      takes(["level": between(0, 100), "change": between(-100, 100), "mute": field("boolean")]),
+      args => {
+        let change = args.number("change") ?? 0
+        let mute = args.yes("mute")
+        if let level = args.number("level") {
+          run("wpctl", ["set-volume", "-l", "1.0", _sink, (level.clamp(0, 100).round / 100).fixed(2)])
+        } else if change != 0 {
+          run("wpctl", ["set-volume", "-l", "1.0", _sink, "{change.clamp(-100, 100).round.abs}%{if change > 0 { "+" } else { "-" }}"])
+        } else if mute == none { fail "Give a level, a change or mute." }
+        run("wpctl", ["set-mute", _sink, if mute == true { "1" } else { "0" }])
+        say_volume()
+      },
+    ),
+  ]
+}

@@ -1,0 +1,24 @@
+// A daemon for Sail's own tools, which only remembers what they asked of it.
+use ../../core/config { Config }
+use ../../core/fields { object }
+use ../../engine/mcp { Daemon, Tool }
+use json
+use json { Json, Words }
+
+class Asked {
+  config = Config()
+  /// What it says to a method other than `config`.
+  answers: [text: text] = [:]
+  /// The patches that `configure` got, as they were written.
+  patches: [text] = []
+  asked: [text] = []
+  fn daemon = Daemon((method, params) => {
+    if method == "config" { return object(["path": Words("config.json"), "config": config.json]) }
+    if method == "configure" { patches.add(params.at("patch").text()) } else { asked.add("{method} {params.text()}") }
+    json.read(answers[method] ?? "null")
+  })
+}
+fn call_tool(tools: [Tool], name: text, args: text = "\{}"): text {
+  let tool = tools.pick(t => t.name == name) ?? fail "there is no tool {name}"
+  tool.call(json.read(args))
+}

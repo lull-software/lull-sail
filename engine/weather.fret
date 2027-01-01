@@ -1,0 +1,98 @@
+// The weather and the clock of a town, from open-meteo.com. It gets the name of the town and nothing else. Free for personal use, no
+// account, CC BY 4.0.
+use ../core/lookup/weather { Forecast, Hour, RightNow }
+use ./programs { unless_over }
+use json
+use json { Json }
+use time
+use web
+
+type Town {
+  name: text
+  /// "Antwerp, Flanders, Belgium", to tell towns with one name apart.
+  label: text
+  latitude: num
+  longitude: num
+  time_zone: text
+}
+
+let _patience = 4000
+let _fresh = 10 * 60000
+
+fn _get_json(url: text): Json {
+  let answer: job<Json> = later()
+  var over = false
+  unless_over(_patience, () => over, () => give_up(answer, "open-meteo.com did not answer in time"))
+  start {
+    try {
+      let reply = web.get(url)
+      if !reply.ok { fail "open-meteo.com answered {reply.status}" }
+      give(answer, json.read(reply.text))
+    } catch why { give_up(answer, why) }
+    over = true
+  }
+  answer.wait
+}
+
+type _Kept { at: num, forecast: Forecast }
+class WeatherService {
+  get: (text) => Json = _get_json
+  _towns: [text: [Town]] = [:]
+  _forecasts: [text: _Kept] = [:]
+
+  /// Towns by that name, the best known first. "Antwerp, Ohio" finds the one in Ohio.
+  fn towns(wanted: text): [Town] {
+    if let known = _towns[wanted.lower] { return known }
+    let parts = wanted.split(",").map(p => p.trim)
+    let answer = get("https://geocoding-api.open-meteo.com/v1/search?name={web.escape(parts[0])}&count=10&language=en&format=json")
+    let found: [Town] = []
+    for r in answer.list("results") {
+      // A country or a region has no weather of its own.
+      if !(r.words("feature_code") ?? "").starts("PPL") { continue }
+      let around = [r.words("admin1") ?? "", r.words("country") ?? ""].filter(w => w != "")
+      if !parts.cut(1).all(where => around.any(a => a.lower == where.lower)) { continue }
+      let name = r.words("name") ?? continue
+      found.add(Town(
+        name, ([name] + around).join(", "), r.number("latitude") ?? continue, r.number("longitude") ?? continue,
+        r.words("timezone") ?? continue,
+      ))
+    }
+    if _towns.size > 100 { _towns = [:] }
+    _towns[wanted.lower] = found
+    found
+  }
+
+  fn forecast(town: Town): Forecast {
+    let place = "latitude={town.latitude}&longitude={town.longitude}"
+    if let last = _forecasts[place] { if time.now() - last.at < _fresh { return last.forecast } }
+    let answer = get(
+      "https://api.open-meteo.com/v1/forecast?{place}&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m" +
+        "&hourly=temperature_2m,precipitation_probability,precipitation,weather_code,wind_speed_10m&timezone=auto&forecast_days=8",
+    )
+    let forecast = _forecast(answer)
+    if _forecasts.size > 20 { _forecasts = [:] }
+    _forecasts[place] = _Kept(time.now(), forecast)
+    forecast
+  }
+}
+
+fn _forecast(answer: Json): Forecast {
+  let now = answer.at("current")
+  let hours = answer.at("hourly")
+  let of = (name: text) => now.number(name) ?? 0
+  let temperatures = hours.list("temperature_2m")
+  let chances = hours.list("precipitation_probability")
+  let rain = hours.list("precipitation")
+  let codes = hours.list("weather_code")
+  let winds = hours.list("wind_speed_10m")
+  let at = (values: [Json], i: int) => values.at(i)?.number() ?? 0
+  Forecast(
+    RightNow(
+      now.words("time") ?? fail "open-meteo.com gave no weather", of("temperature_2m"), of("apparent_temperature"), of("weather_code").round,
+      of("wind_speed_10m"),
+    ),
+    hours.list("time").map((t, i) => Hour(
+      t.words() ?? "", at(temperatures, i), at(chances, i), at(rain, i), at(codes, i).round, at(winds, i),
+    )),
+  )
+}

@@ -1,14 +1,10 @@
 // Every model Sail can download, and the library that runs them, pinned by the SHA-256 of each file it loads. A file whose hash does not
 // match is removed and never loaded.
+use ./disk { create }
 use ./paths
 use files
 use system
 use web
-
-rust "disk.rs" {
-  type Out { fn add(part: bytes) }
-  fn create(path: text): Out
-}
 
 let _SHERPA = "https://github.com/k2-fsa/sherpa-onnx/releases/download"
 let _NPM = "https://registry.npmjs.org"

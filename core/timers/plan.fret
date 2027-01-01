@@ -15,7 +15,7 @@ type TimerPlan {
 }
 
 /// "Pasta", or "10 minutes" for a timer without a name.
-fn timer_title(t: Timer, lang: Lang = English): text = if let name = t.name { capital(name) } else { duration(t.seconds, lang) }
+fn timer_title(t, lang: Lang = English): text = if let name = t.name { capital(name) } else { duration(t.seconds, lang) }
 
 fn _meant(timers: [Timer], which: Which): [Timer] = timers.filter(t => {
   let named = which.name == none || t.name?.lower == which.name

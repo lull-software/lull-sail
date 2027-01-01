@@ -1,0 +1,115 @@
+// The apps and the volume, on a computer that stands in for the real one.
+use ../core/orders/command { Bit, Pause, QuickCommand, VolumeUp }
+use ../core/spoken { Dutch, English }
+use ../engine/desktop { App, Happened, describe_desktop, desktop_tools, entry_name, find_apps, list_apps, open_named, parse_volume, quick_volume }
+use ./kit/daemon { call_tool }
+use ./kit/stand_ins { new_folder, stand_in, why }
+use files
+use json
+use system
+
+let _apps = [
+  App("org.mozilla.firefox.desktop", "Firefox", "/a/firefox.desktop"), App("spotify.desktop", "Spotify", "/a/spotify.desktop"),
+  App("code.desktop", "Visual Studio Code", "/a/code.desktop"), App("org.gnome.Calculator.desktop", "Calculator", "/a/calc.desktop"),
+  App("org.kde.kcalc.desktop", "KCalc", "/a/kcalc.desktop"),
+]
+fn _entry(name: text, more = "") = "[Desktop Entry]\nType=Application\nName={name}\nExec={name.lower} %U\n{more}"
+
+class _Computer {
+  calls: [text] = []
+  volume = 0.4
+  muted = false
+  fn run(name: text, args: [text]): text {
+    calls.add(([name] + args).join(" "))
+    let last = args.last ?? ""
+    match args[0] {
+      "get-volume" => return "Volume: {volume.fixed(2)}{if muted { " [MUTED]" } else { "" }}\n"
+      "set-volume" => if last.has("%") {
+        let by = (last.split("%")[0].num ?? 0) / 100
+        volume += if last.ends("+") { by } else { -by }
+      } else { volume = last.num ?? 0 }
+      "set-mute" => { muted = last == "1" }
+      else => {}
+    }
+    ""
+  }
+  fn call(tool: text, args: text = "\{}"): text = call_tool(desktop_tools((n, a) => run(n, a), () => _apps), tool, args)
+}
+
+test "reads the name a launcher shows, and skips entries it hides" {
+  check(entry_name(_entry("Firefox", "\n[Desktop Action new]\nName=New Window\n")) == "Firefox")
+  check([_entry("Helper", "NoDisplay=true\n"), _entry("Gone", "Hidden=true\n"), "[Desktop Entry]\nType=Link\nName=Docs\n", "Name=Loose\n"].all(e => entry_name(e) == none))
+}
+test "lists the apps of every data folder, the user's own first" {
+  let folder = new_folder()
+  let put = (file: text, what: text) => { files.make_folder(files.folder_of("{folder}/{file}")); files.write("{folder}/{file}", what) }
+  put("system/applications/firefox.desktop", _entry("Firefox"))
+  put("system/applications/nvim.desktop", _entry("Neovim"))
+  put("system/applications/kde/dolphin.desktop", _entry("Dolphin"))
+  put("own/applications/nvim.desktop", _entry("Neovim", "NoDisplay=true\n"))
+  put("own/applications/notes.txt", "not an app")
+  swap system.env with n => match n { "XDG_DATA_HOME" => "{folder}/own", "XDG_DATA_DIRS" => "{folder}/system", else => system.env(n) }
+  check(list_apps().map(a => "{a.id} {a.name}") == ["firefox.desktop Firefox", "kde-dolphin.desktop Dolphin"])
+}
+test "finds an app by its name or the last word of its id, and lists the ones a part could be" {
+  let find = (name: text) => find_apps(_apps, name).map(a => a.name)
+  check(["firefox", "Spotify.", "code", "spot"].map(find) == [["Firefox"], ["Spotify"], ["Visual Studio Code"], ["Spotify"]])
+  check(find("calc") == ["Calculator", "KCalc"] && find("photoshop").empty && find("  ").empty)
+}
+test "starts an app in a unit of its own, never in Sail's" {
+  let folder = new_folder()
+  swap system.env with n => if n == "PATH" { "{folder}/bin" } else { system.env(n) }
+  let here = _Computer()
+  check(here.call("open_app", `{"name":"firefox"}`) == "Opened Firefox.")
+  stand_in(folder, "uwsm", "exit 0")
+  here.call("open_app", `{"name":"firefox"}`)
+  check(here.calls == [
+    "systemd-run --user --collect --quiet -p ExitType=cgroup -- gio launch /a/firefox.desktop", "uwsm app -t service -- org.mozilla.firefox.desktop",
+  ])
+}
+test "opens the app a sentence names, and says so when it did not start" {
+  let here = _Computer()
+  let run = (n: text, a: [text]) => here.run(n, a)
+  check(open_named("open Spotify", English, () => true, run, _apps) == Happened("✓ Opened Spotify.", "opened Spotify"))
+  check(open_named("open Spotify", Dutch, () => true, run, _apps)?.reply == "✓ Spotify geopend.")
+  check(open_named("open Photoshop", English, () => true, run, _apps) == none && open_named("open Spotify", English, () => false, run, _apps) == none)
+  check(here.calls.size == 2)
+  let broken = open_named("open Spotify", English, () => true, (n, a) => fail "no", _apps)
+  check(broken == Happened(none, "tried to open Spotify, but it did not start"))
+}
+test "steps the volume from where it stands" {
+  let here = _Computer()
+  let run = (n: text, a: [text]) => here.run(n, a)
+  let louder = QuickCommand(VolumeUp(Bit), English, true)
+  check(quick_volume(louder, () => true, run)?.reply == "✓ Volume at 48%.")
+  check(here.calls.has("wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 0.48"))
+  check(quick_volume(QuickCommand(Pause, English, true), () => true, run) == none && quick_volume(louder, () => false, run) == none)
+  check(quick_volume(louder, () => true, (n, a) => fail "no wpctl") == none)
+  check(here.calls.filter(c => c.has("set-volume")).size == 1)
+}
+test "says so when a name fits no app or several" {
+  let here = _Computer()
+  check(why(() => here.call("open_app", `{"name":"calc"}`)) == "More than one app has that name: Calculator, KCalc. Pick one.")
+  check(why(() => here.call("open_app", `{"name":"paint"}`)) == "No app is called \"paint\".")
+  check(here.calls.empty)
+}
+test "sets, changes, mutes and unmutes the volume, and reads it back" {
+  let here = _Computer()
+  check(here.call("get_volume") == "The volume is 40%.")
+  let said = [`{"mute":true}`, `{"level":30}`, `{"change":-10}`, `{"level":250}`].map(args => here.call("set_volume", args))
+  check(said == ["The sound is muted, at 40%.", "The volume is 30%.", "The volume is 20%.", "The volume is 100%."])
+  check(why(() => here.call("set_volume")) == "Give a level, a change or mute.")
+  check(here.calls.filter(c => c.starts("wpctl set")).map(c => c.cut(6)) == [
+    "set-mute @DEFAULT_AUDIO_SINK@ 1", "set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 0.30", "set-mute @DEFAULT_AUDIO_SINK@ 0",
+    "set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 10%-", "set-mute @DEFAULT_AUDIO_SINK@ 0", "set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 1.00",
+    "set-mute @DEFAULT_AUDIO_SINK@ 0",
+  ])
+  check(desktop_tools().filter(t => t.reads).map(t => t.name) == ["get_volume"])
+  check(parse_volume("Volume: 0.35 [MUTED]")?.muted == true && parse_volume("nothing") == none)
+}
+test "asks in the words the user would use, after a web page or an email" {
+  let title = (tool: text, input: text) => describe_desktop("mcp__lull__{tool}", json.read(input))?.title
+  check(title("open_app", `{"name":"Spotify"}`) == "Open Spotify" && title("open_app", "\{}") == "Open an app")
+  check(title("set_volume", `{"level":30}`) == "Set the volume to 30%" && title("set_volume", `{"mute":true}`) == "Mute the sound")
+  check(title("get_volume", "\{}") == none)
+}

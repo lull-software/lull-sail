@@ -1,0 +1,102 @@
+// The files Claude may read: finding the one the user names, asking for it, and reading no other.
+use ../core/config { Config, Tools }
+use ../engine/mcp { Asking }
+use ../engine/text_files { TextFiles, find_files, network_mounts }
+use ./kit/daemon { Asked, call_tool }
+use ./kit/stand_ins { new_folder, why }
+use files
+use json
+
+use system
+
+/// A home folder. Each file is changed at so many seconds after 1970.
+fn _home: text {
+  let home = files.full(new_folder())
+  for file, at in [
+    "Notes/To-do.md": 1000, "Work/app/TODO.md": 500, "Notes/Groceries list.txt": 1000, "Notes/todo archive.md": 9000,
+    "Work/node_modules/x/todo.md": 9000, ".cache/todo.md": 9000, "Drive/todo.md": 9000, ".ssh/id_rsa": 1000,
+  ] { _put("{home}/{file}", "what {file} says", at) }
+  home
+}
+fn _put(file: text, what: text, at: int) {
+  files.make_folder(files.folder_of(file))
+  files.write(file, what)
+  system.run("touch -d @{at} {file}")
+}
+fn _short(home: text, all: [text]) = all.map(f => f.cut(home.size + 1))
+
+test "takes the words the user said, however the file spells them" {
+  let home = _home()
+  let find = (wanted: text) => _short(home, find_files(wanted, home, ["{home}/Drive"]))
+  let all = ["Notes/To-do.md", "Work/app/TODO.md", "Notes/todo archive.md"]
+  check(find("todo") == all && find("to do.md") == all)
+  check(find("work todo") == ["Work/app/TODO.md"] && find("groceries") == ["Notes/Groceries list.txt"])
+  check(["Notes", "taxes", "?", ""].all(w => find(w).empty))
+}
+test "takes a path, only to a Markdown or text file" {
+  let home = _home()
+  let find = (wanted: text) => _short(home, find_files(wanted, home, []))
+  check(find("~/Work/app/TODO.md") == ["Work/app/TODO.md"] && find("~/Work/../Drive/todo.md") == ["Drive/todo.md"])
+  check(find("{home}/Drive/todo.md") == ["Drive/todo.md"])
+  system.run("ln -s {home}/.ssh/id_rsa {home}/link.md")
+  check(["{home}/.ssh/id_rsa", "~/link.md", "~/Notes", "~/gone.md"].all(w => find(w).empty))
+}
+test "knows network drives, which are too slow to search" {
+  let info = [
+    "29 1 0:26 /@ / rw shared:1 - btrfs /dev/mapper/root rw",
+    `80 29 0:60 / /home/you/Google\\040Drive rw shared:9 - fuse.rclone drive: rw`, "81 29 0:61 / /home/you/nas rw - nfs4 nas:/ rw",
+  ]
+  check(network_mounts(info.join("\n")) == ["/home/you/Google Drive", "/home/you/nas"])
+}
+
+class _Setup {
+  home: text
+  asked = Asked()
+  _files: TextFiles? = none
+  fn files: TextFiles { _files ??= TextFiles(asked.daemon(), home); _files ?? fail "none" }
+  fn ask(name: text): Asking? = files().describe("mcp__lull__allow_file", json.read("\{\"name\":{to_json(name)}}"))
+  fn allow(name: text): text = call_tool(files().tools, "allow_file", "\{\"name\":{to_json(name)}}")
+  fn read(path: text): text = call_tool(files().tools, "read_file", "\{\"path\":{to_json(path)}}")
+}
+
+test "asks with the whole path, then opens that file and no other" {
+  let it = _Setup(_home())
+  check(why(() => it.allow("groceries")) == "The user was not asked about that file.")
+  let asking = it.ask("groceries")
+  check(asking?.title == "Read ~/Notes/Groceries list.txt" && asking?.choices == none)
+  // A better match that turns up while the user decides is not the one they said yes to.
+  _put("{it.home}/groceries.md", "", 20000)
+  check(it.allow("groceries") == "Sail may read ~/Notes/Groceries list.txt from now on.")
+  check(it.asked.patches == [`{"tools":{"files":["~/Notes/Groceries list.txt"]}}`])
+  check(why(() => it.ask("taxes")) == "no Markdown or text file matches \"taxes\"")
+  check(it.files().describe("mcp__lull__read_file", json.read("\{}")) == none)
+}
+test "lets the user pick when more than one file matches, and guesses nothing" {
+  let it = _Setup(_home())
+  let asking = it.ask("todo") ?? fail "it has to ask"
+  check(asking.title == "Read one of these files")
+  check(asking.choices == ["~/Drive/todo.md", "~/Notes/To-do.md", "~/Work/app/TODO.md", "~/Notes/todo archive.md"])
+  check(why(() => it.allow("todo")) == "The user was not asked about that file.")
+  asking.picked(2)
+  check(it.allow("todo") == "Sail may read ~/Work/app/TODO.md from now on.")
+  check(it.asked.patches == [`{"tools":{"files":["~/Work/app/TODO.md"]}}`])
+}
+test "says how many files it left out of a long list" {
+  let it = _Setup(_home())
+  for i in 0..8 { _put("{it.home}/Plans/plan {i}.md", "", 1000 + i) }
+  let asking = it.ask("plan")
+  check(asking?.choices?.size == 6 && (asking?.detail ?? "").has("2 more files match"))
+}
+test "reads only what is on the list" {
+  let it = _Setup(_home())
+  let todo = "{it.home}/Notes/To-do.md"
+  it.asked.config = Config(tools: Tools(files: [todo]))
+  check(it.read(todo) == "what Notes/To-do.md says")
+  for other in ["{it.home}/Work/app/TODO.md", "{it.home}/.ssh/id_rsa", "{todo}/../../.ssh/id_rsa", "{it.home}/Notes/../Notes/To-do.md", ""] {
+    check(why(() => it.read(other)) == "The user does not let Sail read that file. Use allow_file.")
+  }
+  files.write(todo, "")
+  check(it.read(todo) == "The file is empty.")
+  files.write(todo, "é".repeat(40001))
+  check(it.read(todo) == "{"é".repeat(40000)}\n\n[The file goes on. Only its start is here.]")
+}

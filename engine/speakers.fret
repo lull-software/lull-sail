@@ -1,9 +1,8 @@
 // The output devices. They come from PipeWire before each sound, so a speaker that was just switched on or off counts at once.
 use ./echo
-use ./programs { on_path }
+use ./programs { hear_all, on_path }
 use json
 use json { Json, Nothing }
-use line { Line }
 use system
 
 /// Devices worn on the head: the microphone does not hear what they play.
@@ -52,15 +51,10 @@ fn _dump: Json {
   let p = system.launch("{pw_dump} --no-colors")
   p.typed.close()
   start { sleep(3000); if p.running { p.stop(patience: 0) } }
-  let complaint = start _all(p.err)
-  let said = _all(p.out)
+  let complaint = start hear_all(p.err)
+  let said = hear_all(p.out)
   if p.wait() != 0 { fail "pw-dump failed: {complaint.wait.trim}" }
   json.read(said)
-}
-fn _all(l: Line): text {
-  let parts: [bytes] = []
-  while let b = l.hear() { parts.add(b) }
-  join_bytes(parts).text
 }
 
 /// The output devices connected now. Fails without PipeWire.
