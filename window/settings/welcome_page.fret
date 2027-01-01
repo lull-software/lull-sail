@@ -1,0 +1,32 @@
+// What Sail tells when the computer starts.
+use /client/sail { sail }
+use /core/config { Config }
+use /core/fields { object }
+use /core/protocol { Cancel, SayWelcome }
+use json { Yes }
+use ../view { view }
+use ../welcome_list { WelcomeList }
+use ./check { Check }
+use ./section { Section }
+use ./small_button { SmallButton }
+
+component WelcomePage(config: Config) {
+  let some = !config.welcome.items.empty
+  let thinks = sail.now?.phase == Thinking
+  <Section title="When your computer starts">
+    {#if some}
+      <Check title="Welcome me" about="Once after each start, when you are logged in and online. Sail tells you:" checked={config.welcome.enabled}
+             onchange={on => view.configure(object(["welcome": object(["enabled": Yes(on)])]))} />
+    {/if}
+    <WelcomeList />
+    {#if some}
+      <div>
+        {#if sail.now?.phase == Talking && sail.now?.route != none}
+          <SmallButton does={() => sail.does(Cancel)}>Stop</SmallButton>
+        {:else}
+          <SmallButton idle={thinks} does={() => sail.does(SayWelcome)}>{if thinks { "Looking it up" } else { "Say it now" }}</SmallButton>
+        {/if}
+      </div>
+    {/if}
+  </Section>
+}

@@ -1,0 +1,56 @@
+// Whether Sail reads aloud, in which voice and how fast.
+use /client/sail { sail }
+use /core/config { Config, voice_model }
+use /core/fields { object }
+use /core/protocol { PreviewVoice }
+use json { Json, Number, Words, Yes }
+use ../styles
+use ../view { view }
+use ./check { Check }
+use ./choices { Choice, Choices }
+use ./downloading { Downloading }
+use ./section { Section }
+
+let _women = () => [Choice("F1", "Calm"), Choice("F2", "Bright"), Choice("F3", "Clear"), Choice("F4", "Crisp"), Choice("F5", "Gentle")]
+let _men = () => [Choice("M1", "Lively"), Choice("M2", "Deep"), Choice("M3", "Polished"), Choice("M4", "Soft"), Choice("M5", "Warm")]
+let _speeds = () => [Choice(0.85, "Slower"), Choice(1.0, "Normal"), Choice(1.15, "Faster"), Choice(1.3, "Fastest")]
+
+component VoicePage(config: Config) {
+  let ready = sail.now?.engines.voice != none
+  let download = if sail.now?.download?.model == voice_model { sail.now?.download } else { none }
+  let problem = sail.now?.problems.pick(p => p.code == "voice" || p.code == "player")
+  /// Saves the choice and lets it be heard.
+  fn pick(what: [text: Json?], same: bool) { if same || view.configure(object(["speak": object(what)])) { sail.does(PreviewVoice) } }
+  fn speak_as(voice: text) { pick(["voice": Words(voice)], voice == config.speak.voice) }
+
+  <Section title="Reading aloud">
+    <Check title="Read answers aloud" about={"When you ask out loud. Typed questions stay quiet. Say \"stop\" to cut it short."} checked={config.speak.enabled}
+           onchange={on => view.configure(object(["speak": object(["enabled": Yes(on)])]))} />
+    {#if config.speak.enabled}
+      <div class="choice">
+        <span class="dim small">Women's voices</span>
+        <Choices title="Women's voices" of={_women()} chosen={config.speak.voice} onpick={speak_as} idle={!ready} />
+      </div>
+      <div class="choice">
+        <span class="dim small">Men's voices</span>
+        <Choices title="Men's voices" of={_men()} chosen={config.speak.voice} onpick={speak_as} idle={!ready} />
+      </div>
+      <div class="choice">
+        <span class="dim small">Speed</span>
+        <Choices title="Speed" of={_speeds()} chosen={config.speak.speed} onpick={s => pick(["speed": Number(s)], s == config.speak.speed)} idle={!ready} />
+      </div>
+      {#if let d = download}
+        <Downloading of={d} what="the voice" meanwhile="answers are only shown" />
+      {:else if problem != none}
+        <p class="small" role="status">{problem.message}</p>
+      {:else if ready}
+        <p class="dim small">Choose a voice or a speed to hear it. Every voice speaks English and Dutch.</p>
+      {:else}
+        <p class="dim small">The voice is waiting for the speech model to download first.</p>
+      {/if}
+    {/if}
+  </Section>
+  <style>
+    .choice { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px }
+  </style>
+}

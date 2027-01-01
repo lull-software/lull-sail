@@ -5,7 +5,7 @@ component Section(title: text) {
     {children}
   </section>
   <style>
-    section { display: grid; gap: 14px }
+    section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px }
     h2 { font-size: 15px; font-weight: 400; color: var(--soft) }
   </style>
 }

@@ -325,7 +325,7 @@ fn _kind(value: Json): text = match value {
 }
 
 /// A second thread hears a sentence about 150 ms sooner, for a third more processor time.
-let _parakeet_threads = 2
+let parakeet_threads = 2
 fn _speech(value: Json, at: text, problems: [text]): Speech? {
   if value == Nothing { return none }
   if !is_object(value) {
@@ -334,7 +334,7 @@ fn _speech(value: Json, at: text, problems: [text]): Speech? {
   }
   let asked = value.number("threads") ?? 0
   let threads = if asked >= 1 { asked.floor } else { none }
-  if let engine = one_of(engines, value.at("engine")) { return Sherpa(engine, threads ?? if engine == Parakeet { _parakeet_threads } else { 1 }) }
+  if let engine = one_of(engines, value.at("engine")) { return Sherpa(engine, threads ?? if engine == Parakeet { parakeet_threads } else { 1 }) }
   if value.words("engine") == "whisper.cpp" {
     let named = (field: text, other: text) => { let t = value.words(field) ?? ""; if t == "" { other } else { t } }
     return Whisper(named("server", "whisper-server"), one_of(whisper_models, value.at("model")) ?? LargeTurbo, named("language", "auto"), threads ?? 4)
