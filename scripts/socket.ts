@@ -820,12 +820,16 @@ const inTs = async (s: Side) => {
 		await connect(path.join(scratch, 'none')).catch((e: Error) => e.message)
 	];
 };
-const clients = await Promise.all(
-	SIDES.flatMap((s) => [
-		inTs(s),
-		run(program, ['ask', path.join(s.folder, 's.sock')]).then((r) => JSON.parse(r.stdout))
-	])
-);
+// One after the other, as each hears the events of everybody who talks to the same daemon.
+const clients = (
+	await Promise.all(
+		SIDES.map(async (s) => {
+			const ts = await inTs(s);
+			const fret = await run(program, ['ask', path.join(s.folder, 's.sock')]);
+			return [ts, JSON.parse(fret.stdout)];
+		})
+	)
+).flat();
 compare(
 	'client',
 	{ 'with TypeScript': clients[0], 'with Fret': clients[0], 'in Fret with TypeScript': clients[0] },
