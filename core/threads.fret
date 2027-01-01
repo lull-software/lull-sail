@@ -1,0 +1,13 @@
+// What a thread of T3 Code is up to, in words.
+use ./protocol { T3Thread }
+
+fn waits_for_you(t: T3Thread) = t.waiting_for_input || !t.settled && !t.snoozed && t.status != "running"
+fn thread_state(t: T3Thread): text {
+  if t.waiting_for_input { return "Has a question" }
+  match t.status {
+    "running" => "Working"
+    "failed" => "Failed"
+    "interrupted" => "Stopped"
+    else => if t.settled { "Done" } else if t.snoozed { "Snoozed" } else { "Your turn" }
+  }
+}

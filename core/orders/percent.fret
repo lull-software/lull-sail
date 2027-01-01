@@ -1,0 +1,69 @@
+// Levels in a sentence: "to 30", "at half", "vijfentwintig procent".
+use ../text { is_digit, says }
+
+let _tens = [
+  "ten": 10, "twenty": 20, "thirty": 30, "forty": 40, "fifty": 50, "sixty": 60, "seventy": 70, "eighty": 80, "ninety": 90, "hundred": 100,
+  "a hundred": 100, "one hundred": 100, "fifteen": 15, "tien": 10, "twintig": 20, "dertig": 30, "veertig": 40, "vijftig": 50, "zestig": 60,
+  "zeventig": 70, "tachtig": 80, "negentig": 90, "honderd": 100, "vijftien": 15,
+]
+let _ones = [
+  "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "een": 1, "twee": 2, "drie": 3,
+  "vier": 4, "vijf": 5, "zes": 6, "zeven": 7, "acht": 8, "negen": 9,
+]
+/// Every whole ten up to 100 and what is between them. Not 11 to 19, except 15.
+let spoken_numbers = _all_numbers()
+fn _all_numbers(): [text: int] {
+  let out = copy(_tens)
+  for one, n in _ones { out[one] = n }
+  for ten, t in _tens {
+    if t % 10 > 0 || t > 90 { continue }
+    for one, n in _ones {
+      out["{ten} {one}"] = t + n
+      out["{one}en{ten}"] = t + n
+    }
+  }
+  out
+}
+
+type Level {
+  percent: int
+  /// How many letters of the text it took.
+  size: int
+}
+/// The level that a text starts with. A bare number up to 10 may be meant out of ten, so that one is for the provider.
+fn read_percent(n: text): Level? {
+  let all = n.split(" ")
+  var percent = 0
+  var took = 0
+  // The longest number has two words.
+  for count in [2, 1] {
+    if took > 0 || all.size < count { continue }
+    let said = all.cut(0, count).join(" ")
+    if let number = spoken_numbers[said] { percent = number; took = count }
+    else if count == 1 && said.size <= 3 && is_digit(said.code) { percent = said.int ?? continue; took = 1 }
+  }
+  if took == 0 || percent > 100 { return none }
+  let unit = took < all.size && ["percent", "procent"].has(all[took])
+  if !unit && percent <= 10 { return none }
+  Level(percent, all.cut(0, if unit { took + 1 } else { took }).join(" ").size)
+}
+
+let _levels = [
+  "half": 50, "halfway": 50, "a quarter": 25, "one quarter": 25, "three quarters": 75, "max": 100, "maximum": 100, "full": 100,
+  "all the way up": 100,
+]
+/// The one level in a sentence: "to 30", "at half", "all the way up".
+fn percent_in(n: text): int? {
+  let all = n.split(" ")
+  let found: [int] = []
+  var i = 0
+  while i < all.size {
+    let rest = all.cut(i).join(" ")
+    if let level = read_percent(rest) {
+      found.add(level.percent)
+      i += rest.cut(0, level.size).split(" ").size
+    } else { i++ }
+  }
+  for words, percent in _levels { if says(n, words) { found.add(percent) } }
+  if !found.empty && found.all(p => p == found[0]) { found[0] } else { none }
+}

@@ -1,0 +1,171 @@
+// The user's to-do list in a Markdown file: "- [ ] call the garage", under headings that say what each task is for.
+use ../pattern { pattern }
+use ../text { is_space, normalize, on_one_line, says, word_list, words }
+use ./words { is_common }
+
+type Task {
+  text: text
+  /// The heading it stands under, without its marks. Empty at the top of the file.
+  under: text
+  /// 2026-12-30, from Obsidian's "📅 2026-12-30".
+  due: text?
+}
+type TaskList { headings: [text], tasks: [Task] }
+
+let _heading = pattern("^#\{1,6\}(?:\\s+(.*?))?\\s*#*\\s*$")
+let _box = pattern(`^(\\s*)(?:[-*+]|\\d+[.)])\\s+\\[(.)\\]\\s*(.*)$`)
+let _due = pattern(`(?:📅|due::?)\\s*(\\d{4}-\\d\\d-\\d\\d)`, fold: true)
+let _note_link = pattern(`!?\\[\\[(?:[^\\]|]*\\|)?([^\\]]*)\\]\\]`)
+let _link = pattern(`!?\\[([^\\]]*)\\]\\([^)]*\\)`)
+let _marks = pattern("(?:📅|⏳|🛫|➕|✅|🔁)\\s*\\d\{4\}-\\d\\d-\\d\\d|\\bdue::?\\s*\\d\{4\}-\\d\\d-\\d\\d|\\*\\*|__|~~|`", fold: true)
+let _colon = pattern("[:.]+$")
+fn _plain(markdown: text): text {
+  let linked = _note_link.replace(markdown, hit => hit.group(1) ?? "")
+  on_one_line(_marks.replace(_link.replace(linked, hit => hit.group(1) ?? ""), hit => ""))
+}
+
+/// The headings of a file, and its open tasks. A step of an open task is part of that task.
+fn read_tasks(markdown: text): TaskList {
+  let headings: [text] = []
+  let tasks: [Task] = []
+  var under = ""
+  var fence = false
+  // How far in the last task stands that is not a step of another one. Below zero there is none.
+  var open = -1
+  for line in markdown.split("\n") {
+    if line.trim.starts("```") || line.trim.starts("~~~") { fence = !fence }
+    if fence { continue }
+    if let heading = _heading.find(line) {
+      under = _colon.replace(_plain(heading.group(1) ?? ""), hit => "")
+      if under != "" && !headings.has(under) { headings.add(under) }
+      open = -1
+      continue
+    }
+    let box = _box.find(line)
+    if box == none {
+      if line.trim != "" && !is_space(line.code) { open = -1 }
+      continue
+    }
+    let depth = (box.group(1) ?? "").replace("\t", "    ").size
+    if open >= 0 && depth > open { continue }
+    let written = box.group(3) ?? ""
+    let plain = _plain(written)
+    let is_open = box.group(2) == " " && plain != ""
+    open = if is_open { depth } else { -1 }
+    if is_open { tasks.add(Task(plain, under, _due.find(written)?.group(1))) }
+  }
+  TaskList(headings, tasks)
+}
+
+/// The same, or one letter more, less or other, which is how a speech model spells a name it does not know.
+fn _nearly(a: text, b: text): bool {
+  if a == b { return true }
+  if min(a.size, b.size) < 6 || (a.size - b.size).abs > 1 { return false }
+  var i = 0
+  while i < a.size && a.cut(i, i + 1) == b.cut(i, i + 1) { i++ }
+  a.cut(i + 1) == b.cut(i + 1) || a.cut(i + 1) == b.cut(i) || a.cut(i) == b.cut(i + 1)
+}
+
+let _about_tasks = word_list(
+  "task tasks todo todos do list lists thing things stuff item items chore chores job jobs open left over remaining unfinished " +
+    "undone outstanding finish finished done doing complete completed work working project projects client next first forget forgot " +
+    "forgetting forgotten supposed ticked off through run hit list listed plate due overdue urgent important waiting pending many " +
+    "long far else what is there to make made anymore stay needs needing getting currently agenda full whole entire out loud aloud",
+)
+fn _known(w: text) = is_common(w) || _about_tasks.has(w)
+/// It names something, and no heading has that name.
+let _unfound = pattern("(?:^| )(?:for|about) (?:the |my )?(?:work|project|projects|job|client|jobs)(?: |$)")
+/// "How far", "what is the most urgent": a list is no answer to that.
+let _not_a_list = ["urgent", "important", "first", "next", "long", "far"]
+
+type Dated = Overdue | DueToday
+type TasksAsk {
+  /// The headings it names. None for the whole list.
+  about: [text]?
+  /// What the user called them, for the answer.
+  named: text?
+  dated: Dated?
+}
+
+type _Named { found: [text], length: int }
+/// The heading that `said` names, and how many words of it that took.
+fn _heading_at(said: [text], at: int, headings: [text]): _Named? {
+  for less in 0..min(4, said.size - at) {
+    let length = min(4, said.size - at) - less
+    let part = said.cut(at, at + length)
+    // "Work" is a heading in "my tasks for work", but not in "what should I work on".
+    if length < 2 && _known(part[0]) && !(at > 0 && ["for", "about", "at"].has(said[at - 1])) { continue }
+    let spoken = part.join("")
+    let found = headings.filter(h => {
+      let whole = normalize(h).replace(" ", "")
+      whole != "" && (_nearly(whole, spoken) || _nearly("{whole}s", spoken))
+    })
+    if !found.empty { return _Named(found, length) }
+  }
+  // "ASE" for "Marketing Website ASE", when no heading is just that.
+  for less in 0..min(3, said.size - at) {
+    let length = min(3, said.size - at) - less
+    let part = said.cut(at, at + length)
+    if part.any(_known) { continue }
+    let found = headings.filter(h => says(normalize(h), part.join(" ")))
+    if !found.empty { return _Named(found, length) }
+  }
+  none
+}
+
+/// Which tasks a question is about. None when it says something Sail cannot read. `about` is what the user called the file.
+fn tasks_ask(t: text, headings: [text], about = ""): TasksAsk? {
+  let said = _without(words(t), words(about))
+  let rest: [text] = []
+  let found: [text] = []
+  let spoken: [text] = []
+  var i = 0
+  while i < said.size {
+    if let hit = _heading_at(said, i, headings) {
+      for h in hit.found { if !found.has(h) { found.add(h) } }
+      spoken.add(said.cut(i, i + hit.length).join(" "))
+      i += hit.length
+    } else {
+      rest.add(said[i])
+      i++
+    }
+  }
+  if !rest.all(_known) || spoken.size > 1 { return none }
+  let dated: Dated? = if rest.has("overdue") { Overdue } else if rest.has("due") { DueToday } else { none }
+  if rest.any(w => _not_a_list.has(w)) || _unfound.fits(rest.join(" ")) { return none }
+  TasksAsk(if found.empty { none } else { found }, if found.size == 1 { found[0] } else { spoken.first }, dated)
+}
+/// What was said without the first place where the name of the file stands in it.
+fn _without(said: [text], name: [text]): [text] {
+  if name.empty { return said }
+  for i in 0..said.size { if said.cut(i, i + name.size) == name { return said.cut(0, i) + said.cut(i + name.size) } }
+  said
+}
+
+let _at_once = 6
+fn _lines(tasks: [Task]) = tasks.map(t => "- {t.text}").join("\n")
+type _Group { name: text, size: int }
+
+/// `today` is 2026-12-30. None when the file cannot answer it.
+fn tasks_reply(all: [Task], ask: TasksAsk, today: text): text? {
+  var tasks = if let about = ask.about { all.filter(t => about.has(t.under)) } else { all }
+  if ask.dated != none {
+    if all.all(t => t.due == none) { return none }
+    tasks = tasks.filter(t => if let due = t.due { due < today || ask.dated == DueToday && due == today } else { false })
+  }
+  let what = match ask.dated { Overdue => "overdue", DueToday => "due", none => "open" }
+  let from = if let name = ask.named { " for {name}" } else { "" }
+  let count = tasks.size
+  if count == 0 { return "Nothing is {what}{from}." }
+  let head = "{count} {if count == 1 { "task is" } else { "tasks are" }} {what}{from}"
+  if count <= _at_once { return "{head}:\n{_lines(tasks)}" }
+  let sizes: [text: int] = [:]
+  for t in tasks { if t.under != "" { sizes[t.under] = (sizes[t.under] ?? 0) + 1 } }
+  let groups: [_Group] = []
+  for name, size in sizes { groups.add(_Group(name, size)) }
+  if groups.size < 2 { return "{head}. The first {_at_once}:\n{_lines(tasks.cut(0, _at_once))}" }
+  let biggest = groups.sort(by: g => -g.size).cut(0, 4)
+  let others = count - biggest.sum(g => g.size)
+  let most = biggest.map(g => "- {g.name}, {g.size}") + if others > 0 { ["- The rest, {others}"] } else { [] }
+  "{head}. Most are for:\n{most.join("\n")}\nName one to hear its tasks."
+}

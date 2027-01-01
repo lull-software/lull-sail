@@ -1,7 +1,9 @@
 // Where Sail looks something up: the town for the weather, the file or server with the user's tasks, the server with their mail. The
 // user says so once, in the settings or aloud.
-use ../fields { name_of, object }
-use json { Json, Words }
+use ../fields { name_of, object, one_of }
+use ../servers/server { is_server_name, is_web_address }
+use ../text { units }
+use json { Json, Nothing, Words }
 
 type Kind = Weather | Tasks | Email | Calendar | Other
 let source_kinds: [text: Kind] = ["weather": Weather, "tasks": Tasks, "email": Email, "calendar": Calendar, "other": Other]
@@ -12,4 +14,59 @@ type Source {
   /// A town for the weather. Else a file, the name of a server, or for `Other` a web page.
   place: text
   fn json: Json = object(["for": Words(name_of(source_kinds, kind)), "about": Words(about), "in": Words(place)])
+}
+
+let most_sources = 30
+let _longest_about = 80
+let _longest_place = 300
+
+fn is_file(place: text) = place.starts("/") || place.starts("~/")
+fn is_page(place: text) = is_web_address(place)
+
+/// A source as the config or Claude writes it. It fails with what is wrong with it.
+fn source_of(value: Json): Source {
+  let about = (if value.at("about") == Nothing { "" } else { value.words("about") ?? fail _shape }).trim
+  let place = (value.words("in") ?? fail _shape).trim
+  if place == "" || units(place) > _longest_place || units(about) > _longest_about { fail "is empty or too long" }
+  let kind = one_of(source_kinds, value.at("for")) ?? fail "\"for\" must be one of {source_kinds.keys.join(", ")}"
+  let server = is_server_name(place)
+  match kind {
+    Weather => {
+      if is_file(place) || is_page(place) { fail "the weather needs a town" }
+      if about != "" { fail "the weather is for one town" }
+    }
+    Tasks => if !is_file(place) && !server { fail "tasks are in a file or a server" }
+    Other => {
+      if about == "" { fail "say in \"about\" what it is for" }
+      if !is_file(place) && !is_page(place) && !server { fail "use a file, a server or a web page" }
+    }
+    else => if !server { fail "{name_of(source_kinds, kind)} is in a server" }
+  }
+  Source(kind, about, place)
+}
+let _shape = "needs \"for\", \"about\" and \"in\""
+
+/// The list with this source in it, in the place of one for the same thing.
+fn with_source(sources: [Source], source: Source): [Source] =
+  sources.filter(s => s.kind != source.kind || s.about.lower != source.about.lower) + [source]
+
+/// The sources of a config. One that is wrong is left out, and `problems` says why.
+fn sources_of(list: [Json], problems: [text]): [Source] {
+  var out: [Source] = []
+  for value, i in list {
+    try {
+      if out.size >= most_sources { fail "there are too many" }
+      out = with_source(out, source_of(value))
+    } catch why { problems.add("tools.sources.{i}: {why}") }
+  }
+  out
+}
+
+/// The sources for this that a sentence means: the ones it names, or else the ones for all.
+fn sources_for(sources: [Source], kind: Kind, names: (text) => bool): [Source] {
+  let mine = sources.filter(s => s.kind == kind)
+  let named = mine.filter(s => s.about != "" && names(s.about))
+  if !named.empty { return named }
+  let all = mine.filter(s => s.about == "")
+  if all.empty { mine } else { all }
 }

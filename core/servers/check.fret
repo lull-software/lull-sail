@@ -1,5 +1,8 @@
 // What came of starting an MCP server.
-use ../fields { object, texts }
+use ../fields { object }
+use ../text { word_list }
+use ./categories { Category, guess_category, words_in }
+use ./server { Rules }
 use json { Json, Many, Words, Yes }
 
 /// A tool an MCP server offers. `reads` when it only looks things up.
@@ -24,4 +27,20 @@ fn check_of(value: Json): ServerCheck? = match value.words("state") ?? "" {
   "wantsKey" => WantsKey
   "failed" => Broken(value.words("reason") ?? "")
   else => none
+}
+
+let _looks = word_list("ask get list search find read fetch show view lookup describe status count browse recent now current")
+let _changes = word_list(
+  "add append apply archive assign book buy cancel clear close complete create delete disable edit enable execute insert invite mark merge " +
+    "modify move order patch pause pay play post publish push put remove rename replace reply reset resume run save send set skip start stop " +
+    "submit toggle trash turn undo update upload write",
+)
+/// A guess from the name, for a server that does not say. When in doubt, the tool changes something.
+fn reads_by_name(name: text): bool {
+  let all = words_in(name)
+  all.any(w => _looks.has(w)) && !all.any(w => _changes.has(w))
+}
+/// What a new server may do until the user says otherwise: look things up, and ask before the rest.
+fn first_rules(name: text, tools: [ServerTool], category: Category? = none): Rules {
+  Rules(allow: tools.filter(t => t.reads).map(t => t.name), category: category ?? guess_category(name, tools.map(t => t.name)))
 }

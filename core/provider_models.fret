@@ -1,5 +1,7 @@
 // The models a provider offers, and how long each can think.
 use ./fields { name_of, object, one_of }
+use ./pattern { pattern }
+use json
 use json { Json, Many, Words }
 
 /// How long a model thinks before it answers.
@@ -20,4 +22,52 @@ fn model_of(value: Json): ProviderModel? {
   let levels: [Effort] = []
   for one in value.list("efforts") { if let e = one_of(effort_levels, one) { levels.add(e) } }
   ProviderModel(value.words("id") ?? return none, value.words("name") ?? return none, value.words("about") ?? "", levels)
+}
+
+let _every_level = effort_levels.values
+/// Claude Code has no command that lists models. Each name means the newest model of its kind.
+let claude_models = [
+  ProviderModel("haiku", "Haiku", "For quick answers", _every_level),
+  ProviderModel("sonnet", "Sonnet", "For most questions", _every_level),
+  ProviderModel("opus", "Opus", "For hard questions", _every_level),
+  ProviderModel("fable", "Fable", "The most capable", _every_level),
+]
+
+/// Reads `codex debug models`: one line of JSON, after what a version manager may print.
+fn codex_models(printed: text): [ProviderModel] {
+  let line = printed.split("\n").pick(l => l.starts("\{")) ?? return []
+  let out: [ProviderModel] = []
+  for one in json.read(line).list("models") {
+    if one.words("visibility") != "list" { continue }
+    let about = one.words("description") ?? ""
+    let levels = one.list("supported_reasoning_levels").map(l => l.words("effort") ?? "")
+    out.add(ProviderModel(
+      one.words("slug") ?? continue, one.words("display_name") ?? continue, if about.ends(".") { about.cut(0, -1) } else { about },
+      _every_level.filter(e => levels.has(name_of(effort_levels, e))),
+    ))
+  }
+  out
+}
+
+let _level_behind = pattern(` \\([^)]*\\)$`)
+/// Reads `agy models`: "gemini-4-neon-low<tab>Gemini Neon (Low)", one line for each level.
+fn antigravity_models(printed: text): [ProviderModel] {
+  let models: [text: ProviderModel] = [:]
+  for line in printed.split("\n") {
+    let columns = line.split("\t")
+    if columns.size < 2 || columns[0] == "" || columns[1] == "" { continue }
+    let level = _every_level.pick(e => columns[0].ends("-{name_of(effort_levels, e)}"))
+    let id = if let e = level { columns[0].cut(0, -name_of(effort_levels, e).size - 1) } else { columns[0] }
+    let model = models[id] ?? ProviderModel(id, if level != none { _level_behind.replace(columns[1], h => "") } else { columns[1] }, "", [])
+    if level != none { model.efforts = _every_level.filter(e => e == level || model.efforts.has(e)) }
+    models[id] = model
+  }
+  models.values
+}
+
+/// The levels a model takes. For the provider's own default (none), those that every model takes.
+fn efforts_of(models: [ProviderModel], id: text?): [Effort] {
+  if let model = models.pick(m => m.id == id) { return model.efforts }
+  let known = models.filter(m => !m.efforts.empty)
+  if known.empty { [] } else { _every_level.filter(e => known.all(m => m.efforts.has(e))) }
 }

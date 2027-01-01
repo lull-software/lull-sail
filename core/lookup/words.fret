@@ -1,0 +1,42 @@
+// Sail answers by itself only when it knows every word of a question. One word more may change what is asked, as in "is it warmer than
+// yesterday", and then the provider answers.
+use ../text { word_list }
+
+let _common = word_list(
+  "a an the my our your me i you we it its he is are was were be been am do does did have has had got get gotta can could will " +
+    "would should shall may might must let lets im ive id ill youre were weve please just so um uh er erm hmm ah oh okay ok hey hi " +
+    "well now then again really quick quickly real actually maybe perhaps probably like look looking looks see tell show read give " +
+    "say check know need want wonder wondering curious if whether of on in at to for with about from by or but not dont what whats " +
+    "which how hows when whens where wheres there theres here this that thats these those any anything some something all everything " +
+    "still yet already right exactly currently moment today thanks thank cheers mate quite very much too bit little think out up down " +
+    "go going gonna wait sorry remind hear find me us one before leave leaving head heading later moment sure honestly even also " +
+    "today",
+)
+fn is_common(word: text) = _common.has(word)
+
+type Name {
+  name: text
+  /// The word in front of it. Empty at the start.
+  before: text
+}
+/// The words Sail does not know, when they stand together: a name. None when they are spread over the sentence, or more than `most` of them.
+fn name_in(words: [text], known: (text) => bool, most: int): Name? {
+  var from = -1
+  var to = 0
+  for w, i in words {
+    if !known(w) {
+      if from < 0 { from = i }
+      to = i + 1
+    }
+  }
+  if from < 0 || to - from > most { return none }
+  let name = words.cut(from, to)
+  if name.any(w => known(w)) { none } else { Name(name.join(" "), if from > 0 { words[from - 1] } else { "" }) }
+}
+
+/// "3 in the afternoon".
+fn hour_of(hour: int): text {
+  if hour == 0 { return "midnight" }
+  if hour == 12 { return "noon" }
+  if hour < 12 { "{hour} in the morning" } else { "{hour - 12} in the {if hour < 18 { "afternoon" } else { "evening" }}" }
+}

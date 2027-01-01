@@ -1,0 +1,124 @@
+// The gate decides, for each utterance heard while idle, whether the user is talking to the assistant. Three tiers, cheapest first: the
+// name, fixed words that open an idea, then the local model, which only sees utterances that contain a hint.
+use ./fields { all_words, name_of, object, one_of }
+use ./ideas { idea_in }
+use ./pattern { pattern }
+use ./text { normalize, word_list, words }
+use ./types { Ask, Call, ForSail, Idea, Model, NotForSail, Opener, Room, Route, Source, Verdict, Wake, WakeUp, nothing_heard, routes }
+use ./wake_name { WakeWords, find_later_wake, find_wake, has_hint }
+use ./wakeup { is_wake_up }
+use json
+use json { Json, Nothing, Words, Yes }
+
+let _wake_up = pattern(`^\\s*(?:wake up|word wakker|wakker worden)\\b`, fold: true)
+
+/// What the fixed rules say, or none when only the local model can tell. Without a `room`, only the name and the idea phrases count.
+fn rule_gate(t: text, wake: WakeWords, model: bool, room: Room? = none): Verdict? {
+  if let rest = find_wake(t, wake) { return _called(rest) }
+  if let idea = idea_in(words(t)) { return _verdict(Idea, idea, Opener) }
+  if let later = find_later_wake(t, wake) { return _called(later.rest, Call(later.before, later.said)) }
+  if let around = room { if is_wake_up("{around.before} {t}", wake, around.quiet) { return ForSail(Ask, true, WakeUp, none, none) } }
+  if let rest = find_wake(_wake_up.replace(t, hit => "hey"), wake) { return _called(rest) }
+  if model && has_hint(t, wake) { none } else { nothing_heard }
+}
+fn _called(rest: [text], call: Call? = none): Verdict =
+  if let idea = idea_in(rest) { _verdict(Idea, idea, Wake, call) } else { _verdict(Ask, rest, Wake, call) }
+/// A request counts as complete with enough words after what opened it.
+fn _verdict(route: Route, rest: [text], by: Source, call: Call? = none): Verdict =
+  ForSail(route, if route == Idea { rest.size >= 5 } else { rest.size >= 3 || _is_short_request(rest) }, by, call, none)
+
+/// Whole requests of one word. "Play" and "open" need more.
+let _one_word = word_list(
+  "pause resume continue skip next previous back louder quieter softer pauze pauzeer verder volgende vorige terug harder luider zachter stiller",
+)
+/// Words nobody ends a request with: after "can you" or "what is" the rest is still to come.
+let _halfway = word_list(
+  "a an the to of for from in on at by with about and or but if is are was do does did can could would will should please you i im id we me " +
+    "us my your what whats how who where when why which um uh er well so like " +
+    "een de het van voor naar op met over en of als dat is zijn was doe kan kun kunt zou wil je jij u ik me mij mijn we wat hoe wie waar " +
+    "wanneer waarom welke euh eh nou",
+)
+/// "Play music", "do this" and "pause" are whole requests. "Can you" and "what is" are not.
+fn _is_short_request(rest: [text]) = rest.size == 1 && _one_word.has(rest[0]) || rest.size == 2 && !_halfway.has(rest[1])
+
+// ---- the local model ----
+let _system = `You are the gate of a voice assistant named Sail. A microphone is always on, and you get one transcribed utterance at a time. Most speech is not for the assistant: conversations with other people, TV, videos, thinking out loud. Decide whether the speaker is talking to the assistant.
+
+Routes:
+- "ask": the speaker addresses the assistant, usually by its name ("Sail", "hey Sail"), with a question or a task.
+- "idea": the speaker wants to capture an idea or a note: "I got an idea", "quick idea", "note to self", "write down", "remember that".
+- "none": anything else.
+
+Rules:
+- A question or request to another person ("can you pass the salt", "what do you want for dinner") is "none" unless the assistant is named.
+- Mentioning ideas in passing ("I have no idea", "that was a bad idea", "he had an idea") is "none".
+- Remembering the past ("remember that time we...") is "none".
+- "complete" is true when the utterance already holds the request or the idea itself, and false when it is only an opener ("hey Sail", "I got an idea").
+- The transcript can contain recognition errors. "Sail" often comes out as "Sale", "Sell", "Seal", "Cell" or "Syle". An utterance that opens with such a word and then asks a question or gives a task is for the assistant.`
+let _dutch_rules = `
+- The speaker may also talk Dutch, and the same rules hold. Shops say "sale" in Dutch too, so "Sale tot zondag" is "none". Small talk such as "Hallo, hoe gaat het" is "none". Mentioning ideas in passing ("ik heb geen idee", "dat is een slecht idee", "ze had een idee") is "none". "Onthoud dat ...", "noteer ..." and "schrijf op ..." capture a note, so they are "idea".`
+type _Shot {
+  said: text
+  route: Route?
+  complete: bool
+  fn answer = object(["route": Words(if let r = route { name_of(routes, r) } else { "none" }), "complete": Yes(complete)]).text()
+}
+let _shots = [
+  _Shot("Hey Sail, what time is it in Tokyo", Ask, true),
+  _Shot("Could you grab the mail on your way in", none, false),
+  _Shot("I have no idea where he went", none, false),
+  _Shot("Remember that the plumber comes on Friday", Idea, true),
+  _Shot("Remember that time we missed the train", none, false),
+  _Shot("Sale, can you make me a packing list for camping", Ask, true),
+  _Shot("Cell, what is the boiling point of water", Ask, true),
+  _Shot("Hello, how are you doing today", none, false),
+  _Shot("She told me she has an idea for the wedding", none, false),
+  _Shot("Sale prices are great this week", none, false),
+]
+let _dutch_shots = [
+  _Shot("Hé Sail, hoeveel graden wordt het morgen in Gent", Ask, true),
+  _Shot("Sale bij de Hema tot en met zondag", none, false),
+  _Shot("Onthoud dat de huur op de eerste van de maand moet", Idea, true),
+  _Shot("Hij had geen idee waar de sleutels lagen", none, false),
+  _Shot("Hallo, alles goed met je", none, false),
+]
+
+let model_schema = object([
+  "type": Words("object"),
+  "properties": object([
+    "route": object(["type": Words("string"), "enum": all_words(routes.keys + ["none"])]),
+    "complete": object(["type": Words("boolean")]),
+  ]),
+  "required": all_words(["route", "complete"]),
+])
+
+type ChatMessage {
+  /// `system`, `user` or `assistant`.
+  role: text
+  content: text
+  fn json: Json = object(["role": Words(role), "content": Words(content)])
+}
+/// The same system prompt and examples every time, so the model server can reuse its cache.
+fn model_messages(utterance: text, names: [text] = [], dutch = false): [ChatMessage] {
+  let out = [ChatMessage("system", _instructions(names, dutch))]
+  for shot in if dutch { _shots + _dutch_shots } else { _shots } {
+    out.add(ChatMessage("user", shot.said))
+    out.add(ChatMessage("assistant", shot.answer))
+  }
+  out.add(ChatMessage("user", utterance))
+  out
+}
+fn _instructions(names: [text], dutch: bool): text {
+  let other = names.filter(n => normalize(n) != "sail").map(n => "\"{n}\"").join(" or ")
+  let also = if other == "" { "" } else {
+    "\n- The user also calls the assistant {other}. The transcript may spell that name a little differently, and an utterance that opens with it is for the assistant."
+  }
+  "{_system}{if dutch { _dutch_rules }}{also}\n\nAnswer with JSON only."
+}
+
+/// Reads the model's JSON answer. Anything unexpected is not for Sail.
+fn model_verdict(raw: text): Verdict {
+  let value = try { json.read(raw) } else Nothing
+  let route = one_of(routes, value.at("route")) ?? return NotForSail(Model, none)
+  ForSail(route, value.yes("complete") ?? false, Model, none, none)
+}

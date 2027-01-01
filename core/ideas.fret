@@ -1,0 +1,35 @@
+// How people announce an idea or a note.
+use ./pattern { pattern }
+use ./text { word_list, words }
+
+/// Words that may come before it ("hey, I got an idea").
+let _leads = word_list("hey hi oh okay ok so yo right wait here")
+/// What announces it, at the start of what was said.
+let _openers = [
+  `^(?:i |ive |we |weve )(?:just )?(?:got|have|had|have got) (?:an|a|another|a new|a quick) idea\\b`,
+  `^(?:just )?got (?:an|a|another) idea\\b`,
+  `^(?:quick|new|random|small|crazy|wild|another) idea\\b`,
+  `^idea\\b`,
+  // Speech models write "note to self" as "not to self" or "up to self".
+  `^[a-z]+ to self\\b`,
+  `^(?:make|take) a note\\b`,
+  `^(?:write|jot|note) (?:this |that |it )?down\\b`,
+  `^ik heb (?:een |net een )?(?:goed |nieuw )?idee(?:tje)?\\b`,
+  `^(?:snel |nieuw )?idee(?:tje)?\\b`,
+  `^notitie voor (?:mezelf|mijzelf)\\b`,
+  `^noteer\\b`,
+  `^schrijf (?:even |dit |dat )*op\\b`,
+].map(p => pattern(p))
+
+/// The words after the opening of an idea. None when there is no idea in it. Before it may stand words from `_leads`, and up to two that the
+/// speech model got wrong ("a law, I've got an idea").
+fn idea_in(rest: [text]): [text]? {
+  var from = 0
+  while from < rest.size && _leads.has(rest[from]) { from++ }
+  for skip in 0..3 {
+    if from + skip >= rest.size { break }
+    let tail = rest.cut(from + skip).join(" ")
+    for opener in _openers { if let hit = opener.find(tail) { return words(tail.cut(hit.to)) } }
+  }
+  none
+}
