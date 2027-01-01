@@ -1,0 +1,2 @@
+// `lull-sail daemon`.
+fn daemon_command(args: [text]) { fail "The daemon is not written in Fret yet." }

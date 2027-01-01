@@ -1,0 +1,12 @@
+// The `lull-sail` command.
+use ./cli/daemon { daemon_command }
+use ./engine/version { version }
+use system
+
+let args = system.args()
+match args.first ?? "help" {
+  "daemon" => daemon_command(args.cut(1))
+  "version" => print(version)
+  "--version" => print(version)
+  else => {}
+}
