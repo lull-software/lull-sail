@@ -78,7 +78,16 @@ const nameOf = (e) => e.attrs['aria-label'] ?? e.attrs.title ?? e.text.trim();
 const fits = (e, name) => (name instanceof RegExp ? name.test(nameOf(e)) : nameOf(e) === name);
 
 async function press(name, what = 'button') {
-	const find = async () => (await page.all(what)).find((e) => fits(e, name));
+	const find = async () => {
+		const e = (await page.all(what)).find((e) => fits(e, name));
+		// Fret tells where the composer would be without its stay at the bottom.
+		const kept = what.replace(/(^|, )/g, '$1.composer ');
+		if (e && (await page.all(kept)).some((k) => fits(k, name))) {
+			const [bar] = await page.all('.composer');
+			e.y -= Math.max(0, bar.y + bar.h - HIGH);
+		}
+		return e;
+	};
 	let e = await until(name, find);
 	for (let i = 0; i < 40 && (e.y < 80 || e.y + e.h > HIGH); i++) {
 		await page.say(`move ${WIDE / 2} ${HIGH / 2}`);
@@ -362,15 +371,15 @@ const stories = {
 		await until('Opus High', async () =>
 			(await page.all('button')).some((e) => /^Opus\s+High$/.test(e.text.trim()))
 		);
-		await shot('chat-model');
+		await shot('chat-model', { scrollY: 0 });
 		await page.say('key Escape 0');
 		await fill('Question', 'What is the time in Tokyo?\nAnd in New York?');
-		await shot('chat-typing');
+		await shot('chat-typing', { scrollY: 0 });
 		fake.failNext('say', 'busy', 'Sail is still answering. Cancel it first.');
 		await fill('Question', 'What is the time in Tokyo?');
 		await press('Send');
 		await text('still answering');
-		await shot('busy');
+		await shot('busy', { scrollY: 0 });
 	},
 	async problems() {
 		await later();
@@ -412,7 +421,7 @@ const stories = {
 		await shot('settings-status', { fullPage: true });
 		// The lit gear goes back to the tab the settings were opened from.
 		await press('Settings');
-		await text('Show all of').catch(() => text('You asked'));
+		await gone('Running');
 		await press('Home');
 	},
 	async workout() {
@@ -475,9 +484,9 @@ const stories = {
 			phase: 'listening',
 			problems: [
 				{
-					code: 'intent',
+					code: 'download',
 					message:
-						'The intent-1 model did not download (fetch failed). Sail hears requests only with its name and tries again when it restarts.'
+						'The parakeet-v3 speech model did not download (fetch failed). Sail listens with moonshine-tiny-en and tries again when it restarts.'
 				}
 			]
 		});

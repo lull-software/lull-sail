@@ -58,6 +58,15 @@ test "a timer is set, paused and stopped" {
   click("Stop Pasta")
   check(asked.cut(2) == [`steerTimer {"do":"pause","id":"a"}`, `steerTimer {"do":"resume","id":"b"}`, `steerTimer {"do":"stop","id":"a"}`])
 }
+test "a press on Start sets one timer, and a press on the cross none" {
+  begin()
+  for button in ["Don't set a timer", "Start"] {
+    click("Other")
+    fill("Minutes", "2")
+    click(button)
+  }
+  check(asked == [`setTimer {"seconds":120,"name":""}`])
+}
 test "a timer that rings" {
   begin(s => s.timers = [made.timer("a", "Pasta", 600, 0, ringing: true)])
   check(sees("Time is up") && sees("A timer rings"))

@@ -15,9 +15,9 @@ component Composer {
   state idea = false
   state typed = ""
   state chooses = false
+  // The last press was on the menu or its button. They hear of it before the window does.
+  state kept = false
   state field = 0
-  state menu = 0
-  state chooser = 0
   effect { if field != 0 { window.focus(field) } }
 
   fn send {
@@ -25,15 +25,11 @@ component Composer {
     if what != "" && !busy && sail.does(Say(what, if idea { Idea } else { Ask }, false)) { typed = "" }
   }
   fn key(e: Key) { if e.key == "Enter" && !e.shift { e.prevent(); send() } }
-  fn inside(e: Pointer, me: int): bool {
-    let p = window.place(me)
-    e.x >= p[0] && e.x < p[0] + p[2] && e.y >= p[1] && e.y < p[1] + p[3]
-  }
 
   <window onkeydown={e => if e.key == "Escape" { chooses = false }}
-          onpointerdown={e => if chooses && !inside(e, menu) && !inside(e, chooser) { chooses = false }} />
+          onpointerdown={() => { if !kept { chooses = false }; kept = false }} />
   <div class="composer">
-    {#if chooses}<div class="menu" style:max-height="{window.height() - 160}px" bind:this={menu} role="dialog" aria-label="Model"><ModelChoice /></div>{/if}
+    {#if chooses}<div class="menu" style:max-height="{window.height() - 160}px" onpointerdown={kept = true} role="dialog" aria-label="Model"><ModelChoice /></div>{/if}
     <div class="box">
       <textarea style:max-height="{window.height() * 0.4}px" bind:this={field} bind:value={typed} onkeydown={key} rows=1 maxlength=8000
                 placeholder={if idea { "Type an idea to keep" } else { "Ask Sail anything" }} aria-label={if idea { "Idea" } else { "Question" }}></textarea>
@@ -42,13 +38,13 @@ component Composer {
           <Button class="route" aria-pressed={!idea} does={() => { idea = false }}>Ask</Button>
           <Button class="route" aria-pressed={idea} does={() => { idea = true }}>Idea</Button>
         </div>
-        <button class="model" bind:this={chooser} title="Choose the model" aria-expanded={chooses} onclick={chooses = !chooses}>
+        <button class="model" onpointerdown={kept = true} title="Choose the model" aria-expanded={chooses} onclick={chooses = !chooses}>
           <span class="name">{model}</span>
           {#if let e = view.chosen.effort}<span class="dim">{effort_name(e)}</span>{/if}
           <Icon of={Down} size=14 line=2 />
         </button>
         {#if busy}
-          <button class="send" title="Stop" aria-label="Stop" onclick={sail.does(Cancel)}><Icon of={Square} filled /></button>
+          <button class="send" title="Stop" aria-label="Stop" onclick={sail.does(Cancel)}><Icon of={Square} filled line=0 /></button>
         {:else}
           <button class="send" title="Send" aria-label="Send" disabled={typed.trim == ""} onclick={send}><Icon of={ArrowUp} size=18 line=2 /></button>
         {/if}
@@ -74,6 +70,6 @@ component Composer {
       border-radius: var(--radius); background: var(--surface); box-shadow: inset 0 0 0 1px var(--track), 0 12px 32px rgba(0, 0, 0, 0.5);
     }
     .send { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: var(--radius); background: var(--brushed); color: var(--bg) }
-    .send:disabled { background: var(--hover); color: var(--edge) }
+    .send:disabled { background: var(--hover); color: var(--edge); opacity: 1 }
   </style>
 }
