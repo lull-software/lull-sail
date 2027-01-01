@@ -1,0 +1,21 @@
+// The side in Fret of scripts/compare.ts: reads a file with one input on each line, and writes one answer on each line of another.
+//
+//     fret run scripts/compare/compare.fret KIND INPUTS ANSWERS
+use files
+use json
+use json { Json }
+use system
+use ./machine { story }
+use ./sentences { sentence }
+use ./values { value }
+
+let args = system.args()
+let answer: (Json) => Json = match args[0] {
+  "sentences" => sentence
+  "values" => value
+  "machine" => story
+  else => fail "no such kind: {args[0]}"
+}
+let out: [text] = []
+for line in files.read(args[1]).split("\n") { if line != "" { out.add(answer(json.read(line)).text()) } }
+files.write(args[2], out.join("\n"))

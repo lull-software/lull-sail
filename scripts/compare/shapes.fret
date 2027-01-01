@@ -1,0 +1,81 @@
+// Values of the core written the way the TypeScript holds them, so both sides can be compared. What goes over the socket or into a file
+// has its JSON in the core itself.
+use ../../core/fields { all_words, name_of, object, words_or_null }
+use ../../core/intent { intents }
+use ../../core/orders/command { Amount, Bit, Lot, Normal, Order, QuickCommand, ShortOrder }
+use ../../core/routines/beats { Beat }
+use ../../core/routines/phrase { Begun, Phrase }
+use ../../core/routines/steering { Guide, steerings }
+use ../../core/spoken { Lang, langs }
+use ../../core/timers/order { TimerOrder, Which }
+use ../../core/timers/timers { timer_steerings }
+use ../../core/types { Call, Intent, Model, Nobody, Opener, Routine, Source, Verdict, Wake, WakeUp, routes }
+use json { Json, Many, Nothing, Number, Words, Yes }
+
+fn maybe(one: T?, write: (T) => Json): Json = if let some = one { write(some) } else { Nothing }
+fn rows(all: [T], write: (T) => Json): Json = Many(all.map(write))
+fn lang(one: Lang): Json = Words(name_of(langs, one))
+
+let sources: [text: Source] = [
+  "routine": Routine, "wake": Wake, "phrase": Opener, "wakeup": WakeUp, "intent": Intent, "model": Model, "none": Nobody,
+]
+fn verdict(v: Verdict): Json = object([
+  "route": Words(if let r = v.route { name_of(routes, r) } else { "none" }), "complete": Yes(v.complete), "by": Words(name_of(sources, v.by)),
+  "call": maybe(v.call, c => object(["before": Words(c.before), "said": Words(c.said)])), "begun": maybe(v.begun, begun),
+])
+fn begun(b: Begun): Json = object(["text": Words(b.text), "silenceMs": Number(b.silence)])
+fn phrase(p: Phrase): Json = match p {
+  Whole(routine, named) => object(["routine": Words(routine), "named": Yes(named)])
+  Half(start) => object(["begun": begun(start)])
+}
+fn guide(g: Guide): text = match g { Steer(how) => name_of(steerings, how), Skip => "skip", Leave => "leave", Left => "left" }
+
+let _amounts: [text: Amount] = ["bit": Bit, "normal": Normal, "lot": Lot]
+fn order(one: Order): [text: Json?] = match one {
+  VolumeUp(amount) => ["do": Words("volume_up"), "amount": Words(name_of(_amounts, amount))]
+  VolumeDown(amount) => ["do": Words("volume_down"), "amount": Words(name_of(_amounts, amount))]
+  VolumeSet(percent) => ["do": Words("volume_set"), "percent": Number(percent)]
+  Pause => ["do": Words("pause")]
+  Resume => ["do": Words("resume")]
+  Next => ["do": Words("next")]
+  Previous => ["do": Words("previous")]
+  Song => ["do": Words("song")]
+}
+fn quick(c: QuickCommand): Json {
+  let all = order(c.order)
+  all["lang"] = lang(c.lang)
+  all["sure"] = Yes(c.sure)
+  object(all)
+}
+fn short(one: ShortOrder): Json = match one { Quick(command) => quick(command), OpenApp => Words("open_app") }
+
+fn which(w: Which): Json = object([
+  "name": words_or_null(w.name), "seconds": maybe(w.seconds, n => Number(n)), "all": Yes(w.all), "alarm": Yes(w.alarm),
+])
+fn timer_order(o: TimerOrder): Json = match o.does {
+  Set(seconds, name) => object(["do": Words("set"), "seconds": Number(seconds), "name": words_or_null(name), "lang": lang(o.lang)])
+  Steer(how, about) => object(["do": Words(name_of(timer_steerings, how)), "which": which(about), "lang": lang(o.lang)])
+  Left(about) => object(["do": Words("left"), "which": which(about), "lang": lang(o.lang)])
+}
+
+fn beat(b: Beat): Json {
+  let all: [text: Json?] = [
+    "step": Number(b.step), "label": Words(b.label), "title": Words(b.title),
+    "set": maybe(b.set, s => object(["at": Number(s.at), "of": Number(s.of), "each": Words(s.each)])),
+  ]
+  match b.does {
+    Tells(words) => { all["do"] = Words("say"); all["text"] = Words(words) }
+    Acts(act) => { all["do"] = Words("act"); all["act"] = act.json }
+    Asks(request) => { all["do"] = Words("ask"); all["request"] = Words(request) }
+    Readies(words) => { all["do"] = Words("ready"); all["say"] = Words(words) }
+    Waits(w) => {
+      all["do"] = Words("wait")
+      all["seconds"] = Number(w.seconds)
+      all["say"] = words_or_null(w.words)
+      all["after"] = Yes(w.after)
+      all["count"] = Yes(w.count)
+      all["rest"] = Yes(w.rest)
+    }
+  }
+  object(all)
+}

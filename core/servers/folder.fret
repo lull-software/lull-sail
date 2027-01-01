@@ -16,7 +16,7 @@ fn without_folder(line: text): text {
   if !line.has("\"roots\"") { return line }
   let message = try { json.read(line) } else { return line }
   if message.words("method") != "initialize" { return line }
-  match message.at("params.capabilities") {
+  match message.at("params/capabilities") {
     Things(all) => {
       all.drop("roots")
       message.text()

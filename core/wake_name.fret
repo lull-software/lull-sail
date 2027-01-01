@@ -34,7 +34,7 @@ fn name_words(t: text): [text] {
     let plain = _stretched.replace(raw, hit => hit.group(1) ?? "")
     let word = _short_forms[plain] ?? plain
     let letter = word.size == 1 && is_letter(word.code)
-    if letter && spelling { out[-1] = out[-1] + word } else { out.add(word) }
+    if letter && spelling { out[out.size - 1] = out[out.size - 1] + word } else { out.add(word) }
     spelling = letter
   }
   out

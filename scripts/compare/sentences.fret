@@ -1,0 +1,105 @@
+// Everything the core makes of one sentence.
+use ../../core/fields { all_words, name_of, object, words_or_null }
+use ../../core/gate { model_verdict, rule_gate }
+use ../../core/intent { intents, is_for_sail, model_text, request_in }
+use ../../core/lookup/tasks { DueToday, Overdue, tasks_ask }
+use ../../core/lookup/time { time_ask }
+use ../../core/lookup/weather { Evening, Afternoon, Morning, Night, PartOfDay, When, weather_ask }
+use ../../core/messages { clip, note_title }
+use ../../core/orders/command { without_the_name }
+use ../../core/orders/heard { order_in, short_order, steers_music }
+use ../../core/orders/open_app { app_in }
+use ../../core/orders/parts { parts_of_request, together }
+use ../../core/orders/percent { percent_in, read_percent }
+use ../../core/orders/rules { quick_command }
+use ../../core/orders/song { asks_song, names_music }
+use ../../core/phones { address_of, code_of }
+use ../../core/phrases { ends_in_hush, ends_with_send, is_cancel, is_closer, is_echo, is_hush, is_listening, is_no, is_yes, picked_choice }
+use ../../core/prompts { is_welcome_request }
+use ../../core/routines/phrase { Begun, heard_phrase, meant_phrase, needs_name }
+use ../../core/routines/routine { OwnCommand, plain_phrase, routines_of }
+use ../../core/routines/steering { guide_word, said_by_sail }
+use ../../core/servers/categories { categories, guess_category, words_in }
+use ../../core/servers/check { reads_by_name }
+use ../../core/servers/pasted { server_name }
+use ../../core/spoken { Dutch, English, is_not_for_sail, language_of, plain_speech, quiet_reply, readable, sentences, speakable }
+use ../../core/text { normalize, words }
+use ../../core/timers/heard { timer_heard }
+use ../../core/timers/order { timer_order }
+use ../../core/timers/spoken_time { time_in }
+use ../../core/types { Room }
+use ../../core/wake_name { display_name, find_later_wake, find_wake, has_hint, name_words, spoken_names, wake_words, without_name }
+use ../../core/wakeup { is_wake_up }
+use ./shapes { guide, maybe, quick, short, verdict }
+use ./shapes as shapes
+use json { Json, Nothing, Number, Words, Yes }
+
+/// Stands in for the model that says how alike two sentences are.
+fn alike(t: text, phrases: [text]): [num] = phrases.map(p => {
+  var sum = 0
+  for c in t + p { sum += c.code }
+  sum % 40 / 40.0
+})
+
+let _parts: [text: PartOfDay] = ["morning": Morning, "afternoon": Afternoon, "evening": Evening, "night": Night]
+fn _when(when: When): Json = match when {
+  Now => Words("now")
+  Today => Words("today")
+  Tonight => Words("tonight")
+  Tomorrow => Words("tomorrow")
+  Weekend => Words("weekend")
+  OnDay(day) => Number(day)
+}
+
+fn sentence(input: Json): Json {
+  let s = input.words("text") ?? ""
+  let before = input.words("before") ?? ""
+  let names = input.list("names").map(n => n.words() ?? "")
+  let chances = input.list("chances").map(n => n.number() ?? 0)
+  let silence = input.number("silence") ?? 0
+  let routines = routines_of(input.at("routines"), [])
+  let wake = wake_words(names)
+  let n = normalize(s)
+  let first: Begun? = if input.yes("begun") ?? false { Begun(before, silence) } else { none }
+  object([
+    "normalize": Words(n), "words": all_words(words(s)), "nameWords": all_words(name_words(s)),
+    "findWake": maybe(find_wake(s, wake), rest => all_words(rest)),
+    "findLaterWake": maybe(find_later_wake(s, wake), l => object(["rest": all_words(l.rest), "before": Words(l.before), "said": Words(l.said)])),
+    "hasHint": Yes(has_hint(s, wake)), "withoutName": all_words(without_name(s, wake)),
+    "names": all_words(spoken_names([s, before])), "display": Words(display_name([s])),
+    "namedSo": maybe(find_wake("hey {s} {before}", wake_words([s])), rest => all_words(rest)),
+    "gate": maybe(rule_gate(s, wake, true), verdict), "gateInRoom": maybe(rule_gate(s, wake, false, Room(true, before)), verdict),
+    "gateInTalk": maybe(rule_gate(s, wake, false, Room(false, "")), verdict), "model": verdict(model_verdict(s)),
+    "wakeUp": Yes(is_wake_up(s, wake, true)), "wakeUpInTalk": Yes(is_wake_up(s, wake, false)),
+    "cancel": Yes(is_cancel(s, wake)), "hush": Yes(is_hush(s, wake)), "endsInHush": Yes(ends_in_hush(s, before)), "listening": Yes(is_listening(s, wake)),
+    "echo": Yes(is_echo(s, before)), "echoOfMore": Yes(is_echo(s.cut(0, 30), "{before} {s}")), "closer": Yes(is_closer(s, wake)), "yes": Yes(is_yes(s, wake)),
+    "no": Yes(is_no(s, wake)), "choice": maybe(picked_choice(s, wake), c => Number(c)), "send": Yes(ends_with_send(s)),
+    "lang": shapes.lang(language_of(s)), "langElse": shapes.lang(language_of(s, Dutch)), "plain": Words(plain_speech(s)),
+    "speakEn": Words(speakable(s, English)), "speakNl": Words(speakable(s, Dutch)), "sentences": all_words(sentences(s)),
+    "readable": all_words(readable("{before} {s}", false)), "readableDone": all_words(readable("{s}\n{before}", true)),
+    "quiet": words_or_null(quiet_reply(s)), "notForSail": Yes(is_not_for_sail(s)),
+    "quick": maybe(quick_command(s, wake), quick), "short": maybe(short_order(s, wake, t => chances), short), "steersMusic": Yes(steers_music(chances, s)),
+    "request": maybe(request_in(chances), i => Words(name_of(intents, i))), "order": maybe(order_in(chances), i => Words(name_of(intents, i))),
+    "forSail": Yes(is_for_sail(chances, silence)), "modelText": Words(model_text(s)), "withoutTheName": Words(without_the_name(s, wake)),
+    "parts": all_words(parts_of_request(s)), "partsListed": all_words(parts_of_request(s, true)), "together": Words(together([s, before])),
+    "song": Yes(asks_song(n)), "namesMusic": Yes(names_music(s)), "percent": maybe(percent_in(n), p => Number(p)),
+    "readPercent": maybe(read_percent(n), p => object(["percent": Number(p.percent), "length": Number(p.size)])),
+    "app": maybe(app_in(["Firefox", "Lull Music", "Files", "VS Code", "The GIMP"], s), i => Number(i)),
+    "timer": maybe(timer_order(s, wake), shapes.timer_order), "timerHeard": maybe(timer_heard(s, wake), shapes.timer_order),
+    "timeIn": maybe(time_in(n), t => object(["seconds": Number(t.seconds), "rest": Words(t.rest)])),
+    "guide": maybe(guide_word(s, wake), g => object(["guide": Words(guide(g.guide)), "named": Yes(g.named)])), "saidBySail": Yes(said_by_sail(s, "{before}. {s}")),
+    "time": maybe(time_ask(s), a => object(["what": Words(if a.date { "date" } else { "time" }), "place": words_or_null(a.place)])),
+    "weather": maybe(weather_ask(s), a => object([
+      "when": _when(a.when), "part": maybe(a.part, p => Words(name_of(_parts, p))), "place": words_or_null(a.place),
+    ])),
+    "tasks": maybe(tasks_ask(s, ["Work", "Marketing Website ASE", "Garden", "Groceries"], "my list"), a => object([
+      "about": maybe(a.about, all_words), "named": words_or_null(a.named),
+      "dated": maybe(a.dated, d => Words(if d == Overdue { "overdue" } else { "today" })),
+    ])),
+    "plainPhrase": Words(plain_phrase(s)), "needsName": Yes(needs_name(s)), "meant": words_or_null(meant_phrase(s, routines, wake, alike)),
+    "phrase": maybe(heard_phrase(Begun(s, silence), first, routines, wake, alike), shapes.phrase),
+    "noteTitle": words_or_null(note_title(s)), "clip": Words(clip(s, 12)), "welcome": Yes(is_welcome_request(s)),
+    "wordsIn": all_words(words_in(s)), "category": Words(name_of(categories, guess_category(s, words(before)))), "reads": Yes(reads_by_name(s)),
+    "serverName": Words(server_name(s)),
+  ])
+}

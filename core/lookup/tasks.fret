@@ -116,6 +116,7 @@ fn _heading_at(said: [text], at: int, headings: [text]): _Named? {
 /// Which tasks a question is about. None when it says something Sail cannot read. `about` is what the user called the file.
 fn tasks_ask(t: text, headings: [text], about = ""): TasksAsk? {
   let said = _without(words(t), words(about))
+  if said.empty { return none }
   let rest: [text] = []
   let found: [text] = []
   let spoken: [text] = []

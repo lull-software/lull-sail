@@ -208,9 +208,10 @@ fn read(written: Json): Reading {
   let problems: [text] = []
   let usual = Config()
   let all = _merge(usual.json, written, "", problems)
-  let words = (at: text) => all.words(at) ?? ""
-  let yes = (at: text) => all.yes(at) ?? false
-  let number = (at: text) => all.number(at) ?? 0
+  let value = (at: text) => all.at(at.replace(".", "/"))
+  let words = (at: text) => value(at).words() ?? ""
+  let yes = (at: text) => value(at).yes() ?? false
+  let number = (at: text) => value(at).number() ?? 0
   let pick = (at: text, names: [text]) => {
     if names.has(words(at)) { true } else {
       problems.add("{at}: \"{words(at)}\" is not one of {names.join(", ")}")
@@ -224,25 +225,25 @@ fn read(written: Json): Reading {
     }
   }
 
-  let provider = if pick("provider", providers.keys) { one_of(providers, all.at("provider")) ?? usual.provider } else { usual.provider }
+  let provider = if pick("provider", providers.keys) { one_of(providers, value("provider")) ?? usual.provider } else { usual.provider }
   let effort = (of: text) => {
-    let value = all.at("providers.{of}.effort")
-    let known = one_of(effort_levels, value)
-    if value != Nothing && known == none {
-      problems.add("providers.{of}.effort: \"{shown(value)}\" is not one of {effort_levels.keys.join(", ")}")
+    let asked = value("providers.{of}.effort")
+    let known = one_of(effort_levels, asked)
+    if asked != Nothing && known == none {
+      problems.add("providers.{of}.effort: \"{shown(asked)}\" is not one of {effort_levels.keys.join(", ")}")
     }
     known
   }
-  let cli = (of: text) => Cli(words("providers.{of}.command"), all.words("providers.{of}.model"), effort(of))
+  let cli = (of: text) => Cli(words("providers.{of}.command"), value("providers.{of}.model").words(), effort(of))
   let claude = ClaudeCli(
     words("providers.claude.command"), words("providers.claude.model"), effort("claude"),
-    all.list("providers.claude.tools").filter(t => t.words() != none).map(t => t.words() ?? ""), yes("providers.claude.ready"),
+    value("providers.claude.tools").list().filter(t => t.words() != none).map(t => t.words() ?? ""), yes("providers.claude.ready"),
   )
   let clis = Clis(claude, cli("codex"), cli("antigravity"))
 
   /// The list as it is when every text in it is fine, and else what stands in for it.
   let list = (at: text, fits: (text) => bool, wrong: text, other: [text]) => {
-    let found = texts(all.at(at))
+    let found = texts(value(at))
     if found != none && found.all(fits) { found } else {
       problems.add("{at}: {wrong}")
       other
@@ -251,11 +252,11 @@ fn read(written: Json): Reading {
   let wake_words = list(
     "wakeWords", w => normalize(w) != "" && units(w.trim) <= 40, "every entry must be a name of at most 40 characters", usual.wake_words,
   )
-  let listen = _speech(all.at("listen"), "listen", problems) ?? usual.listen
-  let request = _speech(all.at("request"), "request", problems)
-  let servers = servers_of(all.at("tools.servers"), problems)
+  let listen = _speech(value("listen"), "listen", problems) ?? usual.listen
+  let request = _speech(value("request"), "request", problems)
+  let servers = servers_of(value("tools.servers"), problems)
   let files = list("tools.files", f => f.starts("/") || f.starts("~/"), "every entry must be a path that starts with / or ~/", [])
-  let sources = sources_of(all.list("tools.sources"), problems)
+  let sources = sources_of(value("tools.sources").list(), problems)
   let voice = if pick("speak.voice", voices) { words("speak.voice") } else { usual.speak.voice }
   let speed = if between("speak.speed", 0.85, 1.3) { number("speak.speed") } else { usual.speak.speed }
   let sound_volume = if between("soundVolume", 1, 100) { number("soundVolume") } else { usual.sound_volume }
@@ -264,11 +265,11 @@ fn read(written: Json): Reading {
   for one in list("speakers", s => s.trim != "", "every entry must be the name of an output device", []) {
     if !speakers.has(one) { speakers.add(one) }
   }
-  let written_items = texts(all.at("welcome.items"))
+  let written_items = texts(value("welcome.items"))
   let items = written_items ?? []
   let good = written_items != none && items.size <= 12 && items.all(i => i.trim != "" && units(i) <= 300)
   if !good { problems.add("welcome.items: at most 12 lines of text, each at most 300 characters") }
-  let port = whole(all.at("phone.port"))
+  let port = whole(value("phone.port"))
   if port == none || !is_port(port) { problems.add("phone.port: {number("phone.port")} is not between 1024 and 65535") }
   // Falling back to every network would open more than was asked for.
   let host = words("phone.host")
@@ -277,7 +278,7 @@ fn read(written: Json): Reading {
 
   Reading(Config(
     wake_words: wake_words, wake_up: yes("wakeUp"), without_name: yes("withoutName"), provider: provider, clis: clis, listen: listen, request: request,
-    gate: Gate(one_of(gate_apis, all.at("gate.api")) ?? OpenAi, words("gate.url"), all.words("gate.model"), words("gate.keepAlive")),
+    gate: Gate(one_of(gate_apis, value("gate.api")) ?? OpenAi, words("gate.url"), value("gate.model").words(), words("gate.keepAlive")),
     history_size: number("historySize"),
     timing: Timing(
       number("timing.endSilenceMs"), number("timing.openerWaitMs"), number("timing.maxCaptureMs"), number("timing.followUpMs"),
@@ -285,10 +286,10 @@ fn read(written: Json): Reading {
     ),
     sounds: yes("sounds"), sound_volume: sound_volume, notifications: yes("notifications"),
     speak: Speak(yes("speak.enabled"), voice, speed, max(1, number("speak.threads").floor), yes("speak.talkOver")),
-    my_voice: MyVoiceOnly(yes("myVoice.only"), match_at), microphone: all.words("microphone"), speakers: speakers,
+    my_voice: MyVoiceOnly(yes("myVoice.only"), match_at), microphone: value("microphone").words(), speakers: speakers,
     start_muted: yes("startMuted"), welcome: Welcome(yes("welcome.enabled"), if good { items } else { [] }),
     phone: PhoneLink(yes("phone.enabled") && reachable, if port != none && is_port(port) { port } else { usual.phone.port }, if reachable { host } else { "" }),
-    routines: routines_of(all.at("routines"), problems),
+    routines: routines_of(value("routines"), problems),
     tools: Tools(servers, files, sources, yes("tools.t3"), yes("tools.desktop"), yes("tools.music"), yes("tools.recall")),
   ), problems)
 }

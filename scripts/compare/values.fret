@@ -1,0 +1,254 @@
+// What the core makes of values: settings, timers, turns, forecasts, files, codes, and what clients send. Each input names its kind.
+use ../../core/calendar { local_time }
+use ../../core/config
+use ../../core/fields { all_words, name_of, object, one_of, texts, words_in, words_or_null }
+use ../../core/gate { model_messages }
+use ../../core/lookup/sources { source_kinds, sources_for, with_source }
+use ../../core/lookup/tasks { read_tasks, tasks_ask, tasks_reply }
+use ../../core/lookup/time { Elsewhere, TimeAsk, time_reply }
+use ../../core/lookup/weather { Forecast, Hour, RightNow, forecast_lines, weather_ask, weather_reply }
+use ../../core/machine/state { Never, WithName, WithWords }
+use ../../core/messages { failure_reason, notification }
+use ../../core/orders/parts { Step, steps_of }
+use ../../core/orders/plan { MusicCall, quick_plan, volume_step }
+use ../../core/orders/rules { quick_command }
+use ../../core/phones { PairingCode, Invite, address_of, code_of, code_text, invite_of, invite_text, is_host, phone_params, random_secret }
+use ../../core/prompts
+use ../../core/prompts { QuickDone }
+use ../../core/protocol { T3Thread, method_of, thread_of }
+use ../../core/provider_models { antigravity_models, claude_models, codex_models, effort_levels, efforts_of }
+use ../../core/routines/beats { beats_of, describe_step, is_workout, step_label }
+use ../../core/routines/examples { examples }
+use ../../core/routines/routine { routines_json }
+use ../../core/routines/steering { guide_words }
+use ../../core/servers/categories { categories, kinds }
+use ../../core/servers/check { ServerTool, first_rules }
+use ../../core/servers/folder { has_folder, without_folder }
+use ../../core/servers/known { Address, Folder, Key, SigningIn, known_servers }
+use ../../core/servers/pasted { PastedServer, Field, read_pasted, read_servers, to_fields, with_fields }
+use ../../core/servers/server { Rules }
+use ../../core/spoken { Dutch, English, langs, spoken_answer, spoken_question, voice_sample }
+use ../../core/threads { thread_state, waits_for_you }
+use ../../core/timers/countdown { duration }
+use ../../core/timers/order { timer_order }
+use ../../core/timers/plan { timer_plan, timer_title }
+use ../../core/timers/timers { GoOn, Timer, next_alarm, ring_due, steer_timers, timer_steerings, timers_of }
+use ../../core/tools { allowed_tools, describe_tool, enabled_servers, runs_unasked, source_of, unasked_tools }
+use ../../core/types { Heard, NoEcho, Removed, question_of, record_of, routes }
+use ../../core/voiceprint { same_speaker, score, voiceprint_of }
+use ../../core/wake_name { wake_words }
+use ./shapes { beat, guide, maybe, quick, rows }
+use json { Json, Many, Nothing, Number, Things, Words, Yes }
+
+fn value(input: Json): Json = match input.words("kind") ?? "" {
+  "config" => _config(input)
+  "timers" => _timers(input)
+  "turn" => _turn(input)
+  "weather" => _weather(input)
+  "tasks" => _tasks(input)
+  "clock" => _clock(input)
+  "pasted" => _pasted(input)
+  "phones" => _phones(input)
+  "models" => _models(input)
+  "music" => _music(input)
+  "voice" => _voice(input)
+  "prompts" => _prompts(input)
+  "parts" => _parts(input)
+  "asked" => _asked(input)
+  "fixed" => _fixed()
+  else => fail "no such kind of value"
+}
+fn _map(all: [text: T], write: (T) => Json): Json {
+  let out: [text: Json] = [:]
+  for name, one in all { out[name] = write(one) }
+  Things(out)
+}
+
+fn _config(input: Json): Json {
+  let read = config.read(input.at("written"))
+  let c = read.config
+  let unasked = unasked_tools(c.tools)
+  let sources = texts(input.at("read")) ?? []
+  let settings = config.machine_settings(c, input.yes("canSpeak") ?? false, match input.words("echo") ?? "" { "none" => NoEcho, "removed" => Removed, else => Heard })
+  object([
+    "config": c.json, "problems": all_words(read.problems), "intent": Yes(c.uses_intent), "dutch": Yes(c.listen.hears_dutch),
+    "allowed": all_words(allowed_tools(c.tools)), "unasked": _map(unasked, all_words), "enabled": all_words(enabled_servers(c.tools).keys),
+    "runs": Many((texts(input.at("tools")) ?? []).map(t => Yes(runs_unasked(t, sources, unasked)))),
+    "sourceOf": rows(texts(input.at("tools")) ?? [], t => words_or_null(source_of(t))),
+    "files": Words(prompts.files_note(c.tools.files)), "servers": Words(prompts.servers_note(c.tools.servers)),
+    "sources": Words(prompts.sources_note(c.tools.sources)), "look": Words(prompts.look_note(c.tools.sources)),
+    "for": _map(source_kinds, kind => rows(sources_for(c.tools.sources, kind, about => about.size > 5), s => s.json)),
+    "with": rows(if c.tools.sources.empty { [] } else { with_source(c.tools.sources, c.tools.sources[0]) }, s => s.json),
+    "folders": _map(c.tools.servers, s => Yes(has_folder(s.launch))), "launches": _map(c.tools.servers, s => s.launch.json),
+    "beats": _map(c.routines, r => rows(beats_of(r.steps), beat)), "workouts": _map(c.routines, r => Yes(is_workout(beats_of(r.steps)))),
+    "steps": _map(c.routines, r => rows(r.steps, s => all_words([step_label(s), describe_step(s)]))), "phone": _map(c.routines, r => Yes(r.fits_phone)),
+    "talkOver": match settings.talk_over { Never => Nothing, WithWords => Words("words"), WithName => Words("name") },
+    "speak": Yes(settings.speak), "recall": Yes(settings.recall), "endSilenceMs": Number(settings.end_silence),
+  ])
+}
+fn _timers(input: Json): Json {
+  let now = input.number("now") ?? 0
+  let some = timers_of(input.at("timers"))
+  let ids = texts(input.at("ids")) ?? []
+  let wake = wake_words(["Sail"])
+  let due = ring_due(some, now)
+  let again = ring_due(due.timers, now + 3000)
+  let write = (all: [Timer]) => rows(all, t => t.json)
+  let plan = if let order = timer_order(input.words("said") ?? "", wake) { timer_plan(order, due.timers, now, input.yes("silent") ?? false) } else { none }
+  object([
+    "read": write(some), "due": write(due.timers), "up": write(due.up), "again": write(again.again), "missed": write(due.missed), "last": write(again.timers),
+    "next": maybe(next_alarm(some), n => Number(n)), "nextDue": maybe(next_alarm(due.timers), n => Number(n)),
+    "steered": _map(timer_steerings, how => write(steer_timers(steer_timers(due.timers, ids, how, now), ids, GoOn, now + 5000))),
+    "titles": rows(some, t => all_words([timer_title(t), timer_title(t, Dutch), duration(t.seconds), duration(t.seconds, Dutch)])),
+    "plan": maybe(plan, p => object([
+      "change": maybe(p.change, c => match c {
+        SetTimer(seconds, name) => object(["type": Words("setTimer"), "seconds": Number(seconds), "name": words_or_null(name)])
+        SteerTimers(how, which) => object(["type": Words("steerTimer"), "do": Words(name_of(timer_steerings, how)), "ids": all_words(which)])
+      }),
+      "reply": Words(p.reply), "note": Words(p.note),
+    ])),
+  ])
+}
+
+fn _turn(input: Json): Json {
+  let record = record_of(input.at("turn")) ?? return Nothing
+  object([
+    "turn": record.json, "failed": Words(failure_reason(record.turn)), "aloud": Words(spoken_answer(record.turn)),
+    "told": maybe(notification(record), n => object(["title": Words(n.title), "body": Words(n.body)])),
+    "question": maybe(question_of(input.at("question")), q => object(["json": q.json, "aloud": Words(spoken_question(q))])),
+    "thread": maybe(thread_of(input.at("thread")), t => object(["waits": Yes(waits_for_you(t)), "state": Words(thread_state(t))])),
+  ])
+}
+
+fn _weather(input: Json): Json {
+  let num = (v: Json, name: text) => v.number(name) ?? 0
+  let now = input.at("now")
+  let forecast = Forecast(
+    RightNow(now.words("time") ?? "", num(now, "temperature"), num(now, "feels"), num(now, "code").round, num(now, "wind")),
+    input.list("hours").map(h => Hour(h.words("time") ?? "", num(h, "temperature"), num(h, "chance"), num(h, "rain"), num(h, "code").round, num(h, "wind"))),
+  )
+  object([
+    "lines": Words(forecast_lines(forecast)),
+    "replies": rows(texts(input.at("asked")) ?? [], t => maybe(weather_ask(t), ask => words_or_null(weather_reply(ask, forecast, "Gent")))),
+  ])
+}
+fn _tasks(input: Json): Json {
+  let all = read_tasks(input.words("file") ?? "")
+  object([
+    "headings": all_words(all.headings), "tasks": rows(all.tasks, t => object(["text": Words(t.text), "under": Words(t.under), "due": words_or_null(t.due)])),
+    "replies": rows(texts(input.at("asked")) ?? [], t => maybe(tasks_ask(t, all.headings), ask => words_or_null(tasks_reply(all.tasks, ask, input.words("today") ?? "")))),
+  ])
+}
+fn _clock(input: Json): Json {
+  let at = input.number("at") ?? 0
+  let here = local_time(at, (input.number("here") ?? 0).round)
+  let there = local_time(at, (input.number("there") ?? 0).round)
+  all_words([
+    time_reply(TimeAsk(true, none), here), time_reply(TimeAsk(false, none), here), time_reply(TimeAsk(true, none), here, Elsewhere("Tokyo", there)),
+    time_reply(TimeAsk(false, none), here, Elsewhere("Tokyo", there)), prompts.welcome_request(here.hour, here.minute),
+  ])
+}
+
+fn _field(f: Field): Json = object(["key": Words(f.key), "value": Words(f.value), "prefix": Words(f.prefix)])
+fn _server(s: PastedServer): Json = object([
+  "name": Words(s.name), "launch": s.launch.json, "fields": rows(s.fields, _field), "blanks": all_words(s.blanks), "folder": Yes(has_folder(s.launch)),
+  "filled": with_fields(s.launch, s.fields.map(f => Field(f.key, " key {f.value}", f.prefix))).json,
+  "saved": rows(to_fields(with_fields(s.launch, s.fields.map(f => Field(f.key, "{f.prefix}abc", f.prefix)))), _field),
+])
+fn _pasted(input: Json): Json {
+  let t = input.words("text") ?? ""
+  object(["servers": rows(read_pasted(t), _server), "listed": rows(read_servers(input.at("list")), _server), "line": Words(without_folder(t))])
+}
+
+fn _phones(input: Json): Json {
+  let typed = input.words("typed") ?? ""
+  let code = (c: PairingCode) => object(["pin": Words(c.pin), "secret": Words(c.secret)])
+  let bytes = input.list("bytes").map(b => (b.number() ?? 0).round)
+  let pair = PairingCode(input.words("pin") ?? "", random_secret(bytes))
+  let invite = invite_text(Invite(pair, (input.number("port") ?? 0).round, texts(input.at("hosts")) ?? []))
+  let write = (i: Invite) => object(["pin": Words(i.code.pin), "secret": Words(i.code.secret), "port": Number(i.port), "hosts": all_words(i.hosts)])
+  object([
+    "params": phone_params(input.words("method") ?? "", input.at("params")), "code": Words(code_text(pair)), "read": maybe(code_of(code_text(pair)), code),
+    "typed": maybe(code_of(typed), code), "invite": Words(invite), "invited": maybe(invite_of(invite), write), "other": maybe(invite_of(typed), write),
+    "address": maybe(address_of(typed), a => object(["host": Words(a.host), "port": Number(a.port)])), "isHost": Yes(is_host(typed)),
+  ])
+}
+fn _models(input: Json): Json {
+  let codex = try { codex_models(input.words("codex") ?? "") } else { [] }
+  let other = antigravity_models(input.words("antigravity") ?? "")
+  let ids: [text?] = [none, "?"]
+  for m in codex + other { ids.add(m.id) }
+  object([
+    "codex": rows(codex, m => m.json), "antigravity": rows(other, m => m.json),
+    "efforts": rows(ids, id => all_words(efforts_of(codex + other, id).map(e => name_of(effort_levels, e)))),
+  ])
+}
+
+fn _call(c: MusicCall): Json = match c {
+  PauseIt => Many([Words("pause"), object([:])])
+  PlayIt => Many([Words("resume"), object([:])])
+  NextTrack => Many([Words("next_track"), object([:])])
+  PreviousTrack => Many([Words("previous_track"), object([:])])
+  SetVolume(percent) => Many([Words("set_volume"), object(["percent": Number(percent)])])
+}
+fn _music(input: Json): Json {
+  let command = quick_command(input.words("said") ?? "", wake_words(["Sail"])) ?? return Nothing
+  object([
+    "volume": maybe(volume_step(command.order, input.number("volume") ?? 0), n => Number(n)),
+    "plan": maybe(quick_plan(command, input.words("now") ?? ""), p => object(["calls": rows(p.calls, _call), "reply": Words(p.reply), "note": Words(p.note)])),
+  ])
+}
+fn _voice(input: Json): Json {
+  let row = (v: Json) => v.list().map(n => n.number() ?? 0)
+  let parts = input.list("parts").map(row)
+  let print = voiceprint_of(input.at("print"))
+  object([
+    "print": maybe(print, p => p.json), "score": maybe(print, p => Number(score(parts, p.mine, p.other))),
+    "same": Yes(same_speaker(parts, input.number("least") ?? 0)),
+  ])
+}
+
+fn _prompts(input: Json): Json {
+  let names = texts(input.at("names")) ?? []
+  let items = texts(input.at("items")) ?? []
+  let said = input.words("said") ?? ""
+  let described = describe_tool(input.words("tool") ?? "", input.at("input"))
+  object([
+    "instructions": _map(routes, r => Words(prompts.instructions_for(r, names, items))), "outputs": Words(prompts.outputs_note(items)),
+    "maybe": Words(prompts.maybe_not_for_sail(said)), "after": Words(prompts.after_quick(items.map(i => QuickDone(i, said)), said)),
+    "found": Words(prompts.with_found(input.words("found"), said)), "first": Words(prompts.first_turn_prompt(said, said)),
+    "messages": rows(model_messages(said, names, input.yes("dutch") ?? false), m => m.json),
+    "tool": object(["title": Words(described.title), "detail": Words(described.detail)]),
+    "rules": _rules(first_rules(said, items.map((name, i) => ServerTool(name, i % 2 == 0)))),
+  ])
+}
+fn _rules(r: Rules): Json = object([
+  "enabled": Yes(r.enabled), "allow": all_words(r.allow), "unasked": all_words(r.unasked), "category": Words(name_of(categories, r.category)), "about": Words(r.about),
+])
+/// A step for a sentence here: done when it holds the word "music", and looked up when it holds "weather".
+fn _parts(input: Json): Json {
+  let only = input.yes("one") ?? false
+  let steps = steps_of(input.words("said") ?? "", t => {
+    if t.lower.has("music") || t.lower.has("timer") { Step(t, none) } else if t.lower.has("weather") { Step(none, t) } else { none }
+  }, t => only)
+  object(["whole": Yes(steps.whole), "steps": rows(steps.steps, s => object(["act": words_or_null(s.act), "found": words_or_null(s.found)]))])
+}
+fn _asked(input: Json): Json = match method_of(input.words("method") ?? "", input.at("params")) {
+  Good(method) => object(["method": Words(method.called), "params": method.params])
+  Refused(why) => object(["code": Words(why.code), "message": Words(why.message)])
+}
+
+/// What never changes.
+fn _fixed(): Json = object([
+  "samples": _map(langs, l => Words(voice_sample(l))), "models": rows(claude_models, m => m.json), "examples": routines_json(examples),
+  "guides": rows(guide_words, g => object(["guide": Words(guide(g.guide)), "en": all_words(g.english), "nl": all_words(g.dutch)])),
+  "kinds": rows(kinds, k => object(["id": Words(k.name), "label": Words(k.label), "use": Words(k.use_for)])),
+  "known": rows(known_servers, s => object([
+    "label": Words(s.label), "name": Words(s.name), "category": Words(name_of(categories, s.category)), "launch": s.launch.json, "help": words_or_null(s.help),
+    "keyPage": words_or_null(s.key_page), "docs": Words(s.docs), "asks": Words(match s.asks { SigningIn => "signIn", Key => "key", Address => "address", Folder => "folder" }),
+  ])),
+  "notes": all_words([
+    prompts.tools_note, prompts.set_welcome_note, prompts.commands_note, prompts.timers_note, prompts.t3_note, prompts.desktop_note, prompts.music_note,
+    prompts.recall_note,
+  ]),
+])
