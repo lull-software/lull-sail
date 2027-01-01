@@ -1,0 +1,99 @@
+// What the sound part in Fret makes of the same things as the one in TypeScript. scripts/sound.ts runs both and compares them.
+//
+// Usage: sound facts <request.json>     prints an Answer as JSON
+//        sound listen <file.wav>        listens as Sail does, for measuring
+use ../engine/audio { replay, wav }
+use ../engine/feedback { chime, rate }
+use ../engine/intent { load_intent }
+use ../engine/listener { listener, Listener, silero }
+use ../engine/models { model_file }
+use ../engine/speaker { load_speaker_model }
+use ../engine/speech { Inside, open, Whisper }
+use ../engine/voice { IntoFile, load_voice, Speak, Voice, Words }
+use files
+use secret
+use system
+
+type Request {
+  wavs: [text]
+  engines: [text]
+  whisper: text?
+  sentences: [text]
+  phrases: [text]
+  chimes: [text]
+  volumes: [int]
+  say: [text]
+  into: text
+}
+/// A stretch of speech: after which frame it was cut out, and its samples.
+type Stretch { frame: int, samples: int, hash: text, words: [text: text], vectors: [[num]] }
+type Heard { stretches: [Stretch], pauses: [int], vad_frames: int, noise_floor_db: num }
+/// What Linux counted for this program.
+type Used { stretches: int, stat: text, status: text }
+type Answer { heard: [Heard], chances: [[num]], alike: [[num]], made: [int], spoken: [num] }
+
+let _HOW = Speak(0, 1, 4)
+fn _ears(on_segment: (Listener, bytes) => nothing, on_pause: (Listener, bytes) => nothing): Listener {
+  var l: Listener? = none
+  let of = (f: (Listener, bytes) => nothing) => (s: bytes) => { if let it = l { f(it, s) } }
+  let made = listener(silero(model_file("silero-vad", "silero_vad.onnx")), () => {}, of(on_segment), of(on_pause))
+  l = made
+  made
+}
+fn facts(r: Request): Answer {
+  var engines = r.engines.map(id => open(Inside(id, 2), []))
+  if let model = r.whisper { engines = engines + [open(Whisper(model, 4, "en"), ["sail"])] }
+  let speakers = load_speaker_model()
+  let heard = r.wavs.map(path => {
+    let stretches: [Stretch] = []
+    let pauses: [int] = []
+    let l = _ears((l, s) => {
+      let words: [text: text] = [:]
+      for e in engines { words[e.label] = e.transcribe(s) }
+      stretches.add(Stretch(l.frames, div(s.size, 2), secret.hash_bytes(s).hex, words, speakers.vectors(s) ?? []))
+    }, (l, s) => pauses.add(l.frames))
+    replay(path, false, f => l.push(f))
+    l.flush()
+    Heard(stretches, pauses, l.vad_frames, l.noise_floor_db)
+  })
+  for e in engines { e.close() }
+  let intent = load_intent("intent-3", t => t)
+  let maker = load_voice(4)
+  let made = r.say.map(t => div(t.split("\n").map(s => maker.make(s, _HOW, "en").size).sum(n => n), 2))
+  maker.close()
+  let spoken = r.say.map((t, i) => {
+    let path = "{r.into}/fret-{i}.wav"
+    let v = Voice(() => _HOW, IntoFile(path), Words(t => t.split("\n"), (t, l) => l, (t, l) => t))
+    let talk = v.talk()
+    talk.add(t, "en")
+    talk.end()
+    talk.wait()
+    v.close()
+    (files.size(path) - 44) / 2
+  })
+  for c in r.chimes { for v in r.volumes { files.write_bytes("{r.into}/{c}-{v}.wav", wav(chime(c, v), rate)) } }
+  Answer(heard, r.sentences.map(t => intent.judge(t)), r.sentences.map(t => intent.alike(t, r.phrases)), made, spoken)
+}
+fn listen(path: text) {
+  let e = open(Inside("moonshine-tiny-en", 2), [])
+  let intent = load_intent("intent-3", t => t)
+  var n = 0
+  let l = _ears((l, s) => {
+    let t = e.transcribe(s)
+    intent.judge(t.lower)
+    n++
+  }, (l, s) => {})
+  replay(path, false, f => l.push(f))
+  l.flush()
+  print(to_json(Used(n, files.read("/proc/self/stat"), files.read("/proc/self/status"))))
+}
+
+let args = system.args()
+if args.size != 2 { fail "Usage: sound facts <request.json> | sound listen <file.wav>" }
+match args[0] {
+  "facts" => print(to_json(facts(from_json(files.read(args[1])))))
+  "listen" => listen(args[1])
+  else => fail "sound knows `facts` and `listen`"
+}
+// Models that wait to be unloaded would keep it open.
+system.exit()

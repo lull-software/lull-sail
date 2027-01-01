@@ -11,16 +11,17 @@ rust "disk.rs" {
 }
 
 let _SHERPA = "https://github.com/k2-fsa/sherpa-onnx/releases/download"
+let _NPM = "https://registry.npmjs.org"
 
 type File { name: text, sha256: text }
 type Model {
   id: text
   /// What it is for, shown by `lull-sail setup`.
   label: text
-  /// A single file, or a .tar.bz2 of which the files below are kept.
+  /// A single file, or an archive of which the files below are kept.
   url: text
   files: [File]
-  fn is_archive = url.ends(".tar.bz2")
+  fn is_archive = url.ends(".tar.bz2") || url.ends(".tgz")
   fn folder = "{paths.models()}/{id}"
 }
 
@@ -130,18 +131,19 @@ let _MODELS = [
   ),
 ]
 
-/// sherpa-onnx (Apache-2.0) with the ONNX Runtime (MIT) it was built with, from its own release. The structs in engine/sherpa/src/abi.rs
-/// belong to this version.
+/// sherpa-onnx (Apache-2.0) with the ONNX Runtime (MIT) it was built with, as its maker has it on npm. The TypeScript version runs the same
+/// files: the ones of the release on GitHub are another build, and with those Parakeet sometimes writes another comma. The structs in
+/// engine/sherpa/src/abi.rs belong to this version.
 let library_id = "sherpa-onnx-2.0.4"
-let _LIBRARY = "sherpa-onnx, which runs the speech models (11 MB download)"
+let _LIBRARY = "sherpa-onnx, which runs the speech models (12 MB download)"
 fn _library(machine: text): Model = match machine {
-  "x86_64" => Model(library_id, _LIBRARY, "{_SHERPA}/v2.0.4/sherpa-onnx-v2.0.4-linux-x64-shared-lib.tar.bz2", [
+  "x86_64" => Model(library_id, _LIBRARY, "{_NPM}/sherpa-onnx-linux-x64/-/sherpa-onnx-linux-x64-2.0.4.tgz", [
     File("libonnxruntime.so", "4b3607aebd1784b26b6f9b20e4bd974c7ab8287043e4d095cb7d2cb40b5e566e"),
-    File("libsherpa-onnx-c-api.so", "601cc50a4d8c53db858e150dd2377b64a2be9016ce805b8acbfc54e1d47134e7"),
+    File("libsherpa-onnx-c-api.so", "a90f21e18a473b0d026f8ad4ec8b01f1c4b4e78bb7f6e72aecc34b23f80de448"),
   ])
-  "aarch64" => Model(library_id, _LIBRARY, "{_SHERPA}/v2.0.4/sherpa-onnx-v2.0.4-linux-aarch64-shared-cpu-lib.tar.bz2", [
+  "aarch64" => Model(library_id, _LIBRARY, "{_NPM}/sherpa-onnx-linux-arm64/-/sherpa-onnx-linux-arm64-2.0.4.tgz", [
     File("libonnxruntime.so", "cfc800d4438f15e8d9017521326776ca7117d8783cb847ccccc2fc61ac4d540f"),
-    File("libsherpa-onnx-c-api.so", "4bf81b30ff6d09d789bda03adb2aee16a00bcf80af258ff1715cb1d5557d7be0"),
+    File("libsherpa-onnx-c-api.so", "4dfe6165e0eb1dfd5d42df2fe20ace890b6c695b194387a72fc7011bc03baf88"),
   ])
   else => fail "Sail has no speech library for this processor ({machine})."
 }
@@ -185,7 +187,7 @@ class Install {
     }
     _ended.wait
     if model.is_archive() {
-      let tar = system.run("tar -xjf {fetched} -C {staging}")
+      let tar = system.run("tar -xf {fetched} -C {staging}")
       if tar.code != 0 { fail "tar exited {tar.code}" }
     }
     files.make_folder(model.folder())
