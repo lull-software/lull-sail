@@ -104,8 +104,8 @@ class PhoneLink {
   fn _follow {
     let s = settings()
     let api = if s.enabled { _api } else { none }
-    let at = if api == none { "" } else { "{s.host}:{s.port}" }
-    if (_open?.at ?? "") == at { return }
+    let at = "{s.host}:{s.port}"
+    if api != none && _open?.at == at { return }
     _close()
     if api == none { return set_problem(none) }
     let why = try { _open = _listen(s, at, api); none } catch why { why }
@@ -118,7 +118,10 @@ class PhoneLink {
     let server = tls.library().server(identity.key, identity.cert)
     // Without an address of its own it is for IPv6 and IPv4 together, or for IPv4 where there is no IPv6.
     let door = if s.host != "" { line.door(s.port, s.host) } else { try line.door(s.port, "::") catch { line.door(s.port, "0.0.0.0") } }
-    start { while let l = door.next() { start _welcome(l, server, api) } }
+    start {
+      try { while let l = door.next() { start { try { _welcome(l, server, api) } catch { l.close() } } } }
+      catch why { set_problem("Phones cannot connect: {why}") }
+    }
     Opened(door, at, tls.port_of(door.file))
   }
   fn _close {

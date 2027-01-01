@@ -120,7 +120,8 @@ class _Claudes {
     let instructions = _instructions ?? return
     if _closed || !options.ready || _usable(instructions) != none { return }
     _spare?.claude.close()
-    _spare = _start(instructions, _folder, none)
+    // Without it, the next question starts its own.
+    _spare = try _start(instructions, _folder, none) else none
   }
   fn watch { start { while !_closed { sleep(_SPARE_CHECK_MS); _prepare() } } }
   fn ready(instructions: text, folder: text) {

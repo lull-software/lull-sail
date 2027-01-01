@@ -1,0 +1,168 @@
+// What the daemon is made of: what clients hear of it, a request on its way to the provider, and what it says when it cannot start.
+use ../core/config { Config, MoonshineBase, Sherpa, Whisper, LargeTurbo }
+use ../core/machine/state { Typed }
+use ../core/protocol { ServerEvent, Stats }
+use ../core/types { Ask, TurnError }
+use ../engine/board { Board }
+use ../engine/daemon { Options, start_daemon }
+use ../engine/engines { Engines }
+use ../engine/input { Mic }
+use ../engine/orders { Orders }
+use ../engine/providers/claude { Starts }
+use ../engine/providers/fake { fake_provider }
+use ../engine/providers/provider { Answered, Provider, Reply, Run }
+use ../engine/speakers { SpeakerList }
+use ../engine/speech { Engine }
+use ../engine/turns { Turns }
+use ./common/room { Room, room }
+use ./kit/daemon { status }
+use ./kit/stand_ins { new_folder, until, why }
+use system
+
+test "it does not start without the models that hear speech" {
+  let folder = new_folder()
+  swap system.env with name => if name == "XDG_DATA_HOME" { folder } else { system.env(name) }
+  check(why(() => start_daemon(Options(Mic, log: _ => {}))) == "The speech library is not installed. Run: lull-sail setup")
+}
+
+// ---- what clients hear ----
+class Heard { events: [ServerEvent] = [], name = "Sail" }
+test "changes that come together go out as one status, and only when it is another one" {
+  let heard = Heard()
+  var looks = 0
+  let board = Board(() => { looks++; let s = status(); s.name = heard.name; s.stats = Stats(turns: looks); s })
+  board.changed()
+  sleep(60)
+  check(looks == 0)
+  let stop = board.subscribe(e => heard.events.add(e))
+  for _ in 0..5 { board.changed() }
+  sleep(60)
+  check(looks == 1 && heard.events.size == 1)
+  // Only the counts are others.
+  board.changed()
+  sleep(60)
+  check(looks == 2 && heard.events.size == 1)
+  heard.name = "Jarvis"
+  board.changed()
+  sleep(60)
+  check(heard.events.size == 2)
+  stop()
+  heard.name = "Sail"
+  board.changed()
+  sleep(60)
+  check(looks == 3 && heard.events.size == 2)
+}
+test "a problem keeps its place until it is over" {
+  let board = Board(status)
+  let codes = () => board.problems().map(p => "{p.code} {p.message}").join(", ")
+  board.set_problem("mic", "gone")
+  board.set_problem("gate", "silent")
+  board.set_problem("mic", "still gone")
+  check(codes() == "mic still gone, gate silent")
+  board.set_problem("mic", none)
+  board.set_problem("mic", "gone again")
+  check(codes() == "gate silent, mic gone again")
+}
+
+// ---- a request ----
+let _deaf = Engine("deaf", sound => "", () => {})
+fn _engines(config: () => Config, request: Engine? = none) =
+  Engines(config, () => true, (part, why) => {}, () => {}, config().listen, _deaf, request)
+/// A room with one provider, and a request model when the request is written down again.
+fn _turns(r: Room, provider: Provider, request: Engine? = none): Turns {
+  let orders = Orders(() => r.config.tools, t => none, t => false, t => true, t => none, (t, p) => none, id => r.machine.working_on()?.id == id, e => r.apply(e))
+  Turns(
+    () => r.config, r.machine, _engines(() => r.config, request), r.hearing(), orders, SpeakerList(), r.stats, e => r.apply(e),
+    (part, why) => { if let w = why { r.problems[part] = w } else { r.problems.drop(part) } }, Starts(["sail", "mcp"], ["sail", "mcp-run"]), provider,
+  )
+}
+fn _type(r: Room, words: text) {
+  r.apply(Typed(words, Ask, false))
+  r.machine.working_on() ?? fail "no turn"
+}
+fn _last(r: Room) = r.machine.last_turn ?? fail "no turn is over"
+
+test "a typed request goes to the provider and comes back" {
+  let r = room()
+  let turns = _turns(r, fake_provider(1))
+  turns.run(_type(r, "How are you?"), [], none, false)
+  check(_last(r).reply == "You asked: How are you?" && _last(r).status.word == "done" && r.stats.turns == 1)
+  turns.run(_type(r, "Now fail"), [], none, false)
+  check(_last(r).status.error == TurnError("failed", "Fake failure."))
+}
+test "what goes wrong on the way ends the turn and not the program" {
+  let r = room()
+  let broken = Provider(() => [], (request, on_text) => fail "no such thing")
+  _turns(r, broken).run(_type(r, "How are you?"), [], none, false)
+  check(_last(r).status.error == TurnError("failed", "no such thing"))
+}
+test "the request waits until the last CLI saved its session" {
+  let r = room()
+  let saved: job<nothing> = later()
+  let asked: [text] = []
+  let slow = Provider(() => [], (request, on_text) => {
+    asked.add(request.prompt)
+    Run(start { Answered(Reply("Yes.", "s1")) }, saved, () => {})
+  })
+  let turns = _turns(r, slow)
+  turns.run(_type(r, "One"), [], none, false)
+  let second = _type(r, "Two")
+  let over = start turns.run(second, [], none, false)
+  sleep(20)
+  check(asked == ["One"])
+  give(saved, none)
+  over.wait
+  check(asked == ["One", "Two"])
+}
+test "a request is written down again, without the talk before the name" {
+  let r = room()
+  let turns: [Turns] = []
+  let prompts: [text] = []
+  let provider = Provider(() => [], (request, on_text) => {
+    prompts.add(request.prompt)
+    Run(start { Answered(Reply("Yes.", none)) }, start {}, () => {})
+  })
+  r.told = (event, effects) => {
+    for e in effects { match e { Run(turn, utterances, resume, unnamed) => { start turns[0].run(turn, utterances, resume, unnamed) }, else => {} } }
+  }
+  turns.add(_turns(r, provider, Engine("keen", sound => "To the market first, and hey Sail, how far is it?", () => {})))
+  r.say("to the market first and hey sail how far is it")
+  r.quiet(80)
+  until(() => !prompts.empty)
+  check(prompts == ["hey Sail, how far is it?"])
+}
+test "a request model that fails leaves what was heard" {
+  let r = room()
+  let turns: [Turns] = []
+  r.told = (event, effects) => {
+    for e in effects { match e { Run(turn, utterances, resume, unnamed) => { start turns[0].run(turn, utterances, resume, unnamed) }, else => {} } }
+  }
+  turns.add(_turns(r, fake_provider(1), Engine("broken", sound => fail "no memory", () => {})))
+  r.say("hey sail how far is it")
+  r.quiet(80)
+  until(() => r.machine.last_turn != none)
+  check(_last(r).reply == "You asked: hey sail how far is it" && r.problems["request"] == "The request model failed: no memory")
+}
+
+// ---- the models ----
+test "says what each missing model is for" {
+  let folder = new_folder()
+  swap system.env with name => if name == "XDG_DATA_HOME" { folder } else { system.env(name) }
+  let config = Config()
+  config.listen = Sherpa(MoonshineBase, 1)
+  config.my_voice.only = true
+  let engines = _engines(() => config)
+  check(engines.missing() == ["moonshine-base-en", "campplus-1", "intent-3", "supertonic-3"])
+  check(engines.about("moonshine-base-en").without == "listens with deaf" && engines.about("intent-3").name == "intent-3 model")
+  config.listen = Whisper("whisper-server", LargeTurbo, "en", 4)
+  config.my_voice.only = false
+  config.without_name = false
+  config.speak.enabled = false
+  check(engines.missing() == ["whisper-large-v3-turbo"])
+}
+test "a damaged model is a problem, not the end" {
+  let problems: [text] = []
+  let engines = Engines(() => Config(), () => true, (part, why) => problems.add("{part}: {why}"), () => {}, Config().listen, _deaf)
+  engines.try_model("intent-3", () => fail "it is cut off")
+  check(problems == ["intent: The intent-3 model did not load (it is cut off). Sail hears requests only with its name."])
+}

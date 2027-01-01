@@ -1,6 +1,6 @@
 //! What Fret's own `files` cannot do.
 use std::fs::{metadata, read_dir, File};
-use std::io::{ErrorKind, Result, Write};
+use std::io::{ErrorKind, Read, Result, Seek, SeekFrom, Write};
 use std::time::UNIX_EPOCH;
 
 /// Writes a file part by part, for a download that does not fit in memory.
@@ -45,4 +45,12 @@ pub fn write_new(path: &str, what: &str) -> Result<()> {
         Err(e) if e.kind() == ErrorKind::AlreadyExists => Ok(()),
         Err(e) => Err(e),
     }
+}
+/// At most so many bytes of a file, from a place in it.
+pub fn part(path: &str, from: i64, most: i64) -> Result<Vec<u8>> {
+    let mut file = File::open(path)?;
+    file.seek(SeekFrom::Start(from as u64))?;
+    let mut found = Vec::new();
+    file.take(most as u64).read_to_end(&mut found)?;
+    Ok(found)
 }
