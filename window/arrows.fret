@@ -1,0 +1,8 @@
+use window
+
+/// In a group of choices the arrow keys go to the next one, and from the last to the first. Space or Enter picks it.
+fn arrows(e: Key, places: [int: int], at: int, many: int) {
+  let by = match e.key { "ArrowDown" => 1, "ArrowRight" => 1, "ArrowUp" => -1, "ArrowLeft" => -1, else => return }
+  e.prevent()
+  window.focus(places[(at + by + many) % many] ?? 0)
+}

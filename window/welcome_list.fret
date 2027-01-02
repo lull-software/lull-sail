@@ -69,7 +69,7 @@ component WelcomeList {
       color: var(--silver);
     }
     .what { min-width: 0; overflow-wrap: anywhere }
-    .edits { display: grid; gap: 8px; padding: 8px }
+    .edits { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; justify-content: normal; gap: 8px; padding: 8px }
     textarea { height: auto; padding: 10px 14px; background: var(--bg); resize: none; field-sizing: content }
     .buttons { display: flex; flex: none }
     form { display: flex; flex-wrap: wrap; gap: 8px }

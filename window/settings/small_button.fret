@@ -1,0 +1,9 @@
+/// A small thing to do in a setting.
+component SmallButton(does: () => nothing, idle = false) {
+  <button type="button" disabled={idle} onclick={does()}>{children}</button>
+  <style>
+    button { padding: 10px 12px; border-radius: var(--radius); background: var(--surface); color: var(--mid) }
+    button:hover { background: var(--hover) }
+    button:disabled { background: var(--surface); opacity: 0.5 }
+  </style>
+}

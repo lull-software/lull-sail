@@ -39,7 +39,7 @@ app "Lull Sail" {
     body { height: 100%; overflow: hidden; background: #0a0a0b; font: 15px/1.6 'Inter', sans-serif }
     button { padding: 0; border: 0; background: none; font: inherit; text-align: left }
     input, textarea { font: inherit }
-    button:focus-visible, input:focus-visible { outline: 2px solid #c2c5cb; outline-offset: 2px }
+    button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid #c2c5cb; outline-offset: 2px }
     input::placeholder, textarea::placeholder { color: #7e8189 }
     ::selection { background: #3a3c42 }
     ::-webkit-scrollbar { width: 10px }

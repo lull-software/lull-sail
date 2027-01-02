@@ -2,12 +2,17 @@
 use /parts/press { Button }
 use ../view { view }
 use ../width { up_to }
+use ./answers_page { AnswersPage }
 use ./commands_page { CommandsPage }
 use ./history_page { HistoryPage }
+use ./listening_page { ListeningPage }
 use ./pages { pages }
 use ./phone_page { PhonePage }
+use ./sound_page { SoundPage }
 use ./status_page { StatusPage }
 use ./tools_page { ToolsPage }
+use ./voice_page { VoicePage }
+use ./welcome_page { WelcomePage }
 
 component Settings {
   <div class="settings" class:narrow={up_to(640)}>
@@ -17,7 +22,12 @@ component Settings {
     </nav>
     <div class="page">
       {#match view.page}
+        {:case "Answers"}{#if let c = view.config}<AnswersPage config={c} />{/if}
+        {:case "Welcome"}{#if let c = view.config}<WelcomePage config={c} />{/if}
         {:case "Commands"}{#if let c = view.config}<CommandsPage config={c} />{/if}
+        {:case "Listening"}{#if let c = view.config}<ListeningPage config={c} />{/if}
+        {:case "Voice"}{#if let c = view.config}<VoicePage config={c} />{/if}
+        {:case "Sound"}{#if let c = view.config}<SoundPage config={c} />{/if}
         {:case "Tools"}{#if let c = view.config}<ToolsPage config={c} />{/if}
         {:case "Phone"}{#if let c = view.config}<PhonePage config={c} />{/if}
         {:case "History"}{#if let c = view.config}<HistoryPage config={c} />{/if}
@@ -32,7 +42,7 @@ component Settings {
     /* It stays below the top bar. */
     nav { position: sticky; top: 82px; display: grid; gap: 2px; margin-left: -16px }
     .way { text-align: left }
-    .page { display: grid; gap: 36px; padding-top: 7px }
+    .page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 36px; padding-top: 7px }
     .narrow { grid-template-columns: minmax(0, 1fr) }
     .narrow nav { position: static; grid-template-columns: repeat(3, 1fr); margin-left: 0 }
     .narrow .way { padding: 0; font-size: 14px; text-align: center }

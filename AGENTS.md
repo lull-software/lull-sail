@@ -46,6 +46,8 @@ Sail moves from TypeScript to Fret (https://github.com/trueferret-labs/fret), on
 - After a change to either version of these, run what compares them: `node scripts/socket.ts`, `node scripts/compare/providers.ts --turns 800`, `node scripts/compare/tools.ts` or `node scripts/compare/engine.ts`. Each ends with 1 when they differ, needs `npm ci`, and uses stand-ins for every other program. Run them one at a time: on a busy computer the TypeScript misses the last words of a CLI.
 - `popup.fret` is the pop-up and `sail_window.fret` the desktop window. Both share `client/` (the connection), `parts/` and `screens/`. What only the window needs is in `window/`. Use no `@media` or `vh` there, but `up_to` in `window/width.fret`.
 - After a change to what the pop-up shows, run `scripts/popup-shots.sh <folder>`, and for the window `scripts/window-shots.sh <folder>`. Look at every picture.
+- After a change to a page of the settings in either version, run `node scripts/compare/settings.mjs` and `node scripts/compare/settings-tools.mjs`. They press the same things in both windows and compare what they ask of the daemon. They need `npm ci`, `npm --prefix app ci` and `npm --prefix app run build`.
+- In `window/`, use no `type="number"` (see `window/settings/amount.fret`), no `repeat(auto-fill, …)` unless every grid around it has `minmax(0, 1fr)` columns (or see `columns` in `window/width.fret`), and no `max-height` on a `<textarea>`: Fret stops or cuts off the text.
 - `scripts/check.sh` runs every check of the Fret code. `scripts/fret.sh` finds the compiler: `FRET`, the `PATH`, or the one a checkout of Fret builds.
 
 ## Repo map

@@ -5,6 +5,7 @@ use /core/messages { provider_name }
 use /core/provider_models { Effort, ProviderModel, effort_levels, efforts_of }
 use /core/types { Claude, providers }
 use json { Json, Nothing, Words }
+use ./arrows { arrows }
 use ./styles
 use ./view { view }
 
@@ -25,6 +26,9 @@ component ModelChoice {
   let now = view.chosen
   let listed = view.models ?? []
   let levels = efforts_of(listed, now.model)
+  let models = choices(view.models, now.model, provider_name(provider), provider == Claude)
+  state rows: [int: int] = [:]
+  state cells: [int: int] = [:]
   fn save(change: [text: Json?]) { view.configure(object(["providers": object([name_of(providers, provider): object(change)])])) }
   fn effort_json(e: Effort?): Json = if let some = e { Words(name_of(effort_levels, some)) } else { Nothing }
   fn pick(id: text?) { save(["model": words_or_null(id), "effort": effort_json([now.effort].pick(e => e != none && efforts_of(listed, id).has(e)) ?? none)]) }
@@ -36,17 +40,18 @@ component ModelChoice {
       <p class="dim small">Looking up the models.</p>
     {/if}
     <div class="models" role="radiogroup" aria-label="Model">
-      {#each choices(view.models, now.model, provider_name(provider), provider == Claude) as m (m.id ?? "")}
-        <button class="model" role="radio" aria-checked={now.model == m.id} onclick={pick(m.id)}><span>{m.name}</span><span class="about dim small">{m.about}</span></button>
+      {#each models as m, i (m.id ?? "")}
+        <button class="model" role="radio" aria-checked={now.model == m.id} bind:this={rows[i]} onkeydown={e => arrows(e, rows, i, models.size)} onclick={pick(m.id)}><span>{m.name}</span><span class="about dim small">{m.about}</span></button>
       {/each}
     </div>
     {#if !levels.empty}
       <div class="efforts">
         <span class="dim small">Thinking</span>
         <div class="levels" role="radiogroup" aria-label="Thinking">
-          <button class="level" role="radio" aria-checked={now.effort == none} onclick={save(["effort": Nothing])}>Default</button>
-          {#each levels as e}
-            <button class="level" role="radio" aria-checked={now.effort == e} onclick={save(["effort": effort_json(e)])}>{effort_name(e)}</button>
+          <button class="level" role="radio" aria-checked={now.effort == none} bind:this={cells[0]} onkeydown={e => arrows(e, cells, 0, levels.size + 1)} onclick={save(["effort": Nothing])}>Default</button>
+          {#each levels as l, i}
+            <button class="level" role="radio" aria-checked={now.effort == l} bind:this={cells[i + 1]} onkeydown={e => arrows(e, cells, i + 1, levels.size + 1)}
+                    onclick={save(["effort": effort_json(l)])}>{effort_name(l)}</button>
           {/each}
         </div>
       </div>

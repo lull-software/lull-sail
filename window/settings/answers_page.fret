@@ -1,0 +1,26 @@
+// Which app answers, and with which model.
+use /core/config { Config }
+use /core/fields { name_of, object }
+use /core/messages { provider_name }
+use /core/types { Provider, providers }
+use json { Words }
+use ../model_choice { ModelChoice }
+use ../styles
+use ../view { view }
+use ./choices { Choice, Choices }
+use ./section { Section }
+
+fn _plan(p: Provider) = match p {
+  Claude => "Your Claude plan, through Claude Code."
+  Codex => "Your ChatGPT plan, through Codex."
+  Antigravity => "Your Google AI plan, through Antigravity."
+}
+let _choices = () => providers.values.map(p => Choice(p, provider_name(p), _plan(p)))
+
+component AnswersPage(config: Config) {
+  <Section title="Answers come from">
+    <Choices title="Answers come from" of={_choices()} chosen={config.provider} onpick={p => view.configure(object(["provider": Words(name_of(providers, p))]))} />
+    <p class="dim small">Sail starts the app you are signed in to. It never sees your password or a key.</p>
+  </Section>
+  <Section title="Model"><ModelChoice /></Section>
+}
