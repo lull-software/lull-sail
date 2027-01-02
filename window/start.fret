@@ -1,0 +1,27 @@
+// Starting the daemon from the window. It goes on when the window closes.
+use files
+use system
+use /client/sail { sail }
+use /engine/programs { on_path }
+
+/// The installed command, or the one next to this program.
+fn daemon_command: text? = on_path("lull-sail") ?? on_path("{files.folder_of(system.program())}/lull-sail")
+
+/// In a session of its own and with nobody to hear it, so that it stays when the window goes.
+fn launch(command: text): () => bool {
+  let p = system.launch("sh -c {`exec setsid --wait "$0" daemon < /dev/null > /dev/null 2>&1`} {command}")
+  () => p.running
+}
+/// Loading the speech models takes a few seconds, and the socket opens after that.
+fn start_daemon {
+  let command = daemon_command() ?? fail "lull-sail was not found. The README has the steps to install it."
+  sail.link = Starting
+  let runs = launch(command)
+  for _ in 0..80 {
+    if sail.link != Starting || !runs() { break }
+    sleep(250)
+  }
+  // It ends at once when another one runs already, which can be there a moment later.
+  sleep(600)
+  if sail.link == Starting { sail.link = Offline("It did not start. Run lull-sail doctor in a terminal to see why.") }
+}

@@ -1,0 +1,70 @@
+use ../core/servers/server { undo_for }
+use ../engine/sign_outs { SignOuts }
+use ./kit/stand_ins { new_folder }
+use files
+use tester { set_time }
+use time
+
+let _URL = "https://mcp.example.com/mcp"
+let _START = time.moment(2027, 1, 1, 12)
+fn _file = "{new_folder()}/state/sign-outs.json"
+fn _open(file: text, gone: [text]): SignOuts {
+  let s = SignOuts(file, name => gone.add(name))
+  s.load()
+  s
+}
+
+test "forgets the sign-in to a removed server once it can no longer come back" {
+  set_time(_START)
+  let gone: [text] = []
+  let file = _file()
+  _open(file, gone).forget("notion", _URL)
+  check(files.read(file) == "\{\"notion\":{to_json(_START + undo_for)}}")
+  sleep(undo_for - 1)
+  check(gone.empty)
+  sleep(2)
+  check(gone == ["notion"] && !files.exists(file))
+}
+test "keeps the sign-in of a server that comes back" {
+  set_time(_START)
+  let gone: [text] = []
+  let s = _open(_file(), gone)
+  s.forget("notion", _URL)
+  s.forget("linear", _URL)
+  s.back("notion", _URL)
+  sleep(undo_for + 1)
+  check(gone == ["linear"])
+}
+test "forgets it at once when another server takes the name" {
+  set_time(_START)
+  let gone: [text] = []
+  let s = _open(_file(), gone)
+  s.forget("notion", _URL)
+  s.back("notion", none)
+  check(gone == ["notion"])
+  sleep(undo_for + 1)
+  check(gone == ["notion"])
+}
+test "still forgets it when Sail stopped in between" {
+  set_time(_START)
+  let gone: [text] = []
+  let file = _file()
+  let before = _open(file, gone)
+  before.forget("notion", _URL)
+  before.stop()
+  sleep(undo_for * 2)
+  check(gone.empty)
+  _open(file, gone)
+  sleep(1)
+  check(gone == ["notion"])
+}
+test "starts over from a file it cannot read" {
+  set_time(_START)
+  let gone: [text] = []
+  let file = _file()
+  files.make_folder(files.folder_of(file))
+  files.write(file, "\{\"notion\": \"soon\", ")
+  _open(file, gone).forget("linear", _URL)
+  sleep(undo_for + 1)
+  check(gone == ["linear"])
+}

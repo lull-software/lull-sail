@@ -1,0 +1,59 @@
+// The line to Lull Music, with a program that stands in for it at its door.
+use ../core/orders/command { Pause, QuickCommand }
+use ../core/routines/routine { Named, PauseMusic, ResumeMusic }
+use ../core/spoken { English }
+use ../engine/music { music_plays, play_named, run_quick }
+use ./kit/stand_ins { new_folder, until, why }
+use files
+use json
+use line
+use system
+
+let _pause = QuickCommand(Pause, English, true)
+class _Music {
+  folder = new_folder()
+  calls: [text] = []
+  plays = "Playing \"Blue\" by Someone, on Spotify.\nAt 0:10 of 3:00.\nVolume 40 %."
+  broken = false
+  fn open {
+    start {
+      line.listen_at("{folder}/lull-music.sock", l => {
+        let asked = json.read((l.until("\n") ?? return).text)
+        let tool = asked.words("tool") ?? ""
+        calls.add(if tool == "now_playing" { tool } else { "{tool} {asked.at("arguments").text()}" })
+        let says = if tool == "list_vibes" { "Vibes:\n- Focus (id 1)\n- Sleep (id 2)" } else { plays }
+        l.say("\{\"text\":{to_json(says)},\"error\":{broken && tool != "now_playing"}}\n".bytes)
+      })
+    }
+    until(() => files.exists("{folder}/lull-music.sock"))
+  }
+}
+
+test "looks, then acts, and leaves it to the provider when Lull Music is not there" {
+  let music = _Music()
+  swap system.env with n => if n == "XDG_RUNTIME_DIR" { music.folder } else { system.env(n) }
+  check(run_quick(_pause, () => true) == none && !music_plays())
+  music.open()
+  check(run_quick(_pause, () => true)?.reply == "✓ Music paused.")
+  check(music.calls == ["now_playing", "pause \{}"])
+  check(music_plays())
+  // The user went on talking.
+  check(run_quick(_pause, () => false) == none && music.calls.size == 4)
+  music.broken = true
+  let did = run_quick(_pause, () => true)
+  check(did?.reply == none && (did?.note ?? "").starts("already called pause, but"))
+  music.plays = "Nothing is playing."
+  check(!music_plays())
+}
+test "plays a vibe or a playlist for a routine, and starts Lull Music for it" {
+  let music = _Music()
+  swap system.env with n => if n == "XDG_RUNTIME_DIR" { music.folder } else { system.env(n) }
+  play_named(PauseMusic, () => fail "nothing plays, so there is nothing to open")
+  check(why(() => play_named(ResumeMusic, () => fail "No app is called \"Lull Music\".")) == "No app is called \"Lull Music\".")
+  play_named(Named("focus"), () => music.open())
+  play_named(Named("Road trip"), () => fail "it is open")
+  play_named(ResumeMusic, () => fail "it is open")
+  check(music.calls.filter(c => c != "now_playing" && !c.starts("list")) == [`play_vibe {"vibe":"focus"}`, `play_playlist {"playlist":"Road trip"}`, "resume \{}"])
+  music.broken = true
+  check(why(() => play_named(ResumeMusic, () => {})) == music.plays)
+}

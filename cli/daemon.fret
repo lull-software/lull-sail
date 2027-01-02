@@ -1,0 +1,86 @@
+// `lull-sail daemon`: runs Sail until it is asked to stop, or until the audio file it was given is done.
+use ../core/protocol { Status, StatusChanged, TurnEnded, phases }
+use ../core/fields { name_of, object }
+use ../core/types { providers }
+use ../engine/daemon { Options, Sail, start_daemon }
+use ../engine/input { Mic, Recording }
+use ../engine/paths { given, socket }
+use ../engine/providers/fake { fake_provider }
+use ../engine/server { serve }
+use ./options { options_of }
+use files
+use json { Number }
+use line { Line }
+use system
+
+rust "signals.rs" {
+  fn on_stop(does: () => nothing)
+}
+
+let _stderr = Line(2)
+/// Nobody waits for who reads it.
+fn _log(words: text) { start { try { _stderr.say("{words}\n".bytes) } catch { none } } }
+
+fn daemon_command(args: [text]) {
+  try _run(args) catch why {
+    _log(why)
+    system.exit(1)
+  }
+}
+fn _run(args: [text]) {
+  let typed = options_of(args, ["realtime", "fake-provider", "exit-when-done", "no-socket"], ["audio-file", "speak-to"]).given
+  let file = typed["audio-file"] ?? ""
+  let sail = start_daemon(Options(
+    from: if file == "" { Mic } else { Recording(file, typed.has("realtime")) }, stand_in: if typed.has("fake-provider") { fake_provider() } else { none },
+    speak_to: typed["speak-to"], log: _log,
+  ))
+  let opens = !typed.has("no-socket")
+  var stopping = false
+  let stop = (code: int) => {
+    if stopping { return }
+    stopping = true
+    if opens { files.remove(socket()) }
+    try sail.stop() catch why { _log("stop: {why}") }
+    system.exit(code)
+  }
+  if opens { try serve(sail.daemon(), sail.phones, socket()) catch why { sail.stop(); fail why } }
+  _log_start(sail.status())
+  if given("LULL_SAIL_TRACE") != none { _trace(sail) }
+  on_stop(() => { start stop(0) })
+
+  if file == "" { return }
+  if let why = sail.finished.wait {
+    _log("audio file: {why}")
+    return stop(1)
+  }
+  _show_replay(sail)
+  if typed.has("exit-when-done") { stop(0) }
+}
+
+fn _log_start(s: Status) {
+  _log("Lull Sail {s.version} is {if s.muted { "muted" } else { "listening" }}.")
+  _log("  speech: {s.engines.listen}{if let label = s.engines.request { ", requests: {label}" } else { "" }}")
+  _log("  gate: {s.engines.gate ?? "wake word and idea phrases only"}, provider: {name_of(providers, s.provider)}")
+  _log("  voice: {s.engines.voice ?? "answers are not read aloud"}")
+  for p in s.problems { _log("  problem: {p.message}") }
+}
+
+fn _trace(sail: Sail) {
+  sail.board.subscribe(event => match event {
+    TurnEnded(turn) => _log("turn {turn.json.text}")
+    StatusChanged(s) => {
+      let at = if let r = s.routine { " {r.label} {if let set = r.set { "{set.at}" } else { "" }}{if r.paused { " paused" }}" } else { "" }
+      _log("status {name_of(phases, s.phase)}{if s.muted { " muted" }}{if s.speaking { " speaking" }}{at}")
+    }
+  })
+}
+
+/// What came of an audio file: the counts, then each turn.
+fn _show_replay(sail: Sail) {
+  let s = sail.status().stats
+  _log(object([
+    "audioSeconds": Number(s.audio_seconds), "vadSeconds": Number(s.vad_seconds), "utterances": Number(s.utterances), "gated": Number(s.gated),
+    "modelCalls": Number(s.model_calls), "turns": Number(s.turns), "cpuSeconds": Number(s.cpu_seconds),
+  ]).text())
+  if s.turns > 0 { for turn in sail.history.list(s.turns) { print(turn.json.text) } }
+}

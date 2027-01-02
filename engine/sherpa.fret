@@ -1,0 +1,42 @@
+// sherpa-onnx, the library that runs the speech models. Everything in it takes and gives sound as 16-bit samples.
+use ./models { is_installed, library_id, model_file }
+
+rust "sherpa" {
+  type Library
+  type Vad {
+    fn accept(frame: bytes)
+    fn speaks: bool
+    fn next: bytes?
+    fn flush
+    fn reset
+  }
+  type Writer {
+    fn close
+    start fn write(sound: bytes): text
+  }
+  type Voices {
+    fn close
+    start fn vector(sound: bytes): [num]?
+  }
+  type Reader {
+    fn close
+    fn rate: int
+    start fn make(text: text, voice: int, speed: num, steps: int, language: text): bytes
+  }
+  fn open(file: text): Library
+  fn vad(library: Library, model: text, silence: num, speech: num): Vad
+  start fn moonshine(library: Library, folder: text, threads: int): Writer
+  start fn parakeet(library: Library, folder: text, threads: int): Writer
+  start fn voices(library: Library, model: text): Voices
+  start fn supertonic(library: Library, folder: text, threads: int): Reader
+}
+
+var _library: Library? = none
+/// The library, which is opened once.
+fn library: Library {
+  if let l = _library { return l }
+  if !is_installed(library_id) { fail "The speech library is not installed. Run: lull-sail setup" }
+  let l = open(model_file(library_id, "libsherpa-onnx-c-api.so"))
+  _library = l
+  l
+}

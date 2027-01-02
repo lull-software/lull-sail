@@ -1,0 +1,93 @@
+// The `lull-sail` command.
+use ./cli/ask { answer_command, say_command, switch_command, welcome_command }
+use ./cli/daemon { daemon_command }
+use ./cli/doctor { doctor_command }
+use ./cli/mcp { mcp_command, mcp_run_command }
+use ./cli/my_voice { my_voice_command }
+use ./cli/phone { phone_command }
+use ./cli/service { service_command }
+use ./cli/setup { setup_command }
+use ./cli/speakers { speakers_command }
+use ./cli/status { history_command, status_command, watch_command }
+use ./cli/terminal { complain, out }
+use ./engine/paths
+use ./engine/version { version }
+use system
+
+fn _help = `lull-sail: a voice assistant that listens locally and asks Claude, Codex or Gemini only when you mean it.
+
+Usage:
+  lull-sail daemon            Start listening (keeps running)
+  lull-sail status [--json]   What it is doing now
+  lull-sail watch             Follow what it does, live
+  lull-sail mute | unmute | toggle | cancel
+  lull-sail allow | deny      Answer the question Sail asks before a tool changes something.
+                              "allow 2" picks the second of the files it lists
+  lull-sail say [--idea] <text>
+                              Ask something by typing; --idea saves it as a note
+  lull-sail welcome           Say now what Sail says when the computer starts
+  lull-sail history [-n 20] [--json]
+  lull-sail speakers [<number>... | default]
+                              The output devices; pick the ones Sail talks on, all at once
+  lull-sail my-voice [teach | on | off | forget]
+                              Answer only your voice. "teach" learns it from eight sentences,
+                              "teach --other" one that sounds like yours, "test" shows how well
+                              what it hears matches
+  lull-sail phone             Pair a phone with the Lull Sail app, by QR code
+  lull-sail phone list | remove <number> | on | off
+  lull-sail setup             Download the speech models and the local model
+  lull-sail doctor            Check that everything it needs is in place
+  lull-sail service install   Start it with your session (systemd user service)
+  lull-sail service uninstall
+  lull-sail mcp               Sail's own MCP server, which Claude starts (not for you)
+  lull-sail mcp-run <command> [<argument>...]
+                              An MCP server that was given a folder, which Claude starts (not for you)
+
+daemon options:
+  --audio-file <f.wav>  Listen to a 16 kHz mono WAV file instead of the microphone
+  --realtime            Play the file at real speed (default: as fast as possible)
+  --fake-provider       Answer without calling any provider
+  --speak-to <f.wav>    Write what Sail says to a WAV file instead of the speakers
+  --exit-when-done      Exit once the file is done and every request settled
+  --no-socket           Do not open the control socket
+
+Config: ${paths.config()}
+`
+
+fn _run(command: text, args: [text]) {
+  match command {
+    // These two go on by themselves.
+    "daemon" => return daemon_command(args)
+    "mcp-run" => return mcp_run_command(args)
+    "mcp" => mcp_command()
+    "status" => status_command(args)
+    "watch" => watch_command(args)
+    "history" => history_command(args)
+    "mute" => switch_command(command)
+    "unmute" => switch_command(command)
+    "toggle" => switch_command(command)
+    "cancel" => switch_command(command)
+    "say" => say_command(args)
+    "welcome" => welcome_command()
+    "allow" => answer_command(true, args)
+    "deny" => answer_command(false, args)
+    "speakers" => speakers_command(args)
+    "my-voice" => my_voice_command(args)
+    "phone" => phone_command(args)
+    "setup" => setup_command()
+    "doctor" => doctor_command()
+    "service" => service_command(args)
+    else => {
+      if ["help", "--help", "-h"].has(command) { out(_help()) }
+      else if ["version", "--version"].has(command) { out(version) }
+      else { fail "Unknown command \"{command}\".\n\n{_help()}" }
+    }
+  }
+  system.exit()
+}
+
+let args = system.args()
+try { _run(args.first ?? "help", args.cut(1)) } catch why {
+  complain(why)
+  system.exit(1)
+}

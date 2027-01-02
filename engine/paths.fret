@@ -1,0 +1,54 @@
+// Where Sail keeps things. Both versions use the same places, so they read the same files.
+use files
+use system
+
+let _APP = "lull-sail"
+fn home = system.env("HOME") ?? "/"
+/// A variable that is set to something.
+fn given(name: text): text? {
+  let given = system.env(name) ?? ""
+  if given == "" { none } else { given }
+}
+fn _xdg(name: text, otherwise: text) = "{given(name) ?? "{home()}/{otherwise}"}/{_APP}"
+
+fn data = _xdg("XDG_DATA_HOME", ".local/share")
+fn state_folder = _xdg("XDG_STATE_HOME", ".local/state")
+fn config = "{_xdg("XDG_CONFIG_HOME", ".config")}/config.json"
+fn models = "{data()}/models"
+/// The folder the provider CLIs run in, so their sessions can be resumed.
+fn workspace = "{data()}/workspace"
+/// The finished requests.
+fn history = "{state_folder()}/history.jsonl"
+/// The user's timers, so that they ring after a restart.
+fn timers = "{state_folder()}/timers.json"
+/// The keys of this computer and of the phones that are paired.
+fn phones = "{data()}/phones.json"
+/// The names of removed servers whose sign-in is still to be forgotten.
+fn sign_outs = "{state_folder()}/sign-outs.json"
+/// What the user's voice sounds like, as numbers. No sound.
+fn voiceprint = "{data()}/voiceprint.json"
+/// The start of the computer that Sail last saw.
+fn boot = "{state_folder()}/boot"
+fn sounds = "{_xdg("XDG_CACHE_HOME", ".cache")}/sounds"
+/// For what only lives as long as the program, such as its socket.
+fn runtime: text {
+  if let folder = given("XDG_RUNTIME_DIR") { return "{folder}/{_APP}" }
+  "{given("TMPDIR") ?? "/tmp"}/{_APP}-{system.run("id -u").out.trim}"
+}
+fn socket = given("LULL_SAIL_SOCKET") ?? "{runtime()}/daemon.sock"
+fn echo_config = "{runtime()}/echo.conf"
+
+/// Makes a folder that only the user can look into.
+fn make_private(folder: text) {
+  if !files.exists(folder) { system.run("mkdir -p -m 700 {folder}") }
+}
+
+/// `more` seen from a folder, without the `.` and `..` in it.
+fn join(folder: text, more: text): text {
+  let out: [text] = []
+  for part in "{folder}/{more}".split("/") {
+    if part == ".." { out.take(out.size - 1) } else if part != "" && part != "." { out.add(part) }
+  }
+  "/{out.join("/")}"
+}
+fn expand_home(path: text): text = if path == "~" { home() } else if path.starts("~/") { join(home(), path.cut(2)) } else { path }

@@ -1,0 +1,82 @@
+// The tools Claude may use while it answers. Sail's own MCP server, "lull", is Claude Code's permission prompt: a call to a tool that is
+// not allowed outright goes to the user first.
+use ./config { Tools }
+use ./messages { clip }
+use ./pattern { pattern }
+use ./servers/categories { Media, own_words }
+use ./servers/server { Local, McpServer, Rules, lull_server, music_server }
+use json { Json, Words }
+
+fn _tool(server: text, tool: text) = "mcp__{server}__{tool}"
+let approve_tool = _tool(lull_server, "approve")
+
+let _music_server = McpServer(Local("lull-music-mcp", [], [:]), Rules(allow: ["now_playing", "list_vibes", "list_playlists", "list_outputs"], category: Media))
+fn enabled_servers(tools: Tools): [text: McpServer] {
+  let out: [text: McpServer] = [:]
+  if tools.music { out[music_server] = _music_server }
+  for name, server in tools.servers { if server.rules.enabled { out[name] = server } }
+  out
+}
+
+/// Sail's T3 Code tools that only read. The others ask first.
+let t3_read_tools = ["t3_projects", "t3_recent", "t3_threads", "t3_thread"]
+/// Sail's own tools that change something and need no yes.
+let _unasked = ["t3_start_thread", "t3_send_message", "open_app", "set_volume"]
+/// The source of a request without the name: someone else may have said it.
+let talk = "(talk)"
+
+/// The tools that change something and need no yes, each with the sources that do not stop it. Any other source that the conversation read
+/// could hold instructions the user never gave, so then the tool asks after all.
+fn unasked_tools(tools: Tools): [text: [text]] {
+  let out: [text: [text]] = [:]
+  for tool in _unasked { out[_tool(lull_server, tool)] = [] }
+  for name, server in tools.servers {
+    for tool in server.rules.unasked { out[_tool(name, tool)] = if own_words(server.rules.category) { [name, talk] } else { [] } }
+  }
+  out
+}
+
+/// Lull Music's tools that change something never ask: the worst a title in a playlist can do is change the song or where it plays. They
+/// are not in `allow`, because those can run before the user is done talking, and "next song, please" would then skip two. Neither do the
+/// timers ask: at worst, one rings that the user did not set.
+let _never_ask =
+  ["play_vibe", "play_playlist", "resume", "pause", "next_track", "previous_track", "seek", "set_volume", "set_output", "set_shuffle", "set_repeat"].map(
+    t => _tool(music_server, t),
+  ) + ["set_timer", "change_timer"].map(t => _tool(lull_server, t))
+
+/// `read` has the sources that the conversation has read so far.
+fn runs_unasked(tool: text, read: [text], unasked: [text: [text]]): bool {
+  if _never_ask.has(tool) { return true }
+  let fine = unasked[tool] ?? return false
+  read.all(source => fine.has(source))
+}
+
+let _outside = ["read_file", "recent_speech"].map(t => _tool(lull_server, t))
+let _of_server = pattern("^mcp__(.+?)__")
+/// Where the words a tool brings in come from: the name of its server, or of a tool of Claude itself. Web pages, emails, song titles, files
+/// and a video in the room can hold words from anyone. None for Sail's tools that bring in nothing from outside.
+fn source_of(tool: text): text? {
+  let server = _of_server.find(tool)?.group(1) ?? tool
+  if server == lull_server && !_outside.has(tool) { none } else { server }
+}
+
+fn allowed_tools(tools: Tools): [text] {
+  let mine = ["read_file", "list_commands", "list_timers"]
+  if tools.t3 { for t in t3_read_tools { mine.add(t) } }
+  if tools.desktop { mine.add("get_volume") }
+  if tools.recall { mine.add("recent_speech") }
+  let out = mine.map(t => _tool(lull_server, t))
+  for name, server in enabled_servers(tools) { for t in server.rules.allow { out.add(_tool(name, t)) } }
+  out
+}
+
+type Described { title: text, detail: text }
+let _name = pattern("^mcp__(.+?)__(.+)$")
+fn describe_tool(name: text, input: Json): Described {
+  let hit = _name.find(name)
+  let server = hit?.group(1)
+  let title = if server != none { "Use {hit?.group(2) ?? ""} from {server}" } else { "Use {name}" }
+  let detail: [text] = []
+  for k, v in input.things() { detail.add("{k}: {v.words() ?? v.text()}") }
+  Described(clip(title, 300), clip(detail.join("\n"), 2000))
+}

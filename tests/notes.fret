@@ -1,0 +1,98 @@
+// Idea notes, and the folder of the Lull database that they go in.
+use ../core/types { Ask, Cancelled, Claude, Done, Failed, Idea, Turn, TurnError }
+use ../engine/database { Database, database, ideas_folder }
+use ../engine/notes { Notes }
+use ./kit/stand_ins { new_folder, why }
+use files
+use system
+use time
+
+let _at = 1797179400000.0
+fn _turn(reply: text, request = "Hey, I got an idea: a lamp that dims when the kids sleep.", conversation = "c1") =
+  Turn("t1", conversation, Idea, Claude, "hey I got an idea", request, reply, Done(_at + 4000), _at, false)
+
+test "writes Markdown with frontmatter, and a follow-up rewrites the same note" {
+  let folder = "{new_folder()}/Ideas"
+  let notes = Notes(() => folder)
+  let file = notes.save(_turn("# Sleepy lamp\n\nA lamp that dims.\n\n- How does it know?")) ?? fail "no note"
+  let d = time.day(_at)
+  check(file == "{folder}/{d.date} {d.time.replace(":", "")} Sleepy lamp.md")
+  let first = files.read(file)
+  check(first.starts("---\ncreated: {d.date}T{d.time}:00") && first.has("\nsource: lull-sail\nprovider: claude\nheard:\n"))
+  check(first.ends("  - \"Hey, I got an idea: a lamp that dims when the kids sleep.\"\n---\n\n# Sleepy lamp\n\nA lamp that dims.\n\n- How does it know?\n"))
+  check(notes.save(_turn("# Sleepy lamp\n\nNow with rain.", "and it plays rain sounds")) == file)
+  check(files.list(folder).size == 1 && files.read(file).has("  - \"and it plays rain sounds\"\n"))
+  check(notes.save(_turn("# Sleepy lamp", conversation: "c2"))?.ends(" Sleepy lamp 2.md") == true)
+}
+test "keeps the words when the provider failed, and skips questions" {
+  let notes = Notes(() => new_folder())
+  let failed = _turn("")
+  failed.status = Failed(_at, TurnError("limit", "x"))
+  let said = files.read(notes.save(failed) ?? "")
+  check(said.has("error: \"limit\"\n") && said.ends("# Hey, I got an idea: a lamp that\n\nHey, I got an idea: a lamp that dims when the kids sleep.\n"))
+  let question = _turn("An answer.")
+  question.route = Ask
+  let off = _turn("# x")
+  off.status = Cancelled(_at)
+  check(notes.save(question) == none && notes.save(off) == none)
+}
+test "forgets the notes of old conversations" {
+  let folder = new_folder()
+  let notes = Notes(() => folder)
+  for i in 0..30 { notes.save(_turn("# Idea {i}", conversation: "c{i}")) }
+  notes.save(_turn("# Idea 29, and more", conversation: "c29"))
+  check(files.list(folder).filter(f => f.name.ends(".md")).size == 30)
+  notes.save(_turn("# Idea 0, and more", conversation: "c0"))
+  check(files.list(folder).filter(f => f.name.ends(".md")).size == 31)
+}
+test "makes a safe file name out of any title" {
+  let folder = new_folder()
+  let file = Notes(() => folder).save(_turn("# ../a/b: \"c\" <d>?\n\ntext")) ?? ""
+  check(files.folder_of(file) == folder && file.ends(" .. a b c d.md"))
+}
+
+// ---- the database ----
+fn _choose(home: text, config: text) { files.make_folder("{home}/.config/lull"); files.write("{home}/.config/lull/config.json", config) }
+
+test "keeps the database in ~/lull until the user chooses a folder" {
+  let home = new_folder()
+  swap system.env with n => if n == "HOME" { home } else { none }
+  check(database() == Database("{home}/lull", false))
+  _choose(home, `{ "theme": "dark" }`)
+  check(database() == Database("{home}/lull", false))
+  _choose(home, `{ "database": "${home}/Notes" }`)
+  check(database() == Database("{home}/Notes", true))
+  for wrong in ["not json", "[]", `{ "database": "Notes" }`, `{ "database": 3 }`] {
+    _choose(home, wrong)
+    check(why(() => database()).has("config.json"))
+  }
+}
+test "takes LULL_DATABASE first, and the config from XDG_CONFIG_HOME" {
+  let home = new_folder()
+  _choose(home, `{ "database": "/srv/other" }`)
+  var said = "/srv/lull"
+  swap system.env with n => match n { "HOME" => "/nowhere", "LULL_DATABASE" => said, "XDG_CONFIG_HOME" => "{home}/.config", else => none }
+  check(database() == Database("/srv/lull", true))
+  said = "lull"
+  check(why(() => database()) == "LULL_DATABASE must be an absolute path")
+  said = ""
+  check(database().folder == "/srv/other")
+}
+test "starts a database in ~/lull, and leaves one that is there as it is" {
+  let home = new_folder()
+  swap system.env with n => if n == "HOME" { home } else { none }
+  let marker = "{home}/lull/.lull/config.json"
+  check(ideas_folder() == "{home}/lull/Ideas" && files.read(marker) == "\{\n\t\"version\": 1\n}\n")
+  files.write(marker, `{ "bots": {} }`)
+  ideas_folder()
+  check(files.read(marker) == `{ "bots": {} }`)
+}
+test "never falls back when the chosen folder is missing" {
+  let home = new_folder()
+  swap system.env with n => if n == "HOME" { home } else { none }
+  _choose(home, `{ "database": "${home}/Notes" }`)
+  check(why(() => ideas_folder()) == "there is no Lull database in {home}/Notes")
+  check(!files.exists("{home}/lull") && !files.exists("{home}/Notes"))
+  files.make_folder("{home}/Notes/.lull")
+  check(ideas_folder() == "{home}/Notes/Ideas")
+}

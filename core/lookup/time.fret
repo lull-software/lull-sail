@@ -1,0 +1,48 @@
+// "What time is it?" The answer needs a clock, and the provider has none.
+use ../calendar { LocalTime, capital, days, full_date, months, weekday }
+use ../pattern { pattern }
+use ../text { word_list, words }
+use ./words { is_common, name_in }
+
+type TimeAsk {
+  /// The date, and not the time.
+  date: bool
+  /// Somewhere else, as said.
+  place: text?
+}
+
+let _nth =
+  "first second third fourth fifth sixth seventh eighth ninth tenth eleventh twelfth thirteenth fourteenth fifteenth sixteenth seventeenth " +
+  "eighteenth nineteenth twentieth thirtieth twenty"
+let _time = word_list(
+  "time clock hour late oclock local watch gone lost track died dead completely one two three four five six seven eight nine ten eleven " +
+    "twelve half quarter noon midnight past morning afternoon evening night",
+)
+let _date = word_list(
+  "date day weekday week month year full todays number form letter write sign dates {days.join(" ")} {months.join(" ")} {_nth}",
+)
+let _about_date = word_list("date dates day weekday month year todays {days.join(" ")} {months.filter(m => m != "may").join(" ")} {_nth}")
+let _number = pattern(`^\\d+(?:st|nd|rd|th)?$`)
+fn _is_nth(w: text) = _number.fits(w) && w.int == none
+fn _known(w: text) = is_common(w) || _time.has(w) || _date.has(w) || _number.fits(w)
+
+/// What a question about the clock asks. None when it asks more than that.
+fn time_ask(t: text): TimeAsk? {
+  let said = words(t)
+  let date = said.any(w => _about_date.has(w) || _is_nth(w))
+  // "What week is it" has a number for an answer.
+  if said.has("week") && !said.join(" ").has("of the week") { return none }
+  if said.all(_known) { return TimeAsk(date, none) }
+  let place = name_in(said, _known, 3) ?? return none
+  if place.before == "in" { TimeAsk(date, place.name) } else { none }
+}
+
+type Elsewhere { name: text, time: LocalTime }
+/// `here` is what the user's own clock says.
+fn time_reply(ask: TimeAsk, here: LocalTime, elsewhere: Elsewhere? = none): text {
+  let now = elsewhere?.time ?? here
+  let there = if let place = elsewhere { " in {place.name}" } else { "" }
+  if ask.date { return "It's {full_date(now.day)}{there}." }
+  let other = if weekday(now.day) == weekday(here.day) { "" } else { ", {capital(days[weekday(now.day)])}" }
+  "It's {now.clock}{there}{other}."
+}

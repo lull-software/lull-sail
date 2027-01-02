@@ -1,0 +1,10 @@
+// What Fret's own `files` cannot do. Only this file declares what is in `disk.rs`: programs that are compiled at once share one build of it.
+rust "disk.rs" {
+  type Out { fn add(part: bytes) }
+  fn create(path: text): Out
+  fn items(folder: text): [Item]
+  fn changed(path: text): num?
+  fn write_new(path: text, what: text)
+  fn part(path: text, from: int, most: int): bytes
+}
+type Item { name: text, folder: bool, file: bool }

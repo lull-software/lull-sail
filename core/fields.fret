@@ -1,0 +1,69 @@
+// Reading and writing JSON one field at a time. The config file, the history and the socket keep the shape they had before Fret, so
+// each type says itself how it is written.
+use json { Json, Many, Nothing, Number, Things, Words, Yes }
+
+/// An object without the fields that are none. A field that has to be there as null is `Nothing`.
+fn object(fields: [text: Json?]): Json {
+  let out: [text: Json] = [:]
+  for name, value in fields { if let v = value { out[name] = v } }
+  Things(out)
+}
+fn words_or_null(t: text?): Json = if let some = t { Words(some) } else { Nothing }
+fn number_or_null(n: num?): Json = if let some = n { Number(some) } else { Nothing }
+fn all_words(list: [text]): Json = Many(list.map(t => Words(t)))
+fn words_in(map: [text: text]): Json {
+  let out: [text: Json] = [:]
+  for name, t in map { out[name] = Words(t) }
+  Things(out)
+}
+
+/// A list of nothing but texts. None when it is no list, or when something else is in it.
+fn texts(value: Json?): [text]? {
+  match value ?? Nothing {
+    Many(list) => {
+      let out: [text] = []
+      for one in list { out.add(one.words() ?? return none) }
+      out
+    }
+    else => none
+  }
+}
+/// An object with nothing but texts in it.
+fn text_map(value: Json?): [text: text]? {
+  match value ?? Nothing {
+    Things(map) => {
+      let out: [text: text] = [:]
+      for name, one in map { out[name] = one.words() ?? return none }
+      out
+    }
+    else => none
+  }
+}
+fn is_object(value: Json): bool = match value { Things(map) => true, else => false }
+/// A whole number, as in `Number.isInteger`.
+fn whole(value: Json?): int? {
+  let n = value?.number() ?? return none
+  if n == n.floor { n.floor } else { none }
+}
+fn whole_from(value: Json?, low: int, high: int): int? {
+  let n = whole(value) ?? return none
+  if n >= low && n <= high { n } else { none }
+}
+
+/// What a value is called, from the one list that has all its names.
+fn name_of(names: [text: T], one: T): text {
+  for name, other in names { if other == one { return name } }
+  fail "there is no name for this"
+}
+fn one_of(names: [text: T], value: Json?): T? = names[value?.words() ?? return none]
+
+/// A value in a message about what is wrong with it.
+fn shown(value: Json?): text {
+  let there = value ?? return "undefined"
+  match there {
+    Words(t) => t
+    Many(list) => list.map(one => if one == Nothing { "" } else { shown(one) }).join(",")
+    Things(map) => "[object Object]"
+    else => there.text()
+  }
+}

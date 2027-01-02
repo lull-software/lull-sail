@@ -1,0 +1,197 @@
+// The window, worked the way a person does. What it asks of the daemon goes in a list instead.
+use /client/sail { Sail, ask, sail }
+use /core/config { read }
+use /core/protocol { ConfigInfo, Method, Status, T3Thread }
+use /core/provider_models { claude_models }
+use /demo/made_up as made
+use /sail_window
+use json
+use json { Json, Many, Nothing }
+use tester { click, click_at, fill, open, pass, press, scroll, sees, set_time, size }
+use time
+use /window/settings/pages { pages }
+use /window/opening { open as open_it }
+use /window/view { view }
+
+let asked: [text] = []
+let opened: [text] = []
+var config = "\{}"
+fn _write_down(of: Sail, method: Method): Json {
+  match method.called {
+    "config" => return ConfigInfo("/c.json", read(json.read(config)).config, []).json
+    "models" => return Many(claude_models.map(m => m.json))
+    "threads" => return Many(_threads.map(t => t.json))
+    else => asked.add("{method.called} {(method.params ?? Nothing).text()}")
+  }
+  Nothing
+}
+fn _opened(what: text) { opened.add(what) }
+swap ask with _write_down
+swap open_it with _opened
+let _threads = [
+  T3Thread("1", "Sort the photos", "album", "completed", true, false, false, time.moment(2026, 12, 12, 16), "https://t3.codes/1"),
+  T3Thread("2", "Paint the shed", "garden", "running", false, false, false, time.moment(2026, 12, 11, 16), none),
+]
+fn begin(change: (Status) => nothing = s => { none }, with = "\{}") {
+  config = with
+  set_time(time.moment(2026, 12, 12, 17, 12))
+  open(1040, 720)
+  made.show(made.with(change), made.turns())
+}
+let _set = `{"welcome":{"items":["The weather"]}}`
+
+test "the tabs, the settings, and back to the tab they were opened from" {
+  begin()
+  check(sees("Good afternoon") && sees("What should Sail tell you when your computer starts?"))
+  click("History")
+  check(sees("How long do I boil an egg for a soft yolk?") && !sees("Good afternoon"))
+  click("Settings")
+  click("Status")
+  check(sees("Running") && sees("Local model") && !sees("boil an egg"))
+  click("Settings")
+  check(sees("How long do I boil an egg for a soft yolk?"))
+  made.show(none)
+  check(sees("Lull Sail is not running") && !sees("History"))
+}
+test "the history is kept or not, and cleared only after a yes" {
+  begin()
+  click("Settings")
+  click("Keep a history of what you asked")
+  check(asked.last == `configure {"patch":{"historySize":0}}`)
+  click("Clear history")
+  click("Keep it")
+  check(!sees("This cannot be undone") && !asked.has("clearHistory \{}"))
+  click("Clear history")
+  click("Clear history")
+  check((asked.last ?? "").starts("clearHistory") && sail.history.empty)
+}
+test "a question is typed and sent, and an idea too" {
+  begin()
+  click("Chat")
+  press("Enter")
+  check(asked.empty)
+  fill("Question", "  How late is it? ")
+  press("Enter")
+  check(asked == [`say {"text":"How late is it?","route":"ask","aloud":false}`])
+  click("Idea")
+  fill("Type an idea to keep", "A quiet fan")
+  press("Shift+Enter")
+  check(asked.size == 1)
+  press("Enter")
+  check(asked.last == `say {"text":"A quiet fan","route":"idea","aloud":false}`)
+}
+test "a request under way can be stopped, and nothing else is sent" {
+  begin(s => s.phase = Thinking)
+  check(sees("Asking Claude"))
+  click("Chat")
+  fill("Question", "And now?")
+  press("Enter")
+  check(asked.empty)
+  click("Stop")
+  check(asked == ["cancel null"])
+}
+test "the model is chosen with the chat scrolled up, and a press next to the menu closes it" {
+  begin()
+  click("Chat")
+  scroll(-5000)
+  // The tester looks for what stays at the bottom where it would be without that.
+  click_at(770, 674)
+  check(sees("For hard questions"))
+  click_at(700, 352)
+  check(asked == [`configure {"patch":{"providers":{"claude":{"model":"opus","effort":null}}}}`])
+  check(sees("For hard questions"))
+  click_at(20, 300)
+  check(!sees("For hard questions"))
+  click_at(770, 674)
+  press("Escape")
+  check(!sees("For hard questions"))
+}
+test "one press starts one timer, and Close starts none" {
+  begin(with: _set)
+  click("Set a timer")
+  click("Close")
+  check(asked.empty && !sees("Minutes"))
+  click("Set a timer")
+  fill("Minutes", "8")
+  fill("What for, if you like", "pasta")
+  click("Start")
+  check(asked == [`setTimer {"seconds":480,"name":"pasta"}`] && !sees("Minutes"))
+  click("Set a timer")
+  press("Tab")
+  fill("Minutes", "2")
+  press("Enter")
+  check(asked.size == 2 && asked[1] == `setTimer {"seconds":120,"name":""}`)
+}
+test "the timers count down, and are steered" {
+  begin(s => s.timers = made.timers(), with: _set)
+  check(sees("6:42") && sees("Rings at") && sees("Paused"))
+  pass(2000)
+  check(sees("6:40") && sees("18:40"))
+  click("Pause")
+  click("Go on")
+  check(asked == [`steerTimer {"do":"pause","id":"a"}`, `steerTimer {"do":"resume","id":"b"}`])
+}
+test "a question of a tool gets a yes, a no or a choice, on both screens" {
+  begin(s => s.question = made.question)
+  click("Allow")
+  click("Chat")
+  click("Don't")
+  check(asked == [`answer {"allow":true,"question":"q"}`, `answer {"allow":false,"question":"q"}`])
+  sail.now = made.with(s => s.question = made.pick)
+  click("~/Notes/work/todo.md")
+  check(asked.last == `answer {"allow":true,"choice":2,"question":"p"}`)
+}
+test "a workout is steered with the buttons" {
+  begin(s => s.routine = made.workout(), with: _set)
+  check(sees("12 reps") && sees("Set 2 of 3") && sees("Step 2 of 6") && sees("Then rest for 1 minute"))
+  click("Done")
+  click("Pause")
+  check(asked == [`steerRoutine {"do":"next"}`, `steerRoutine {"do":"pause"}`])
+}
+test "the welcome is asked for once, and shown when it is there" {
+  begin()
+  fill("What Sail tells you", "The weather")
+  click("Set it up")
+  check(asked == [`say {"text":"Set up my welcome. When my computer starts, tell me: The weather","route":"ask","aloud":false}`])
+  check(sees("Answer Sail, or add something") || sees("Send"))
+  config = _set
+  view.read_config()
+  check(sees("When your computer starts, Sail tells you"))
+  click("Delete The weather")
+  check(asked.last == `configure {"patch":{"welcome":{"items":[]}}}`)
+  click("Done")
+  check(!sees("When your computer starts"))
+}
+test "an idea and a thread open outside the window" {
+  begin(s => s.turn = made.lamp().turn, with: `{"welcome":{"items":["The weather"]},"tools":{"t3":true}}`)
+  check(sees("Waiting for you") && sees("Lately") && sees("Paint the shed"))
+  click("Open note")
+  click("Sort the photos")
+  check(opened == ["/home/you/lull/Ideas/lamp.md", "https://t3.codes/1"])
+}
+test "the history opens one at a time, and by the keyboard" {
+  begin()
+  click("History")
+  click("Show all of: A lamp that dims itself when the room goes quiet.")
+  check(sees("Fades out over ten minutes") && sees("Show less"))
+  press("Tab")
+  click("Show less")
+  check(!sees("Fades out over ten minutes"))
+}
+test "what went wrong is said, until something works" {
+  begin()
+  sail.trouble = "Sail is still answering. Cancel it first."
+  check(sees("Sail is still answering."))
+  click("Mute")
+  check(asked == ["toggle null"] && !sees("still answering"))
+}
+test "every size has every screen" {
+  begin(s => s.timers = made.timers())
+  for w in [360, 390, 520, 640, 820, 1100] {
+    size(w, 760)
+    for tab in ["Chat", "History", "Home"] { click(tab) }
+    for page in pages { view.open_page(page); pass(1) }
+    check(sees("Running"))
+    click("Settings")
+  }
+}

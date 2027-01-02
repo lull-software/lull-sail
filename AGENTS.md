@@ -4,7 +4,7 @@ Guide for coding agents (and people) working in this repository.
 
 ## What this is
 
-Lull Sail is a voice assistant daemon for Linux, written in TypeScript and run by Node directly (type stripping, no build step). It listens all the time, transcribes locally and sends only requests to Claude Code, Codex or Antigravity, the CLIs the user is signed in to. Clients (the CLI, an Electron app, an Omarchy bar widget) talk to the daemon over a Unix socket. A phone the user paired reaches a part of it over the network, once the user turns that on.
+Lull Sail is a voice assistant daemon for Linux, written in TypeScript and run by Node directly (type stripping, no build step). It listens all the time, transcribes locally and sends only requests to Claude Code, Codex or Antigravity, the CLIs the user is signed in to. Clients (the CLI, an Electron app, a pop-up in Fret) talk to the daemon over a Unix socket. A phone the user paired reaches a part of it over the network, once the user turns that on.
 
 ## Rules
 
@@ -17,6 +17,36 @@ Lull Sail is a voice assistant daemon for Linux, written in TypeScript and run b
 7. Never test on the user's live desktop with synthetic input. Replay a WAV with `--audio-file`, and point `XDG_*` and `LULL_SAIL_SOCKET` at a scratch folder.
 8. Every model download is pinned by SHA-256 in `src/engine/models.ts` and checked before it is moved into place.
 9. Sail carries out the short orders that `shortOrder` in `src/core/orders/heard.ts` finds itself, without asking and without a provider: the music, the volume and opening one installed app. It also sets, pauses, resumes and stops the user's timers and tells what is left, when `timerOrder` in `src/core/timers/order.ts` knows every word of the sentence, or starts one when the intent model hears a timer and `timerHeard` in `heard.ts` knows every word but its name. Their lists must not add a wrong action in `node bench/timers.ts`, and nobody reads `bench/timers/exam.json` to change them. While a timer rings, "stop" counts without the name and ends only the ring. It also carries out the steps of a routine the user saved (`routines` in the config, "Your own commands" on screen), once its phrase was said or a client started it: saying a text, opening an installed app, playing music in Lull Music, which it may start for that, setting the volume, waiting, and leading through an exercise. An `ask` step goes to the provider like any request, and when the phrase came without the name, it follows the rule for a request without the name. Sail also answers plain questions about the time, the weather and the user's tasks (`src/core/lookup/`), only when it knows every word of the question. open-meteo.com gets the town and nothing else, and what a file says goes to Claude only. Score that with `node bench/asks.ts`, and nobody reads `bench/asks/exam.json` to change it. It does several of these from one sentence only when it knows every part, scored with `node bench/parts.ts`; nobody reads `bench/parts/exam.json` to change that. Sail does nothing else itself, and no step ever runs a shell command, a script or an MCP tool. A phrase counts without the name only when the sentence is that phrase and nothing else, or means the same by the intent model (`SAME_COMMAND`), and both are long enough by `bench/routines.ts`. Score that with `node bench/other-words.ts`. While a workout runs, the words in `src/core/routines/steering.ts` count without the name too, also only as a whole sentence, and they change nothing but that workout. Score them with `node bench/steering.ts`. A new phrase in `src/core/orders/` must not add a wrong action in `node bench/quick.ts`. Score a new intent model with `node bench/intent/score.ts`, and never train on its exam sentences.
+
+## The move to Fret
+
+Sail moves from TypeScript to Fret (https://github.com/trueferret-labs/fret), one part at a time. Until the last part is over, the TypeScript in `src/`, `app/` and `mobile/` is what runs, and it says how each part has to behave.
+
+- The Fret code sits in folders at the root: `core/` is `src/core/`, `engine/` is `src/engine/`, `client/` is what a window needs of the daemon, and `parts/` and `screens/` are what people see. Each program is a `.fret` file at the root. `tests/` has its tests, and `static/` its pictures.
+- `core/` stays pure: rule 2 above holds for it, and `scripts/check.sh` checks it. It is given the time and new ids.
+- The config file, the history, the timers, `phones.json`, the voiceprint, the models and the socket protocol keep their format, so both versions read the same files and old clients keep working.
+- A part is over when both versions give the same answer to the same input. The program that compares them comes with the part.
+- `engine/` has the sound part: from the microphone or a WAV file to words (`input`, `audio`, `echo`, `listener`, `speech`), what the words mean and whose voice it is (`intent`, `speaker`, `my_voice`), and from text to the speakers (`voice`, `feedback`, `speakers`). Sound is `bytes` of 16-bit samples everywhere. What it needs of the core, it is given.
+- sherpa-onnx and ONNX Runtime are a download in `engine/models.fret`, pinned by SHA-256 like the models, and `engine/sherpa` opens them while Sail runs. They are the files npm has, so that both versions run the same library. For another version, change `library_id`, the sums, `VERSION` in `engine/sherpa/src/lib.rs`, and make `abi.rs` again with `scripts/sherpa-abi.py`.
+- `node scripts/sound.ts <file.wav>` gives the sound part of both versions the same input and ends with 1 when they differ. It says at its top what it needs.
+- `node scripts/compare/compare.ts` compares the two versions of `core/`: sentences, values such as the config, and stories of events through the state machine. It needs `npm ci`. Run it after a change to either version, with `--share 1` for every sentence and `exams` for the exams, of which it prints only the number of differences.
+- The tests of `core/` are ported to `tests/*.fret`, with what they share in `tests/common/`.
+- `engine/server.fret` is the socket, `lines` what goes over it, `client` its client, and `phones/` the phone link. `phones/tls.rs` opens the system's OpenSSL once phones are on, and never touches the network itself.
+- `engine/children.fret` starts the programs that answer for Sail. Start such a program only through it: it gives each a process group of its own, which ends when Sail stops or is killed, and takes out what a Claude Code session left in the environment.
+- `engine/providers/` has the CLIs, `servers`, `sign_outs` and `other_apps` the user's MCP servers, and `gate_model` the local model.
+- `engine/` also has `hearing` (from sound to a verdict), `talking`, `clock`, `cpu`, `config_file`, `history`, `timer_file`, and the notifications in `feedback`. What they need of other parts, they are given.
+- `engine/own_tools` is `lull-sail mcp`: the server is `mcp`, and each group of tools has a file of its own. `lookups`, `orders`, `notes` and `routine_steps` are what the daemon does without a provider.
+- Run a test only through `scripts/test.sh`, which takes the network away. A program is started by the real `PATH`, so a stand-in is only used when it is started by its whole path. Only `engine/disk.fret` declares `disk.rs`.
+- `lull_sail.fret` is the `lull-sail` command and the one program to install. `cli/` has a file for each part of it, and `lull-sail mcp-run` is `src/mcp-run.ts`. Print only through `cli/terminal.fret`.
+- Keep work out of a `let` at the top of a file: each one runs at the start of every command, and Claude waits for `lull-sail mcp`. That is why `core/pattern.fret` reads a pattern the first time it is used.
+- `node scripts/compare/cli.ts [NAME...]` compares the commands on made-up computers, offline. With zbarimg it also reads the QR codes back.
+- `engine/daemon.fret` wires the parts together, with `board` (problems, events, the status), `engines` (the models in use and the missing ones) and `turns` (a request on its way to the provider). `cli/daemon.fret` is the command.
+- A job from `start` that nobody waits for has to catch its failure, or that ends the program.
+- After a change to either daemon, run `node scripts/compare/daemon.ts --session <session.wav>`, and once with `realtime`. Run nothing else next to it. `bench/session.py` makes the recording.
+- After a change to either version of these, run what compares them: `node scripts/socket.ts`, `node scripts/compare/providers.ts --turns 800`, `node scripts/compare/tools.ts` or `node scripts/compare/engine.ts`. Each ends with 1 when they differ, needs `npm ci`, and uses stand-ins for every other program. Run them one at a time: on a busy computer the TypeScript misses the last words of a CLI.
+- `popup.fret` is the pop-up and `sail_window.fret` the desktop window. Both share `client/` (the connection), `parts/` and `screens/`. What only the window needs is in `window/`. Use no `@media` or `vh` there, but `up_to` in `window/width.fret`.
+- After a change to what the pop-up shows, run `scripts/popup-shots.sh <folder>`, and for the window `scripts/window-shots.sh <folder>`. Look at every picture.
+- `scripts/check.sh` runs every check of the Fret code. `scripts/fret.sh` finds the compiler: `FRET`, the `PATH`, or the one a checkout of Fret builds.
 
 ## Repo map
 
@@ -53,7 +83,10 @@ mobile/              the phone app: Capacitor with Svelte 5, one web view for bo
                      half offers: the pinned connection (LinkPlugin), the microphone and the voice (VoicePlugin)
                      and the ring of a timer (TimerPlugin), in Java and in Swift.
                      scripts/fake-pc.ts is a PC to try it with, and the iOS workflow drives the app against it in a simulator
-omarchy/             the Omarchy bar widget (QML), with its own AGENTS.md; manifest.json at the root
+popup.fret           the pop-up in the corner of the screen, with its icon in the bar. In Fret, as is what follows
+client/              what a window needs of the daemon: its socket, and the status read from JSON
+parts/, screens/     what the pop-up shows: the look, the icons and the words in English and Dutch, and its screens
+demo/                made-up things for the tests and the pictures
 ```
 
 ## Checks

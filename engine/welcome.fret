@@ -1,0 +1,65 @@
+// What Sail tells the user when the computer starts, and the tool that lets Claude save it.
+use ../core/fields { all_words, object, texts }
+use ../core/prompts { welcome_note }
+use ./mcp { Asking, Daemon, Tool, field, full_name, takes }
+use ./paths { make_private }
+use ./programs { run_command }
+use files
+use json { Json, Number, Words, Yes }
+
+fn _read(file: text) = try files.read(file) else ""
+
+/// True once after each start of the computer, so a daemon that restarts does not welcome again. `file` holds the start it saw last.
+fn first_start(file: text, boot: text = _read("/proc/sys/kernel/random/boot_id")): bool {
+  if boot == "" || _read(file) == boot { return false }
+  make_private(files.folder_of(file))
+  files.write_private(file, boot)
+  true
+}
+
+/// Whether the kernel's tables of routes, for IPv4 and IPv6, hold a way out to the internet.
+fn has_default_route(v4: text, v6: text): bool {
+  let nowhere = "0".repeat(32)
+  // The kernel lists an unreachable default route on lo when there is no IPv6.
+  v4.lines.any(line => line.split("\t").cut(1, 2) == ["00000000"]) || v6.lines.any(line => line.starts("{nowhere} 00 ") && !line.ends(" lo"))
+}
+
+/// The computer is online and the user is logged in. With lingering on, systemd starts the daemon before anyone logs in. Asks the kernel
+/// and systemd, and sends nothing over the network.
+fn user_is_there(run: (text, [text]) => text = run_command): bool {
+  if !has_default_route(_read("/proc/net/route"), _read("/proc/net/ipv6_route")) { return false }
+  let logged_in = try run("loginctl", ["show-user", run_command("id", ["-u"]).trim, "--property=State", "--value"]) else "active"
+  logged_in.trim == "active"
+}
+
+/// The question for `set_welcome`, with the whole list. None for any other tool.
+fn describe_welcome(tool: text, input: Json): Asking? {
+  if tool != full_name("set_welcome") { return none }
+  if input.yes("enabled") == false { return Asking("Turn off your welcome") }
+  let items = texts(input.at("items")) ?? return Asking("Turn on your welcome")
+  if items.empty { return Asking("Empty your welcome") }
+  Asking("Save this as your welcome", items.map((item, i) => "{i + 1}. {item}").join("\n"))
+}
+
+fn welcome_tool(daemon: Daemon): Tool = Tool(
+  "set_welcome", "Saves what Sail tells the user when the computer starts. The user sees the whole list and approves it first.",
+  takes([
+    "items": object([
+      "type": Words("array"), "items": object(["type": Words("string"), "maxLength": Number(300)]), "maxItems": Number(12),
+      "description": Words(
+        "The whole list, in the order to tell it and in the language of the user. Each is one thing with every detail needed to look it up " +
+          "later, such as \"The weather today in Antwerp\" or \"Unread emails from today that need an answer\".",
+      ),
+    ]),
+    "enabled": field("boolean", "false turns the welcome off and keeps the list."),
+  ]),
+  args => {
+    let items = texts(args.at("items"))
+    if items == none && args.yes("enabled") == none { fail "Give items or enabled." }
+    let enabled = args.yes("enabled") ?? true
+    daemon.configure(["welcome": object(["enabled": Yes(enabled), "items": if let all = items { all_words(all) } else { none }])])
+    if !enabled { return "The welcome is off." }
+    // A conversation keeps the instructions it started with, so the new ones come from here.
+    if items == none || items.empty { "Saved." } else { "Saved, for later: look nothing up now. {welcome_note(items)}" }
+  },
+)

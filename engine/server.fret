@@ -1,0 +1,149 @@
+// The daemon's socket: who may open it, and what each request does.
+use ../core/protocol {
+  Answer, AnswerQuestion, Answered, AskUser, Cancel, CheckServers, Checked, ClearHistory, Commands, ConfigInfo, Configure, FilePart, ForgetVoice,
+  GetCommands, GetConfig, GetModelFile, GetModels, GetPhones, GetRecent, GetSpeakers, GetStatus, GetThreads, GetTowns, Good, History, Meant, Method,
+  ModelFile, Models, Mute, NoAnswer, Outcome, PairPhone, PhoneCommands, Phones, PreviewSound, PreviewVoice, Problem, Recent, RecentSpeech, Refused,
+  Reload, RemovePhone, Request, RunRoutine, Say, SayWelcome, ServerEvent, SetTimer, SignIn, SignOut, Speaker, Speakers, Speaking, Started, Status,
+  SteerRoutine, SteerTimer, Subscribe, T3Thread, TeachVoice, TheConfig, TheStatus, Threads, Toggle, Towns, Transcribe, Turns, Unmute, WhichCommand
+}
+use ../core/provider_models { ProviderModel }
+use ../core/routines/steering { Steering }
+use ../core/servers/check { ServerCheck }
+use ../core/servers/server { McpServer }
+use ../core/timers/timers { TimerSteering }
+use ../core/types { Route, TurnRecord }
+use ./dictation { Dictation }
+use ./lines { Conversation, Gives, Refuses, Said, refused }
+use ./paths
+use ./phones/link { Api, PhoneLink }
+use files
+use line
+use line { Line }
+use system
+use json { Json }
+
+/// What the daemon does for those who ask. Any of them may wait or fail.
+type Daemon {
+  status: () => Status
+  /// Gives events to a function until the one it gives back is called.
+  subscribe: ((ServerEvent) => nothing) => (() => nothing)
+  /// Mute, Unmute, Toggle and Cancel.
+  dispatch: (Method) => Status
+  /// The id of the turn, or none while Sail is busy. So does `welcome`.
+  say: (text, Route, bool) => text?
+  welcome: () => text?
+  /// None while Sail works on a request.
+  run_routine: (text) => Status?
+  steer_routine: (Steering) => Status
+  /// None when too many run already.
+  set_timer: (int, text?) => Status?
+  steer_timer: (TimerSteering, text?) => Status
+  history: (int) => [TurnRecord]
+  clear_history: () => nothing
+  config: () => ConfigInfo
+  configure: (Json) => ConfigInfo
+  reload: () => ConfigInfo
+  /// Title, detail, tool and choices.
+  ask: (text, text, text?, [text]?) => Outcome
+  answer: (bool, int?, text?) => Status
+  preview_voice: () => Status
+  preview_sound: () => Status
+  teach_voice: (Speaking) => Status
+  forget_voice: () => Status
+  speakers: () => [Speaker]
+  towns: (text) => [text]
+  models: () => [ProviderModel]
+  threads: () => [T3Thread]
+  check_servers: ([text: McpServer]?) => [text: ServerCheck]
+  sign_in: (text, McpServer) => nothing
+  sign_out: (text) => nothing
+  /// None while Sail works on no request.
+  recent: () => [RecentSpeech]?
+  /// Writes down sound of 16 kHz. It is not kept.
+  transcribe: (bytes) => text
+  commands: () => PhoneCommands
+  which_command: (text) => text?
+  /// A `FilePart`, or none when Sail uses another model by now.
+  model_part: (text, ModelFile, int) => Answer?
+}
+
+/// Opens the socket and lets phones in. It fails when another daemon has it. Whoever ends the daemon removes the file.
+fn serve(daemon: Daemon, phones: PhoneLink, path: text) {
+  if path.bytes.size > 107 { fail "The socket path is too long for a Unix socket (over 107 bytes): {path}" }
+  let folder = files.folder_of(path)
+  paths.make_private(folder)
+  // One in /tmp could be made by somebody else, and then this fails.
+  if files.name_of(folder).starts("lull-sail") && system.run("chmod 700 {folder}").code != 0 { fail "{folder} belongs to somebody else." }
+  if _answers(path) { fail "Lull Sail is already running ({path})." }
+
+  let welcome = (l: Line) => {
+    let dictation = Dictation(daemon.transcribe)
+    Conversation(l).answer(request => answer(daemon, phones, request, dictation), daemon.subscribe)
+    dictation.drop()
+  }
+  // It listens for as long as the program runs, or fails at once.
+  var why: text? = none
+  start { try line.listen_at(path, welcome) catch w { why = w } }
+  if let w = why { fail w }
+  phones.start_with(Api((request, dictation) => answer(daemon, phones, request, dictation), daemon.subscribe, daemon.transcribe))
+}
+/// Whether another daemon runs.
+fn _answers(path: text): bool = try { line.reach(path).close(); true } else false
+
+fn answer(daemon: Daemon, phones: PhoneLink, request: Request, dictation: Dictation): Said {
+  let method = match request.method {
+    Good(method) => method
+    Refused(why) => {
+      if request.called == "transcribe" { dictation.drop() }
+      return Refuses(why)
+    }
+  }
+  Gives(match method {
+    GetStatus => TheStatus(daemon.status())
+    Subscribe => TheStatus(daemon.status())
+    Mute => TheStatus(daemon.dispatch(method))
+    Unmute => TheStatus(daemon.dispatch(method))
+    Toggle => TheStatus(daemon.dispatch(method))
+    Cancel => TheStatus(daemon.dispatch(method))
+    Say(words, route, aloud) => Started(daemon.say(words, route, aloud) ?? return _answering())
+    SayWelcome => {
+      if daemon.config().config.welcome.items.empty { return _bad("Tell Sail first what your welcome should hold.") }
+      Started(daemon.welcome() ?? return _answering())
+    }
+    RunRoutine(name) => {
+      if !daemon.config().config.routines.has(name) { return _bad("You have no command with that name.") }
+      TheStatus(daemon.run_routine(name) ?? return refused("busy", "Sail is still busy with a request. Cancel it first."))
+    }
+    SteerRoutine(how) => TheStatus(daemon.steer_routine(how))
+    SetTimer(seconds, name) => TheStatus(daemon.set_timer(seconds, name) ?? return refused("busy", "Too many timers run already. Stop one first."))
+    SteerTimer(how, id) => TheStatus(daemon.steer_timer(how, id))
+    History(limit) => Turns(daemon.history(limit))
+    ClearHistory => { daemon.clear_history(); NoAnswer }
+    GetConfig => TheConfig(daemon.config())
+    Configure(patch) => TheConfig(try daemon.configure(patch) catch why { return refused("invalid_config", why) })
+    Reload => TheConfig(daemon.reload())
+    AskUser(title, detail, tool, choices) => Answered(daemon.ask(title, detail, tool, choices))
+    AnswerQuestion(allow, choice, question) => TheStatus(daemon.answer(allow, choice, question))
+    PreviewVoice => TheStatus(daemon.preview_voice())
+    PreviewSound => TheStatus(daemon.preview_sound())
+    TeachVoice(who) => TheStatus(daemon.teach_voice(who))
+    ForgetVoice => TheStatus(daemon.forget_voice())
+    GetSpeakers => Speakers(daemon.speakers())
+    GetTowns(name) => Towns(daemon.towns(name))
+    GetModels => Models(daemon.models())
+    GetThreads => Threads(daemon.threads())
+    CheckServers(servers) => Checked(daemon.check_servers(servers))
+    SignIn(name, server) => { daemon.sign_in(name, server); NoAnswer }
+    SignOut(name) => { daemon.sign_out(name); NoAnswer }
+    GetRecent => Recent(daemon.recent() ?? return _bad("Sail is not working on a request."))
+    Transcribe(audio, more) => return dictation.add(audio, more)
+    GetCommands => Commands(daemon.commands())
+    WhichCommand(words) => Meant(daemon.which_command(words))
+    GetModelFile(model, file, from) => daemon.model_part(model, file, from) ?? return _bad("Sail does not use that model now.")
+    GetPhones => Phones(phones.list())
+    PairPhone => return phones.pair()
+    RemovePhone(id) => { phones.remove(id); NoAnswer }
+  })
+}
+fn _bad(message: text): Said = refused("bad_request", message)
+fn _answering: Said = refused("busy", "Sail is still answering. Cancel it first.")

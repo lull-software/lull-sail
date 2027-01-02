@@ -1,0 +1,56 @@
+// The config file, which holds only what the user changed. Everything else comes from the defaults.
+use ../core/config
+use ../core/config { Config }
+use ../core/fields { is_object }
+use ./paths
+use files
+use json
+use json { Json, Many, Nothing, Things }
+
+/// `written` is all that stands in the file, also what Sail does not know.
+type ConfigFile { written: Json, config: Config, problems: [text] }
+
+fn read_config(path: text = paths.config()): ConfigFile {
+  let problems: [text] = []
+  let found = try { if files.exists(path) { json.read(files.read(path)) } else { Things([:]) } } catch why {
+    problems.add("{path}: {why}")
+    Nothing
+  }
+  let written = if is_object(found) { found } else { Things([:]) }
+  let reading = config.read(written)
+  ConfigFile(written, reading.config, problems + reading.problems)
+}
+
+/// Lays a patch over what is in the file: objects merge, and anything else replaces. An MCP server is replaced as a whole, or its old address
+/// would stay next to a new command, and so is a command of the user's own. Null removes them.
+fn merge_patch(written: Json, patch: Json, at = ""): Json {
+  let out = copy(written.things())
+  let whole = at == "tools.servers" || at == "routines"
+  for key, value in patch.things() {
+    if whole && value == Nothing { out.drop(key) } else if whole || !is_object(value) { out[key] = value } else {
+      out[key] = merge_patch(out[key] ?? Nothing, value, if at == "" { key } else { "{at}.{key}" })
+    }
+  }
+  Things(out)
+}
+
+/// Writes settings, and fails when one of them is wrong.
+fn write_config(patch: Json, path: text = paths.config()): ConfigFile {
+  let current = read_config(path)
+  let next = merge_patch(current.written, patch)
+  let reading = config.read(next)
+  let wrong = reading.problems.filter(p => !current.problems.has(p))
+  if !wrong.empty { fail wrong.join("; ") }
+  files.make_folder(files.folder_of(path))
+  files.write_private(path, "{laid_out(next, "\t")}\n")
+  ConfigFile(next, reading.config, reading.problems)
+}
+/// JSON with each thing on a line of its own, `by` further than what it is in. `line` starts a new one.
+fn laid_out(value: Json, by: text, line = "\n"): text {
+  let deeper = line + by
+  match value {
+    Things(all) if !all.empty => "\{{deeper}{all.keys.map(k => "{to_json(k)}: {laid_out(all[k] ?? Nothing, by, deeper)}").join(",{deeper}")}{line}\}"
+    Many(all) if !all.empty => "[{deeper}{all.map(one => laid_out(one, by, deeper)).join(",{deeper}")}{line}]"
+    else => value.text()
+  }
+}

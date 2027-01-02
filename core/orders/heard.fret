@@ -1,0 +1,65 @@
+// Reads an order from what Sail's own model hears in a sentence, for the ones the rules miss.
+use ../intent as model
+use ../intent { Intent, chance_of, request_in, subjects }
+use ../pattern { pattern }
+use ../spoken { Dutch, language_of }
+use ../text { normalize }
+use ../wake_name { WakeWords }
+use ./command { Bit, Lot, Next, Normal, OpenApp, Order, Pause, Previous, Quick, QuickCommand, Resume, ShortOrder, Song, VolumeDown, VolumeSet, VolumeUp, join, spoken_to, without_the_name }
+use ./percent { percent_in }
+use ./rules { quick_command }
+use ./song { about_music }
+
+/// What the intent model's label does not say: a condition, a time, a count, or Sail's own voice.
+let _more = pattern(
+  "(?:^| )(?:when|if(?! (?:you|possible|thats|its))|until|till|unless|once(?! more)|later|tonight|tomorrow|every|do not|never|minutes|" +
+    "hours?|seconds|in a (?:minute|second|moment|bit|while)|by(?! accident)|speak|talk|say (?:it|that|this))(?: |$)|" +
+    "^(?:what|whats|which|who|whos|how|why) ",
+)
+let _count = pattern(`(?:^| )(?:two|three|four|five|\\d+)(?: |$)`)
+let _little = pattern("(?:^| )(?:bit|little|touch|tad|notch|slightly|smidge|hair)(?: |$)")
+let _lot = pattern("(?:^| )(?:lot|way|much|loads|crank|blast)(?: |$)")
+
+/// The order the intent model heard, with the details its words hold. None when they do not fit.
+fn _command_for(heard: Intent, t: text, wake: WakeWords): QuickCommand? {
+  let said = spoken_to(t, wake)
+  let whole = join(said.clauses)
+  let lang = language_of(whole)
+  if lang == Dutch { return none }
+  let percent = percent_in(whole)
+  let amount = if _lot.fits(whole) { Lot } else if _little.fits(whole) { Bit } else { Normal }
+  let order: Order = match heard {
+    Song => Song
+    VolumeSet => VolumeSet(percent ?? return none)
+    VolumeUp => VolumeUp(amount)
+    VolumeDown => VolumeDown(amount)
+    Pause => Pause
+    Resume => Resume
+    Next => Next
+    Previous => Previous
+    else => return none
+  }
+  if heard != model.Song && (_more.fits(whole) || heard != model.VolumeSet && (percent != none || _count.fits(whole))) { return none }
+  QuickCommand(order, lang, said.called || about_music(whole))
+}
+
+/// The short order a sentence for Sail holds. None when it is for the provider.
+fn order_in(chances: [num]): Intent? {
+  let found = request_in(chances) ?? return none
+  if found == model.Request || found == model.Timer || subjects.has(found) { none } else { found }
+}
+/// What Sail can do at once: by the rules, or else by what the model hears in it.
+fn short_order(t: text, wake: WakeWords, judge: ((text) => [num])? = none): ShortOrder? {
+  if let command = quick_command(t, wake) { return Quick(command) }
+  let ask = judge ?? return none
+  let order = order_in(ask(without_the_name(t, wake))) ?? return none
+  if order == model.OpenApp { OpenApp } else { Quick(_command_for(order, t, wake) ?? return none) }
+}
+
+/// Without the name and while people talk, an order only counts while music plays, and when the model is this sure.
+let _sure_in_talk = 0.98
+/// "Turn it down a bit", said between other talk: for Sail, as long as its music plays.
+fn steers_music(chances: [num], t: text): bool {
+  let order = order_in(chances) ?? return false
+  order != model.Song && order != model.OpenApp && chance_of(chances, order) >= _sure_in_talk && normalize(t).has(" ")
+}

@@ -1,0 +1,13 @@
+// The time that is left of a timer or of a step, as it runs down on the screen.
+use time
+
+/// It only goes on while a window runs `tick`.
+state now = time.now()
+fn tick { while true { now = time.now(); sleep(200) } }
+
+/// How much is left, in ms: the whole of it before it starts, and none when there is no time at all.
+fn left_of(ends: num?, left: num?, seconds: int?): num? {
+  let whole = (seconds ?? 0) * 1000
+  if whole == 0 { return none }
+  if let e = ends { (e - now).clamp(0, whole) } else { left ?? whole }
+}

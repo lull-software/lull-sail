@@ -1,0 +1,83 @@
+// The first screen: what Sail is doing, and everything that is under way.
+use time
+use /client/sail { sail }
+use /core/protocol { Cancel, Toggle }
+use /core/types { TurnRecord }
+use /parts/left { tick }
+use /parts/press { Button }
+use ./asks { Asks }
+use ./headline { headline, leads, shows }
+use ./orb { Orb }
+use ./running { Running }
+use ./start { daemon_command, start_daemon }
+use ./styles
+use ./threads { Threads }
+use ./timers { Timers }
+use ./turn { OneTurn }
+use ./view { view }
+use ./welcome { Welcome }
+use ./width { up_to }
+
+component Home {
+  let s = if view.online { sail.now } else { none }
+  let gone = match sail.link { Offline(why) => true, else => false }
+  let can_start = gone && daemon_command() != none
+  let now = headline(sail.link, s, can_start, view.config?.without_name ?? false, time.day(time.now()).hour)
+  let current: TurnRecord? = sail.turns.pick(t => t.turn.id == s?.turn?.id)
+  state adds = false
+  let runs = s != none && (s.timers.any(t => t.ends_at != none) || s.routine?.ends_at != none)
+  effect { if runs { tick() } }
+
+  <main class:narrow={up_to(820)}>
+    <div class="now">
+      <section class="state" aria-live="polite">
+        <Orb of={shows(s)} />
+        <div class="words">
+          <h1>{now.title}</h1>
+          {#if now.sub != ""}<p class="sub">{now.sub}</p>{/if}
+        </div>
+      </section>
+      {#if s != none && !s.problems.empty}
+        <section class="problems" aria-label="Needs attention">
+          <h2 class="small">Needs attention</h2>
+          {#each s.problems as problem (problem.code)}<p>{problem.message}</p>{/each}
+        </section>
+      {/if}
+      <div class="controls">
+        {#if s != none}
+          <Button main={s.routine == none} does={() => sail.does(Toggle)}>{if s.muted { "Unmute" } else { "Mute" }}</Button>
+          {#if s.phase == Talking && !leads(s)}
+            <Button does={() => sail.does(Cancel)}>Stop</Button>
+          {:else if s.phase == Capturing || s.phase == Thinking}
+            <Button does={() => sail.does(Cancel)}>Cancel</Button>
+          {/if}
+          {#if !adds}<Button does={() => { adds = true }}>Set a timer</Button>{/if}
+        {:else if can_start}
+          <Button main does={() => sail.tries(start_daemon)}>Start Lull Sail</Button>
+        {/if}
+      </div>
+      {#if s != none}
+        <Asks />
+        {#if let r = s.routine}<Running {r} />{/if}
+        <Timers bind:adds />
+        <Welcome />
+        {#if current != none}<div class="card"><OneTurn of={current} /></div>{/if}
+      {/if}
+    </div>
+    {#if s != none && (view.config?.tools.t3 ?? false)}<Threads />{/if}
+  </main>
+  <style>
+    main { display: grid; gap: 36px }
+    .now { display: grid; gap: 24px }
+    .state { display: flex; align-items: center; gap: 28px; min-height: 140px }
+    .words { display: grid; gap: 6px }
+    h1 { font-size: 32px; font-weight: 300; line-height: 1.2; color: var(--silver) }
+    .sub { max-width: 416px; color: var(--soft) }
+    .controls { display: flex; gap: 8px; min-height: 44px }
+    /* No red: a problem is brighter and heavier. */
+    .problems { display: grid; gap: 6px; padding: 14px 16px; background: var(--surface); color: var(--silver); font-weight: 500 }
+    .problems h2 { font-weight: 400; color: var(--soft) }
+    .narrow .state { flex-direction: column; align-items: flex-start; gap: 20px; min-height: 0 }
+    .narrow h1 { font-size: 28px }
+  </style>
+}

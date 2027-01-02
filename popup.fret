@@ -1,0 +1,76 @@
+// The pop-up of Sail: an icon in the bar of the desktop, and the chat and the timers behind it.
+use line
+use system
+use time
+use tray
+use tray { Look as Sign }
+use window
+use /client/sail { sail }
+use /core/protocol { Toggle }
+use /core/types { Claude }
+use /engine/paths
+use /parts/look { Look }
+use /parts/mark
+use /parts/words
+use /screens/chat { Chat }
+use /screens/composer { Composer }
+use /screens/head { Head }
+use /screens/question { Asks }
+use /screens/routine { Running }
+use /screens/timers { Timers }
+
+let _quiet = system.args().has("--quiet")
+if let odd = system.args().pick(w => w != "--quiet") {
+  print("lull-sail-popup: unknown argument \"{odd}\"\n\nusage: lull-sail-popup [--quiet]\n\nOpens the pop-up, or closes it when it is open.\n\n  --quiet  only puts the icon in the bar, for when you log in")
+  system.exit(2)
+}
+/// A test has no icon, no other pop-up and no daemon to think of.
+let _tested = system.env("FRET_TEST") != none
+/// Next to the socket of the daemon. Whoever starts the pop-up once more calls here.
+let _door = "{paths.socket()}.popup"
+if !_tested {
+  try { let l = line.reach(_door); if !_quiet { l.say("press\n".bytes) }; l.close(); system.exit() } catch { none }
+}
+
+/// When it last went away because somebody clicked elsewhere. A click on the icon does that too, just before it is heard.
+var _left = 0.0
+fn leave { if window.shown() { _left = time.clock(); window.away() } }
+fn press { if window.shown() { window.away() } else if time.clock() - _left > 300 { window.show() } }
+
+app "Lull Sail" {
+  window.panel(440, 700, round: 4, id: "software.lull.sail")
+  if !_tested {
+    start { sail.follow() }
+    start { try { line.listen_at(_door, l => { if l.until("\n") != none { press() } }) } catch why { print("a second pop-up can't reach this one: {why}") } }
+    tray.icon(() => Sign("Lull Sail", mark.draw(mark.of(sail.now), window.dark()), hint: "Sail: {words.doing(sail.now)}"), b => match b {
+      Middle => sail.does(Toggle)
+      else => press()
+    })
+    if !_quiet { start { window.show() } }
+  }
+
+  <window onblur={leave()} onkeydown={e => if e.key == "Escape" { window.away() }} />
+  <Look>
+    <Head />
+    {#if sail.now != none}<Timers />{/if}
+    {#if let r = sail.now?.routine}<Running {r} />{/if}
+    <Chat />
+    {#if let q = sail.now?.question}<Asks {q} by={sail.now?.provider ?? Claude} />{/if}
+    <Composer />
+  </Look>
+  <style>
+    @font-face { font-family: 'Inter'; font-weight: 300; src: url('/fonts/Inter-Light.ttf') }
+    @font-face { font-family: 'Inter'; font-weight: 400; src: url('/fonts/Inter-Regular.ttf') }
+    @font-face { font-family: 'Inter'; font-weight: 500; src: url('/fonts/Inter-Medium.ttf') }
+    body { height: 100%; overflow: hidden; font: 14px/1.5 'Inter', sans-serif; user-select: none }
+    button { padding: 0; border: 0; background: none; font: inherit; text-align: left }
+    button:focus-visible { outline: none; box-shadow: inset 0 0 0 1px #6a6d75 }
+    input, textarea { font: inherit }
+    input:focus-visible, textarea:focus-visible { outline: none }
+    input::placeholder, textarea::placeholder { color: #7e8189 }
+    ::selection { background: #3a3c42 }
+    ::-webkit-scrollbar { width: 8px }
+    ::-webkit-scrollbar-track { background: transparent }
+    ::-webkit-scrollbar-thumb { border: 2px solid transparent; border-radius: 4px; background: #26272b padding-box }
+  </style>
+}

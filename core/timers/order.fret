@@ -1,0 +1,198 @@
+// Reads "set a timer for ten minutes" and "stop the pasta timer" by fixed rules. Every word has to be one of the lists below, except one
+// or two that say what the timer is for. So one word more, as in "set a timer for ten minutes and stop the music", sends the whole
+// sentence to the provider.
+use ../orders/command { join, spoken_to }
+use ../pattern { Pattern, pattern }
+use ../spoken { Dutch, Lang, language_of }
+use ../text { units, word_list }
+use ../wake_name { WakeWords }
+use ./spoken_time { is_number, time_in }
+use ./timers { End, GoOn, Hold, TimerSteering, is_timer_time }
+
+/// The timer a sentence is about: by its name, by the time it was set to, or all of them.
+type Which {
+  name: text? = none
+  seconds: num? = none
+  all = false
+  /// "The alarm" may also be the one of the house, so it is a timer only while one rings.
+  alarm = false
+}
+type TimerDoes = Set(seconds: int, name: text?) | Steer(how: TimerSteering, which: Which) | Left(which: Which)
+type TimerOrder { does: TimerDoes, lang: Lang }
+
+type _Misheard { from: Pattern, to: text }
+fn _misheard(from: text, to: text) = _Misheard(pattern(from), to)
+/// What the listening models write for some of it. "Hey Sail, resume the" runs together.
+let _all_misheard = [
+  _misheard("^started (?=an? |#|\\w+ (?:minute|second|hour))", "start "),
+  _misheard("^cancell?ed (?=an? |the )", "cancel "),
+  _misheard("^resumed (?=an? |the )", "resume "),
+  _misheard("^paused (?=an? |the )", "pause "),
+  _misheard("^stopped (?=an? |the )", "stop "),
+  _misheard("(?:^|(?<= ))(?:past a|post a|post at) timer(?= |$)", "pasta timer"),
+  _misheard("(?:^|(?<= ))time of (?=for )", "timer "),
+  _misheard("^how long less$", "how long left"),
+]
+/// Left out before the sentence is read.
+let _filler = pattern(
+  "(?:^| )(?:" +
+    "please|can (?:you|u)|could (?:you|u)|would you(?: mind)?|will you|can i|could i|may i|i (?:want|need) you to|(?:id|" +
+    "i would) like(?: you)?(?: to)?|i want|i (?:really )?(?:need|gotta|have) (?:to|have)|i need|ill need(?: you)?(?: to)?|" +
+    "to go off|ill take|lets|go ahead and|just|quickly|real quick|right now|now|starting now|from now|okay|ok|hey|hi|oh|uh|um|uhm|" +
+    "yes|yeah|thanks|thank you|for me|for a (?:moment|sec|bit|while)|like|alsjeblieft|alstublieft|graag|kan je|kun je|kan jij|" +
+    "kun jij|kunt u|wil je|wil jij|zou je|zou jij|kan ik|kun je|mag ik|mag|ik wil|ik heb nodig|willen|even|eens|effe|eventjes|" +
+    "gewoon|vanaf nu|nu|maar|voor mij|euh|uhm|oke|ja|bedankt|dank je|dankje" +
+    ")(?= |$)",
+)
+let _resumes = pattern("(?:^|(?<= ))(?:carry on|go on|keep going|start counting again)(?= |$)")
+let _one_word = pattern("(?:^|(?<= ))([a-z]\{3,\})(timers?)(?= |$)")
+
+let _timer = word_list(
+  "timer timers timertje countdown countdowns alarm alarms wekker wekkers wekkertje kookwekker kookwekkers eierwekker aftelklok " +
+    "aftellen counting",
+)
+let _alarm = word_list("alarm alarms wekker wekkers wekkertje")
+let _the = word_list(
+  "the my that this our its a an another one new quick little short fresh de het mijn die dat deze een nog nieuwe nieuw kleine " +
+    "korte onze",
+)
+/// With one of these and no verb, it is a timer that is there: "the ten minute timer".
+let _known = word_list("the my that this our its de het mijn die dat deze onze")
+let _all = word_list("all both every each alle allebei beide elke")
+let _for = word_list("for called named voor genaamd")
+let _small = word_list("of to at in on about with from van op over met me us it")
+let _set = word_list(
+  "set setting start starting put make making create begin wind give do get have take run going up zet zetten stel stellen " +
+    "instellen starten maak maken doe geef neem",
+)
+let _starts = word_list("start starten")
+let _carry = word_list("turn switch shut put set get take go make zet zetten doe doen laat ga maak")
+type _Verbs { how: TimerSteering, words: [text: bool] }
+let _steer = [
+  _Verbs(End, word_list(
+    "stop stopping stoppen cancel end delete remove clear dismiss kill silence quit scrap off annuleer annuleren verwijder " +
+      "verwijderen wis wissen uit af weg afzetten uitzetten stopzetten schrap",
+  )),
+  _Verbs(Hold, word_list("pause hold freeze suspend pauze pauzeer pauzeren onderbreek stil stilzetten stilstaan")),
+  _Verbs(GoOn, word_list("resume continue unpause start hervat hervatten verder door doorlopen verderlopen aan doorgaan lopen")),
+]
+
+/// How long is left. This only tells the time, so more words are fine here.
+let _left = word_list(
+  "how long much many time minutes seconds left remaining when almost nearly check status hows whats what where wheres hoe lang " +
+    "hoelang hoeveel veel tijd nog resterende wanneer bijna",
+)
+let _around_left = word_list(
+  "is are do does i have has got there still more longer will be done over up finished ready ring go going off end finish need " +
+    "needs doing tell know show see far along run running duurt loopt gaat er heb ik heeft staat te gaan lopen af klaar om moet " +
+    "afgaan zeg toon ding it",
+)
+let _asks_left = pattern(
+  "(?:^| )(?:left|remaining|to go|how|when|almost|nearly|check|status|hows|whats|wheres|nog|resterende|wanneer|bijna|what)(?: |$)",
+)
+/// These name no timer, so they are about one only while one runs.
+let _left_alone = pattern(
+  "^(?:how (?:long|much longer|much time|many (?:minutes|seconds))(?: is| are| do i have|" +
+    " have i got)?(?: there)?(?: still)?(?: left| remaining| to go)?|(?:whats|time) (?:left|remaining)|hoe ?(?:lang|" +
+    "veel tijd)(?: is er| heb ik| duurt het)? nog(?: over)?|(?:hoeveel )?resterende tijd)$",
+)
+
+/// Words that a name never has: the sentence says more than what the timer is for.
+let _no_name = word_list(
+  "and then or but if when after before until till while not no dont doesnt never except only instead is was are be it he she " +
+    "they we you i im ive them there here later today tomorrow tonight morning evening noon midnight oclock again more less longer " +
+    "shorter same other first second last next minute minutes hour hours seconds time length half quarter sail sale sales sell " +
+    "cell music song playlist sleep volume lights light play stop start remind reminder call tell say wake open close en dan of " +
+    "als na tot niet geen nooit behalve alleen zodra terwijl wordt zijn hij zij ze ik je jij wij hem haar mij ons hier daar straks " +
+    "vandaag morgen vanavond vanmiddag vannacht ochtend weer meer minder langer korter zelfde ander andere eerste tweede laatste " +
+    "volgende minuut minuten uur seconden tijd lengte muziek liedje nummer slaap geluid licht lichten speel herinner herinnering " +
+    "bel vertel wek",
+)
+/// "Give the timer another five minutes" and "set the oven timer" are about a timer that is there.
+let _longer = pattern("(?:^| )(?:another|nog|nog een|extra) #(?! (?:[a-z]+ )?(?:timer|countdown))|^(?:give|geef) (?:the|my|de|mijn) ")
+let _devices = word_list(
+  "oven stove microwave dishwasher washer dryer machine tv phone watch kookplaat magnetron vaatwasser wasmachine droogkast " +
+    "droger gsm telefoon",
+)
+/// "Time me for ten minutes": an order without the word timer.
+let _time_it = pattern(
+  "^(?:time(?: me)?(?: for)?|(?:start )?count(?:ing)?(?: down)?(?: from| for)?|tel(?: af)?(?: vanaf)?|" +
+    "start (?:the )?clock (?:for|at)) #(?: af| down)?$|^# (?:aftellen|timen)$|^tell me when # (?:is|are|has|have) (?:up|over|" +
+    "passed)$|^(?:alert|ping|warn|wake|remind|let|wek|waarschuw|verwittig) (?:me|mij)(?: know)? (?:in|over) #$",
+)
+let _dutch = pattern(
+  "(?:^| )(?:zet|zetten|stel|stop (?:de|het|mijn|die)|doe|maak|geef|neem|annuleer|verwijder|wis|pauzeer|pauze|hervat|laat|hoe|" +
+    "hoelang|hoeveel|wanneer|bijna|wekkers?|wekkertje|kookwekkers?|eierwekkers?|timertje|aftelklok|tel|minuten|minuut|minuutjes?|" +
+    "uurtje|halfuur|seconden?|kwartier|kwartiertje|anderhalf|anderhalve|van|voor|nog|graag|alsjeblieft)(?: |$)",
+)
+
+type _Named { name: text? }
+let _name = pattern("^[a-z]\{2,20\}$")
+/// What the timer is for. None when another word is in the sentence that Sail does not know.
+fn _name_in(words: [text], known: (text) => bool): _Named? {
+  var from = 0
+  while from < words.size && known(words[from]) { from++ }
+  if from == words.size { return _Named(none) }
+  var to = from + 1
+  while to < words.size && !known(words[to]) { to++ }
+  let name = words.cut(from, to)
+  if name.size > 2 || !words.cut(to).all(known) { return none }
+  if name.any(w => _no_name.has(w) || is_number(w) || !_name.fits(w)) { return none }
+  // "For the pasta", "die van de pasta" or "the pasta timer".
+  let before = words.cut(0, from).filter(w => !_the.has(w)).last ?? ""
+  let next = words.at(to) ?? ""
+  // "New timer, laundry, 55 minutes."
+  let listed = _timer.has(words.at(from - 1) ?? "") && (next == "#" || next == "")
+  let placed = listed || _for.has(before) || before == "van" || before == "of" || _timer.has(next) || next == "one"
+  if placed { _Named(name.join(" ")) } else { none }
+}
+
+let _refers = pattern("(?:^| )(?:the|that|die|de) (?:[a-z]+ )?(?:one|van)(?: |$)")
+let _by_time = pattern("# (?:[a-z]+ )?(?:timer|countdown|one|wekker|alarm)|(?:timer|one|die|wekker) (?:of|van) (?:[a-z]+ )?#")
+/// What to do with the timers. None when the sentence is about something else.
+fn timer_order(t: text, wake: WakeWords): TimerOrder? {
+  let whole = join(spoken_to(t, wake).clauses)
+  if whole == "" || units(whole) > 120 { return none }
+  let lang = if _dutch.fits(whole) { Dutch } else { language_of(whole) }
+  let said = _read(whole)
+  if _left_alone.fits(said) { return TimerOrder(Left(Which(all: true)), lang) }
+
+  let time = time_in(said)
+  let n = time?.rest ?? said
+  let words = n.split(" ")
+  let all = words.any(w => _all.has(w))
+  let plain = (w: text) => w == "#" || _timer.has(w) || _the.has(w) || _all.has(w) || _for.has(w) || _small.has(w)
+  let has = (some: [text: bool]) => words.any(w => some.has(w))
+
+  // "Pause the timer for five minutes" is not about a timer of five minutes.
+  if (has(_timer) || _refers.fits(n)) && (time == none || _by_time.fits(n)) {
+    let which = (verbs: [[text: bool]]) => {
+      let found = _name_in(words, w => plain(w) || verbs.any(v => v.has(w)))
+      if found == none || !has(_timer) && found.name == none && time == none { none } else { Which(found.name, time?.seconds, all, has(_alarm)) }
+    }
+    if _asks_left.fits(n) { return TimerOrder(Left(which([_left, _around_left]) ?? return none), lang) }
+    // "Start a ten minute timer" sets one.
+    let steers = _steer.filter(s => has(s.words))
+    if steers.size == 1 && !(has(_starts) && (time != none || !has(_known))) {
+      return TimerOrder(Steer(steers[0].how, which([steers[0].words, _carry]) ?? return none), lang)
+    }
+  }
+
+  let length = time?.seconds ?? return none
+  let seconds = length.floor
+  if seconds != length || !is_timer_time(seconds) { return none }
+  if _time_it.fits(n) { return TimerOrder(Set(seconds, none), lang) }
+  if !has(_timer) || all || _longer.fits(n) || !has(_set) && _known.has(words[0]) { return none }
+  let found = _name_in(words, w => plain(w) || _set.has(w)) ?? return none
+  if (found.name ?? "").split(" ").any(w => _devices.has(w)) { return none }
+  TimerOrder(Set(seconds, found.name), lang)
+}
+/// What was said without the words that change nothing.
+fn _read(whole: text): text {
+  var said = whole
+  for one in _all_misheard { said = one.from.replace(said, hit => one.to) }
+  // Twice, because a word that is left out takes the space that the next one starts with.
+  for i in 0..2 { said = _filler.replace(said, hit => "") }
+  // "Pastatimer" is one word in Dutch.
+  _one_word.replace(_resumes.replace(said.trim, hit => "resume"), hit => "{hit.group(1) ?? ""} {hit.group(2) ?? ""}")
+}

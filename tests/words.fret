@@ -1,0 +1,15 @@
+// How the window writes times and answers.
+use /parts/words
+
+test "a clock" {
+  check([0, 1, 1000, 65000, 3599001, 3600000, 86400000].map(words.clock) == ["0:00", "0:01", "0:01", "1:05", "1:00:00", "1:00:00", "24:00:00"])
+  check(words.lasts(600000) == "10 minutes" && words.lasts(5460000) == "1 hour 31 minutes" && words.lasts(1000) == "1 second")
+}
+test "how long somebody typed" {
+  check(["10", "1,5", "0.5", "1:30", "1:00:05", " 2 "].map(words.seconds) == [600, 90, 30, 90, 3605, 120])
+  for odd in ["", "ten", "0", "-5", "1441", "1:2:3:4", ":"] { check(words.seconds(odd) == none) }
+}
+test "an answer in parts" {
+  let all = words.blocks("# A *lamp*\n\nIt **dims**.\n- one\n2. two\n#tag stays\n```sh\nls `x`\n\n  deep\n```\n```\nno end")
+  check(all == [Title("A *lamp*"), Plain("It dims."), Item("one"), Item("two"), Plain("#tag stays"), Draft("ls `x`\n\n  deep"), Draft("no end")])
+}

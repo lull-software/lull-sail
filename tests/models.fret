@@ -1,0 +1,101 @@
+use ../engine/downloads { About, Downloads }
+use ../engine/models
+use ../engine/models { all, File, Install, is_installed, Model }
+use ../engine/paths
+use ./kit/stand_ins { new_folder, until, why }
+use files
+use secret { hash_bytes }
+use system
+use web
+
+let _WEIGHTS = "numbers".bytes
+/// A web server with one file, also behind an address that sends on to it and behind a slow one.
+fn _web: text {
+  let port = random_int(20000, 30000)
+  start web.serve(port, a => match a.path {
+    "/model.bin" => web.Reply(200, [:], _WEIGHTS)
+    "/moved/model.bin" => web.Reply(302, ["location": "/model.bin"])
+    "/slow/model.bin" => { if a.method == "GET" { sleep(600) }; web.Reply(200, [:], _WEIGHTS) }
+    else => web.Reply(404)
+  })
+  "http://127.0.0.1:{port}"
+}
+fn _model(url: text, id: text = "one", sha256: text = hash_bytes(_WEIGHTS).hex) = Model(id, "a model", url, [File("model.bin", sha256)])
+
+test "each file of each model has a SHA-256, and comes over https" {
+  check(all().all(m => m.url.starts("https://") && !m.files.empty && m.files.all(f => f.sha256.size == 64)))
+}
+test "installs a file that is what it should be, and says how far it is" {
+  let folder = new_folder()
+  swap paths.models with () => folder
+  let m = _model("{_web()}/moved/model.bin")
+  let steps: [text] = []
+  Install(m, (done, total) => steps.add("{done}")).run()
+  check(files.read_bytes("{folder}/one/model.bin") == _WEIGHTS)
+  check(steps.last == "7")
+  // Nothing else is left behind, and it does not come in twice.
+  check(files.list(folder).map(e => e.name).filter(n => n != "bin") == ["one"])
+  Install(Model("one", "", "http://127.0.0.1:1/model.bin", m.files)).run()
+}
+test "installs nothing that is something else, or is not there" {
+  let folder = new_folder()
+  swap paths.models with () => folder
+  let at = _web()
+  let wrong = why(() => Install(_model("{at}/model.bin", sha256: "0000")).run())
+  check(wrong == "model.bin has SHA-256 {hash_bytes(_WEIGHTS).hex}, expected 0000. Not installed.")
+  check(why(() => Install(_model("{at}/gone.bin")).run()).starts("Download failed (404)"))
+  check(!files.exists("{folder}/one/model.bin"))
+  check(!files.list(folder).any(e => e.name.starts(".one")))
+}
+test "takes the files it knows out of an archive" {
+  let folder = new_folder()
+  swap paths.models with () => "{folder}/models"
+  files.make_folder("{folder}/in/deep")
+  files.write_bytes("{folder}/in/deep/model.bin", _WEIGHTS)
+  files.write("{folder}/in/other.txt", "more")
+  check(system.run("tar -czf {folder}/all.tgz -C {folder} in").code == 0)
+  let packed = files.read_bytes("{folder}/all.tgz")
+  let port = random_int(20000, 30000)
+  start web.serve(port, _ => web.Reply(200, [:], packed))
+  Install(_model("http://127.0.0.1:{port}/all.tgz")).run()
+  check(files.list("{folder}/models/one").map(e => e.name) == ["model.bin"])
+}
+test "a download that is stopped installs nothing" {
+  let folder = new_folder()
+  swap paths.models with () => folder
+  let i = Install(_model("{_web()}/slow/model.bin"))
+  let running = start why(() => i.run())
+  sleep(200)
+  i.stop()
+  check(running.wait == "stopped")
+  check(!files.exists("{folder}/one/model.bin"))
+}
+test "fetches what is missing one after the other, and a failure stops nothing" {
+  let folder = new_folder()
+  swap paths.models with () => folder
+  let at = _web()
+  swap models.model with id => _model("{at}/{if id == "bad" { "gone.bin" } else { "model.bin" }}", id)
+  let taken: [text] = []
+  let problems: [text: text] = [:]
+  let missing = () => ["bad", "two", "three"].filter(id => !is_installed(id))
+  let d = Downloads(missing, id => About("{id} model", "does less"), id => taken.add(id), (id, p) => { if let why = p { problems[id] = why } }, () => {}, _ => {})
+  d.fetch()
+  d.fetch()
+  until(() => taken == ["two", "three"] && d.current == none)
+  check(problems.keys == ["bad"])
+  check((problems["bad"] ?? "").starts("The bad model did not download (Download failed (404)"))
+  d.stop()
+}
+test "a run with nothing to fetch does not keep the next one from starting" {
+  let folder = new_folder()
+  swap paths.models with () => folder
+  let at = _web()
+  swap models.model with id => _model("{at}/model.bin", id)
+  var wanted: [text] = []
+  let taken: [text] = []
+  let d = Downloads(() => wanted.filter(id => !is_installed(id)), id => About(id, ""), id => taken.add(id), (id, p) => {}, () => {}, _ => {})
+  d.fetch()
+  wanted = ["one"]
+  d.fetch()
+  until(() => taken == ["one"])
+}

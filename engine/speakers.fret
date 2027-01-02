@@ -1,0 +1,108 @@
+// The output devices. They come from PipeWire before each sound, so a speaker that was just switched on or off counts at once.
+use ./echo
+use ./programs { hear_all, on_path }
+use json
+use json { Json, Nothing }
+use system
+
+/// Devices worn on the head: the microphone does not hear what they play.
+let _WORN = ["headphone", "headset", "hands-free", "handset"]
+
+type Speaker {
+  name: text
+  description: text
+  default: bool
+  connected: bool = true
+  worn: bool = false
+}
+/// What the microphone hears of what Sail plays: all of it, nothing because the canceller takes it out, or nothing at all.
+type Echo = Heard | Removed | Silent
+type Outputs {
+  /// The device for each player, or none for the default output.
+  targets: [text?]
+  echo: Echo
+}
+
+fn _kind(o: Json, kind: text) = o.words("type") == "PipeWire:Interface:{kind}"
+/// A number or a text, as PipeWire writes both.
+fn _id(o: Json, place: text): text? = match o.at(place) {
+  Nothing => none
+  else => o.at(place).text
+}
+fn parse_sinks(dump: Json): [Speaker] {
+  let objects = dump.list()
+  let defaults = objects.pick(o => _kind(o, "Metadata") && o.words("props/metadata.name") == "default")
+  let fallback = defaults?.list("metadata").pick(m => m.words("key") == "default.audio.sink")?.words("value/name")
+  let out: [Speaker] = []
+  for o in objects.filter(o => _kind(o, "Node") && ["Audio/Sink", "Audio/Duplex"].has(o.words("info/props/media.class") ?? "")) {
+    let p = o.at("info/props")
+    let name = p.words("node.name") ?? continue
+    let label = [p.words("node.description"), p.words("node.nick")].pick(d => (d ?? "") != "") ?? none
+    let device = objects.pick(d => _kind(d, "Device") && _id(d, "id") != none && _id(d, "id") == _id(p, "device.id"))?.at("info/props") ?? p
+    let icon = device.words("device.icon-name") ?? ""
+    let worn = _WORN.has(device.words("device.form-factor") ?? "") || icon.has("headset") || icon.has("headphone")
+    out.add(Speaker(name, label ?? name, name == fallback, worn: worn))
+  }
+  out
+}
+
+fn _dump: Json {
+  let pw_dump = on_path("pw-dump") ?? fail "Sail needs PipeWire (pw-dump)."
+  let p = system.launch("{pw_dump} --no-colors")
+  p.typed.close()
+  start { sleep(3000); if p.running { p.stop(patience: 0) } }
+  let complaint = start hear_all(p.err)
+  let said = hear_all(p.out)
+  if p.wait() != 0 { fail "pw-dump failed: {complaint.wait.trim}" }
+  json.read(said)
+}
+
+/// The output devices connected now. Fails without PipeWire.
+fn list_speakers: [Speaker] = parse_sinks(_dump())
+
+/// Lists the connected devices and the picked ones that are not. A device that was switched off keeps the name it had while Sail saw it.
+class SpeakerList {
+  _seen: [text: text] = [:]
+  fn of(picked: [text]): [Speaker] {
+    let connected = list_speakers()
+    for s in connected { _seen[s.name] = s.description }
+    let gone = picked.filter(n => !connected.any(s => s.name == n)).map(n => Speaker(n, _seen[n] ?? n, false, connected: false))
+    (connected + gone).sort(s => s.description.lower)
+  }
+}
+
+/// Where to play now: each picked device that is connected, or the default output (none) when none is or PipeWire cannot tell.
+fn play_on(picked: [text]): [text?] {
+  if picked.empty { return [none] }
+  _targets(try list_speakers() else [], picked)
+}
+fn _targets(sinks: [Speaker], picked: [text]): [text?] {
+  let here: [text?] = []
+  for n in picked { if sinks.any(s => s.name == n) { here.add(n) } }
+  if here.empty { [none] } else { here }
+}
+/// As `play_on`, and what the microphone hears of it. Without PipeWire's answer, all of it.
+fn find_outputs(picked: [text]): Outputs {
+  let dump = try _dump() else return Outputs([none], Heard)
+  let sinks = parse_sinks(dump)
+  let targets = _targets(sinks, picked)
+  let playing = sinks.filter(s => if targets[0] == none { s.default } else { targets.has(s.name) })
+  let cancelled = _linked_into(dump.list(), echo.reference)
+  let in_room = playing.filter(s => !s.worn)
+  let heard = playing.empty || in_room.any(s => s.name != cancelled)
+  Outputs(targets, if heard { Heard } else if in_room.empty { Silent } else { Removed })
+}
+/// The name of what plays into a node.
+fn _linked_into(objects: [Json], name: text): text? {
+  let nodes = objects.filter(o => _kind(o, "Node"))
+  let into = nodes.pick(o => o.words("info/props/node.name") == name) ?? return none
+  let link = objects.pick(o => _kind(o, "Link") && _id(o, "info/input-node-id") == _id(into, "id")) ?? return none
+  nodes.pick(o => _id(o, "id") == _id(link, "info/output-node-id"))?.words("info/props/node.name")
+}
+/// The output to remove the echo of: the first picked one the microphone can hear, or the default when none is picked. None when it hears
+/// none: a canceller fed headphones mutes the user.
+fn echo_output(picked: [text]): text? {
+  let sinks = list_speakers().filter(s => !s.worn)
+  if picked.empty { return sinks.pick(s => s.default)?.name }
+  picked.pick(n => sinks.any(s => s.name == n))
+}

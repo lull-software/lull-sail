@@ -1,0 +1,151 @@
+// What the parts of Sail say to each other: an utterance, the verdict of the gate, a turn and a question.
+use ./fields { name_of, number_or_null, object, one_of, texts, all_words, whole, words_or_null }
+use ./routines/phrase { Begun }
+use ./routines/steering { Guide }
+use json { Json, Nothing, Number, Words, Yes }
+
+/// What the microphone hears of Sail's voice: nothing on headphones, or what the canceller leaves.
+type Echo = NoEcho | Removed | Heard
+
+type Route = Ask | Idea
+let routes: [text: Route] = ["ask": Ask, "idea": Idea]
+
+type Provider = Claude | Codex | Antigravity
+let providers: [text: Provider] = ["claude": Claude, "codex": Codex, "antigravity": Antigravity]
+
+/// One stretch of speech that was cut out and written down by the listening model.
+type Utterance {
+  id: int
+  text: text
+  /// When the speech ended, in ms since 1970.
+  at: num
+}
+
+/// What decided: a phrase of the user's own, the name, the words that open an idea, a call such as "wake up, daddy's home", the intent
+/// model for a sentence without the name, the local model, or nothing that fits.
+type Source = Routine | Wake | Opener | WakeUp | Intent | Model | Nobody
+
+/// What the room was like just before an utterance.
+type Room {
+  /// Nobody has spoken for a while.
+  quiet: bool
+  /// A call that did not count by itself, seconds ago: the "wake up" before "daddy's home".
+  before: text
+}
+
+/// The name came after other talk, which is not part of the request.
+type Call { before: text, said: text }
+
+/// What the gate makes of an utterance. `begun` is there when it may be the first half of one of the user's own phrases.
+type Verdict =
+  NotForSail(by: Source, begun: Begun?) |
+  /// Not `complete` when it only opens a request, as "hey Sail" does.
+  ForSail(route: Route, complete: bool, by: Source, call: Call?, begun: Begun?) |
+  /// One of the user's own phrases. `named` when it was said to Sail by its name.
+  OwnPhrase(routine: text, named: bool) |
+  /// What it means to the workout that is under way.
+  Guides(guide: Guide) {
+  fn route: Route? = match self { NotForSail(by, begun) => none, ForSail(route, complete, by, call, begun) => route, else => Ask }
+  fn complete = match self { NotForSail(by, begun) => false, ForSail(route, complete, by, call, begun) => complete, else => true }
+  fn by: Source = match self { NotForSail(by, begun) => by, ForSail(route, complete, by, call, begun) => by, else => Routine }
+  fn call: Call? = match self { ForSail(route, complete, by, call, begun) => call, else => none }
+  fn begun: Begun? = match self { NotForSail(by, begun) => begun, ForSail(route, complete, by, call, begun) => begun, else => none }
+  /// The same one, next to the start of a phrase.
+  fn with_begun(begun: Begun): Verdict = match self {
+    NotForSail(by, old) => NotForSail(by, begun)
+    ForSail(route, complete, by, call, old) => ForSail(route, complete, by, call, begun)
+    else => self
+  }
+}
+let nothing_heard: Verdict = NotForSail(Nobody, none)
+
+/// Why a turn failed. Of the codes, `core/messages.fret` knows the ones that the user can do something about.
+type TurnError { code: text, message: text }
+type TurnStatus = Transcribing | Thinking | Done(at: num) | Failed(at: num, why: TurnError) | Cancelled(at: num) {
+  fn word = match self { Transcribing => "transcribing", Thinking => "thinking", Done(at) => "done", Failed(at, why) => "failed", Cancelled(at) => "cancelled" }
+  fn ended_at: num? = match self { Done(at) => at, Cancelled(at) => at, Failed(at, why) => at, else => none }
+  fn error: TurnError? = match self { Failed(at, why) => why, else => none }
+}
+
+/// One request and its answer. A turn that was told to others never changes: a new one takes its place.
+type Turn {
+  id: text
+  conversation: text
+  route: Route
+  provider: Provider
+  /// What the listening model heard, joined.
+  heard: text
+  /// What the provider got, after the accurate transcription. None until it is known.
+  request: text?
+  /// The reply so far.
+  reply: text
+  status: TurnStatus
+  started_at: num
+  /// It was typed in the app or the terminal, and not spoken.
+  typed: bool
+
+  fn with_request(said: text): Turn { let turn = copy(self); turn.request = said; turn.status = Thinking; turn }
+  fn with_reply(words: text): Turn { let turn = copy(self); turn.reply = words; turn }
+  fn ended(how: TurnStatus): Turn { let turn = copy(self); turn.status = how; turn }
+
+  fn fields: [text: Json?] = [
+    "id": Words(id),
+    "conversationId": Words(conversation),
+    "route": Words(name_of(routes, route)),
+    "provider": Words(name_of(providers, provider)),
+    "heard": Words(heard),
+    "request": words_or_null(request),
+    "reply": Words(reply),
+    "status": Words(status.word),
+    "error": if let why = status.error { object(["code": Words(why.code), "message": Words(why.message)]) } else { Nothing },
+    "startedAt": Number(started_at),
+    "endedAt": number_or_null(status.ended_at),
+    "typed": Yes(typed),
+  ]
+  fn json: Json = object(fields())
+}
+fn turn_of(value: Json): Turn? {
+  let at = value.number("endedAt") ?? 0
+  Turn(
+    value.words("id") ?? return none, value.words("conversationId") ?? return none, one_of(routes, value.at("route")) ?? return none,
+    one_of(providers, value.at("provider")) ?? return none, value.words("heard") ?? "", value.words("request"), value.words("reply") ?? "",
+    match value.words("status") ?? "" {
+      "transcribing" => Transcribing
+      "thinking" => Thinking
+      "done" => Done(at)
+      "failed" => Failed(at, TurnError(value.words("error/code") ?? "failed", value.words("error/message") ?? "unknown error"))
+      "cancelled" => Cancelled(at)
+      else => return none
+    },
+    value.number("startedAt") ?? 0, value.yes("typed") ?? false,
+  )
+}
+
+/// A finished turn as the history keeps it.
+type TurnRecord {
+  turn: Turn
+  /// The idea note that this turn wrote.
+  note: text?
+  fn json: Json { let all = turn.fields(); all["note"] = words_or_null(note); object(all) }
+}
+fn record_of(value: Json): TurnRecord? = TurnRecord(turn_of(value) ?? return none, value.words("note"))
+
+/// A tool call that changes something and waits for the user's yes. The turn waits with it.
+type Question {
+  id: text
+  title: text
+  detail: text
+  /// What to pick from. A plain yes does not answer a question with choices.
+  choices: [text]?
+  asked_at: num
+  fn json: Json = object([
+    "id": Words(id), "title": Words(title), "detail": Words(detail), "choices": if let all = choices { all_words(all) } else { none },
+    "askedAt": Number(asked_at),
+  ])
+}
+fn question_of(value: Json): Question? {
+  Question(
+    value.words("id") ?? return none, value.words("title") ?? return none, value.words("detail") ?? "", texts(value.at("choices")),
+    value.number("askedAt") ?? 0,
+  )
+}

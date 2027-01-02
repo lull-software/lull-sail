@@ -1,0 +1,34 @@
+use ../core/config { Gate, Ollama, OpenAi }
+use ../core/types { Ask, ForSail, Idea, Model }
+use ../engine/gate_model { open_gate_model }
+use ./kit/stand_ins { why }
+use json
+use json { Json }
+use web
+
+test "asks Ollama, and reads its answer" {
+  let asked: [Json] = []
+  swap web.send with (url, body, method, head) => {
+    check(url == "http://127.0.0.1:11434/api/chat" && method == "POST" && head["content-type"] == "application/json")
+    asked.add(json.read(body?.text ?? ""))
+    web.Reply(body: `{"message":{"content":"{\\"route\\":\\"ask\\",\\"complete\\":true}"}}`.bytes)
+  }
+  let model = open_gate_model(Gate(Ollama, "http://127.0.0.1:11434//", "qwen3:4b"), ["Sail"], false) ?? fail "no model"
+  check(model.label == "qwen3:4b" && model.classify("hey Sail") == ForSail(Ask, true, Model, none, none))
+  check(asked[0].words("keep_alive") == "30m" && asked[0].yes("stream") == false && asked[0].number("options/num_predict") == 32)
+  check(asked[0].list("messages").last?.words("content") == "hey Sail")
+}
+test "asks a server that speaks like OpenAI's, and passes on what goes wrong" {
+  let model = open_gate_model(Gate(OpenAi, "http://x", "m"), [], false) ?? fail "no model"
+  swap web.send with url => web.Reply(body: `{"choices":[{"message":{"content":"{\\"route\\":\\"idea\\"}"}}]}`.bytes)
+  check(model.classify("note to self") == ForSail(Idea, false, Model, none, none))
+  swap web.send with url => web.Reply(401, body: `{"error":{"message":"no key"}}`.bytes)
+  check(why(() => model.warm()) == "no key")
+  swap web.send with url => web.Reply(500, body: "\{}".bytes)
+  check(why(() => model.warm()) == "The model server answered 500")
+  swap web.send with url => fail "{url}: nobody answers"
+  check(why(() => model.warm()).has("nobody answers"))
+}
+test "without a model there is nothing to ask" {
+  check(open_gate_model(Gate(), ["Sail"], true) == none)
+}

@@ -1,0 +1,46 @@
+// The sign of Sail for in the bar of the desktop, drawn for what it does now.
+use tray
+use tray { Picture }
+use /core/protocol { Status }
+
+type Mark = Off | Muted | Rests | Hears | Thinks | Talks | Calls
+fn of(s: Status?): Mark {
+  if s == none { return Off }
+  if s.question != none || s.timers.any(t => t.ringing) { return Calls }
+  match s.phase {
+    Capturing => Hears
+    Thinking => Thinks
+    Talking => Talks
+    else => if s.muted { Muted } else if s.problems.empty { Rests } else { Calls }
+  }
+}
+
+let _size = 44
+/// How solid a dot is at the edge of something: `far` is how far it is outside, where less than 0 is in it.
+fn _edge(far: num) = (0.5 - far * _size).clamp(0, 1)
+fn _disc(at: vec2, around: vec2, r: num) = _edge((at - around).length - r)
+fn _ring(at: vec2, r: num) = _edge(((at - vec2(0.5, 0.5)).length - r).abs - 0.035)
+/// A bar that stands up, with round ends.
+fn _bar(at: vec2, x: num, half: num) = _edge((at - vec2(x, at.y.clamp(0.5 - half, 0.5 + half))).length - 0.055)
+fn draw(mark: Mark, dark: bool): Picture {
+  let ink = if dark { #e6e7ea } else { #1b1c1f }
+  let middle = vec2(0.5, 0.5)
+  tray.draw(_size, ink, (x, y) => {
+    let at = vec2(x, y)
+    match mark {
+      Off => _ring(at, 0.36) * 0.4
+      Muted => {
+        // A line across, with room around it.
+        let far = ((x - y) / 1.41421).abs
+        let long = (x + y - 1).abs / 1.41421 < 0.44
+        let line = if long { _edge(far - 0.035) } else { 0 }
+        max(_ring(at, 0.36) * (1 - if long { _edge(far - 0.1) } else { 0 }), line) * 0.75
+      }
+      Rests => max(_ring(at, 0.36), _disc(at, middle, 0.15))
+      Hears => _disc(at, middle, 0.4)
+      Thinks => [0.18, 0.5, 0.82].map(c => _disc(at, vec2(c, 0.5), 0.1)).fold(0.0, (a, b) => max(a, b))
+      Talks => [_bar(at, 0.2, 0.1), _bar(at, 0.4, 0.3), _bar(at, 0.6, 0.2), _bar(at, 0.8, 0.08)].fold(0.0, (a, b) => max(a, b))
+      Calls => _disc(at, middle, 0.42) * (1 - max(_edge(max((x - 0.5).abs - 0.045, (y - 0.42).abs - 0.16)), _disc(at, vec2(0.5, 0.7), 0.055)))
+    }
+  })
+}

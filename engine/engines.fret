@@ -1,0 +1,112 @@
+// The models in use, and the ones that the config wants and that are not installed yet.
+use ../core/config { Config, Sherpa, Speech, Whisper, engines as names_inside, intent_model, intent_models, voice_model, whisper_models }
+use ../core/fields { name_of }
+use ../core/intent { model_text }
+use ../core/wake_name { spoken_names }
+use ./downloads { About }
+use ./gate_model { GateModel, open_gate_model }
+use ./hearing { Meanings }
+use ./intent { load_intent }
+use ./models { is_installed }
+use ./speaker { speaker_model }
+use ./speech { Ear, Engine, Inside, Whisper as WhisperServer, lazy, open }
+
+fn _ear(speech: Speech): Ear = match speech {
+  Sherpa(engine, threads) => Inside(name_of(names_inside, engine), threads)
+  Whisper(server, model, language, threads) => WhisperServer(name_of(whisper_models, model), threads, language, server)
+}
+fn _id(speech: Speech) = _ear(speech).model_id()
+
+/// Sail's own model, which tells what a sentence is about.
+type Intent { id: text, meanings: Meanings }
+
+/// Loads the listening model: the configured one, or the usual one while that one downloads.
+fn open_engines(config: () => Config, can_play: () => bool, set_problem: (text, text?) => nothing, changed: () => nothing): Engines {
+  let c = config()
+  let usual = Config().listen
+  let listening = if is_installed(_id(c.listen)) || !is_installed(_id(usual)) { c.listen } else { usual }
+  Engines(config, can_play, set_problem, changed, listening, open(_ear(listening), c.wake_words))
+}
+class Engines {
+  config: () => Config
+  /// There is a voice, and something to play it with.
+  can_play: () => bool
+  set_problem: (text, text?) => nothing
+  changed: () => nothing
+  listening: Speech
+  /// Writes down every stretch of speech.
+  listen: Engine
+  /// Writes a request down again before it is sent. None sends what `listen` made of it.
+  request: Engine? = none
+  gate: GateModel? = none
+  intent: Intent? = none
+
+  /// The listening model of this config is there.
+  fn can_listen(c: Config) = is_installed(_id(c.listen))
+  fn use_listen(c: Config) {
+    let engine = open(_ear(c.listen), c.wake_words)
+    listen.close()
+    listen = engine
+    listening = c.listen
+  }
+  fn use_request {
+    let c = config()
+    let speech = c.request
+    request?.close()
+    request = if speech == none { none } else { lazy(_ear(speech), c.wake_words) }
+    let is_there = speech == none || is_installed(_id(speech))
+    set_problem("request", if is_there { none } else { "The request model is not installed. Run: lull-sail setup" })
+  }
+  fn use_gate {
+    let c = config()
+    gate = open_gate_model(c.gate, spoken_names(c.wake_words), listening.hears_dutch)
+  }
+  /// Loads the local model ahead of the first sentence. Nobody waits for it.
+  fn warm_gate {
+    let mine = gate ?? return
+    let url = config().gate.url
+    start {
+      let why = try { mine.warm(); none } catch w { w }
+      if gate == mine {
+        set_problem("gate", if let w = why { "The local model at {url} did not answer ({w})." } else { none })
+        if why != none { changed() }
+      }
+    }
+  }
+  fn use_intent {
+    let id = if config().uses_intent { intent_models.pick(is_installed) } else { none }
+    if id == none { intent = none; return }
+    if intent?.id == id { return }
+    intent = none
+    let model = load_intent(id, model_text)
+    intent = Intent(id, Meanings(t => model.judge(t), (t, phrases) => model.alike(t, phrases)))
+  }
+  fn close {
+    listen.close()
+    request?.close()
+  }
+
+  // ---- what is not installed yet ----
+  fn missing: [text] {
+    let c = config()
+    let ids = [_id(c.listen)]
+    if c.my_voice.only { ids.add(speaker_model) }
+    if c.uses_intent { ids.add(intent_model) }
+    if c.speak.enabled && can_play() { ids.add(voice_model) }
+    ids.filter(id => !is_installed(id))
+  }
+  fn about(id: text): About =
+    if id == voice_model { About("{id} voice", "shows answers without reading them") }
+    else if id == intent_model { About("{id} model", if let i = intent { "uses {i.id}" } else { "hears requests only with its name" }) }
+    else if id == speaker_model { About("{id} model", "cannot tell your voice from others, so it ignores everyone") }
+    else { About("{id} speech model", "listens with {listen.label}") }
+  fn set_model_problem(id: text, why: text?) {
+    let part = if id == voice_model { "voice" } else if id == intent_model { "intent" } else if id == speaker_model { "speaker" } else { "download" }
+    set_problem(part, why)
+  }
+  /// Takes a model into use that may be damaged, which is no reason to stop.
+  fn try_model(id: text, load: () => nothing) {
+    let it = about(id)
+    try load() catch why { set_model_problem(id, "The {it.name} did not load ({why}). Sail {it.without}.") }
+  }
+}

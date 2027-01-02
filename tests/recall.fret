@@ -1,0 +1,58 @@
+// What was said just before a request, which Sail keeps for two minutes when the user wants that.
+use ../core/gate { rule_gate }
+use ../core/machine/state { Forget, Heard, Listening, Mute, Rang, Recent, Settings, State, Typed, Wake, Changed }
+use ../core/types { Ask, Codex, Utterance }
+use ../core/config { Config, machine_settings }
+use ../core/tools { allowed_tools, source_of }
+use ../core/types { NoEcho }
+use ./common/story { At, Story, fresh, run, settings, silent }
+
+fn _with(change: (Config) => nothing): Settings {
+  let all = Config()
+  all.tools.recall = true
+  change(all)
+  machine_settings(all, false, NoEcho)
+}
+let _keeps = _with(all => {})
+/// Something said at this second, judged by the real rules.
+fn _said(second: num, words: text) =
+  At(second * 1000, Heard(Utterance(1, words, second * 1000), rule_gate(words, settings.wake, false) ?? fail "no model here"))
+let _dark = _said(0, "The settings page needs a dark mode")
+let _do_this = At(2000, Typed("do this", Ask, false))
+
+test "is there for the request, without what is older than two minutes" {
+  let s = run([
+    _said(0, "Did you feed the cat this morning"), _said(100, "The settings page needs a dark mode"),
+    _said(150, "With a toggle at the top. Hey Sail, do this"), _said(151, "and make it quick"),
+  ], fresh(_keeps)).after
+  check(s.recent_speech() == [Recent(50, "The settings page needs a dark mode"), Recent(0, "With a toggle at the top.")])
+}
+test "is out of reach while nobody asked Sail anything" { check(run([_dark], fresh(_keeps)).after.recent_speech() == none) }
+test "is gone after a mute, and is not kept with the setting off or for another provider" {
+  let s = run([_dark, At(1000, Mute), _do_this], fresh(_keeps)).after
+  check(s.recent_speech() == [])
+  for off in [settings, _with(all => { all.provider = Codex })] {
+    check(run([_dark], fresh(off)).after.recent.empty)
+    check(run([_dark, At(1000, Changed(off))], fresh(_keeps)).after.recent.empty)
+  }
+}
+test "is forgotten after two minutes, also when nobody speaks again" {
+  let due = (s: Story) => s.effects.filter(e => match e { Wake(alarm, at) => alarm == Forget, else => false }).last
+  let first = run([_dark, _said(30, "With a toggle at the top")], fresh(_keeps))
+  check(due(first) == Wake(Forget, 120000))
+  let second = run([At(120000, Rang(Forget))], first.after)
+  check(second.after.recent.map(u => u.text) == ["With a toggle at the top"] && due(second) == Wake(Forget, 150000))
+  check(run([At(150000, Rang(Forget))], second.after).after.recent.empty)
+}
+test "makes \"write that down\" a whole idea after other talk, and an opener without it" {
+  let end = 5000 + settings.end_silence
+  let after = run([_said(0, "We could dim the lights when the kids sleep"), _said(5, "Hey Sail, write that down"), silent(end)], fresh(_keeps))
+  check(after.after.phase.work != none)
+  check(run([_said(5, "Hey Sail, write that down"), silent(end)], fresh(_keeps)).after.phase == Listening)
+}
+test "the recent_speech tool is there only with the setting, and counts as outside text" {
+  let tools = Config().tools
+  check(!allowed_tools(tools).has("mcp__lull__recent_speech"))
+  tools.recall = true
+  check(allowed_tools(tools).has("mcp__lull__recent_speech") && source_of("mcp__lull__recent_speech") == "lull")
+}

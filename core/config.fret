@@ -1,0 +1,344 @@
+// The settings: what each of them is, what it is without the user, and how the config file and the socket write them.
+use ./fields { all_words, is_object, name_of, object, one_of, shown, texts, whole, words_or_null }
+use ./lookup/sources { Source, sources_of }
+use ./machine/state { Never, Settings, WithName, WithWords }
+use ./phones { is_host, is_port }
+use ./provider_models { Effort, effort_levels }
+use ./routines/routine { OwnCommand, routines_json, routines_of }
+use ./servers/server { McpServer, servers_json, servers_of }
+use ./text { normalize, units }
+use ./tools { unasked_tools }
+use ./types { Claude, Echo, NoEcho, Provider, Removed, providers }
+use ./wake_name { wake_words as names_of }
+use json { Json, Many, Nothing, Number, Things, Words, Yes }
+
+/// A speech model that runs inside the daemon (sherpa-onnx), or the server of whisper.cpp on the GPU.
+type Speech =
+  Sherpa(engine: Engine, threads: int) |
+  /// `server` is found on the PATH when it is just a name. `language` is a code such as "en", or "auto".
+  Whisper(server: text, model: WhisperModel, language: text, threads: int) {
+  fn json: Json = match self {
+    Sherpa(engine, threads) => object(["engine": Words(name_of(engines, engine)), "threads": Number(threads)])
+    Whisper(server, model, language, threads) => object([
+      "engine": Words("whisper.cpp"), "server": Words(server), "model": Words(name_of(whisper_models, model)), "language": Words(language),
+      "threads": Number(threads),
+    ])
+  }
+  /// Moonshine is English only.
+  fn hears_dutch = match self { Sherpa(engine, threads) => engine == Parakeet, else => true }
+}
+type Engine = MoonshineTiny | MoonshineBase | Parakeet
+let engines: [text: Engine] = ["moonshine-tiny-en": MoonshineTiny, "moonshine-base-en": MoonshineBase, "parakeet-v3": Parakeet]
+type WhisperModel = LargeTurbo | Small | Base
+let whisper_models: [text: WhisperModel] = ["whisper-large-v3-turbo": LargeTurbo, "whisper-small": Small, "whisper-base": Base]
+
+/// The preset voices of Supertonic 3, in the order of its speaker ids.
+let voices = ["F1", "F2", "F3", "F4", "F5", "M1", "M2", "M3", "M4", "M5"]
+let voice_model = "supertonic-3"
+/// Sail's own model, which tells what is for it (bench/intent).
+let intent_model = "intent-3"
+/// The best first. An older one works until the new one is downloaded.
+let intent_models = [intent_model, "intent-1"]
+/// Where phones reach Sail when the user picked no other port.
+let phone_port = 47800
+
+/// How a provider's CLI is started. None leaves the model and the effort to the CLI.
+type Cli { command: text, model: text? = none, effort: Effort? = none }
+type ClaudeCli {
+  command = "claude"
+  model = "sonnet"
+  effort: Effort? = none
+  tools = ["WebSearch", "WebFetch"]
+  /// Keep a Claude Code started for the next question.
+  ready = true
+}
+type Clis { claude = ClaudeCli(), codex = Cli("codex"), antigravity = Cli("agy") }
+
+type GateApi = Ollama | OpenAi
+let gate_apis: [text: GateApi] = ["ollama": Ollama, "openai": OpenAi]
+/// The local model that decides whether a sentence is for Sail.
+type Gate {
+  /// `Ollama` for its own API, `OpenAi` for any server that speaks like OpenAI's.
+  api: GateApi = Ollama
+  url = "http://127.0.0.1:11434"
+  /// None turns it off: then only the name and the idea phrases count.
+  model: text? = none
+  /// How long Ollama keeps the model loaded between calls.
+  keep_alive = "30m"
+}
+/// All of it in ms.
+type Timing {
+  /// Silence after the last speech before a request is sent.
+  end_silence = 1400.0
+  /// How long to wait for the request after an opener such as "hey Sail".
+  opener_wait = 7000.0
+  /// The longest one request may be taken down.
+  max_capture = 60000.0
+  /// How long after a reply speech counts as a follow-up without the name. 0 turns it off.
+  follow_up = 8000.0
+  /// How long after its last turn the session of a conversation is resumed.
+  conversation = 300000.0
+}
+type Speak {
+  /// Say the answer to a spoken request. Typed requests stay quiet.
+  enabled = true
+  voice = "F1"
+  /// 1 is the voice's own pace, 1.25 a quarter faster.
+  speed = 1.0
+  threads = 2
+  /// Talking over the voice pauses it. Only on headphones, or with the echo cancelled.
+  talk_over = true
+}
+/// Answer only the user, once Sail learned their voice.
+type MyVoiceOnly {
+  only = false
+  /// How much speech must sound like the user, up to 1. Higher keeps more people out.
+  match_at = 0.6
+}
+type Welcome {
+  enabled = true
+  /// One thing each, in the user's words, such as "The weather in Antwerp". Without any, Sail says nothing.
+  items: [text] = []
+}
+/// Lets phones the user paired reach Sail over the network. Nothing listens while it is off.
+type PhoneLink {
+  enabled = false
+  port = phone_port
+  /// The one address to listen on. Empty listens on every network, for near addresses only.
+  host = ""
+}
+type Tools {
+  servers: [text: McpServer] = [:]
+  /// Markdown and text files Claude may read. A path in the home folder starts with ~/.
+  files: [text] = []
+  sources: [Source] = []
+  t3 = false
+  desktop = false
+  /// Lull Music's MCP server, `lull-music-mcp`.
+  music = false
+  /// Claude may look up what was said in the two minutes before a request.
+  recall = false
+}
+
+type Config {
+  /// Names the assistant answers to. After a greeting, "Sail" also matches sale, sell and the like.
+  wake_words = ["sail"]
+  /// "Wake up, daddy's home" also wakes it.
+  wake_up = true
+  /// Requests in English count without the name when nobody was talking just before.
+  without_name = true
+  provider: Provider = Claude
+  clis = Clis()
+  /// Writes down every stretch of speech while idle. Cheap.
+  listen: Speech = Sherpa(MoonshineTiny, 1)
+  /// Writes a request down again before it is sent. None sends what `listen` made of it.
+  request: Speech? = none
+  gate = Gate()
+  /// Finished requests kept in the history file. 0 keeps none.
+  history_size = 500.0
+  timing = Timing()
+  sounds = true
+  /// How loud the chimes are, 1 to 100.
+  sound_volume = 50.0
+  notifications = true
+  speak = Speak()
+  my_voice = MyVoiceOnly()
+  /// The name of a PipeWire source, or none for the default microphone.
+  microphone: text? = none
+  /// PipeWire sinks Sail talks and chimes on, all at once. Empty plays on the default output.
+  speakers: [text] = []
+  start_muted = false
+  welcome = Welcome()
+  phone = PhoneLink()
+  routines: [text: OwnCommand] = [:]
+  tools = Tools()
+
+  /// Sail's own small model hears requests without the name, short orders, plain questions and commands.
+  fn uses_intent = without_name || tools.music || tools.desktop || !tools.sources.empty || !routines.empty
+
+  fn json: Json = object([
+    "wakeWords": all_words(wake_words), "wakeUp": Yes(wake_up), "withoutName": Yes(without_name), "provider": Words(name_of(providers, provider)),
+    "providers": object([
+      "claude": object([
+        "command": Words(clis.claude.command), "model": Words(clis.claude.model), "effort": _effort(clis.claude.effort),
+        "tools": all_words(clis.claude.tools), "ready": Yes(clis.claude.ready),
+      ]),
+      "codex": _cli(clis.codex), "antigravity": _cli(clis.antigravity),
+    ]),
+    "listen": listen.json, "request": if let speech = request { speech.json } else { Nothing },
+    "gate": object(["api": Words(name_of(gate_apis, gate.api)), "url": Words(gate.url), "model": words_or_null(gate.model), "keepAlive": Words(gate.keep_alive)]),
+    "historySize": Number(history_size),
+    "timing": object([
+      "endSilenceMs": Number(timing.end_silence), "openerWaitMs": Number(timing.opener_wait), "maxCaptureMs": Number(timing.max_capture),
+      "followUpMs": Number(timing.follow_up), "conversationMs": Number(timing.conversation),
+    ]),
+    "sounds": Yes(sounds), "soundVolume": Number(sound_volume), "notifications": Yes(notifications),
+    "speak": object([
+      "enabled": Yes(speak.enabled), "voice": Words(speak.voice), "speed": Number(speak.speed), "threads": Number(speak.threads),
+      "talkOver": Yes(speak.talk_over),
+    ]),
+    "myVoice": object(["only": Yes(my_voice.only), "match": Number(my_voice.match_at)]),
+    "microphone": words_or_null(microphone), "speakers": all_words(speakers), "startMuted": Yes(start_muted),
+    "welcome": object(["enabled": Yes(welcome.enabled), "items": all_words(welcome.items)]),
+    "phone": object(["enabled": Yes(phone.enabled), "port": Number(phone.port), "host": Words(phone.host)]),
+    "routines": routines_json(routines),
+    "tools": object([
+      "servers": servers_json(tools.servers), "files": all_words(tools.files), "sources": Many(tools.sources.map(s => s.json)), "t3": Yes(tools.t3),
+      "desktop": Yes(tools.desktop), "music": Yes(tools.music), "recall": Yes(tools.recall),
+    ]),
+  ])
+}
+fn _effort(one: Effort?): Json = if let e = one { Words(name_of(effort_levels, e)) } else { Nothing }
+fn _cli(cli: Cli): Json = object(["command": Words(cli.command), "model": words_or_null(cli.model), "effort": _effort(cli.effort)])
+
+/// What the state machine has to know of it.
+fn machine_settings(config: Config, can_speak: bool, echo: Echo): Settings = Settings(
+  wake: names_of(config.wake_words), provider: config.provider, speak: config.speak.enabled && can_speak,
+  talk_over: if !config.speak.talk_over { Never } else { match echo { NoEcho => WithWords, Removed => WithName, Heard => Never } },
+  recall: config.tools.recall && config.provider == Claude, unasked: unasked_tools(config.tools), wake_up: config.wake_up,
+  routines: config.routines, end_silence: config.timing.end_silence, opener_wait: config.timing.opener_wait,
+  max_capture: config.timing.max_capture, follow_up: config.timing.follow_up, conversation: config.timing.conversation,
+)
+
+// ---- reading it ----
+type Reading { config: Config, problems: [text] }
+
+/// Lays what the user wrote over the defaults. What is wrong is skipped, and `problems` says why.
+fn read(written: Json): Reading {
+  let problems: [text] = []
+  let usual = Config()
+  let all = _merge(usual.json, written, "", problems)
+  let value = (at: text) => all.at(at.replace(".", "/"))
+  let words = (at: text) => value(at).words() ?? ""
+  let yes = (at: text) => value(at).yes() ?? false
+  let number = (at: text) => value(at).number() ?? 0
+  let pick = (at: text, names: [text]) => {
+    if names.has(words(at)) { true } else {
+      problems.add("{at}: \"{words(at)}\" is not one of {names.join(", ")}")
+      false
+    }
+  }
+  let between = (at: text, low: num, high: num) => {
+    if number(at) >= low && number(at) <= high { true } else {
+      problems.add("{at}: {number(at)} is not between {low} and {high}")
+      false
+    }
+  }
+
+  let provider = if pick("provider", providers.keys) { one_of(providers, value("provider")) ?? usual.provider } else { usual.provider }
+  let effort = (of: text) => {
+    let asked = value("providers.{of}.effort")
+    let known = one_of(effort_levels, asked)
+    if asked != Nothing && known == none {
+      problems.add("providers.{of}.effort: \"{shown(asked)}\" is not one of {effort_levels.keys.join(", ")}")
+    }
+    known
+  }
+  let cli = (of: text) => Cli(words("providers.{of}.command"), value("providers.{of}.model").words(), effort(of))
+  let claude = ClaudeCli(
+    words("providers.claude.command"), words("providers.claude.model"), effort("claude"),
+    value("providers.claude.tools").list().filter(t => t.words() != none).map(t => t.words() ?? ""), yes("providers.claude.ready"),
+  )
+  let clis = Clis(claude, cli("codex"), cli("antigravity"))
+
+  /// The list as it is when every text in it is fine, and else what stands in for it.
+  let list = (at: text, fits: (text) => bool, wrong: text, other: [text]) => {
+    let found = texts(value(at))
+    if found != none && found.all(fits) { found } else {
+      problems.add("{at}: {wrong}")
+      other
+    }
+  }
+  let wake_words = list(
+    "wakeWords", w => normalize(w) != "" && units(w.trim) <= 40, "every entry must be a name of at most 40 characters", usual.wake_words,
+  )
+  let listen = _speech(value("listen"), "listen", problems) ?? usual.listen
+  let request = _speech(value("request"), "request", problems)
+  let servers = servers_of(value("tools.servers"), problems)
+  let files = list("tools.files", f => f.starts("/") || f.starts("~/"), "every entry must be a path that starts with / or ~/", [])
+  let sources = sources_of(value("tools.sources").list(), problems)
+  let voice = if pick("speak.voice", voices) { words("speak.voice") } else { usual.speak.voice }
+  let speed = if between("speak.speed", 0.85, 1.3) { number("speak.speed") } else { usual.speak.speed }
+  let sound_volume = if between("soundVolume", 1, 100) { number("soundVolume") } else { usual.sound_volume }
+  let match_at = if between("myVoice.match", 0.3, 0.9) { number("myVoice.match") } else { usual.my_voice.match_at }
+  let speakers: [text] = []
+  for one in list("speakers", s => s.trim != "", "every entry must be the name of an output device", []) {
+    if !speakers.has(one) { speakers.add(one) }
+  }
+  let written_items = texts(value("welcome.items"))
+  let items = written_items ?? []
+  let good = written_items != none && items.size <= 12 && items.all(i => i.trim != "" && units(i) <= 300)
+  if !good { problems.add("welcome.items: at most 12 lines of text, each at most 300 characters") }
+  let port = whole(value("phone.port"))
+  if port == none || !is_port(port) { problems.add("phone.port: {number("phone.port")} is not between 1024 and 65535") }
+  // Falling back to every network would open more than was asked for.
+  let host = words("phone.host")
+  let reachable = host == "" || is_host(host)
+  if !reachable { problems.add("phone.host: \"{host}\" is not an address, so phones are off") }
+
+  Reading(Config(
+    wake_words: wake_words, wake_up: yes("wakeUp"), without_name: yes("withoutName"), provider: provider, clis: clis, listen: listen, request: request,
+    gate: Gate(one_of(gate_apis, value("gate.api")) ?? OpenAi, words("gate.url"), value("gate.model").words(), words("gate.keepAlive")),
+    history_size: number("historySize"),
+    timing: Timing(
+      number("timing.endSilenceMs"), number("timing.openerWaitMs"), number("timing.maxCaptureMs"), number("timing.followUpMs"),
+      number("timing.conversationMs"),
+    ),
+    sounds: yes("sounds"), sound_volume: sound_volume, notifications: yes("notifications"),
+    speak: Speak(yes("speak.enabled"), voice, speed, max(1, number("speak.threads").floor), yes("speak.talkOver")),
+    my_voice: MyVoiceOnly(yes("myVoice.only"), match_at), microphone: value("microphone").words(), speakers: speakers,
+    start_muted: yes("startMuted"), welcome: Welcome(yes("welcome.enabled"), if good { items } else { [] }),
+    phone: PhoneLink(yes("phone.enabled") && reachable, if port != none && is_port(port) { port } else { usual.phone.port }, if reachable { host } else { "" }),
+    routines: routines_of(value("routines"), problems),
+    tools: Tools(servers, files, sources, yes("tools.t3"), yes("tools.desktop"), yes("tools.music"), yes("tools.recall")),
+  ), problems)
+}
+
+/// Settings that are replaced as a whole rather than one by one, or that may be null.
+let _whole = [
+  "listen", "request", "gate.model", "microphone", "providers.claude.effort", "providers.codex.model", "providers.codex.effort",
+  "providers.antigravity.model", "providers.antigravity.effort", "tools.servers", "routines",
+]
+fn _merge(usual: Json, written: Json, at: text, problems: [text]): Json {
+  if !is_object(written) {
+    problems.add("{if at == "" { "config" } else { at }}: expected an object")
+    return usual
+  }
+  let out = copy(usual.things())
+  for key, value in written.things() {
+    let place = if at == "" { key } else { "{at}.{key}" }
+    let now = out[key]
+    if now == none { problems.add("{place}: unknown setting, ignored"); continue }
+    if _whole.has(place) { out[key] = value; continue }
+    if is_object(now) { out[key] = _merge(now, value, place, problems); continue }
+    if _kind(now) == _kind(value) { out[key] = value } else { problems.add("{place}: expected {_kind(now)}, ignored") }
+  }
+  Things(out)
+}
+fn _kind(value: Json): text = match value {
+  Words(t) => "string"
+  Number(n) => "number"
+  Yes(is) => "boolean"
+  Many(list) => "a list"
+  Things(all) => "object"
+  Nothing => "nothing"
+}
+
+/// A second thread hears a sentence about 150 ms sooner, for a third more processor time.
+let _parakeet_threads = 2
+fn _speech(value: Json, at: text, problems: [text]): Speech? {
+  if value == Nothing { return none }
+  if !is_object(value) {
+    problems.add("{at}: expected an object or null")
+    return none
+  }
+  let asked = value.number("threads") ?? 0
+  let threads = if asked >= 1 { asked.floor } else { none }
+  if let engine = one_of(engines, value.at("engine")) { return Sherpa(engine, threads ?? if engine == Parakeet { _parakeet_threads } else { 1 }) }
+  if value.words("engine") == "whisper.cpp" {
+    let named = (field: text, other: text) => { let t = value.words(field) ?? ""; if t == "" { other } else { t } }
+    return Whisper(named("server", "whisper-server"), one_of(whisper_models, value.at("model")) ?? LargeTurbo, named("language", "auto"), threads ?? 4)
+  }
+  problems.add("{at}.engine: \"{shown(value.things()["engine"])}\" is not one of {engines.keys.join(", ")}, whisper.cpp")
+  none
+}

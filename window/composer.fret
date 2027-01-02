@@ -1,0 +1,75 @@
+// Where a question or an idea is typed, with the model that answers it.
+use window
+use /client/sail { sail }
+use /core/protocol { Cancel, Say }
+use /core/types { Ask, Idea }
+use /parts/icons { Icon }
+use /parts/press { Button }
+use ./model_choice { ModelChoice, effort_name }
+use ./styles
+use ./view { view }
+
+component Composer {
+  let busy = sail.now?.phase == Thinking || sail.now?.turn?.status == Thinking
+  let model = view.models?.pick(m => m.id == view.chosen.model)?.name ?? view.chosen.model ?? "Default model"
+  state idea = false
+  state typed = ""
+  state chooses = false
+  // The last press was on the menu or its button. They hear of it before the window does.
+  state kept = false
+  state field = 0
+  effect { if field != 0 { window.focus(field) } }
+
+  fn send {
+    let what = typed.trim
+    if what != "" && !busy && sail.does(Say(what, if idea { Idea } else { Ask }, false)) { typed = "" }
+  }
+  fn key(e: Key) { if e.key == "Enter" && !e.shift { e.prevent(); send() } }
+
+  <window onkeydown={e => if e.key == "Escape" { chooses = false }}
+          onpointerdown={() => { if !kept { chooses = false }; kept = false }} />
+  <div class="composer">
+    {#if chooses}<div class="menu" style:max-height="{window.height() - 160}px" onpointerdown={kept = true} role="dialog" aria-label="Model"><ModelChoice /></div>{/if}
+    <div class="box">
+      <textarea style:max-height="{window.height() * 0.4}px" bind:this={field} bind:value={typed} onkeydown={key} rows=1 maxlength=8000
+                placeholder={if idea { "Type an idea to keep" } else { "Ask Sail anything" }} aria-label={if idea { "Idea" } else { "Question" }}></textarea>
+      <div class="bar">
+        <div class="routes" role="group" aria-label="What to send">
+          <Button class="route" aria-pressed={!idea} does={() => { idea = false }}>Ask</Button>
+          <Button class="route" aria-pressed={idea} does={() => { idea = true }}>Idea</Button>
+        </div>
+        <button class="model" onpointerdown={kept = true} title="Choose the model" aria-expanded={chooses} onclick={chooses = !chooses}>
+          <span class="name">{model}</span>
+          {#if let e = view.chosen.effort}<span class="dim">{effort_name(e)}</span>{/if}
+          <Icon of={Down} size=14 line=2 />
+        </button>
+        {#if busy}
+          <button class="send" title="Stop" aria-label="Stop" onclick={sail.does(Cancel)}><Icon of={Square} filled line=0 /></button>
+        {:else}
+          <button class="send" title="Send" aria-label="Send" disabled={typed.trim == ""} onclick={send}><Icon of={ArrowUp} size=18 line=2 /></button>
+        {/if}
+      </div>
+    </div>
+  </div>
+  <style>
+    .composer { position: sticky; bottom: 0; margin-top: auto; padding: 8px 0 20px; background: var(--bg) }
+    .box { display: grid; gap: 6px; padding: 6px 8px 8px; border-radius: var(--radius); background: var(--elevated); box-shadow: inset 0 0 0 1px var(--track) }
+    .box:focus-within { box-shadow: inset 0 0 0 1px var(--edge) }
+    textarea {
+      width: 100%; padding: 10px 8px 4px; border: 0; outline: none; background: transparent; color: var(--silver); resize: none;
+      field-sizing: content;
+    }
+    .bar { display: flex; align-items: center; gap: 8px }
+    .routes { display: flex; gap: 4px; margin-right: auto }
+    .route { height: 36px; padding: 0 12px; font-size: 13px }
+    .model { display: flex; align-items: center; gap: 6px; min-width: 0; height: 36px; padding: 0 10px; border-radius: var(--radius); color: var(--soft); font-size: 13px; white-space: nowrap }
+    .model:hover { background: var(--hover); color: var(--silver) }
+    .name { overflow: hidden; text-overflow: ellipsis }
+    .menu {
+      position: absolute; right: 0; bottom: 100%; width: 320px; max-width: 100%; overflow: auto; padding: 12px;
+      border-radius: var(--radius); background: var(--surface); box-shadow: inset 0 0 0 1px var(--track), 0 12px 32px rgba(0, 0, 0, 0.5);
+    }
+    .send { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: var(--radius); background: var(--brushed); color: var(--bg) }
+    .send:disabled { background: var(--hover); color: var(--edge); opacity: 1 }
+  </style>
+}

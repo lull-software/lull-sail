@@ -1,0 +1,33 @@
+// Which installed app a sentence names, once the model said that it opens one.
+use ../pattern { pattern }
+use ../text { normalize, says }
+
+fn _plain(name: text) = normalize(name.replace("-", " ").replace("_", " ").replace(".", " "))
+/// What follows the verb in "open up my calendar app, please".
+let _named = pattern(
+  "(?:^| )(?:open up|open|launch|fire up|bring up|pull up|start up|start|run|go to|switch to) (?:(?:up|me|the|my|a|an|app) )*(.+?)" +
+    "(?: (?:up|app|application|program|please|now|for me|again|quickly|thanks|thank you))*$",
+)
+fn _holds(whole: text, part: text) = part != "" && says(whole, part)
+
+/// The one app it names, as its place in the list. None when none or more than one fits. A whole name anywhere counts, the longest one
+/// first. Otherwise the words after the verb may be part of a name: "open my calendar".
+fn app_in(names: [text], t: text): int? {
+  let said = _plain(t)
+  let plain = names.map(_plain)
+  var longest = -1
+  for name, i in names { if _holds(said, plain[i]) && (longest < 0 || name.size > names[longest].size) { longest = i } }
+  if longest >= 0 {
+    let whole = plain[longest]
+    for name, i in plain { if i != longest && (name == whole || _holds(said, name) && !_holds(whole, name)) { return none } }
+    return longest
+  }
+  let wanted = _named.find(said)?.group(1) ?? return none
+  var found: int? = none
+  for name, i in plain {
+    if !_holds(name, wanted) && name != wanted.replace(" ", "") { continue }
+    if found != none { return none }
+    found = i
+  }
+  found
+}

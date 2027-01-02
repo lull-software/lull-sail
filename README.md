@@ -464,7 +464,7 @@ The daemon is the only part that listens. Clients talk to it over a Unix socket,
 
 - The CLI in this repository.
 - The Lull Sail app, in `app/`. See below.
-- The Omarchy bar widget, in `omarchy/`. See below.
+- The pop-up, `popup.fret`. See below.
 
 ## The app
 
@@ -482,17 +482,29 @@ npm run screenshots   # every state at desktop and phone width, into app/out/scr
 
 There is no installable package yet. Run it from the checkout.
 
-## The Omarchy bar widget
+## The pop-up
 
-![The bar widget and the card it opens, while listening, taking down an idea, and with a problem](docs/omarchy-widget.png)
+![The pop-up with two timers and the chat, and with a question of a tool](docs/popup.png)
 
-On Omarchy, a small icon in the bar shows what Sail is doing. Click it to mute or unmute. Right-click it for the last request and answer, and for anything that needs fixing. The icon lights up while Sail takes down your words for a provider. It follows Omarchy's theme and language, with English and Dutch strings so far.
+An icon in the bar of the desktop shows what Sail is doing. A click on it opens a window in the corner of the screen, and a click next to it, or Escape, puts it away.
+
+- Timers run down at the top. Start one of 1, 5, 10 or 25 minutes with one click, or press Other for a time and a name of your own. "1:30" is a minute and a half.
+- Below it is today's chat. Type a question or an idea at the bottom. Enter sends it, and Shift+Enter starts a new line.
+- A command of your own shows its step and its time, with buttons to steer it. When Claude asks before it changes something, Allow and Don't are here too.
+- The button at the top mutes the microphone. So does a click on the icon with the middle button.
+
+It speaks English, and Dutch when the computer does.
 
 ```sh
-omarchy plugin add https://github.com/lull-software/lull-sail.git --enable
+scripts/install-popup.sh            # needs the Fret compiler
+scripts/install-popup.sh --remove
 ```
 
-The widget only talks to the daemon's socket, so start the daemon too, with `lull-sail service install`.
+`lull-sail-popup` opens the window, or closes it when it is open, so you can put it under a key. On Hyprland that is `bind = SUPER, S, exec, lull-sail-popup`.
+
+It is made in [Fret](https://github.com/trueferret-labs/fret), for Linux, Windows and the Mac. Sail itself runs on Linux, and the pop-up was only tried there so far. The desktop needs a bar that shows tray icons, as Omarchy, KDE and Waybar have. GNOME needs an extension for that, and shows the pop-up as a plain window.
+
+It takes the place of the widget for Omarchy's bar. Remove that one with `omarchy plugin remove software.lull.sail`.
 
 ## Development
 
@@ -500,6 +512,7 @@ The widget only talks to the daemon's socket, so start the daemon too, with `lul
 npm install
 npm test                 # unit tests
 npm run check            # TypeScript
+scripts/check.sh         # everything in Fret: the code and its tests
 lull-sail daemon --audio-file test.wav --fake-provider --exit-when-done
 ```
 
@@ -507,4 +520,4 @@ lull-sail daemon --audio-file test.wav --fake-provider --exit-when-done
 
 ## Licence
 
-MIT. See [LICENSE](LICENSE). The models are downloaded under their own licences. The voice, Supertonic 3, comes under OpenRAIL-M, which forbids some uses. The licence does not cover the name Lull or the Lull logo. lull.software keeps all rights to both. If you fork Lull Sail, give your fork another name and another mark.
+MIT. See [LICENSE](LICENSE). The models are downloaded under their own licences. They run on [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache-2.0) and [ONNX Runtime](https://github.com/microsoft/onnxruntime) (MIT). The voice, Supertonic 3, comes under OpenRAIL-M, which forbids some uses. The licence does not cover the name Lull or the Lull logo. lull.software keeps all rights to both. If you fork Lull Sail, give your fork another name and another mark.

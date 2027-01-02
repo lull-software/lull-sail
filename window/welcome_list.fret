@@ -1,0 +1,78 @@
+// What Sail tells when the computer starts, to change line by line.
+use files
+use window
+use /client/sail { sail }
+use /core/fields { all_words, object }
+use /core/types { Claude }
+use /engine/paths { home }
+use /engine/text_files { find_files, short_path }
+use /parts/press { Button }
+use json { Yes }
+use ./styles
+use ./view { view }
+
+/// Something more in the welcome also turns it on.
+fn _save(items: [text], more = false): bool =
+  view.configure(object(["welcome": object(["items": all_words(items), "enabled": if more { Yes(true) } else { none }])]))
+
+/// A text file the user picks, as the config names it. None when they pick none.
+fn pick_file: text? {
+  let picked = files.choose("Choose a file Sail may read", kinds: ["md", "markdown", "txt"]).first ?? return none
+  short_path(find_files(picked, home(), []).first ?? fail "Sail reads only Markdown and text files.", home())
+}
+
+component WelcomeList {
+  let items = view.config?.welcome.items ?? []
+  state at = -1
+  state draft = ""
+  state wanted = ""
+  state field = 0
+  effect { if at >= 0 { window.focus(field) } }
+
+  fn change { if draft.trim != "" && _save(items.map((t, i) => if i == at { draft.trim } else { t })) { at = -1 } }
+  fn add { if wanted.trim != "" && _save(items + [wanted.trim], more: true) { wanted = "" } }
+  fn add_file {
+    var file: text? = none
+    sail.tries(() => { file = pick_file() })
+    let name = file ?? return
+    let may = (view.config?.tools.files ?? []).filter(f => f != name) + [name]
+    view.configure(object(["tools": object(["files": all_words(may)]), "welcome": object(["enabled": Yes(true), "items": all_words(items + ["The open tasks in {name}"])])]))
+  }
+
+  {#if !items.empty}
+    <div class="items">
+      {#each items as item, i}
+        <div class="item" class:edits={at == i}>
+          {#if at == i}
+            <textarea class="field" bind:this={field} bind:value={draft} aria-label="What Sail tells you" maxlength=300 rows=2></textarea>
+            <div class="buttons"><Button idle={draft.trim == ""} does={change}>Save</Button><Button does={() => { at = -1 }}>Cancel</Button></div>
+          {:else}
+            <span class="what">{item}</span>
+            <div class="buttons">
+              <Button aria-label="Edit {item}" does={() => { draft = item; at = i }}>Edit</Button>
+              <Button aria-label="Delete {item}" does={() => _save(items.filter((t, j) => j != i))}>Delete</Button>
+            </div>
+          {/if}
+        </div>
+      {/each}
+    </div>
+  {/if}
+  <form onsubmit={add()}>
+    <input class="field new" bind:value={wanted} placeholder="The weather in Antwerp" aria-label="Something Sail tells you when your computer starts" maxlength=300>
+    <Button solid idle={wanted.trim == ""} does={add}>Add</Button>
+    {#if view.config?.provider == Claude}<Button solid does={add_file}>Tasks from a file</Button>{/if}
+  </form>
+  <style>
+    .items { display: grid; gap: 4px }
+    .item {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 0 4px 16px; border-radius: var(--radius); background: var(--elevated);
+      color: var(--silver);
+    }
+    .what { min-width: 0; overflow-wrap: anywhere }
+    .edits { display: grid; gap: 8px; padding: 8px }
+    textarea { height: auto; padding: 10px 14px; background: var(--bg); resize: none; field-sizing: content }
+    .buttons { display: flex; flex: none }
+    form { display: flex; flex-wrap: wrap; gap: 8px }
+    .new { flex: 1 1 200px; width: auto; min-width: 0 }
+  </style>
+}

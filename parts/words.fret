@@ -1,0 +1,96 @@
+// The words of the window, in English and in Dutch, and how times and answers are written in them.
+use system
+use /core/messages { provider_name }
+use /core/protocol { Status }
+use /core/types { Provider }
+
+/// Whether the computer speaks Dutch.
+let dutch = (["LC_ALL", "LC_MESSAGES", "LANG"].map(n => system.env(n) ?? "").pick(l => l != "") ?? "").starts("nl")
+fn say(english: text, dutch_one: text) = if dutch { dutch_one } else { english }
+
+/// Why a turn failed, in a sentence the user can act on.
+fn failure(code: text, by: Provider): text {
+  let name = provider_name(by)
+  match code {
+    "limit" => say("{name} hit its usage limit.", "{name} heeft de gebruikslimiet bereikt.")
+    "not_signed_in" => say("Sign in to {name} first.", "Log eerst in bij {name}.")
+    "not_installed" => say("{name} is not installed.", "{name} is niet geïnstalleerd.")
+    "session_lost" => say("{name} lost the conversation. Ask again.", "{name} is het gesprek kwijt. Vraag het opnieuw.")
+    "timeout" => say("{name} took too long.", "{name} deed er te lang over.")
+    else => say("{name} could not answer.", "{name} kon niet antwoorden.")
+  }
+}
+/// What Sail is doing, for at the top of the window and on the icon in the bar.
+fn doing(s: Status?): text {
+  if s == none { return say("Not running", "Draait niet") }
+  if s.question != none { return say("Waiting for your answer", "Wacht op je antwoord") }
+  if s.timers.any(t => t.ringing) { return say("A timer rings", "Een timer gaat af") }
+  if s.muted && s.phase == Listening { return say("Muted", "Gedempt") }
+  match s.phase {
+    Capturing => if s.route == Idea { say("Taking down your idea", "Noteert je idee") } else { say("Taking down your question", "Noteert je vraag") }
+    Thinking => say("Asking {provider_name(s.provider)}", "Vraagt het aan {provider_name(s.provider)}")
+    FollowUp => say("Anything else?", "Nog iets?")
+    Talking => say("Reading the answer aloud", "Leest het antwoord voor")
+    Listening => if s.problems.empty { say("Listening", "Luistert") } else { say("Something needs fixing", "Er moet iets opgelost worden") }
+  }
+}
+
+/// Time left as "1:05", and from an hour on as "1:00:00". A second that has begun still counts.
+fn clock(ms: num): text {
+  let all = (ms / 1000).ceil
+  let two = (n: int) => "{n}".pad(2, "0")
+  let minutes = div(all, 60) % 60
+  if all >= 3600 { "{div(all, 3600)}:{two(minutes)}:{two(all % 60)}" } else { "{minutes}:{two(all % 60)}" }
+}
+/// "10 minutes", for a timer without a name.
+fn lasts(ms: num): text {
+  let all = (ms / 1000).round
+  let many = (n: int, one: text, more: text) => if n == 0 { none } else { "{n} {if n == 1 { one } else { more }}" }
+  [
+    many(div(all, 3600), say("hour", "uur"), say("hours", "uur")),
+    many(div(all, 60) % 60, say("minute", "minuut"), say("minutes", "minuten")),
+    many(all % 60, say("second", "seconde"), say("seconds", "seconden")),
+  ].filter(p => p != none).join(" ")
+}
+/// What somebody typed for how long a timer takes, in seconds: "10" and "1,5" are minutes, and "1:30" has seconds too. None when it is
+/// no such time, or more than a day.
+fn seconds(typed: text): int? {
+  let parts = typed.trim.replace(",", ".").split(":")
+  if parts.size > 3 { return none }
+  var all = 0.0
+  for p in parts { all = all * 60 + (p.num ?? return none) }
+  let whole = (if parts.size == 1 { all * 60 } else { all }).round
+  if whole >= 1 && whole <= 86400 { whole } else { none }
+}
+
+type Block = Title(words: text) | Plain(words: text) | Item(words: text) | Draft(words: text)
+fn _bare(t: text) = t.replace("**", "").replace("__", "").replace("`", "")
+/// What comes after the sign of an item: "- milk" or "2. milk".
+fn _item(line: text): text? {
+  if line.starts("- ") || line.starts("* ") { return line.cut(2).trim }
+  let at = line.find(". ") ?? return none
+  if line.cut(0, at).int != none { line.cut(at + 2).trim } else { none }
+}
+/// Just enough Markdown for an answer. What stands between fences is a draft to copy, kept as it was written.
+fn blocks(markdown: text): [Block] {
+  let out: [Block] = []
+  var draft: [text]? = none
+  let close = (l: [text]) => { let t = l.join("\n").trim; if t != "" { out.add(Draft(t)) } }
+  for raw in markdown.lines {
+    let line = raw.trim
+    if line.starts("```") {
+      if let d = draft { close(d); draft = none } else { draft = [] }
+      continue
+    }
+    if let d = draft { d.add(raw); continue }
+    if line == "" { continue }
+    if line.starts("#") {
+      var words = line
+      while words.starts("#") { words = words.cut(1) }
+      if words.starts(" ") { out.add(Title(_bare(words.trim))); continue }
+    }
+    if let item = _item(line) { out.add(Item(_bare(item))) } else { out.add(Plain(_bare(line))) }
+  }
+  if let d = draft { close(d) }
+  out
+}

@@ -1,0 +1,40 @@
+// What clients see of the state.
+use ../protocol { DraftShown, PhaseName, RunningRoutine, RunningTimer }
+use ../protocol as protocol
+use ../types { Provider, Question, Route, Turn }
+use ./routine { routine_shown }
+use ./state { Capturing, FollowUp, Listening, State, Talking, Thinking }
+use ./timers { timers_shown }
+
+type Shown {
+  muted: bool
+  phase: PhaseName
+  route: Route?
+  provider: Provider
+  draft: DraftShown?
+  /// The turn in progress, or else the last one.
+  turn: Turn?
+  question: Question?
+  routine: RunningRoutine?
+  timers: [RunningTimer]
+}
+fn shown(s: State): Shown {
+  let work = s.phase.work
+  let draft = if let d = s.phase.draft { DraftShown(d.route, d.utterances.map(u => u.text).filter(t => t != "").join(" ")) } else { none }
+  Shown(s.muted, _phase(s), _route(s), s.settings.provider, draft, work?.turn ?? s.last_turn, work?.question, routine_shown(s), timers_shown(s))
+}
+fn _phase(s: State): PhaseName = match s.phase {
+  Listening => protocol.Listening
+  Capturing(draft) => protocol.Capturing
+  // An answer read aloud while it still streams in is talking too. A question is not: it waits.
+  Thinking(work) => if work.reading?.talk != none && work.question == none { protocol.Talking } else { protocol.Thinking }
+  FollowUp(conversation, route, until) => protocol.FollowUp
+  Talking(talk) => protocol.Talking
+}
+fn _route(s: State): Route? = match s.phase {
+  Listening => none
+  Capturing(draft) => draft.route
+  Thinking(work) => work.turn.route
+  FollowUp(conversation, route, until) => route
+  Talking(talk) => talk.conversation?.route
+}

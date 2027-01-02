@@ -1,0 +1,121 @@
+// Text as the rules compare it: lower case, no accents, no punctuation, single spaces.
+
+/// The letters with an accent, by the letter they count as.
+let _accents = [
+  "a": "ÀÁÂÃÄÅĀĂĄǍǞǠǺȀȂȦḀẠẢẤẦẨẪẬẮẰẲẴẶÅàáâãäåāăąǎǟǡǻȁȃȧḁạảấầẩẫậắằẳẵặ",
+  "b": "ḂḄḆḃḅḇ",
+  "c": "ÇĆĈĊČḈçćĉċčḉ",
+  "d": "ĎḊḌḎḐḒďḋḍḏḑḓ",
+  "e": "ÈÉÊËĒĔĖĘĚȄȆȨḔḖḘḚḜẸẺẼẾỀỂỄỆèéêëēĕėęěȅȇȩḕḗḙḛḝẹẻẽếềểễệ",
+  "f": "Ḟḟ",
+  "g": "ĜĞĠĢǦǴḠĝğġģǧǵḡ",
+  "h": "ĤȞḢḤḦḨḪĥȟḣḥḧḩḫẖ",
+  "i": "ÌÍÎÏĨĪĬĮİǏȈȊḬḮỈỊìíîïĩīĭįǐȉȋḭḯỉị",
+  "j": "Ĵĵǰ",
+  "k": "ĶǨḰḲḴķǩḱḳḵK",
+  "l": "ĹĻĽḶḸḺḼĺļľḷḹḻḽ",
+  "m": "ḾṀṂḿṁṃ",
+  "n": "ÑŃŅŇǸṄṆṈṊñńņňǹṅṇṉṋ",
+  "o": "ÒÓÔÕÖŌŎŐƠǑǪǬȌȎȪȬȮȰṌṎṐṒỌỎỐỒỔỖỘỚỜỞỠỢòóôõöōŏőơǒǫǭȍȏȫȭȯȱṍṏṑṓọỏốồổỗộớờởỡợ",
+  "p": "ṔṖṕṗ",
+  "r": "ŔŖŘȐȒṘṚṜṞŕŗřȑȓṙṛṝṟ",
+  "s": "ŚŜŞŠȘṠṢṤṦṨśŝşšșṡṣṥṧṩ",
+  "t": "ŢŤȚṪṬṮṰţťțṫṭṯṱẗ",
+  "u": "ÙÚÛÜŨŪŬŮŰŲƯǓǕǗǙǛȔȖṲṴṶṸṺỤỦỨỪỬỮỰùúûüũūŭůűųưǔǖǘǚǜȕȗṳṵṷṹṻụủứừửữự",
+  "v": "ṼṾṽṿ",
+  "w": "ŴẀẂẄẆẈŵẁẃẅẇẉẘ",
+  "x": "ẊẌẋẍ",
+  "y": "ÝŶŸȲẎỲỴỶỸýÿŷȳẏẙỳỵỷỹ",
+  "z": "ŹŻŽẐẒẔźżžẑẓẕ",
+]
+let _plain = _plain_letters()
+fn _plain_letters(): [int: text] {
+  let out: [int: text] = [:]
+  for letter, all in _accents { for c in all { out[c.code] = letter } }
+  out
+}
+/// The accents that stand by themselves, behind their letter.
+fn _is_mark(code: int) = code >= 768 && code <= 879
+
+fn normalize(t: text): text {
+  let out: [text] = []
+  var gap = false
+  for c in t {
+    let code = c.code
+    let letter = if code >= 65 && code <= 90 { c.lower } else if is_letter(code) || is_digit(code) { c } else if code < 128 { "" } else { _plain[code] ?? "" }
+    if letter == "" {
+      if code != 39 && !_is_mark(code) { gap = true }
+      continue
+    }
+    if gap && !out.empty { out.add(" ") }
+    gap = false
+    out.add(letter)
+  }
+  out.join("")
+}
+fn words(t: text): [text] { let n = normalize(t); if n == "" { [] } else { n.split(" ") } }
+
+/// What a text says after `opening`, or all of it when it does not start that way.
+fn after(opening: text, t: text): text {
+  let rest = pieces(t)
+  for word in words(opening) {
+    while !rest.empty && normalize(rest[0]) == "" { rest.take(0) }
+    if rest.empty || normalize(rest.take(0) ?? "") != word { return t }
+  }
+  rest.join(" ")
+}
+
+/// A list of words to look one up in, from a text with spaces between them.
+fn word_list(t: text): [text: bool] {
+  let out: [text: bool] = [:]
+  for w in pieces(t) { out[w] = true }
+  out
+}
+/// The same for phrases of more words, with a comma or a new line between them.
+fn phrase_list(t: text): [text: bool] {
+  let out: [text: bool] = [:]
+  for line in t.lines { for p in line.split(",") { if p.trim != "" { out[p.trim] = true } } }
+  out
+}
+/// Whether a normalized text has these words next to each other.
+fn says(whole: text, part: text) = " {whole} ".has(" {part} ")
+
+/// The length of a text as JSON and the app count it: an emoji takes two. Every limit in the protocol and the config counts this way.
+fn units(t: text): int {
+  var n = 0
+  for c in t { n += if c.code > 65535 { 2 } else { 1 } }
+  n
+}
+/// The start of a text, at most this long.
+fn first_units(t: text, most: int): text {
+  var size = 0
+  var i = 0
+  for c in t {
+    size += units(c)
+    if size > most { break }
+    i++
+  }
+  t.cut(0, i)
+}
+fn is_space(code: int) = code == 32 || code >= 9 && code <= 13 || code == 160 || code == 5760 || code >= 8192 && code <= 8202 || code == 8232 || code == 8233 || code == 8239 || code == 8287 || code == 12288 || code == 65279
+/// The words of a text as they were written, without the spaces between them.
+fn pieces(t: text): [text] {
+  let out: [text] = []
+  var open = false
+  var from = 0
+  var i = 0
+  for c in t {
+    if is_space(c.code) {
+      if open { out.add(t.cut(from, i)) }
+      open = false
+    } else if !open { open = true; from = i }
+    i++
+  }
+  if open { out.add(t.cut(from)) }
+  out
+}
+/// With single spaces, and none around it.
+fn on_one_line(t: text) = pieces(t).join(" ")
+
+fn is_letter(code: int) = code >= 97 && code <= 122
+fn is_digit(code: int) = code >= 48 && code <= 57

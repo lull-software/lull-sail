@@ -1,0 +1,100 @@
+// What the window decides before it draws: what it says that Sail does, what it opens, what there is to choose, and the menu of its icon.
+use files
+use /client/sail { Connected, Connecting, Link, Offline, Starting, sail }
+use /core/protocol { Status, T3Thread }
+use /core/provider_models { claude_models }
+use /demo/made_up as made
+use time
+use /window/headline { Shows, headline, shows }
+use /window/menu { Menu }
+use /window/model_choice { choices }
+use /window/opening { may_open }
+use /window/start { daemon_command, launch, start_daemon }
+use /window/tray { hint, items }
+use /window/when { when }
+
+fn title(change: (Status) => nothing, without_name = false, hour = 9): text {
+  let h = headline(Connected, made.with(change), true, without_name, hour)
+  "{h.title}|{h.sub}"
+}
+test "it says what Sail is doing" {
+  check(headline(Connecting, none, true, false, 9).title == "Connecting" && headline(Starting, none, true, false, 9).title == "Starting")
+  check(title(s => { none }) == "Good morning|Sail is listening. Say \"Hey Sail\" to ask something, or \"I got an idea\" to keep one.")
+  check(title(s => s.name = "mister AI", true, 12).starts("Good afternoon|Sail is listening. Just ask,") && title(s => s.name = "mister AI", true, 12).ends("\"Hey mister AI\"."))
+  check(title(s => { none }, hour: 18).starts("Good evening|"))
+  check(title(s => s.muted = true) == "Muted|The microphone is closed. You can still type.")
+  check(title(s => { s.phase = Capturing; s.route = Idea }) == "Taking down your idea|" && title(s => s.phase = Capturing) == "Go on|")
+  check(title(s => s.phase = Thinking) == "Asking Claude|" && title(s => { s.phase = Thinking; s.provider = Codex }) == "Asking Codex|")
+  check(title(s => s.phase = FollowUp) == "Anything else?|Go on without \"Hey Sail\", or say thanks.")
+  check(title(s => { s.phase = Talking; s.route = Ask }).starts("Reading the answer|") && title(s => s.phase = Talking).starts("Trying the voice|"))
+}
+test "what waits for the user comes before what Sail does" {
+  check(title(s => { s.phase = Thinking; s.question = made.question }) == "Say yes or no|Claude asks before it changes something.")
+  check(title(s => s.question = made.pick) == "Which one?|Say \"the first one\", or pick it below.")
+  check(title(s => { s.question = made.pick; s.muted = true }) == "Which one?|The microphone is closed, so answer below.")
+  let rings = (s: Status) => { s.timers = [made.timer("a", none, 60, 0, ringing: true)] }
+  check(title(rings) == "Time is up|Say \"stop\", or stop it below.")
+  check(title(s => { rings(s); s.muted = true }) == "Time is up|The microphone is closed, so stop it below.")
+  check(title(s => { s.routine = made.workout(); s.muted = true }) == "Push day|" && title(s => { s.routine = made.workout(); s.phase = Talking }) == "Push day|")
+}
+test "without a daemon it says why, and what to do" {
+  let off = (why: text, can_start: bool) => headline(Offline(why), none, can_start, false, 9)
+  check(off("", true).sub == "Start it to listen. It keeps running when you close this window.")
+  check(off("", false).sub == "Install it first. The README has the steps." && off("It stopped.", true).sub == "It stopped.")
+  check(off("", true).title == "Lull Sail is not running")
+}
+test "the orb" {
+  let orb = (change: (Status) => nothing) => shows(made.with(change))
+  check(shows(none) == Shows.Offline && orb(s => { none }) == Shows.Listening && orb(s => s.speaking = true) == Shows.Speaking)
+  check(orb(s => s.phase = Talking) == Shows.Talking && orb(s => { s.phase = Thinking; s.question = made.question }) == Shows.FollowUp)
+  check(orb(s => { s.phase = Thinking; s.muted = true }) == Shows.Muted)
+}
+
+test "it opens a note, a folder and a page, and never a program" {
+  let at = files.temporary()
+  for name in ["note.md", "run.sh", "app.desktop"] { files.write("{at}/{name}", "x") }
+  check(may_open("{at}/note.md") && may_open(at) && may_open("https://t3.codes/x"))
+  for what in ["{at}/run.sh", "{at}/app.desktop", "{at}/gone.md", "note.md", "http://t3.codes", "file://{at}/note.md", "javascript:x", ""] { if may_open(what) { fail "it opens {what}" } }
+}
+test "a moment says no more than it has to" {
+  let now = time.moment(2026, 12, 12, 17, 12)
+  check(when(time.now()) != "")
+  check(when(now - 300 * 86400000).has("Feb"))
+}
+test "the models there are to choose from" {
+  let names = (chosen: text?, own: bool) => choices(claude_models, chosen, "Codex", own).map(c => c.name)
+  check(names("opus", true) == ["Haiku", "Sonnet", "Opus", "Fable"] && names(none, false)[0] == "Default")
+  check(names("claude-x", true).last == "claude-x" && choices(none, "claude-x", "Claude", true).empty)
+}
+
+let started: [text] = []
+var stays = 0
+fn _found: text? = "/bin/lull-sail"
+fn _nowhere: text? = none
+/// A daemon that runs for as often as it is looked at, and that the window finds at the third look when it stays longer.
+fn _launch(command: text): () => bool {
+  started.add(command)
+  var looks = 0
+  () => { looks += 1; if stays > 3 && looks == 3 { sail.link = Connected }; looks < stays }
+}
+test "the daemon is started, and one that ends is not waited for" {
+  swap launch with _launch
+  swap daemon_command with _found
+  stays = 10
+  start_daemon()
+  check(started == ["/bin/lull-sail"] && sail.link == Connected)
+  stays = 2
+  start_daemon()
+  check(sail.link == Offline("It did not start. Run lull-sail doctor in a terminal to see why."))
+  swap daemon_command with _nowhere
+  check(!sail.tries(start_daemon) && sail.trouble == "lull-sail was not found. The README has the steps to install it." && started.size == 2)
+}
+test "the icon and its menu follow what Sail does" {
+  let words = () => items().map(i => "{i.words}{if i.on { "" } else { " (off)" }}")
+  made.show(none)
+  check(hint() == "Lull Sail is not running" && words() == ["Open Lull Sail", "Mute (off)", "", "Quit"])
+  made.show(made.status())
+  check(hint() == "Lull Sail: listening" && words() == ["Open Lull Sail", "Mute", "", "Quit"])
+  made.show(made.with(s => s.muted = true))
+  check(hint() == "Lull Sail: muted" && words()[1] == "Unmute")
+}

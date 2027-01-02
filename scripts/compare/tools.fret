@@ -1,0 +1,179 @@
+// The side in Fret of scripts/compare/tools.ts.
+//
+//     mcp              serves Sail's own tools on stdin and stdout
+//     answers IN OUT   reads a file with one input on each line, and writes one answer on each line of another
+use ../../core/config as config
+use ../../core/fields { all_words, name_of, object, one_of, words_or_null }
+use ../../core/intent { intents }
+use ../../core/lookup/weather { Forecast }
+use ../../core/machine/state { Event }
+use ../../core/orders/command { QuickCommand, spoken_to }
+use ../../core/orders/heard { short_order }
+use ../../core/orders/rules { quick_command }
+use ../../core/routines/routine { Act, Does, routines_of }
+use ../../core/spoken { langs }
+use ../../core/timers/order { timer_order }
+use ../../core/timers/plan { timer_plan }
+use ../../core/timers/timers { timer_steerings }
+use ../../core/types { providers, turn_of }
+use ../../core/wake_name { wake_words }
+use ../../engine/database { database, ideas_folder }
+use ../../engine/desktop { App, Happened, entry_name, find_apps, list_apps, open_named, quick_volume }
+use ../../engine/lookups { LookUps, LookedUp }
+use ../../engine/music { music_plays, run_quick }
+use ../../engine/notes { Notes }
+use ../../engine/orders { Carried, ForProvider, Orders }
+use ../../engine/own_tools { serve_own_tools }
+use ../../engine/routine_steps { carry_out }
+use ../../engine/t3 { ThreadList }
+use ../../engine/text_files { find_files, network_mounts }
+use ../../engine/weather { Town, WeatherService }
+use ../../engine/welcome { first_start, has_default_route, user_is_there }
+use ../../engine/zones { here, there }
+use files
+use json
+use json { Json, Many, Nothing, Number, Things, Words, Yes }
+use line
+use system
+
+let _world = system.env("SAIL_WORLD") ?? fail "scripts/compare/tools.ts runs this"
+
+/// Stands in for the client of the daemon.
+fn _call(method: text, params: Json): Json {
+  let daemon = try line.reach(system.env("LULL_SAIL_SOCKET") ?? "") else fail "Lull Sail is not running. Start it with: lull-sail daemon"
+  daemon.say("{object(["id": Number(1), "method": Words(method), "params": params]).text()}\n".bytes)
+  let answer = json.read((daemon.until("\n") ?? fail "The daemon hung up.").text)
+  daemon.close()
+  if let why = answer.words("error/message") { fail why }
+  answer.at("result")
+}
+/// Stands in for open-meteo.com: the first rule whose words are in the address says what it answers.
+let _web = json.read(files.read("{_world}/web.json")).list()
+fn _get(url: text): Json {
+  files.append("{_world}/log", "web {url}\n")
+  let rule = _web.pick(r => url.lower.has(r.words("has") ?? "")) ?? return Things([:])
+  if let why = rule.words("fails") { fail why }
+  rule.at("answer")
+}
+let _weather = WeatherService(_get)
+
+fn _happened(h: Happened?): Json =
+  if let it = h { object(["reply": words_or_null(it.reply), "note": Words(it.note)]) } else { Nothing }
+fn _town(t: Town): Json = object([
+  "name": Words(t.name), "label": Words(t.label), "latitude": Number(t.latitude), "longitude": Number(t.longitude), "timeZone": Words(t.time_zone),
+])
+fn _forecast(f: Forecast): Json = object([
+  "now": object([
+    "time": Words(f.now.time), "temperature": Number(f.now.temperature), "feels": Number(f.now.feels), "code": Number(f.now.code),
+    "wind": Number(f.now.wind),
+  ]),
+  "hours": Many(f.hours.map(h => object([
+    "time": Words(h.time), "temperature": Number(h.temperature), "chance": Number(h.chance), "rain": Number(h.rain), "code": Number(h.code),
+    "wind": Number(h.wind),
+  ]))),
+])
+fn _event(e: Event): Json = match e {
+  Transcribed(turn, words) => object(["type": Words("transcribed"), "turnId": Words(turn), "text": Words(words)])
+  Quick(turn) => object(["type": Words("quick"), "turnId": Words(turn)])
+  ReplyDone(turn, reply, session) =>
+    object(["type": Words("replyDone"), "turnId": Words(turn), "text": Words(reply), "sessionId": words_or_null(session)])
+  ToolUsed(turn, name) => object(["type": Words("toolUsed"), "turnId": Words(turn), "name": Words(name)])
+  SetTimer(seconds, name) => object(["type": Words("setTimer"), "seconds": Number(seconds), "name": words_or_null(name)])
+  SteerTimers(how, ids) => object(["type": Words("steerTimers"), "do": Words(name_of(timer_steerings, how)), "ids": all_words(ids)])
+  else => fail "orders never do this"
+}
+
+let _wake = wake_words(["sail"])
+/// Stands in for the intent model: what the first word that is in a sentence is about.
+fn _judge(rules: Json) = (said: text) => {
+  let about = rules.list().pick(rule => said.has(rule.words("0") ?? ""))?.words("1") ?? "claude"
+  intents.keys.map(name => if name == about { 0.99 } else { 0 })
+}
+fn _tools(input: Json) = config.read(object(["tools": input.at("tools")])).config.tools
+fn _looks(input: Json): LookUps =
+  LookUps(() => _tools(input), () => _wake, () => _judge(input.at("about")), _weather, () => input.number("now") ?? 0)
+fn _looked(found: LookedUp?): Json =
+  if let it = found { object(["reply": words_or_null(it.reply), "note": Words(it.note), "read": words_or_null(it.read)]) } else { Nothing }
+
+fn _carry(input: Json): Json {
+  let events: [Json] = []
+  let tools = _tools(input)
+  let looks = _looks(input)
+  var asked = 0
+  let orders = Orders(
+    () => tools, t => short_order(t, _wake), t => timer_order(t, _wake) != none || quick_command(t, _wake) != none, t => spoken_to(t, _wake).called,
+    t => timer_plan(timer_order(t, _wake) ?? return none, [], input.number("now") ?? 0), (t, provider) => looks.look_up(t, provider),
+    id => { asked++; asked <= (input.number("works") ?? 99) }, event => events.add(_event(event)),
+  )
+  let results = input.list("turns").map(value => {
+    let turn = turn_of(value) ?? fail "this is no turn"
+    let heard = orders.untold(turn.conversation)
+    let notes = all_words(heard.map(d => "{d.done.request} | {d.done.note}"))
+    if input.yes("tells") == true { orders.told(heard) }
+    let result = match orders.carry_out(turn) { Carried => Words("done"), ForProvider(found) => object(["found": Words(found ?? "")]) }
+    orders.ended(turn)
+    object(["untold": notes, "result": result])
+  })
+  object(["results": Many(results), "events": Many(events)])
+}
+
+/// A command that the short orders know, such as "louder".
+fn _command(said: text): QuickCommand = match short_order(said, _wake) { Quick(command) => command, else => fail "this is no command" }
+fn _act(input: Json): Act {
+  let written = object(["a": object(["phrases": Many([]), "steps": Many([input.at("act")])])])
+  match routines_of(written, [])["a"]?.steps?.first { Does(act) => act, else => fail "this is no act" }
+}
+let _threads = ThreadList()
+
+fn _answer(input: Json): Json {
+  let t = (name: text) => input.words(name) ?? ""
+  match t("kind") {
+    "towns" => Many(_weather.towns(t("name")).map(_town))
+    "forecast" => _forecast(_weather.forecast(_weather.towns(t("name")).first ?? fail "no town"))
+    "zone" => Words({ let at = there(input.number("at") ?? 0, t("zone")); "{at.clock} {at.day}" })
+    "here" => Words({ let at = here(input.number("at") ?? 0); "{at.clock} {at.day}" })
+    "look" => _looked(_looks(input).look_up(t("text"), one_of(providers, input.at("provider")) ?? fail "no provider"))
+    "carry" => _carry(input)
+    "notes" => {
+      let notes = Notes(() => t("folder"))
+      let saved = input.list("turns").map(turn => notes.save(turn_of(turn) ?? fail "this is no turn"))
+      Many(saved.map(file => if let f = file { all_words([f, try files.read(f) else "it is gone"]) } else { Nothing }))
+    }
+    "database" => {
+      let it = database()
+      object(["dir": Words(it.folder), "chosen": Yes(it.chosen), "ideas": Words(ideas_folder())])
+    }
+    "plays" => Yes(music_plays())
+    "quick" => _happened(run_quick(_command(t("text")), () => input.yes("start") ?? true))
+    "act" => { carry_out(_act(input)); Nothing }
+    "apps" => Many(list_apps().map(a => all_words([a.id, a.name, a.file])))
+    "entry" => words_or_null(entry_name(t("text")))
+    "find" => all_words(find_apps(list_apps(), t("name")).map(a => a.id))
+    "open" => _happened(open_named(t("text"), one_of(langs, input.at("lang")) ?? fail "no language", () => input.yes("start") ?? true))
+    "volume" => _happened(quick_volume(_command(t("text")), () => input.yes("start") ?? true))
+    "mounts" => all_words(network_mounts(t("text")))
+    "route" => Yes(has_default_route(t("v4"), t("v6")))
+    "there" => Yes(user_is_there())
+    "start" => Yes(first_start(t("file"), t("boot")))
+    "files" => all_words(find_files(t("wanted"), system.env("HOME") ?? "", input.list("skip").map(s => s.words() ?? "")))
+    "threads" => Many(_threads.list().map(t => t.json))
+    else => fail "no such kind: {t("kind")}"
+  }
+}
+
+match system.args()[0] {
+  "mcp" => {
+    serve_own_tools(_call, system.env("SAIL_VERSION") ?? "", _weather)
+    system.exit()
+  }
+  "answers" => {
+    let out: [text] = []
+    for written in files.read(system.args()[1]).split("\n") {
+      if written == "" { continue }
+      out.add((try _answer(json.read(written)) catch why { object(["failed": Words(why)]) }).text())
+    }
+    files.write(system.args()[2], out.join("\n"))
+    system.exit()
+  }
+  else => fail "scripts/compare/tools.ts runs this"
+}

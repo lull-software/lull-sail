@@ -1,0 +1,243 @@
+// A QR code of a text, for the terminal: bytes only, at the lowest level of error correction, which is what an invite needs.
+
+/// For each size from 1 to 40: how many blocks the data is in, and how many bytes of each correct errors.
+let _blocks = [1, 1, 1, 1, 1, 2, 2, 2, 2, 4, 4, 4, 4, 4, 6, 6, 6, 6, 7, 8, 8, 9, 9, 10, 12, 12, 12, 13, 14, 15, 16, 17, 18, 19, 19, 20, 21, 22, 24, 25]
+let _correcting =
+  [7, 10, 15, 20, 26, 18, 20, 24, 30, 18, 20, 24, 26, 30, 22, 24, 28, 30, 28, 28, 28, 28, 30, 30, 26, 28, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30]
+/// How many bytes there is room for, with the ones that correct.
+fn _room(version: int): int {
+  let all = (16 * version + 128) * version + 64
+  let marks = div(version, 7) + 2
+  div(all - if version < 2 { 0 } else { (25 * marks - 10) * marks - 55 + if version < 7 { 0 } else { 36 } }, 8)
+}
+fn _for_data(version: int) = _room(version) - _blocks[version - 1] * _correcting[version - 1]
+
+/// The code as lines of half blocks, two rows of modules to a line, with a light border around it. Fails when the text is too long.
+fn qr_code(t: text): text {
+  let code = _Code(_version_for(t.bytes.size))
+  code.draw(_with_correction(_data(t.bytes, code.version), code.version))
+  var best = 0
+  var least: int? = none
+  for mask in 0..8 {
+    code.mask(mask)
+    let score = code.score()
+    if least == none || score < least { best = mask; least = score }
+    code.mask(mask)
+  }
+  code.mask(best)
+  let rows: [text] = []
+  var y = -1
+  while y <= code.size {
+    rows.add((-1..code.size + 1).map(x => {
+      match [code.light(x, y), code.light(x, y + 1)] { [true, true] => "█", [true, false] => "▀", [false, true] => "▄", else => " " }
+    }).join(""))
+    y += 2
+  }
+  rows.join("\n")
+}
+fn _length_bits(version: int) = if version < 10 { 8 } else { 16 }
+fn _version_for(size: int): int {
+  for version in 1..41 { if 4 + _length_bits(version) + 8 * size <= 8 * _for_data(version) { return version } }
+  fail "That is too long for a QR code."
+}
+
+/// What the code holds: that bytes follow, how many, the bytes, and then filling.
+fn _data(content: bytes, version: int): [int] {
+  let bits: [int] = []
+  let add = (value: int, size: int) => { for i in 0..size { bits.add(value >> size - 1 - i & 1) } }
+  add(4, 4)
+  add(content.size, _length_bits(version))
+  for i in 0..content.size { add(content[i], 8) }
+  add(0, 4)
+  let out: [int] = []
+  for i in 0..div(bits.size, 8) { out.add(bits.cut(i * 8, i * 8 + 8).fold(0, (sum, bit) => sum * 2 + bit)) }
+  var filling = 236
+  while out.size < _for_data(version) { out.add(filling); filling = 253 - filling }
+  out
+}
+/// The data cut in blocks, each with its own bytes that correct it, and then the first byte of every block, the second of every block...
+fn _with_correction(data: [int], version: int): [int] {
+  let count = _blocks[version - 1]
+  let correcting = _correcting[version - 1]
+  let divisor = _divisor(correcting)
+  let short = div(_room(version), count) - correcting
+  // The last ones are a byte longer.
+  let shorter = count - _room(version) % count
+  let blocks: [[int]] = []
+  let ends: [[int]] = []
+  var at = 0
+  for i in 0..count {
+    let block = data.cut(at, at + short + if i < shorter { 0 } else { 1 })
+    at += block.size
+    blocks.add(block)
+    ends.add(_remainder(block, divisor))
+  }
+  let out: [int] = []
+  for part in [blocks, ends] { for i in 0..max(short + 1, correcting) { for block in part { if let byte = block.at(i) { out.add(byte) } } } }
+  out
+}
+/// Reed-Solomon, in the field of 256 numbers that QR codes use.
+fn _times(x: int, y: int): int {
+  var z = 0
+  for i in 0..8 { z = z << 1 ^ (z >> 7) * 285 ^ (y >> 7 - i & 1) * x }
+  z
+}
+fn _divisor(degree: int): [int] {
+  let out = [0].cut(0, 0)
+  for i in 1..degree { out.add(0) }
+  out.add(1)
+  var root = 1
+  for _ in 0..degree {
+    for j in 0..degree { out[j] = _times(out[j], root) ^ (out.at(j + 1) ?? 0) }
+    root = _times(root, 2)
+  }
+  out
+}
+fn _remainder(data: [int], divisor: [int]): [int] {
+  var out = divisor.map(d => 0)
+  for byte in data {
+    let factor = byte ^ out[0]
+    out = divisor.map((d, i) => (out.at(i + 1) ?? 0) ^ _times(d, factor))
+  }
+  out
+}
+
+class _Code {
+  version: int
+  let size = version * 4 + 17
+  /// Row after row: which modules are dark, and which are part of the pattern, so that they hold no data.
+  dark: [bool] = []
+  fixed: [bool] = []
+
+  fn at(x: int, y: int) = dark[y * size + x]
+  /// Around the code it is light, and under the border there is nothing.
+  fn light(x: int, y: int) = y <= size && (x < 0 || y < 0 || x >= size || y >= size || !at(x, y))
+  fn _fix(x: int, y: int, is: bool) { dark[y * size + x] = is; fixed[y * size + x] = true }
+
+  fn draw(data: [int]) {
+    for _ in 0..size * size { dark.add(false); fixed.add(false) }
+    for i in 0..size { _fix(6, i, i % 2 == 0); _fix(i, 6, i % 2 == 0) }
+    for corner in [[3, 3], [size - 4, 3], [3, size - 4]] { _square(corner[0], corner[1], 4, [2, 4]) }
+    let places = _places()
+    let last = places.size - 1
+    for x, i in places { for y, j in places { if ![[0, 0], [0, last], [last, 0]].has([i, j]) { _square(x, y, 2, [1]) } } }
+    _draw_mask(0)
+    if version >= 7 { _draw_version() }
+    var i = 0
+    var right = size - 1
+    while right > 0 {
+      if right == 6 { right = 5 }
+      for down in 0..size {
+        let y = if (right + 1 & 2) == 0 { size - 1 - down } else { down }
+        for x in [right, right - 1] {
+          if !fixed[y * size + x] && i < data.size * 8 {
+            dark[y * size + x] = _bit(data[div(i, 8)], 7 - i % 8)
+            i++
+          }
+        }
+      }
+      right -= 2
+    }
+  }
+  /// A square that is light at some distances from its middle. In the corners, and smaller ones that help to straighten a picture.
+  fn _square(x: int, y: int, reach: int, light: [int]) {
+    for down in max(y - reach, 0)..min(y + reach + 1, size) {
+      for across in max(x - reach, 0)..min(x + reach + 1, size) { _fix(across, down, !light.has(max((across - x).abs, (down - y).abs))) }
+    }
+  }
+  /// Where the middles of the smaller squares are, in both directions.
+  fn _places(): [int] {
+    if version == 1 { return [] }
+    let count = div(version, 7) + 2
+    let step = if version == 32 { 26 } else { ((version * 4 + 4 + count * 2 - 3) / (count * 2 - 2)).floor * 2 }
+    [6] + (0..count - 1).map(i => size - 7 - step * (count - 2 - i))
+  }
+  /// Which mask is on it, with bits that correct that, in two places.
+  fn _draw_mask(mask: int) {
+    let data = 8 | mask
+    var rest = data
+    for _ in 0..10 { rest = rest << 1 ^ (rest >> 9) * 1335 }
+    let bits = (data << 10 | rest) ^ 21522
+    for i in 0..15 {
+      let is = _bit(bits, i)
+      // Past the lines of every second module, which are at 6.
+      if i < 8 { _fix(8, if i < 6 { i } else { i + 1 }, is); _fix(size - 1 - i, 8, is) }
+      else { _fix(if i == 8 { 7 } else { 14 - i }, 8, is); _fix(8, size - 15 + i, is) }
+    }
+    _fix(8, size - 8, true)
+  }
+  fn _draw_version {
+    var rest = version
+    for _ in 0..12 { rest = rest << 1 ^ (rest >> 11) * 7973 }
+    let bits = version << 12 | rest
+    for i in 0..18 {
+      let along = size - 11 + i % 3
+      _fix(along, div(i, 3), _bit(bits, i))
+      _fix(div(i, 3), along, _bit(bits, i))
+    }
+  }
+  /// Turns the modules over that a mask says. A second time turns them back.
+  fn mask(mask: int) {
+    for y in 0..size {
+      for x in 0..size {
+        let turns = match mask {
+          0 => (x + y) % 2
+          1 => y % 2
+          2 => x % 3
+          3 => (x + y) % 3
+          4 => (div(x, 3) + div(y, 2)) % 2
+          5 => x * y % 2 + x * y % 3
+          6 => (x * y % 2 + x * y % 3) % 2
+          else => ((x + y) % 2 + x * y % 3) % 2
+        } == 0
+        if turns && !fixed[y * size + x] { dark[y * size + x] = !at(x, y) }
+      }
+    }
+    _draw_mask(mask)
+  }
+
+  /// How hard it is to read: less is better.
+  fn score: int {
+    var sum = 0
+    for a in 0..size { sum += _line_score(b => at(b, a)) + _line_score(b => at(a, b)) }
+    for y in 0..size - 1 {
+      for x in 0..size - 1 { if at(x, y) == at(x + 1, y) && at(x, y) == at(x, y + 1) && at(x, y) == at(x + 1, y + 1) { sum += 3 } }
+    }
+    let all = size * size
+    sum + 10 * (div((dark.count(d => d) * 20 - all * 10).abs + all - 1, all) - 1)
+  }
+  /// Counts long runs of one color, and what looks like one of the corners.
+  fn _line_score(at: (int) => bool): int {
+    var sum = 0
+    var color = false
+    var run = 0
+    // The last seven runs, the newest first. Before the first one it is light.
+    let runs = [0, 0, 0, 0, 0, 0, 0]
+    let end_run = () => {
+      runs.insert(0, run + if runs[0] == 0 { size } else { 0 })
+      runs.take(7)
+    }
+    for i in 0..size {
+      if at(i) == color {
+        run++
+        sum += if run == 5 { 3 } else if run > 5 { 1 } else { 0 }
+      } else {
+        end_run()
+        if !color { sum += _corners(runs) }
+        color = !color
+        run = 1
+      }
+    }
+    if color { end_run(); run = 0 }
+    run += size
+    end_run()
+    sum + _corners(runs)
+  }
+  fn _corners(runs: [int]): int {
+    let n = runs[1]
+    if n == 0 || runs[2] != n || runs[3] != n * 3 || runs[4] != n || runs[5] != n { return 0 }
+    let fits = (before: int, after: int) => if before >= n * 4 && after >= n { 40 } else { 0 }
+    fits(runs[0], runs[6]) + fits(runs[6], runs[0])
+  }
+}
+fn _bit(n: int, i: int) = (n >> i & 1) == 1

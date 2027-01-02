@@ -1,0 +1,116 @@
+// What Sail keeps in files: the settings, the history and the timers.
+use ../core/timers/timers { new_timer, steer_timers, GoOn, Hold, Rings, Timer }
+use ../core/types { Claude, Done, Idea, Turn, TurnRecord }
+use ../engine/config_file { merge_patch, read_config, write_config }
+use ../engine/history { open_history }
+use ../engine/timer_file { read_timers, save_timers }
+use ../engine/version { version }
+use ./kit/stand_ins { new_folder, why }
+use files
+use json
+use system
+
+fn _mode(path: text): text = system.run("stat -c %a {path}").out.trim
+
+// ---- the config ----
+fn _write(path: text, patch: text) { write_config(json.read(patch), path) }
+
+test "writes only what changed, and keeps what Sail does not know" {
+  let path = "{new_folder()}/lull-sail/config.json"
+  _write(path, `{"provider": "codex", "timing": {"followUpMs": 0}}`)
+  check(files.read(path) == "\{\n\t\"provider\": \"codex\",\n\t\"timing\": \{\n\t\t\"followUpMs\": 0\n\t}\n}\n")
+  check(_mode(path) == "600")
+  files.write(path, `{"theme": {"mine": [1, {}, []]}, "provider": "codex", "timing": {"later": null}}`)
+  _write(path, `{"timing": {"followUpMs": 5}}`)
+  check(json.read(files.read(path)).text == `{"theme":{"mine":[1,{},[]]},"provider":"codex","timing":{"later":null,"followUpMs":5}}`)
+  check(read_config(path).config.timing.follow_up == 5)
+}
+test "refuses a setting that is wrong, and leaves the file as it was" {
+  let path = "{new_folder()}/config.json"
+  files.write(path, `{"provider": "codex", "colour": "red"}`)
+  check(why(() => _write(path, `{"provider": "gemini"}`)).starts("provider: "))
+  check(files.read(path) == `{"provider": "codex", "colour": "red"}`)
+  // What was wrong already does not keep the user from changing something else.
+  _write(path, `{"sounds": false}`)
+  let now = read_config(path)
+  check(!now.config.sounds && now.problems == ["colour: unknown setting, ignored"])
+}
+test "a file that is not there or cannot be read gives the defaults, and only the second is a problem" {
+  let path = "{new_folder()}/config.json"
+  check(read_config(path).problems == [])
+  files.write(path, `{"provider": `)
+  let broken = read_config(path)
+  check(broken.config.sounds && broken.problems.size == 1 && broken.problems[0].starts("{path}: "))
+}
+test "Sail stops in the middle of writing, and the settings are still whole" {
+  let path = "{new_folder()}/config.json"
+  _write(path, `{"provider": "codex"}`)
+  files.write("{path}.part", `{"provi`)
+  check(read_config(path).config.provider != Claude)
+  _write(path, `{"sounds": false}`)
+  check(json.read(files.read(path)).text == `{"provider":"codex","sounds":false}` && !files.exists("{path}.part"))
+  swap files.move with (from, to) => fail "the disk is full"
+  check(why(() => _write(path, `{"provider": "claude"}`)) == "the disk is full")
+  check(json.read(files.read(path)).text == `{"provider":"codex","sounds":false}`)
+}
+test "a server and a command are replaced as a whole, and null removes them" {
+  let patched = (patch: text) => merge_patch(
+    json.read(`{"tools": {"servers": {"a": {"command": "x", "env": {"KEY": "old"}}, "b": {"command": "y"}}}, "routines": {"c": {"phrases": []}, "d": {}}}`),
+    json.read(patch),
+  ).text
+  let after = patched(`{"tools": {"servers": {"a": {"url": "z"}, "b": null, "never": null}}, "routines": {"c": {"steps": []}, "d": null}}`)
+  check(after == `{"tools":{"servers":{"a":{"url":"z"}}},"routines":{"c":{"steps":[]}}}`)
+}
+
+// ---- the history ----
+fn _record(id: text) = TurnRecord(Turn(id, "c1", Idea, Claude, "a lamp", "A lamp.", "# Lamp", Done(2000), 1000, false), "/ideas/lamp.md")
+fn _ids(all: [TurnRecord]): [text] = all.map(r => r.turn.id)
+
+test "the history keeps the newest turns, and its file does not grow without end" {
+  let path = "{new_folder()}/state/history.jsonl"
+  let h = open_history(path, () => 5)
+  for i in 0..12 {
+    h.add(_record("t{i}"))
+    check(files.read(path).trim.lines.size <= 6)
+  }
+  check(_ids(h.list(100)) == ["t7", "t8", "t9", "t10", "t11"])
+  check(_ids(open_history(path, () => 5).list(2)) == ["t10", "t11"])
+  check(open_history(path, () => 5).list()[4] == _record("t11"))
+  check(_mode(path) == "600" && _mode(files.folder_of(path)) == "700")
+  h.clear()
+  check(h.list().empty && !files.exists(path))
+  h.add(_record("new"))
+  check(_ids(open_history(path, () => 5).list()) == ["new"])
+}
+test "a history of 0 writes nothing" {
+  let path = "{new_folder()}/history.jsonl"
+  let h = open_history(path, () => 0)
+  h.add(_record("t"))
+  check(!files.exists(path) && h.list().empty)
+}
+test "Sail stops in the middle of a line, and the turns before and after it stay" {
+  let path = "{new_folder()}/history.jsonl"
+  open_history(path, () => 5).add(_record("before"))
+  files.append(path, `{"id":"torn","conv`)
+  open_history(path, () => 5).add(_record("after"))
+  check(_ids(open_history(path, () => 5).list()) == ["before", "after"])
+}
+
+// ---- the timers ----
+test "the timers are there again after a restart" {
+  let path = "{new_folder()}/state/timers.json"
+  let timers = steer_timers([new_timer("a", 60, "tea", 0), new_timer("b", 5, none, 0)], ["a"], Hold, 10000)
+  save_timers(path, timers)
+  check(read_timers(path) == timers && _mode(path) == "600")
+  save_timers(path, [])
+  check(!files.exists(path) && read_timers(path) == [])
+}
+test "Sail stops in the middle of writing the timers, and the old ones are still there" {
+  let path = "{new_folder()}/timers.json"
+  let old = [new_timer("a", 60, "tea", 0)]
+  save_timers(path, old)
+  swap files.move with (from, to) => fail "the disk is full"
+  check(why(() => save_timers(path, [new_timer("b", 5, none, 0)])) == "the disk is full" && read_timers(path) == old)
+}
+
+test "both versions have the same number" { check(json.read(files.read("package.json")).words("version") == version) }

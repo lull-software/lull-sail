@@ -1,0 +1,22 @@
+// What every command does with the terminal. A command that goes wrong fails with what the user has to read.
+use line { Line }
+
+rust "terminal.rs" {
+  /// Runs a program that types and prints in this terminal. Gives whether it went well.
+  start fn run_here(words: [text]): bool
+  /// Does this on Ctrl+C, instead of stopping.
+  fn on_interrupt(does: () => nothing)
+}
+
+let _stdout = Line(1)
+let _stderr = Line(2)
+fn out(line: text = "") { _stdout.say("{line}\n".bytes) }
+/// For what the next line replaces.
+fn out_for_now(line: text) { _stdout.say("{line}\r".bytes) }
+fn complain(line: text) { _stderr.say("{line}\n".bytes) }
+
+/// The number that was typed, when it is one from 1 to `most`.
+fn number_to(most: int, typed: text?): int? {
+  let n = (typed ?? "").trim.num ?? return none
+  if n >= 1 && n <= most && n == n.floor { n.floor } else { none }
+}

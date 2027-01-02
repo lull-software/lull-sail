@@ -1,0 +1,63 @@
+// Days and hours. The core has no clock and knows no time zones: who calls it says how far a place is from UTC.
+
+let days = "sunday monday tuesday wednesday thursday friday saturday".split(" ")
+let months = "january february march april may june july august september october november december".split(" ")
+
+/// A moment as the clocks of a place show it.
+type LocalTime {
+  /// Since 1 January 1970.
+  day: int
+  hour: int
+  minute: int
+  fn clock = "{_two(hour)}:{_two(minute)}"
+}
+/// `at` is in ms since 1970, and `ahead` how many minutes the clocks of the place are before UTC.
+fn local_time(at: num, ahead: int): LocalTime {
+  let minutes = (at / 60000).floor + ahead
+  let day = (minutes / 1440).floor
+  let left = minutes - day * 1440
+  LocalTime(day, div(left, 60), left % 60)
+}
+
+type Day {
+  year: int
+  /// From 1.
+  month: int
+  day: int
+  fn written = "{"{year}".pad(4, "0")}-{_two(month)}-{_two(day)}"
+}
+fn _two(n: int) = "{n}".pad(2, "0")
+
+// Counted in years that start in March, so that a leap day comes last. 400 of them are 146097 days.
+fn date_of(day: int): Day {
+  let all = day + 719468
+  let era = (all / 146097).floor
+  let in_era = all - era * 146097
+  let year = div(in_era - div(in_era, 1460) + div(in_era, 36524) - div(in_era, 146096), 365)
+  let in_year = in_era - (365 * year + div(year, 4) - div(year, 100))
+  let month = div(5 * in_year + 2, 153)
+  let real = if month < 10 { month + 3 } else { month - 9 }
+  Day(year + era * 400 + if real <= 2 { 1 } else { 0 }, real, in_year - div(153 * month + 2, 5) + 1)
+}
+/// The day that is written as 2026-12-30.
+fn day_of(written: text): int? {
+  let parts = written.split("-")
+  if parts.size != 3 { return none }
+  let month = parts[1].int ?? return none
+  let year = (parts[0].int ?? return none) - if month <= 2 { 1 } else { 0 }
+  let era = (year / 400).floor
+  let in_era = year - era * 400
+  let in_year = div(153 * (if month > 2 { month - 3 } else { month + 9 }) + 2, 5) + (parts[2].int ?? return none) - 1
+  era * 146097 + in_era * 365 + div(in_era, 4) - div(in_era, 100) + in_year - 719468
+}
+/// 0 for Sunday.
+fn weekday(day: int): int {
+  let n = (day + 4) % 7
+  if n < 0 { n + 7 } else { n }
+}
+fn capital(t: text) = t.cut(0, 1).upper + t.cut(1)
+/// "Wednesday 30 December 2026".
+fn full_date(day: int): text {
+  let date = date_of(day)
+  "{capital(days[weekday(day)])} {date.day} {capital(months[date.month - 1])} {date.year}"
+}

@@ -1,0 +1,44 @@
+// The timers for Claude, for what Sail does not read itself: "stop the music and set a timer".
+use ../core/fields { object }
+use ../core/protocol { RunningTimer, status_of }
+use ../core/timers/countdown { duration }
+use ../core/timers/plan { timer_title }
+use ../core/timers/timers { timer_steerings }
+use ./mcp { Daemon, Tool, field, one_of_these, takes }
+use json { Json, Nothing }
+use time
+
+fn _line(t: RunningTimer, now: num): text {
+  let stands =
+    if t.ringing { "rings now" }
+    else if let at = t.ends_at { "{duration(max(0, ((at - now) / 1000).ceil))} left, rings at {time.day(at).time}" }
+    else { "paused with {duration(((t.left ?? 0) / 1000).ceil)} left" }
+  "{t.id}: {timer_title(t)}, set to {duration(t.seconds)}, {stands}"
+}
+fn _list(status: Json): text {
+  let timers = (status_of(status) ?? fail "The daemon gave no status.").timers
+  if timers.empty { "No timer runs." } else { timers.map(t => _line(t, time.now())).join("\n") }
+}
+
+fn timer_tools(daemon: Daemon): [Tool] = [
+  Tool(
+    "list_timers", "Lists the timers that run on this computer, each with its id.", takes(),
+    args => "It is {time.day(time.now()).time}.\n{_list(daemon.call("status", Nothing))}", reads: true,
+  ),
+  Tool(
+    "set_timer", "Starts a timer that rings on this computer when its time is up.",
+    takes(
+      [
+        "seconds": field("integer", "How long, from 1 second to 24 hours."),
+        "name": field("string", "What it is for in a word or two, such as \"pasta\"."),
+      ],
+      ["seconds"],
+    ),
+    args => _list(daemon.call("setTimer", object(["seconds": args.things()["seconds"], "name": args.things()["name"]]))),
+  ),
+  Tool(
+    "change_timer", "Pauses a timer, lets it go on or stops it. Without an id, all of them.",
+    takes(["do": one_of_these(timer_steerings.keys), "id": field("string", "From list_timers.")], ["do"]),
+    args => _list(daemon.call("steerTimer", object(["do": args.things()["do"], "id": args.things()["id"]]))),
+  ),
+]

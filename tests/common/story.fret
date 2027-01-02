@@ -1,0 +1,75 @@
+// Plays a row of events through the state machine and keeps what it asked for.
+use ../../core/config { Config, machine_settings }
+use ../../core/machine/machine { step }
+use ../../core/machine/state { CaptureEnd, Answered, Asked, Effect, Event, Finished, FollowUp, Heard, Never, Rang, ReplyDone, ReplyGrows, Run, Settings, Speak, SpeechStarts, State, TalkOver }
+use ../../core/types { Ask, ForSail, Idea, NoEcho, Nobody, NotForSail, Opener, Question, Turn, Utterance, Verdict, Wake }
+
+/// The config as it is when nothing was written in it, without a voice.
+let settings = machine_settings(Config(), false, NoEcho)
+
+fn _ids(prefix: text): () => text { var n = 0; () => { n += 1; "{prefix}{n}" } }
+/// A state as it starts, which gives the ids `id1`, `id2` and so on.
+fn fresh(with: Settings = settings, muted = false) = State(copy(with), _ids("id"), muted: muted)
+/// The same, which reads its answers aloud.
+fn speaking(over: TalkOver = Never, follow_up: num = settings.follow_up): State {
+  let with = copy(settings)
+  with.speak = true
+  with.talk_over = over
+  with.follow_up = follow_up
+  fresh(with)
+}
+
+type At { now: num, event: Event }
+type Ran { turn: Turn, utterances: [int], resume: text?, unnamed: bool }
+type Story {
+  after: State
+  effects: [Effect]
+  /// The requests that went to the provider, and the last of them.
+  fn runs: [Ran] {
+    let out: [Ran] = []
+    for e in effects { match e { Run(turn, utterances, resume, unnamed) => out.add(Ran(turn, utterances, resume, unnamed)), else => {} } }
+    out
+  }
+  fn ran: Ran = runs().last ?? fail "nothing went to the provider"
+  fn spoken: [Effect] = effects.filter(e => match e { Speak(id, words, more, lang) => true, else => false })
+  /// The turns that ended.
+  fn finished: [Turn] {
+    let out: [Turn] = []
+    for e in effects { match e { Finished(turn) => out.add(turn), else => {} } }
+    out
+  }
+  fn questions: [Question] {
+    let out: [Question] = []
+    for e in effects { match e { Asked(question) => out.add(question), else => {} } }
+    out
+  }
+  fn answered = effects.any(e => match e { Answered(id, allow, reason, choice) => true, else => false })
+}
+fn _maybe(value: A?): A? = if let it = value { copy(it) } else { none }
+/// `copy` gives the same object for a class, so each part is copied by itself.
+fn _another(s: State, new_id: () => text) = State(
+  copy(s.settings), new_id, muted: s.muted, timers: copy(s.timers), phase: copy(s.phase), conversations: copy(s.conversations),
+  last_turn: _maybe(s.last_turn), recent: copy(s.recent), last_heard: _maybe(s.last_heard), routine: _maybe(s.routine),
+)
+/// What happens from a state on. The state itself stays as it is, so a test can go on from it in two ways.
+fn run(events: [At], start: State = fresh(), prefix = "id"): Story {
+  let after = _another(start, _ids(prefix))
+  let effects: [Effect] = []
+  for e in events { for effect in step(after, e.event, e.now) { effects.add(effect) } }
+  Story(after, effects)
+}
+/// Until when what is said goes on with the conversation.
+fn follows_until(s: State): num? = match s.phase { FollowUp(conversation, route, until) => until, else => none }
+
+// ---- what happens ----
+let for_sail: Verdict = ForSail(Ask, true, Wake, none, none)
+let only_called: Verdict = ForSail(Ask, false, Wake, none, none)
+let idea_opener: Verdict = ForSail(Idea, false, Opener, none, none)
+let ambient: Verdict = NotForSail(Nobody, none)
+fn heard(at: num, words: text, verdict: Verdict? = none, id = 1) = At(at, Heard(Utterance(id, words, at), verdict))
+fn silent(at: num) = At(at, Rang(CaptureEnd))
+fn grows(at: num, words: text, turn = "id1", session: text? = none) = At(at, ReplyGrows(turn, words, session))
+fn replied(at: num, words: text, session: text? = none, turn = "id1") = At(at, ReplyDone(turn, words, session))
+fn talks(at: num) = At(at, SpeechStarts)
+/// A question by voice that was sent.
+fn asks(words: text): [At] = [heard(0, words, for_sail), silent(1200)]

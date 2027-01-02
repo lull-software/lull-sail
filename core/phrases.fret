@@ -1,0 +1,118 @@
+// What short replies to Sail mean: stop, yes, no, thanks. Fixed phrases, without asking a model.
+use ./pattern { pattern }
+use ./text { normalize, phrase_list, words }
+use ./wake_name { WakeWords, greetings, is_name, name_words, without_name }
+
+fn _said(t: text, wake: WakeWords) = without_name(t, wake).join(" ")
+fn _without_greetings(t: text, wake: WakeWords) = without_name(t, wake).filter(w => !greetings.has(w))
+
+let _cancel = phrase_list(
+  "never mind, nevermind, cancel, cancel that, stop, forget it, forget that, laat maar, laat maar zitten, stop maar, vergeet het, " +
+    "vergeet het maar, annuleer, annuleren",
+)
+/// A short utterance that only says "never mind".
+fn is_cancel(t: text, wake: WakeWords): bool {
+  let rest = _without_greetings(t, wake)
+  rest.size <= 4 && _cancel.keys.any(c => "{rest.join(" ")} ".starts("{c} "))
+}
+
+let _hush = phrase_list(
+  "stop, stop it, stop please, please stop, stop talking, quiet, be quiet, hush, shh, shush, enough, thats enough, that is enough, " +
+    "shut up, cancel, never mind, nevermind, stop maar, hou op, hou maar op, stil, wees stil, genoeg, zo is het genoeg, laat maar, " +
+    "ophouden, zwijg",
+)
+/// "Stop" while Sail reads an answer aloud. The microphone hears Sail too, so the whole utterance must say stop, or end with the name and
+/// stop ("... Sail, stop"): an answer that merely contains the word must not cut itself off.
+fn is_hush(t: text, wake: WakeWords): bool {
+  if _hush.has(_once(_without_greetings(t, wake)).join(" ")) { return true }
+  let all = name_words(t)
+  var after = -1
+  for w, i in all { if is_name(w, wake) { after = i + 1 } }
+  after >= 0 && _hush.has(_once(all.cut(after)).join(" "))
+}
+/// "Stop stop stop" is one stop.
+fn _once(all: [text]) = all.filter((w, i) => i == 0 || w != all[i - 1])
+
+/// A "stop" that came with a piece of Sail's own voice: the last words, and Sail did not say them.
+fn ends_in_hush(t: text, said: text): bool {
+  let heard = _once(words(t))
+  let own = " {normalize(said)} "
+  for i in 0..heard.size {
+    let end = heard.cut(i).join(" ")
+    if _hush.has(end) && !own.has(" {end} ") { return true }
+  }
+  false
+}
+
+/// Sounds a listener makes without asking anything. "Yes" and "no" are left out: they may answer.
+let _listening = phrase_list(
+  "uh huh, aha, yeah, yep, ok, okay, right, sure, i see, got it, ja, jaja, oke, okee, nou, goed",
+)
+/// A hum, however the speech model spells it: "Mhm" comes back as "M Hm." too.
+let _hum = pattern("^(?:[mh]+|h?u+h*|u+m+|a+h+|o+h+|e+r*m*)$")
+fn is_listening(t: text, wake: WakeWords): bool {
+  var rest = without_name(t, wake).filter(w => !_hum.fits(w)).join(" ")
+  while rest != "" {
+    let sound = _listening.keys.pick(b => "{rest} ".starts("{b} ")) ?? return false
+    rest = rest.cut(sound.size).trim
+  }
+  true
+}
+
+/// What the microphone hears is Sail's own voice.
+fn is_echo(t: text, said: text): bool {
+  let heard = words(t)
+  let own = words(said)
+  heard.count(w => own.has(w)) >= 0.7 * heard.size
+}
+
+let _closers = phrase_list(
+  "thanks, thank you, thanks a lot, thank you very much, cool, great, perfect, okay, ok, nice, awesome, got it, all right, alright, " +
+    "oke, dank je, dank je wel, dankjewel, dank u, dank u wel, bedankt, bedankt hoor, top, super, prima, mooi zo",
+)
+/// "Thanks" after an answer: the conversation is over, nothing goes to the provider.
+fn is_closer(t: text, wake: WakeWords) = _closers.has(_said(t, wake))
+
+// The whole utterance must be the answer. A "yes" inside other talk does not approve anything, and neither does a bare "okay" or "sure",
+// which people say to each other all the time.
+let _yes = phrase_list(
+  "yes, yeah, yep, yes please, yes do it, yeah do it, do it, go ahead, go for it, allow it, approve, confirm, start it, send it, ja, " +
+    "ja graag, ja hoor, ja zeker, ja doe maar, ja doe het maar, ja ga je gang, ja dat mag, ja is goed, doe maar, doe het maar, " +
+    "ga je gang, akkoord",
+)
+let _no = phrase_list(
+  "no, nope, none, none of them, none of these, geen, geen van die, geen van allemaal, nah, no thanks, no thank you, dont, " +
+    "dont do it, do not, deny, not now, nee, ne, nein, nee hoor, nee dank je, nee bedankt, nee niet doen, nee laat maar, " +
+    "nee liever niet, niet doen, liever niet",
+)
+fn is_yes(t: text, wake: WakeWords) = _yes.has(_said(t, wake))
+fn is_no(t: text, wake: WakeWords) = _no.has(_said(t, wake))
+
+let _choices = [
+  ["1", "one", "first", "1st", "een", "eerste"],
+  ["2", "two", "second", "2nd", "twee", "tweede"],
+  ["3", "three", "third", "3rd", "drie", "derde"],
+  ["4", "four", "fourth", "4th", "vier", "vierde"],
+  ["5", "five", "fifth", "5th", "vijf", "vijfde"],
+  ["6", "six", "sixth", "6th", "zes", "zesde"],
+]
+let _around_a_choice = [
+  "^(yes|yeah|ja) ", "^(the|this|that|de|het|die|dat) ", "^(number|option|file|nummer|optie|bestand) ", " (please|graag)$",
+  " (one|file|option|bestand|optie)$",
+].map(p => pattern(p))
+/// Which of the listed choices "the second one" or "number two" picks, from 1.
+fn picked_choice(t: text, wake: WakeWords): int? {
+  var said = _said(t, wake)
+  for around in _around_a_choice { said = around.replace(said, hit => "") }
+  for names, i in _choices { if names.has(said) { return i + 1 } }
+  none
+}
+
+let _send = phrase_list(
+  "thats it, that is it, send it, send, over, dat was het, dat is het, verstuur, verstuur maar",
+)
+/// An utterance that ends with "that's it": send the request now instead of waiting.
+fn ends_with_send(t: text): bool {
+  let said = " {normalize(t)}"
+  _send.keys.any(s => said.ends(" {s}"))
+}

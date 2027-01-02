@@ -1,0 +1,48 @@
+// Writes down one press of the button on a phone. The sound comes in parts, because a line on the socket has a limit, and is dropped as
+// soon as it is written down.
+use ../core/protocol { Written }
+use ./lines { Gives, Said, refused }
+
+let most_seconds = 60
+let _MOST_BYTES = most_seconds * 16000 * 2
+/// Parts that nobody finishes are dropped after this long.
+let _UNFINISHED_MS = 30000
+
+class Dictation {
+  transcribe: (bytes) => text
+  _parts: [bytes] = []
+  _size = 0
+  _busy = false
+  /// Counts up with each part, so that only the last one starts the clock.
+  _round = 0
+
+  fn drop {
+    _round++
+    _parts = []
+    _size = 0
+  }
+  fn _refuse(code: text, why: text): Said {
+    drop()
+    refused(code, why)
+  }
+  /// Gives the words, or none while `more` is to come.
+  fn add(sound: bytes, more: bool): Said {
+    if _busy { return _refuse("busy", "Sail is still writing down the last one.") }
+    if _size + sound.size > _MOST_BYTES { return _refuse("too_long", "At most {most_seconds} seconds of sound.") }
+    _parts.add(sound)
+    _size += sound.size
+    _round++
+    if more {
+      let mine = _round
+      start { sleep(_UNFINISHED_MS); if mine == _round { drop() } }
+      return Gives(Written(none))
+    }
+    let all = join_bytes(_parts)
+    drop()
+    if all.size == 0 { return Gives(Written("")) }
+    _busy = true
+    let words = try transcribe(all) catch why { _busy = false; fail why }
+    _busy = false
+    Gives(Written(words))
+  }
+}

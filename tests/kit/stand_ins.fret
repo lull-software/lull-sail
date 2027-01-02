@@ -1,0 +1,35 @@
+// Programs that stand in for the ones of PipeWire, in a folder of their own that is all there is on the PATH.
+use files
+use system
+
+/// The folder. A test that swaps `system.env` makes its `bin` the PATH.
+fn new_folder: text {
+  let folder = files.temporary()
+  files.make_folder("{folder}/bin")
+  folder
+}
+fn stand_in(folder: text, name: text, script: text) {
+  files.write("{folder}/bin/{name}", "#!/bin/sh\n{script}\n")
+  system.run("chmod 755 {folder}/bin/{name}")
+}
+fn why(do: () => T): text = try { do(); "it did not fail" } catch why { why }
+/// Looks again until it is so, for at most three seconds.
+fn until(so: () => bool) {
+  for _ in 0..60 {
+    if so() { return }
+    sleep(50)
+  }
+  fail "it never became so"
+}
+/// Whether the program whose number is in a file still runs.
+fn alive(pid: text) = system.run("kill -0 {files.read(pid).trim}").code == 0
+/// Samples of one level, from -1 to 1.
+fn tone(level: num, samples: int): bytes {
+  let n = (level * 32767).round
+  let out = new_bytes(2 * samples)
+  for i in 0..samples {
+    out[2 * i] = n & 255
+    out[2 * i + 1] = n >> 8 & 255
+  }
+  out
+}

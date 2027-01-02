@@ -1,0 +1,152 @@
+// The models that write speech down.
+use ./audio { silence, wav }
+use ./models { is_installed, model, model_file }
+use ./paths
+use ./programs { last_words, launch_tied, on_path }
+use ./sherpa
+use files
+use json
+use line { Line }
+use line
+use secret { random_bytes }
+
+/// Which model listens. `Inside` is one that runs in Sail itself: "moonshine-tiny-en", "moonshine-base-en" or "parakeet-v3".
+type Ear = Inside(model: text, threads: int) | Whisper(model: text, threads: int, language: text = "auto", server: text = "whisper-server") {
+  /// For the status line, such as "moonshine-tiny-en" or "whisper.cpp large-v3-turbo".
+  fn label = match self {
+    Inside(m, _) => m
+    Whisper(m, _, _, _) => "whisper.cpp {m.replace("whisper-", "")}"
+  }
+  fn model_id = match self {
+    Inside(m, _) => m
+    Whisper(m, _, _, _) => m
+  }
+}
+type Engine {
+  label: text
+  transcribe: (bytes) => text
+  close: () => nothing
+}
+
+/// Things speech models write for noise or silence. A transcript that is only one of these is dropped.
+let _HALLUCINATIONS = [
+  "you",
+  "thank you",
+  "thanks",
+  "thank you for watching",
+  "thanks for watching",
+  "bye",
+  "blank audio",
+  "music",
+  "silence",
+  "applause",
+  "laughter",
+]
+fn clean_transcript(t: text): text {
+  let words = _without(_without(t, "[", "]"), "(", ")").replace("♪", " ").replace("♫", " ")
+  let plain = ["\n", "\r", "\t"].fold(words, (t, c) => t.replace(c, " ")).split(" ").filter(w => w != "").join(" ")
+  let key = plain.lower.split("").filter(c => c == " " || c >= "a" && c <= "z").join().trim
+  if key == "" || _HALLUCINATIONS.has(key) { "" } else { plain }
+}
+fn _without(t: text, open: text, close: text): text {
+  let from = t.find(open) ?? return t
+  let length = t.cut(from).find(close) ?? return t
+  "{t.cut(0, from)} {_without(t.cut(from + length + 1), open, close)}"
+}
+
+/// Loads a model. `names` are what Sail is called.
+fn open(ear: Ear, names: [text]): Engine {
+  let id = ear.model_id()
+  if !is_installed(id) { fail "The {id} model is not installed. Run: lull-sail setup" }
+  match ear {
+    Inside(_, threads) => _inside(id, threads)
+    Whisper(_, threads, language, server) => _whisper(ear.label(), id, threads, language, server, names)
+  }
+}
+/// Loads the model on first use and closes it after a quiet spell. The request model only runs when someone asks something, so it should not
+/// hold memory or a GPU the rest of the time.
+fn lazy(ear: Ear, names: [text], idle_ms: num = 600000): Engine {
+  var engine: job<Engine>? = none
+  var used = 0
+  let close = () => {
+    if let e = engine { start { try { e.wait.close() } catch { none } } }
+    engine = none
+  }
+  let transcribe = (sound: bytes) => {
+    used++
+    let mine = used
+    let current = engine ?? start { open(ear, names) }
+    engine = current
+    let text = try { current.wait.transcribe(sound) } catch why {
+      if engine == current { close() }
+      fail why
+    }
+    start { sleep(idle_ms); if used == mine { close() } }
+    text
+  }
+  Engine(ear.label(), transcribe, close)
+}
+
+fn _inside(id: text, threads: int): Engine {
+  let folder = model(id).folder()
+  let parakeet = id == "parakeet-v3"
+  let writer = if parakeet { sherpa.parakeet(sherpa.library(), folder, threads) } else { sherpa.moonshine(sherpa.library(), folder, threads) }
+  // The voice detector cuts right at the first and last sound. Parakeet then writes nothing for some clips and loses the first word of others,
+  // often the name. Moonshine gets worse with silence.
+  let edge = silence(if parakeet { 0.1 } else { 0 })
+  Engine(id, sound => clean_transcript(writer.write(join_bytes([edge, sound, edge]))), () => writer.close())
+}
+
+/// whisper.cpp's server on a private Unix socket. It keeps the model loaded, on the GPU when it has one.
+fn _whisper(label: text, id: text, threads: int, language: text, server: text, names: [text]): Engine {
+  let program = on_path(server) ?? fail "whisper-server was not found ({server}). Install whisper.cpp or set request.server in the config."
+  let folder = files.folder_of(paths.socket())
+  paths.make_private(folder)
+  let at = "{folder}/whisper-{random_bytes(4).hex}.sock"
+  let file = model_file(id, model(id).files[0].name)
+  let p = launch_tied([program, "-m", file, "-t", "{threads}", "-l", language, "-nt", "--host", at])
+  start last_words(p.out)
+  start last_words(p.err)
+  let close = () => {
+    p.typed.close()
+    files.remove(at)
+  }
+  var tries = 0
+  while (try { _ask(at, "GET", "/").status } else 0) != 200 {
+    if !p.running { close(); fail "whisper-server exited while starting" }
+    tries++
+    if tries > 600 { close(); fail "whisper-server did not start within 30 s" }
+    sleep(50)
+  }
+  // Spelling the names out steers Whisper toward "Sail" instead of "sale".
+  let prompt = "{names.map(n => "{n.cut(0, 1).upper}{n.cut(1)}").join(", ")}."
+  let transcribe = (sound: bytes) => {
+    let mark = "lull-sail-{random_bytes(8).hex}"
+    let fields = ["response_format": "json", "temperature": "0", "language": language, "prompt": prompt]
+    let part = "--{mark}\r\nContent-Disposition: form-data; name="
+    let head = fields.keys.map(k => "{part}\"{k}\"\r\n\r\n{fields[k] ?? ""}\r\n").join()
+    let file = "{part}\"file\"; filename=\"speech.wav\"\r\nContent-Type: audio/wav\r\n\r\n"
+    let body = join_bytes(["{head}{file}".bytes, wav(sound), "\r\n--{mark}--\r\n".bytes])
+    let r = _ask(at, "POST", "/inference", "multipart/form-data; boundary={mark}", body)
+    if r.status != 200 { fail "whisper-server answered {r.status}: {r.body.cut(0, 200)}" }
+    clean_transcript(json.read(r.body).words("text") ?? "")
+  }
+  Engine(label, transcribe, close)
+}
+
+type _Answer { status: int, body: text }
+/// Asks a web server that listens at a path on this computer, which `web` cannot.
+fn _ask(at: text, method: text, page: text, kind: text = "", body: bytes = new_bytes(0)): _Answer {
+  let l = line.reach(at)
+  let late = start { sleep(30000); l.close() }
+  let answer = try { _talk(l, method, page, kind, body) } catch why { l.close(); fail why }
+  l.close()
+  answer
+}
+fn _talk(l: Line, method: text, page: text, kind: text, body: bytes): _Answer {
+  l.say("{method} {page} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\nContent-Type: {kind}\r\nContent-Length: {body.size}\r\n\r\n".bytes)
+  l.say(body)
+  let head = (l.until("\r\n\r\n") ?? fail "whisper-server hung up").text.lines
+  let size = head.pick(h => h.lower.starts("content-length:"))?.split(":").last?.trim.int ?? 0
+  _Answer(head[0].split(" ").at(1)?.int ?? 0, (l.take(size) ?? fail "whisper-server hung up").text)
+}

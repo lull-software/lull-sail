@@ -1,0 +1,158 @@
+// The always-on part. A loudness gate in front of Silero VAD: frames well under the room's noise floor never reach the model, so a quiet room
+// costs almost nothing.
+use ./audio { frame_bytes, sample }
+use ./sherpa
+
+/// Frames kept while the gate is shut, so the start of a word is not cut off (256 ms).
+let _PRE_ROLL = 8
+/// Frames the gate stays open after the last loud one, so the VAD hears the speech end (800 ms).
+let _HANGOVER = 25
+/// How far above the noise floor a frame must be to open the gate.
+let _OPEN_DB = 9.0
+/// Below this a frame is silence, whatever the floor says.
+let _MIN_DB = -62.0
+/// Silence after which the speech so far is passed on, in case that was all of it.
+let _PAUSE_S = 0.1
+/// What is kept from before the VAD is sure of speech: it takes 250 ms, plus some of the room.
+let _LEAD_FRAMES = 14
+/// The silence that ends a word, of which this much is left out again (320 ms).
+let _TAIL_FRAMES = 10
+/// Longer speech is no short order, so it is not passed on at a pause (5 s).
+let _MAX_AHEAD_FRAMES = 156
+
+/// What finds speech in frames.
+type Detector {
+  accept: (bytes) => nothing
+  /// Somebody speaks now.
+  speaks: () => bool
+  /// The next stretch of speech that is over.
+  next: () => bytes?
+  flush: () => nothing
+  reset: () => nothing
+}
+/// Silero VAD from a file. It ends speech after `silence` seconds without it, and drops speech shorter than `speech`.
+fn silero(model: text): (num, num) => Detector {
+  (silence, speech) => {
+    let v = sherpa.vad(sherpa.library(), model, silence, speech)
+    Detector(f => v.accept(f), () => v.speaks(), () => v.next(), () => v.flush(), () => v.reset())
+  }
+}
+
+/// How loud a frame is, in dB under the loudest there is.
+fn loudness(frame: bytes): num {
+  let n = div(frame.size, 2)
+  var sum = 0
+  for i in 0..n {
+    let s = sample(frame, i)
+    sum += s * s
+  }
+  10 * log(sum / n / 1073741824 + 0.000000000001) / log(10)
+}
+
+/// Starts to listen. `detector` makes one that ends speech after so many seconds of silence, and drops speech shorter than so many.
+fn listener(detector: (num, num) => Detector, on_speech_start: () => nothing, on_segment: (bytes) => nothing, on_pause: ((bytes) => nothing)? = none, on_go_on: () => nothing = () => {}): Listener {
+  Listener(on_speech_start, on_segment, on_pause, on_go_on, sentences: detector(0.5, 0.25), word: () => detector(0.5, 0.1), pauses: if on_pause == none { none } else { detector(_PAUSE_S, 0.1) })
+}
+class Listener {
+  on_speech_start: () => nothing
+  on_segment: (bytes) => nothing
+  /// The speaker paused. It gets the speech so far, and either `on_go_on` or `on_segment` follows.
+  on_pause: ((bytes) => nothing)?
+  on_go_on: () => nothing
+  sentences: Detector
+  word: () => Detector
+  pauses: Detector?
+  /// Somebody speaks, until half a second after the last of it.
+  speaking = false
+  /// Speech right now, without that half second.
+  voiced = false
+  /// How many frames came in, and how many of them the loudness gate let through to the VAD.
+  frames = 0
+  vad_frames = 0
+  segments = 0
+  noise_floor_db = -50.0
+  _words: Detector? = none
+  _for_words = false
+  _so_far: [bytes] = []
+  _pre_roll: [bytes] = []
+  _extra_db = 0.0
+  _open_for = 0
+
+  fn _vad: Detector = if _for_words { _words ?? sentences } else { sentences }
+  fn push(frame: bytes) {
+    frames++
+    let db = loudness(frame)
+    let loud = db > max(noise_floor_db + _OPEN_DB + _extra_db, _MIN_DB)
+    // Follow the floor down at once and up slowly, only while nobody talks.
+    if !speaking && !loud { noise_floor_db = if db < noise_floor_db { db } else { noise_floor_db + 0.02 * (db - noise_floor_db) } }
+    if loud { _open_for = _HANGOVER }
+    if _open_for > 0 || speaking {
+      if _open_for > 0 { _open_for-- }
+      while let before = _pre_roll.take(0) { _feed(before) }
+      _feed(frame)
+    } else {
+      _pre_roll.add(frame)
+      if _pre_roll.size > _PRE_ROLL { _pre_roll.take(0) }
+    }
+  }
+  fn _feed(frame: bytes) {
+    vad_frames++
+    let vad = _vad()
+    vad.accept(frame)
+    let now = vad.speaks()
+    let started = now && !speaking
+    if started { on_speech_start() }
+    speaking = now
+    if _so_far.size <= _MAX_AHEAD_FRAMES { _so_far.add(frame) }
+    var ended = vad.next()
+    // The VAD cuts the first sound off a word, so a word comes with the sound from just before it.
+    if _for_words && ended != none && _so_far.size <= _MAX_AHEAD_FRAMES { ended = join_bytes(_so_far.cut(0, -_TAIL_FRAMES)) }
+    if !speaking { _so_far = _so_far.cut(-_LEAD_FRAMES) }
+    if let p = pauses { _listen_for_pause(p, frame, started) }
+    while let sound = ended {
+      _said(sound)
+      ended = vad.next()
+    }
+  }
+  fn _said(sound: bytes) {
+    segments++
+    on_segment(sound)
+  }
+  fn _listen_for_pause(pauses: Detector, frame: bytes, started: bool) {
+    pauses.accept(frame)
+    while pauses.next() != none {}
+    let was = voiced
+    voiced = pauses.speaks()
+    if !speaking || started || voiced == was { return }
+    if voiced { on_go_on() } else if _so_far.size <= _MAX_AHEAD_FRAMES { if let f = on_pause { f(join_bytes(_so_far)) } }
+  }
+  /// Ends any speech in progress, as at the end of a file.
+  fn flush {
+    let vad = _vad()
+    vad.flush()
+    speaking = false
+    _so_far = []
+    while let sound = vad.next() { _said(sound) }
+  }
+  /// Forgets what was heard so far.
+  fn reset {
+    _vad().reset()
+    pauses?.reset()
+    voiced = false
+    _so_far = []
+    _pre_roll.clear()
+    _open_for = 0
+    speaking = false
+  }
+  /// Listens for single words, such as "skip". The VAD drops the shortest and cuts the first sound off others, so shorter ones count too, and
+  /// each comes with the sound from just before it.
+  fn for_words(on: bool) {
+    if on == _for_words { return }
+    if on && _words == none { _words = word() }
+    _for_words = on
+    _vad().reset()
+    speaking = false
+  }
+  /// Asks this many dB more of a frame to open the gate.
+  fn raise(db: num) { _extra_db = db }
+}

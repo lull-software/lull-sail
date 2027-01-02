@@ -1,0 +1,648 @@
+// The daemon's API: JSON objects, one per line, over a Unix socket only the user can open. The app, the bar widget, the CLI and, for a
+// part of it, a paired phone use it. What goes over it is in docs/protocol.md. Readers ignore the fields that they don't know.
+use ./config
+use ./config { Config }
+use ./fields { all_words, is_object, name_of, number_or_null, object, one_of, shown, texts, whole, whole_from, words_or_null }
+use ./provider_models { ProviderModel, model_of }
+use ./routines/routine { OwnCommand, routines_json }
+use ./routines/steering { Steering, steerings }
+use ./servers/check { ServerCheck, check_of }
+use ./servers/server { McpServer, is_server_name, servers_json, servers_of }
+use ./text { on_one_line, units }
+use ./timers/timers { TimerSteering, is_timer_time, longest_timer_name, most_timer_seconds, timer_steerings }
+use ./types { Ask, Provider, Question, Route, Turn, TurnRecord, providers, question_of, record_of, routes, turn_of }
+use json
+use json { Json, Many, Nothing, Number, Things, Words, Yes }
+
+let protocol_version = 1
+/// The longest line either side may send, in bytes.
+let longest_line = 256 * 1024
+let _longest_request = 8000
+
+/// Something the user may need to fix, such as a missing model, or why a request was refused.
+type Problem {
+  code: text
+  message: text
+  fn json: Json = object(["code": Words(code), "message": Words(message)])
+}
+fn _problem(value: Json): Problem = Problem(value.words("code") ?? "failed", value.words("message") ?? "")
+fn _list(value: Json, one: (Json) => T?): [T] {
+  let out: [T] = []
+  for v in value.list() { if let t = one(v) { out.add(t) } }
+  out
+}
+
+// ---- the status ----
+type PhaseName = Listening | Capturing | Thinking | FollowUp | Talking
+let phases: [text: PhaseName] = ["listening": Listening, "capturing": Capturing, "thinking": Thinking, "followup": FollowUp, "talking": Talking]
+
+type Stats {
+  started_at = 0.0
+  /// Audio received, and audio the loudness gate passed on to voice detection, in seconds. The rest cost almost nothing.
+  audio_seconds = 0.0
+  vad_seconds = 0.0
+  /// Stretches of speech that were written down.
+  utterances = 0
+  speech_seconds = 0.0
+  /// Utterances the gate sent on.
+  gated = 0
+  /// Utterances that needed the local model.
+  model_calls = 0
+  /// Requests sent to a provider.
+  turns = 0
+  /// The daemon's own CPU time since it started, and its share of one core over the last minute.
+  cpu_seconds = 0.0
+  cpu_percent = 0.0
+  rss_mb = 0.0
+  fn json: Json = object([
+    "startedAt": Number(started_at), "audioSeconds": Number(audio_seconds), "vadSeconds": Number(vad_seconds), "utterances": Number(utterances),
+    "speechSeconds": Number(speech_seconds), "gated": Number(gated), "modelCalls": Number(model_calls), "turns": Number(turns),
+    "cpuSeconds": Number(cpu_seconds), "cpuPercent": Number(cpu_percent), "rssMb": Number(rss_mb),
+  ])
+}
+fn _stats(value: Json): Stats {
+  let n = (name: text) => value.number(name) ?? 0
+  Stats(
+    n("startedAt"), n("audioSeconds"), n("vadSeconds"), n("utterances").round, n("speechSeconds"), n("gated").round, n("modelCalls").round,
+    n("turns").round, n("cpuSeconds"), n("cpuPercent"), n("rssMb"),
+  )
+}
+
+/// The request that is being taken down, as heard so far.
+type DraftShown { route: Route, text: text }
+/// One of the user's own commands, while Sail carries it out.
+type RunningRoutine {
+  name: text
+  /// The step it is at, from 1, out of `steps`.
+  step: int
+  steps: int
+  /// The step in a few words.
+  label: text
+  /// When the time of this step is up, in ms since 1970. None when it has none, or is paused.
+  ends_at: num? = none
+  /// How much of that time is left while it is paused, in ms.
+  left: num? = none
+  /// How long this step takes in all.
+  seconds: int? = none
+  paused = false
+  /// It goes on once the user says that they are ready, or with `next`.
+  waiting = false
+  /// It has an exercise in it, so the user steers it by voice without the name.
+  workout = false
+  set: SetShown? = none
+  /// What comes after this in a few words, or none when this is the end.
+  next: text? = none
+  fn json: Json = object([
+    "name": Words(name), "step": Number(step), "steps": Number(steps), "label": Words(label), "endsAt": number_or_null(ends_at),
+    "left": number_or_null(left), "seconds": number_or_null(seconds), "paused": Yes(paused), "waiting": Yes(waiting), "workout": Yes(workout),
+    "set": if let s = set { object(["at": Number(s.at), "of": Number(s.of), "each": Words(s.each)]) } else { Nothing },
+    "next": words_or_null(next),
+  ])
+}
+/// The set of an exercise it is at, from 1. `each` is what one set takes: "12 reps".
+type SetShown { at: int, of: int, each: text }
+fn _routine(value: Json): RunningRoutine? {
+  if !is_object(value) { return none }
+  let count = (name: text) => (value.number(name) ?? 0).round
+  RunningRoutine(
+    value.words("name") ?? "", count("step"), count("steps"), value.words("label") ?? "", value.number("endsAt"), value.number("left"),
+    value.number("seconds")?.round, value.yes("paused") ?? false, value.yes("waiting") ?? false, value.yes("workout") ?? false,
+    if value.at("set").there() { SetShown(count("set/at"), count("set/of"), value.words("set/each") ?? "") } else { none }, value.words("next"),
+  )
+}
+
+/// A timer the user set.
+type RunningTimer {
+  id: text
+  /// What it is for.
+  name: text?
+  /// What it was set to.
+  seconds: int
+  /// When its time is up, in ms since 1970. None while it is paused.
+  ends_at: num?
+  /// How much time is left while it is paused, in ms.
+  left: num?
+  /// Its time is up, and it rings until it is stopped or for a minute.
+  ringing: bool
+  fn json: Json = object([
+    "id": Words(id), "name": words_or_null(name), "seconds": Number(seconds), "left": number_or_null(left), "endsAt": number_or_null(ends_at),
+    "ringing": Yes(ringing),
+  ])
+}
+fn _timer(value: Json): RunningTimer? = RunningTimer(
+  value.words("id") ?? return none, value.words("name"), (value.number("seconds") ?? 0).round, value.number("endsAt"), value.number("left"),
+  value.yes("ringing") ?? false,
+)
+
+/// Whose voice Sail learns.
+type Speaking = Me | Other
+let speakers: [text: Speaking] = ["me": Me, "other": Other]
+/// Whether Sail answers only the user. No sound, no words and no voiceprint, only numbers.
+type MyVoice {
+  only = false
+  /// Sail knows the user's voice, and one it must never take for it.
+  taught = false
+  other = false
+  /// The user is reading sentences out.
+  teaching: Teaching? = none
+  /// The last speech Sail compared.
+  last: Compared? = none
+  fn json: Json = object([
+    "only": Yes(only), "taught": Yes(taught), "other": Yes(other),
+    "teaching": if let t = teaching { object(["who": Words(name_of(speakers, t.who)), "done": Number(t.done), "total": Number(t.total)]) } else { Nothing },
+    "last": if let l = last { object(["score": Number(l.score), "match": Yes(l.fits), "at": Number(l.at)]) } else { Nothing },
+  ])
+}
+type Teaching { who: Speaking, done: int, total: int }
+/// `score` is up to 1, and `fits` says that Sail took it for the user.
+type Compared { score: num, fits: bool, at: num }
+fn _my_voice(value: Json): MyVoice {
+  let count = (name: text) => (value.number(name) ?? 0).round
+  MyVoice(
+    value.yes("only") ?? false, value.yes("taught") ?? false, value.yes("other") ?? false,
+    if let who = one_of(speakers, value.at("teaching/who")) { Teaching(who, count("teaching/done"), count("teaching/total")) } else { none },
+    if let score = value.number("last/score") { Compared(score, value.yes("last/match") ?? false, value.number("last/at") ?? 0) } else { none },
+  )
+}
+
+/// The models in use. `voice` is the model and voice that read answers aloud, or none when answers are not read.
+type EnginesShown { listen: text, request: text?, gate: text?, voice: text? }
+/// A model the daemon is downloading, in bytes.
+type Download { model: text, done: num, total: num }
+
+type Status {
+  version: text
+  protocol = protocol_version
+  pid: int
+  name: text
+  muted: bool
+  /// Someone is talking right now. Never says what.
+  speaking: bool
+  phase: PhaseName
+  route: Route?
+  provider: Provider
+  draft: DraftShown?
+  /// The turn in progress, or else the last one.
+  turn: Turn?
+  question: Question?
+  routine: RunningRoutine?
+  /// The user's timers, the one that is up first at the top.
+  timers: [RunningTimer]
+  my_voice: MyVoice
+  /// How many phones are paired, and how many are connected now.
+  paired: int
+  connected: int
+  problems: [Problem]
+  engines: EnginesShown
+  download: Download?
+  stats: Stats
+  fn json: Json = object([
+    "version": Words(version), "protocol": Number(protocol), "pid": Number(pid), "name": Words(name), "muted": Yes(muted), "speaking": Yes(speaking),
+    "phase": Words(name_of(phases, phase)), "route": if let r = route { Words(name_of(routes, r)) } else { Nothing },
+    "provider": Words(name_of(providers, provider)),
+    "draft": if let d = draft { object(["route": Words(name_of(routes, d.route)), "text": Words(d.text)]) } else { Nothing },
+    "turn": if let t = turn { t.json } else { Nothing }, "question": if let q = question { q.json } else { Nothing },
+    "routine": if let r = routine { r.json } else { Nothing }, "timers": Many(timers.map(t => t.json)), "myVoice": my_voice.json,
+    "phones": object(["paired": Number(paired), "connected": Number(connected)]), "problems": Many(problems.map(p => p.json)),
+    "engines": object([
+      "listen": Words(engines.listen), "request": words_or_null(engines.request), "gate": words_or_null(engines.gate), "voice": words_or_null(engines.voice),
+    ]),
+    "download": if let d = download { object(["model": Words(d.model), "done": Number(d.done), "total": Number(d.total)]) } else { Nothing },
+    "stats": stats.json,
+  ])
+}
+fn status_of(value: Json): Status? {
+  let count = (name: text) => (value.number(name) ?? 0).round
+  Status(
+    version: value.words("version") ?? "", protocol: count("protocol"), pid: count("pid"), name: value.words("name") ?? "Sail", muted: value.yes("muted") ?? return none,
+    speaking: value.yes("speaking") ?? false, phase: one_of(phases, value.at("phase")) ?? return none, route: one_of(routes, value.at("route")),
+    provider: one_of(providers, value.at("provider")) ?? return none,
+    draft: if let route = one_of(routes, value.at("draft/route")) { DraftShown(route, value.words("draft/text") ?? "") } else { none },
+    turn: turn_of(value.at("turn")), question: question_of(value.at("question")), routine: _routine(value.at("routine")),
+    timers: _list(value.at("timers"), _timer), my_voice: _my_voice(value.at("myVoice")), paired: count("phones/paired"), connected: count("phones/connected"),
+    problems: value.list("problems").map(_problem),
+    engines: EnginesShown(value.words("engines/listen") ?? "", value.words("engines/request"), value.words("engines/gate"), value.words("engines/voice")),
+    download: if let model = value.words("download/model") { Download(model, value.number("download/done") ?? 0, value.number("download/total") ?? 0) } else { none },
+    stats: _stats(value.at("stats")),
+  )
+}
+
+// ---- other answers ----
+/// An output device: a PipeWire sink.
+type Speaker {
+  /// The node name, as `speakers` in the config holds it.
+  name: text
+  /// The name people know it by.
+  description: text
+  /// It is the system's output right now.
+  default: bool
+  /// False for a picked device that is not there now, such as a speaker that is switched off.
+  connected: bool
+  fn json: Json = object(["name": Words(name), "description": Words(description), "default": Yes(default), "connected": Yes(connected)])
+}
+fn speaker_of(value: Json): Speaker? =
+  Speaker(value.words("name") ?? return none, value.words("description") ?? "", value.yes("default") ?? false, value.yes("connected") ?? false)
+
+/// A T3 Code thread, as `t3 thread list` describes it.
+type T3Thread {
+  id: text
+  title: text
+  /// The title of its project in T3 Code.
+  project: text
+  /// As T3 Code says it, such as `running`, `idle`, `completed`, `failed` or `interrupted`.
+  status: text
+  /// The agent asked the user something and waits for the answer.
+  waiting_for_input: bool
+  /// The user marked it done.
+  settled: bool
+  snoozed: bool
+  updated_at: num
+  /// Opens the thread in T3 Code. Always https.
+  link: text?
+  fn json: Json = object([
+    "id": Words(id), "title": Words(title), "project": Words(project), "status": Words(status), "waitingForInput": Yes(waiting_for_input),
+    "settled": Yes(settled), "snoozed": Yes(snoozed), "updatedAt": Number(updated_at), "link": words_or_null(link),
+  ])
+}
+fn thread_of(value: Json): T3Thread? = T3Thread(
+  value.words("id") ?? return none, value.words("title") ?? "", value.words("project") ?? "", value.words("status") ?? "", value.yes("waitingForInput") ?? false,
+  value.yes("settled") ?? false, value.yes("snoozed") ?? false, value.number("updatedAt") ?? 0, value.words("link"),
+)
+
+/// A phone that may reach Sail over the network.
+type Phone {
+  id: text
+  name: text
+  added_at: num
+  connected: bool
+  fn json: Json = object(["id": Words(id), "name": Words(name), "addedAt": Number(added_at), "connected": Yes(connected)])
+}
+fn phone_of(value: Json): Phone? = Phone(value.words("id") ?? return none, value.words("name") ?? "", value.number("addedAt") ?? 0, value.yes("connected") ?? false)
+
+type PhoneCommands {
+  /// The user's own commands that are on.
+  routines: [text: OwnCommand]
+  /// What Sail is called.
+  names: [text]
+  /// The model the PC tells commands apart with, or none while it has none.
+  model: text?
+  /// The PC's clock, which `ends_at` in a running command follows.
+  now: num
+  fn json: Json = object(["routines": routines_json(routines), "names": all_words(names), "model": words_or_null(model), "now": Number(now)])
+}
+
+/// What pairs one phone, once, until `expires_at`. Show it to nobody else.
+type PairingInvite {
+  /// To type by hand, with one of `hosts`.
+  code: text
+  /// What the QR code holds: the code and every address.
+  qr: text
+  hosts: [text]
+  port: int
+  expires_at: num
+  /// The command that opens the port, when the firewall looks closed.
+  firewall: text?
+  fn json: Json = object([
+    "code": Words(code), "qr": Words(qr), "hosts": all_words(hosts), "port": Number(port), "expiresAt": Number(expires_at), "firewall": words_or_null(firewall),
+  ])
+}
+fn invite_of(value: Json): PairingInvite? = PairingInvite(
+  value.words("code") ?? return none, value.words("qr") ?? "", texts(value.at("hosts")) ?? [], (value.number("port") ?? 0).round,
+  value.number("expiresAt") ?? 0, value.words("firewall"),
+)
+
+/// Something that was said before the request Sail works on.
+type RecentSpeech {
+  seconds_before: int
+  text: text
+  fn json: Json = object(["secondsBefore": Number(seconds_before), "text": Words(text)])
+}
+fn recent_of(value: Json): RecentSpeech? = RecentSpeech((value.number("secondsBefore") ?? return none).round, value.words("text") ?? return none)
+
+type ConfigInfo {
+  path: text
+  config: Config
+  problems: [text]
+  fn json: Json = object(["path": Words(path), "config": config.json, "problems": all_words(problems)])
+}
+fn config_info_of(value: Json): ConfigInfo? =
+  ConfigInfo(value.words("path") ?? return none, config.read(value.at("config")).config, texts(value.at("problems")) ?? [])
+/// What came of a question: `choice` is the one the user picked, counted from 1.
+type Outcome { allow: bool, reason: text, choice: int? = none }
+
+/// What a request gives back, each with the JSON that goes over the socket.
+type Answer =
+  NoAnswer |
+  TheStatus(status: Status) |
+  Started(turn: text) |
+  Turns(turns: [TurnRecord]) |
+  TheConfig(info: ConfigInfo) |
+  Answered(outcome: Outcome) |
+  Speakers(speakers: [Speaker]) |
+  Towns(names: [text]) |
+  Models(models: [ProviderModel]) |
+  Threads(threads: [T3Thread]) |
+  Checked(servers: [text: ServerCheck]) |
+  Recent(said: [RecentSpeech]) |
+  Written(words: text?) |
+  Commands(commands: PhoneCommands) |
+  Meant(name: text?) |
+  /// A part of a model. `size` is that of the whole file in bytes.
+  FilePart(size: int, data: bytes) |
+  Phones(phones: [Phone]) |
+  Invite(invite: PairingInvite) |
+  /// For a phone that got in: where the PC is now, and when it just paired the key that it keeps.
+  Hello(key: text?, pc: text, port: int, hosts: [text]) {
+  fn json: Json = match self {
+    NoAnswer => Nothing
+    TheStatus(status) => status.json
+    Started(turn) => object(["turnId": Words(turn)])
+    Turns(turns) => Many(turns.map(t => t.json))
+    TheConfig(info) => info.json
+    Answered(v) => object(["allow": Yes(v.allow), "reason": Words(v.reason), "choice": if let n = v.choice { Number(n) } else { none }])
+    Speakers(all) => Many(all.map(s => s.json))
+    Towns(names) => all_words(names)
+    Models(models) => Many(models.map(m => m.json))
+    Threads(threads) => Many(threads.map(t => t.json))
+    Checked(servers) => { let out: [text: Json] = [:]; for name, c in servers { out[name] = c.json }; Things(out) }
+    Recent(said) => Many(said.map(s => s.json))
+    Written(words) => object(["text": words_or_null(words)])
+    Commands(commands) => commands.json
+    Meant(name) => object(["name": words_or_null(name)])
+    FilePart(size, data) => object(["size": Number(size), "data": Words(data.base64)])
+    Phones(phones) => Many(phones.map(p => p.json))
+    Invite(invite) => invite.json
+    Hello(key, pc, port, hosts) => object([
+      "key": if let k = key { Words(k) } else { none }, "pc": Words(pc), "protocol": Number(protocol_version), "port": Number(port), "hosts": all_words(hosts),
+    ])
+  }
+}
+
+// ---- requests ----
+type ModelFile = Weights | Vocabulary
+let model_files: [text: ModelFile] = ["weights.bin": Weights, "vocab.txt": Vocabulary]
+
+type Method =
+  GetStatus |
+  /// Answers with the status, then sends events on the same connection.
+  Subscribe |
+  Mute | Unmute | Toggle | Cancel |
+  /// A typed request. With `aloud`, it starts a conversation as if it was spoken: Sail reads the answer aloud and listens for more.
+  Say(words: text, route: Route, aloud: bool) |
+  /// Says the welcome now, as Sail does once after the computer starts.
+  SayWelcome |
+  /// Starts one of the user's own commands, also one that is off. It ends the one under way.
+  RunRoutine(name: text) |
+  /// Steers the command under way. Does nothing while there is none.
+  SteerRoutine(how: Steering) |
+  SetTimer(seconds: int, name: text?) |
+  /// Pauses a timer, lets it go on or ends it. Without `id`, all of them.
+  SteerTimer(how: TimerSteering, id: text?) |
+  History(limit: int) |
+  ClearHistory |
+  GetConfig |
+  /// Merges settings into the config file and applies them. A server in `tools.servers` and a routine replace the one with their name, and null
+  /// removes it.
+  Configure(patch: Json) |
+  /// Reads the config file again.
+  Reload |
+  /// Asks the user before a tool changes something. Answers once the user did, or after a minute.
+  AskUser(title: text, detail: text, tool: text?, choices: [text]?) |
+  /// `question` is the id of the one the user saw, so a late answer never lands on the next. `choice` counts from 1.
+  AnswerQuestion(allow: bool, choice: int?, question: text?) |
+  PreviewVoice |
+  PreviewSound |
+  /// Learns a voice from the next sentences it hears, and answers once it has enough.
+  TeachVoice(who: Speaking) |
+  /// Deletes what Sail learned and turns `myVoice.only` off.
+  ForgetVoice |
+  GetSpeakers |
+  /// Towns by that name for the weather, the best known first.
+  GetTowns(name: text) |
+  /// The models the provider in use offers.
+  GetModels |
+  /// The T3 Code threads that changed in the last week, newest first. Needs `tools.t3`.
+  GetThreads |
+  /// Starts MCP servers and tells what they offer. Without `servers`, the ones that are on in the config.
+  CheckServers(servers: [text: McpServer]?) |
+  /// Signs in to an MCP server on the web, in the browser. Answers when the user is done.
+  SignIn(name: text, server: McpServer) |
+  /// Forgets that sign-in, or stops one under way.
+  SignOut(name: text) |
+  /// For Sail's own MCP server, with `tools.recall`: what was said before the request Sail works on.
+  GetRecent |
+  /// Writes down one press of the button on a phone: 16 kHz mono 16-bit sound, in parts. `more` says that another part follows.
+  Transcribe(audio: bytes, more: bool) |
+  /// What a phone needs to know to start the user's own commands.
+  GetCommands |
+  /// The command a sentence means, for a phone that can't run the model itself.
+  WhichCommand(words: text) |
+  /// A part of the model that tells which command was meant, for a phone to run it.
+  GetModelFile(model: text, file: ModelFile, from: int) |
+  GetPhones |
+  /// Starts pairing one phone. Needs `phone.enabled`. A new code replaces the last.
+  PairPhone |
+  /// Lets a phone in no longer and cuts it off at once.
+  RemovePhone(id: text) {
+  /// Its name on the socket, and what it takes there.
+  fn called: text = match self {
+    GetStatus => "status", Subscribe => "subscribe", Mute => "mute", Unmute => "unmute", Toggle => "toggle", Cancel => "cancel"
+    Say(words, route, aloud) => "say", SayWelcome => "welcome", RunRoutine(name) => "runRoutine", SteerRoutine(how) => "steerRoutine"
+    SetTimer(seconds, name) => "setTimer", SteerTimer(how, id) => "steerTimer", History(limit) => "history", ClearHistory => "clearHistory"
+    GetConfig => "config", Configure(patch) => "configure", Reload => "reload", AskUser(title, detail, tool, choices) => "ask"
+    AnswerQuestion(allow, choice, question) => "answer", PreviewVoice => "previewVoice", PreviewSound => "previewSound", TeachVoice(who) => "teachVoice"
+    ForgetVoice => "forgetVoice", GetSpeakers => "speakers", GetTowns(name) => "towns", GetModels => "models", GetThreads => "threads"
+    CheckServers(servers) => "checkServers", SignIn(name, server) => "signIn", SignOut(name) => "signOut", GetRecent => "recent"
+    Transcribe(audio, more) => "transcribe", GetCommands => "commands", WhichCommand(words) => "whichCommand", GetModelFile(model, file, from) => "modelFile"
+    GetPhones => "phones", PairPhone => "pairPhone", RemovePhone(id) => "removePhone"
+  }
+  fn params: Json? = match self {
+    Say(words, route, aloud) => object(["text": Words(words), "route": Words(name_of(routes, route)), "aloud": Yes(aloud)])
+    RunRoutine(name) => object(["name": Words(name)])
+    SteerRoutine(how) => object(["do": Words(name_of(steerings, how))])
+    SetTimer(seconds, name) => object(["seconds": Number(seconds), "name": _maybe(name)])
+    SteerTimer(how, id) => object(["do": Words(name_of(timer_steerings, how)), "id": _maybe(id)])
+    History(limit) => object(["limit": Number(limit)])
+    Configure(patch) => object(["patch": patch])
+    AskUser(title, detail, tool, choices) =>
+      object(["title": Words(title), "detail": Words(detail), "tool": _maybe(tool), "choices": if let all = choices { all_words(all) } else { none }])
+    AnswerQuestion(allow, choice, question) =>
+      object(["allow": Yes(allow), "choice": if let n = choice { Number(n) } else { none }, "question": _maybe(question)])
+    TeachVoice(who) => object(["who": Words(name_of(speakers, who))])
+    GetTowns(name) => object(["name": Words(name)])
+    CheckServers(servers) => object(["servers": if let all = servers { servers_json(all) } else { none }])
+    SignIn(name, server) => object(["name": Words(name), "server": server.json])
+    SignOut(name) => object(["name": Words(name)])
+    Transcribe(audio, more) => object(["audio": Words(audio.base64), "more": Yes(more)])
+    WhichCommand(words) => object(["text": Words(words)])
+    GetModelFile(model, file, from) => object(["model": Words(model), "file": Words(name_of(model_files, file)), "from": Number(from)])
+    RemovePhone(id) => object(["id": Words(id)])
+    else => none
+  }
+}
+fn _maybe(t: text?): Json? = if let some = t { Words(some) } else { none }
+
+/// A request as it came in. `id` is a number or a text, and comes back with the answer.
+type Request {
+  id: Json
+  called: text
+  params: Json
+  /// What to do, or why not.
+  fn method: Read = method_of(called, params)
+}
+type Read = Good(method: Method) | Refused(why: Problem)
+fn _bad(message: text): Read = Refused(Problem("bad_request", message))
+
+/// One line of a client. None when it is no request at all.
+fn request_of(line: text): Request? {
+  let value = try { json.read(line) } catch { return none }
+  let called = value.words("method") ?? return none
+  let id = match value.at("id") { Number(n) => Number(n), Words(t) => Words(t), else => Number(0) }
+  Request(id, called, value.at("params"))
+}
+/// What a client asks for, checked. What depends on how things stand now, such as whether a routine is there, is for the daemon.
+fn method_of(called: text, params: Json): Read {
+  let words = (name: text) => params.words(name) ?? ""
+  let has = (name: text) => params.things().has(name)
+  Good(match called {
+    "status" => GetStatus
+    "subscribe" => Subscribe
+    "mute" => Mute
+    "unmute" => Unmute
+    "toggle" => Toggle
+    "cancel" => Cancel
+    "say" => {
+      let said = words("text").trim
+      if said == "" || units(said) > _longest_request { return _bad("text must be 1 to {_longest_request} characters.") }
+      let route = if params.at("route").there() { one_of(routes, params.at("route")) ?? return _bad("route must be ask or idea.") } else { Ask }
+      Say(said, route, params.yes("aloud") ?? false)
+    }
+    "welcome" => SayWelcome
+    "runRoutine" => RunRoutine(words("name"))
+    "steerRoutine" => SteerRoutine(one_of(steerings, params.at("do")) ?? return _bad("do must be one of {steerings.keys.join(", ")}."))
+    "setTimer" => {
+      let name = on_one_line(words("name"))
+      let seconds = whole_from(params.at("seconds"), 1, most_timer_seconds) ?? return _bad("seconds must be a whole number from 1 to {most_timer_seconds}.")
+      if units(name) > longest_timer_name { return _bad("name must be at most {longest_timer_name} characters.") }
+      SetTimer(seconds, if name == "" { none } else { name })
+    }
+    "steerTimer" => {
+      let how = one_of(timer_steerings, params.at("do")) ?? return _bad("do must be one of {timer_steerings.keys.join(", ")}.")
+      if has("id") && params.words("id") == none { return _bad("id must be a text.") }
+      SteerTimer(how, params.words("id"))
+    }
+    "history" => {
+      let limit = params.number("limit") ?? 0
+      History(if limit > 0 { max(1, min(limit, 1000).floor) } else { 50 })
+    }
+    "clearHistory" => ClearHistory
+    "config" => GetConfig
+    "configure" => {
+      if !is_object(params.at("patch")) { return _bad("patch must be an object.") }
+      Configure(params.at("patch"))
+    }
+    "reload" => Reload
+    "ask" => {
+      let title = words("title").trim
+      let detail = words("detail").trim
+      if title == "" || units(title) > 300 || units(detail) > 4000 { return _bad("title must be 1 to 300 characters, detail at most 4000.") }
+      let choices = texts(params.at("choices"))
+      if has("choices") && (choices == none || choices.size < 2 || choices.size > 6 || choices.any(c => c == "" || units(c) > 1000)) {
+        return _bad("choices must be 2 to 6 texts.")
+      }
+      let tool = params.words("tool")
+      AskUser(title, detail, if units(tool ?? "") <= 200 { tool } else { none }, choices)
+    }
+    "answer" => {
+      let allow = params.yes("allow") ?? return _bad("allow must be true or false.")
+      if has("choice") && whole(params.at("choice")) == none { return _bad("choice must be a whole number.") }
+      if has("question") && params.words("question") == none { return _bad("question must be a text.") }
+      AnswerQuestion(allow, whole(params.at("choice")), params.words("question"))
+    }
+    "previewVoice" => PreviewVoice
+    "previewSound" => PreviewSound
+    "teachVoice" => TeachVoice(if params.at("who").there() { one_of(speakers, params.at("who")) ?? return _bad("who must be me or other.") } else { Me })
+    "forgetVoice" => ForgetVoice
+    "speakers" => GetSpeakers
+    "towns" => {
+      let name = words("name").trim
+      if name == "" || units(name) > 80 { return _bad("Give the name of a town.") }
+      GetTowns(name)
+    }
+    "models" => GetModels
+    "threads" => GetThreads
+    "checkServers" => {
+      if !has("servers") { return Good(CheckServers(none)) }
+      let problems: [text] = []
+      let servers = servers_of(params.at("servers"), problems)
+      if !problems.empty { return _bad(problems.join("; ")) }
+      CheckServers(servers)
+    }
+    "signIn" => {
+      let problems: [text] = []
+      let name = words("name")
+      let server = servers_of(Things([name: params.at("server")]), problems)[name] ?? return _bad(problems.join("; "))
+      if !problems.empty { return _bad(problems.join("; ")) }
+      if !server.launch.online { return _bad("Only a server with a url has a sign-in.") }
+      SignIn(name, server)
+    }
+    "signOut" => {
+      if !is_server_name(words("name")) { return _bad("name must be the name of a server.") }
+      SignOut(words("name"))
+    }
+    "recent" => GetRecent
+    "transcribe" => {
+      let audio = params.words("audio") ?? return _bad("audio must be base64.")
+      let sound = _base64(audio) ?? return _bad("audio must be base64.")
+      if sound.size % 2 != 0 { return _bad("audio must be 16-bit samples.") }
+      Transcribe(sound, params.yes("more") ?? false)
+    }
+    "commands" => GetCommands
+    "whichCommand" => {
+      let said = params.words("text")
+      if said == none || units(said) > _longest_request { return _bad("text must be at most {_longest_request} characters.") }
+      WhichCommand(said)
+    }
+    "modelFile" => {
+      let file = one_of(model_files, params.at("file"))
+      let from = whole_from(params.at("from"), 0, 9007199254740991)
+      if file == none || from == none { return _bad("Say which file, and from which byte.") }
+      GetModelFile(words("model"), file, from)
+    }
+    "phones" => GetPhones
+    "pairPhone" => PairPhone
+    "removePhone" => RemovePhone(params.words("id") ?? return _bad("id must be a text."))
+    else => return Refused(Problem("unknown_method", "Unknown method \"{called}\"."))
+  })
+}
+fn _base64(t: text): bytes? = try { from_base64(t) } else none
+
+/// A request as a client writes it. `id` is what the answer will have.
+fn request_line(id: int, method: Method): text = object(["id": Number(id), "method": Words(method.called), "params": method.params]).text()
+fn answer_line(id: Json, answer: Answer): text = object(["id": id, "result": answer.json]).text()
+/// Without an `id` when the line was no request at all.
+fn refusal_line(id: Json?, why: Problem): text = object(["id": id ?? Nothing, "error": why.json]).text()
+
+// ---- what the daemon says by itself, and what a client reads ----
+type ServerEvent =
+  StatusChanged(status: Status) |
+  /// A turn finished: answered, failed or cancelled.
+  TurnEnded(turn: TurnRecord) {
+  fn json: Json = match self {
+    StatusChanged(status) => object(["event": Words("status"), "data": status.json])
+    TurnEnded(turn) => object(["event": Words("turn"), "data": turn.json])
+  }
+}
+/// A line from the daemon: an event, or the answer to the request with this number. An answer is as JSON, for the reader that knows what was
+/// asked: `status_of`, `record_of`, `config_info_of` and so on.
+type Line = Event(event: ServerEvent) | Result(id: int, value: Json) | Refusal(id: int?, why: Problem) | Unknown
+fn line_of(line: text): Line {
+  let value = try { json.read(line) } catch { return Unknown }
+  let data = value.at("data")
+  let id = whole(value.at("id"))
+  match value.words("event") ?? "" {
+    "status" => Event(StatusChanged(status_of(data) ?? return Unknown))
+    "turn" => Event(TurnEnded(record_of(data) ?? return Unknown))
+    else => if value.at("error").there() { Refusal(id, _problem(value.at("error"))) } else { Result(id ?? return Unknown, value.at("result")) }
+  }
+}

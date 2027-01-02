@@ -1,0 +1,56 @@
+// What the user tells Sail from the terminal: a request, an answer, a switch.
+use ../core/protocol { AnswerQuestion, Cancel, Method, Mute, Say, SayWelcome, Subscribe, Toggle, TurnEnded, Unmute }
+use ../core/types { Ask, Idea, TurnRecord }
+use ../engine/client { connect }
+use ./options { options_of }
+use ./show { describe, listed, turn_line }
+use ./status { ask_status, status_from }
+use ./terminal { number_to, out }
+use system
+
+fn say_command(args: [text]) {
+  let typed = options_of(args, ["idea"], takes_words: true)
+  let words = typed.words.join(" ").trim
+  if words == "" { fail "Usage: lull-sail say [--idea] <text>" }
+  _show_answer(Say(words, if typed.given.has("idea") { Idea } else { Ask }, false))
+}
+fn welcome_command { _show_answer(SayWelcome) }
+
+fn _show_answer(method: Method) {
+  let asked: job<text?> = later()
+  let ended: job<TurnRecord?> = later()
+  let daemon = connect(event => {
+    match event {
+      TurnEnded(record) => start { if record.turn.id == asked.wait { give(ended, record) } }
+      else => {}
+    }
+  }, () => give(ended, none))
+  daemon.call(Subscribe)
+  give(asked, daemon.call(method).words("turnId"))
+  let record = ended.wait ?? return
+  let done = match record.turn.status { Done(at) => true, else => false }
+  out(if done { record.turn.reply } else { turn_line(record) })
+  if let note = record.note { out("\nSaved to {note}") }
+  if !done { system.exit(1) }
+}
+
+fn answer_command(allow: bool, args: [text]) {
+  let daemon = connect()
+  let question = ask_status(daemon).question ?? fail "Sail is not asking anything."
+  var choice: int? = none
+  var what = question.title
+  if let choices = question.choices {
+    if allow {
+      let n = number_to(choices.size, args.first) ?? fail "{question.title}\n{listed(choices)}"
+      choice = n
+      what = choices[n - 1]
+    }
+  }
+  daemon.call(AnswerQuestion(allow, choice, none))
+  out("{if allow { "Allowed" } else { "Denied" }}: {what}")
+}
+
+fn switch_command(name: text) {
+  let method: Method = match name { "mute" => Mute, "unmute" => Unmute, "toggle" => Toggle, else => Cancel }
+  out(describe(status_from(connect().call(method))))
+}

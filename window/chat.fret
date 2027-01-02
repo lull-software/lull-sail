@@ -1,0 +1,37 @@
+// The questions and ideas of today with their answers, the newest at the bottom, and the box to type in.
+use time
+use window
+use /client/sail { sail }
+use ./asks { Asks }
+use ./composer { Composer }
+use ./styles
+use ./turn { OneTurn }
+use ./view { view }
+
+component Chat {
+  let today = time.day(time.now()).date
+  let turns = sail.turns.filter(t => time.day(t.turn.started_at).date == today).sort(t => t.turn.started_at)
+  // What came last is what it is about.
+  let news = [turns.size, turns.last?.turn.reply.size ?? 0, if sail.now?.question == none { 0 } else { 1 }]
+  effect { if news.sum() > 0 { sleep(0); window.scroll_to(view.scrolls, 0, 1000000) } }
+
+  <main>
+    <h2 class="small dim">Today</h2>
+    {#if turns.empty}
+      <div class="empty">
+        <p>Nothing yet today.</p>
+        <p class="dim">Type a question or an idea below, or say it out loud. The answers show up here.</p>
+      </div>
+    {:else}
+      <div class="turns">{#each turns as t (t.turn.id)}<div class="card"><OneTurn of={t} /></div>{/each}</div>
+    {/if}
+    <Asks />
+    <Composer />
+  </main>
+  <style>
+    main { flex: 1; display: flex; flex-direction: column; gap: 16px }
+    h2 { font-weight: 400 }
+    .turns { display: grid; gap: 12px }
+    .empty { display: grid; gap: 4px; padding: 8px 0 16px }
+  </style>
+}

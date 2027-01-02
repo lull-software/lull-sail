@@ -1,0 +1,118 @@
+// What Sail shows and plays besides its voice: notifications, and short tones such as the one when it starts listening. The tones are made
+// once and kept in the cache, so nothing ships as a file.
+use ../core/config { Config }
+use ../core/machine/state { CancelSound, DoneSound, ErrorSound, RingSound, Sound, WakeSound }
+use ../core/messages { notification }
+use ../core/timers/countdown { duration }
+use ../core/timers/plan { timer_title }
+use ../core/timers/timers { Timer }
+use ../core/types { Question, TurnRecord }
+use ./audio { wav }
+use ./programs { last_words, on_path }
+use ./speakers { play_on }
+use files
+use system
+use time
+
+let rate = 24000
+/// A note: how high in Hz, when it starts and how long it takes in seconds.
+type Note { hz: num, at: num, length: num }
+/// The chimes, by the names the core has for them.
+let _TONES = [
+  "wake": [Note(659.25, 0, 0.09), Note(987.77, 0.08, 0.16)],
+  "done": [Note(880, 0, 0.12), Note(1318.5, 0.1, 0.3)],
+  "cancel": [Note(783.99, 0, 0.09), Note(523.25, 0.08, 0.18)],
+  "error": [Note(392, 0, 0.12), Note(311.13, 0.14, 0.22)],
+  "ring": [0, 0.75].map(at => [Note(1046.5, at, 0.2), Note(1318.5, at + 0.14, 0.2), Note(1567.98, at + 0.28, 0.5)]).flat(),
+]
+
+/// In decibels, so every step of the slider sounds as big: 0.4 dB each, and 100 is the loudest.
+fn _gain(volume: num) = 0.154 * pow(10, (volume - 100) / 50)
+
+/// The chime itself, at `rate` samples a second. `volume` is 1 to 100.
+fn chime(sound: text, volume: num): bytes {
+  let notes = _TONES[sound] ?? fail "there is no chime called {sound}"
+  let length = notes.map(n => n.at + n.length).fold(0.0, (a, b) => max(a, b)) + 0.05
+  let out = (0..(length * rate).ceil).map(_ => 0.0)
+  for n in notes {
+    let from = (n.at * rate).floor
+    for i in 0..(n.length * rate).floor {
+      let t = i / rate
+      // A soft attack and an exponential fade, with one quiet overtone: a small bell.
+      let loud = min(1, t / 0.006) * exp(-5 * t / n.length)
+      out[from + i] += _gain(volume) * loud * (sin(2 * pi * n.hz * t) + 0.25 * sin(4 * pi * n.hz * t))
+    }
+  }
+  let sound = new_bytes(2 * out.size)
+  for x, i in out {
+    let s = (x.clamp(-1, 1) * 32767).round
+    sound[2 * i] = s & 255
+    sound[2 * i + 1] = s >> 8 & 255
+  }
+  sound
+}
+
+/// How to play a file on one output device, or on the default one. None when no player is there.
+fn _player(path: text, speaker: text?): [text]? {
+  let on = (word: text) => if let s = speaker { ["{word}{s}"] } else { [] }
+  // The name the voice has: PipeWire remembers a volume per name, and any script is "pw-play".
+  if let p = on_path("pw-play") { return [p, "-P", "\{ \"application.name\": \"Lull Sail\" }"] + on("--target=") + [path] }
+  if let p = on_path("paplay") { return [p] + on("--device=") + [path] }
+  if let p = on_path("aplay") { return [p, "-q", path] }
+  none
+}
+
+/// Plays a chime on each of these devices and goes on. `folder` is where the chimes are kept.
+fn play(sound: text, volume: num, speakers: [text], folder: text) {
+  if _player("", none) == none { return }
+  let path = "{folder}/{sound}-{volume}.wav"
+  if !files.exists(path) {
+    files.make_folder(folder)
+    files.write_bytes(path, wav(chime(sound, volume), rate))
+  }
+  for speaker in play_on(speakers) {
+    let p = system.launch(system.command(_player(path, speaker) ?? return))
+    p.typed.close()
+    for l in [p.out, p.err] { start last_words(l) }
+  }
+}
+
+let _names: [Sound: text] = [WakeSound: "wake", DoneSound: "done", CancelSound: "cancel", ErrorSound: "error", RingSound: "ring"]
+
+/// `folder` is where the chimes are kept.
+fn feedback(settings: () => Config, folder: text) = Feedback(settings, folder, on_path("notify-send"))
+/// Chimes and notifications, as far as the user wants them. Nobody waits for either.
+class Feedback {
+  settings: () => Config
+  folder: text
+  notifier: text?
+
+  fn tone(sound: Sound) {
+    let s = settings()
+    if s.sounds { start { try { play(_names[sound] ?? "", s.sound_volume, s.speakers, folder) } catch { none } } }
+  }
+  fn warn(title: text, body: text) = _show("normal", title, body)
+  /// Shows the answer, the saved idea or what went wrong. Cancelled turns stay quiet.
+  fn notify(record: TurnRecord) {
+    let n = notification(record) ?? return
+    _show(if record.turn.status.error == none { "low" } else { "normal" }, n.title, n.body)
+  }
+  fn time_up(timer: Timer) {
+    let long = duration(timer.seconds)
+    let what = if timer.name == none { long } else { "{timer_title(timer)}, {long}" }
+    let ago = ((time.now() - timer.until) / 60000).round
+    warn("Time is up", if ago > 1 { "{what}, {duration(ago * 60)} ago" } else { what })
+  }
+  fn ask(question: Question) {
+    let choices = (question.choices ?? []).map((c, i) => "{i + 1}. {c}").join("\n")
+    let how = if question.choices == none { "Say yes or no, or answer in the app." } else { "Say \"the first one\" or no, or pick in the app." }
+    warn(question.title, [choices, question.detail, how].filter(t => t != "").join("\n\n"))
+  }
+  fn _show(urgency: text, title: text, body: text) {
+    if !settings().notifications { return }
+    let words = [notifier ?? return, "--app-name=Lull Sail", "--urgency={urgency}", _plain(title), _plain(body)]
+    start { try { system.run(system.command(words)) } catch { none } }
+  }
+}
+/// What shows notifications reads a little HTML, and a provider's text must not become markup.
+fn _plain(t: text) = t.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")

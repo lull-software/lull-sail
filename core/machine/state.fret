@@ -1,0 +1,269 @@
+// What the state machine knows, what can happen to it and what it asks for.
+use ../routines/beats { Beat }
+use ../routines/phrase { Begun }
+use ../routines/routine { Act, OwnCommand }
+use ../routines/steering { Steering }
+use ../spoken { Lang }
+use ../timers/countdown { Countdown }
+use ../timers/timers { Timer, TimerSteering }
+use ../types { Provider, Question, Room, Route, Turn, TurnError, Utterance, Verdict }
+use ../wake_name { WakeWords }
+
+/// What cuts the voice short besides "stop". On headphones any words do: speech pauses the voice, and a request said over it is the next one.
+/// With its echo removed on speakers, some of the voice still reaches the microphone and is misheard as other words, so a request needs the name.
+type TalkOver = Never | WithWords | WithName
+
+type Settings {
+  /// The assistant's names, which may come before any reply ("Sail, stop").
+  wake: WakeWords
+  provider: Provider
+  /// Read the answer to a spoken request aloud.
+  speak: bool
+  talk_over: TalkOver
+  /// Keep what was said around Sail for two minutes, for a request such as "do this".
+  recall: bool
+  /// The tools that change something and need no yes, each with the sources that do not stop it.
+  unasked: [text: [text]]
+  /// Wake on "wake up, daddy's home" and the like, without the name.
+  wake_up: bool
+  routines: [text: OwnCommand]
+  /// All of it in ms, as in `Timing` of the config.
+  end_silence: num
+  opener_wait: num
+  max_capture: num
+  follow_up: num
+  conversation: num
+}
+
+/// What came before with a provider, which the next request in it goes on from.
+type Conversation {
+  id: text
+  route: Route
+  provider: Provider
+  session: text?
+  last_at: num
+  turns: int
+  /// Where its tools brought in words from. Tools that change something may then ask again.
+  read: [text]
+}
+
+// ---- what goes on ----
+type Phase =
+  Listening |
+  Capturing(draft: Draft) |
+  Thinking(work: Work) |
+  /// What is said until then goes on with the conversation, without the name.
+  FollowUp(conversation: text, route: Route, until: num) |
+  Talking(talk: Talk) {
+  fn draft: Draft? = match self { Capturing(draft) => draft, else => none }
+  fn work: Work? = match self { Thinking(work) => work, else => none }
+  fn talk: Talk? = match self { Talking(talk) => talk, else => none }
+}
+
+/// A request that is being taken down.
+type Draft {
+  id: text
+  conversation: text
+  route: Route
+  utterances: [Utterance]
+  /// False while only an opener ("I got an idea") was heard.
+  has_content: bool
+  started_at: num
+  /// A question goes to the provider at the first pause. Its answer waits for the end silence.
+  early: Early? = none
+  /// Heard without the name, so it may not be for Sail: tools that change something ask first.
+  unnamed: bool
+  /// What was said may go on into a routine's phrase after a pause: "Wake up! ... let's go".
+  begun: Begun?
+}
+type Early {
+  turn: Turn
+  reply = ""
+  session: text? = none
+  read: [text]
+  /// How many whole sentences of the reply were handed to the voice to make ahead.
+  prepared = 0
+  /// Tool questions and the end of the answer, applied once the user is done.
+  held: [Event] = []
+}
+
+/// A request that the provider works on.
+type Work {
+  turn: Turn
+  question: Question? = none
+  reading: Reading?
+  /// The provider's session as soon as it tells, so a turn cut short can be resumed.
+  session: text? = none
+  read: [text]
+  /// It was a short order without the name. What is said next may well be for someone else.
+  no_follow_up = false
+}
+/// An answer that is read aloud while it streams in.
+type Reading {
+  /// The sentences of the provider's current message that Sail has said.
+  said: [text] = []
+  talk: text? = none
+  /// The user stopped the voice: the rest of the answer is only shown.
+  hushed = false
+  /// The user started talking over the voice.
+  paused = false
+  /// Pauses that were Sail's own voice or noise.
+  misses = 0
+}
+/// Sail says something, and nothing else goes on.
+type Talk {
+  id: text
+  /// The one it answers in, which goes on after it. None for a sample and for what a routine says.
+  conversation: Talked?
+  /// What Sail says, to tell its own voice in the microphone from the user.
+  said: text
+  paused = false
+  misses = 0
+}
+type Talked { id: text, route: Route }
+
+/// A routine under way.
+type Running {
+  name: text
+  steps: int
+  beats: [Beat]
+  at = 0
+  doing: Doing = Due
+  /// What the routine says, or the conversation of what it asks.
+  voice: text? = none
+  paused = false
+  /// Started without the name, so tools that change something ask first.
+  unnamed: bool
+}
+/// What a beat waits for.
+type Doing =
+  /// It has yet to begin.
+  Due |
+  Voice |
+  /// Sail says what the time is for. The time starts after it.
+  Intro |
+  Acting(id: text) |
+  Counting(time: Countdown) |
+  /// The user says that they are ready.
+  Waiting
+
+/// When someone last spoke. `call` and `begun` hold words only if they may be half of a call.
+type LastHeard { at: num, call: text, begun: Begun? }
+
+// ---- what happens ----
+type Alarm = CaptureEnd | FollowUpEnd | QuestionEnd | VoiceBack | Forget | RoutineTime | TimerTime
+type Event =
+  Mute | Unmute | Toggle |
+  Changed(settings: Settings) |
+  SpeechStarts |
+  Heard(utterance: Utterance, verdict: Verdict?) |
+  /// Someone else than the user spoke at this moment, while Sail answers only the user.
+  Stranger(id: int, at: num) |
+  /// `aloud`: start a conversation with it as if it was spoken, read aloud and with a follow-up.
+  Typed(words: text, route: Route, aloud: bool) |
+  /// The time of an effect `Wake` has come.
+  Rang(alarm: Alarm) |
+  Transcribed(turn: text, words: text) |
+  /// Sail carries this request out itself, so it does not wait for the user to say more.
+  Quick(turn: text) |
+  ReplyGrows(turn: text, reply: text, session: text?) |
+  ReplyDone(turn: text, reply: text, session: text?) |
+  ReplyFailed(turn: text, why: TurnError) |
+  Asks(id: text, title: text, detail: text, tool: text?, choices: [text]?) |
+  ToolUsed(turn: text, name: text) |
+  /// `choice` counts from 1. `question` is the id of the one the user saw: when another waits by now, the answer changes nothing.
+  Answers(allow: bool, choice: int?, question: text?) |
+  Cancel |
+  /// Start a routine, as if its phrase was said.
+  StartRoutine(name: text) |
+  SteerRoutine(how: Steering) |
+  SetTimer(seconds: int, name: text?) |
+  SteerTimers(how: TimerSteering, ids: [text]) |
+  /// A step the daemon carried out is over, also when it failed.
+  Acted(id: text) |
+  /// Sail finished saying something, or could not say it.
+  Spoken(id: text) |
+  Preview(words: text)
+
+// ---- what it asks for ----
+type Sound = WakeSound | DoneSound | ErrorSound | CancelSound | RingSound
+type Effect =
+  Microphone(on: bool) |
+  Play(sound: Sound) |
+  /// Come back with `Rang` at this time. There is one of each alarm, and a new time takes the place of the old one.
+  Wake(alarm: Alarm, at: num) |
+  NoWake(alarm: Alarm) |
+  /// Write the utterances down again with the accurate model, unless it was typed, and then ask the provider. `unnamed`: it was heard without
+  /// the name, so the provider may say that it was not for Sail.
+  Run(turn: Turn, utterances: [int], resume: text?, unnamed: bool) |
+  Abort(turn: text) |
+  /// Carry out a step of a routine, then send `Acted` with the id.
+  Carry(id: text, routine: text, act: Act) |
+  /// A turn ended: record it, save the note, notify.
+  Finished(turn: Turn) |
+  /// The time of a timer is up: tell the user. Its ring is a sound.
+  TimeUp(timer: Timer) |
+  /// The daemon may drop the audio of these utterances.
+  Release(utterances: [int]) |
+  Asked(question: Question) |
+  Answered(id: text, allow: bool, reason: text, choice: int?) |
+  /// Say this aloud. While `more`, more text for the same talk follows. Once the last of it was said, send `Spoken` with the id. `lang` is for
+  /// sentences that do not show their language.
+  Speak(id: text, words: text, more: bool, lang: Lang) |
+  /// `over`: the user talked over it, so what the microphone hears now is the user.
+  Hush(id: text, over: bool) |
+  /// Go quiet now. On `GoOn`, say again the sentence that was cut off.
+  Pause(id: text) |
+  GoOn(id: text) |
+  /// Make these sentences now: a `Speak` with them soon after plays them without the wait.
+  Prepare(words: text, lang: Lang)
+
+/// After this long without speech, someone who speaks may have just walked in.
+let _quiet = 5 * 60000
+/// "Wake up" and "daddy's home" belong together when they end this close to each other.
+let halves = 4000
+
+/// The whole of it. It changes only in `step`, which also collects what the daemon then has to do.
+class State {
+  settings: Settings
+  /// Gives an id that was never used.
+  new_id: () => text
+  muted = false
+  /// The user's own timers. They go on whatever the phase is.
+  timers: [Timer] = []
+  /// They changed in this step, so the one alarm has to follow them.
+  timers_changed = false
+  phase: Phase = Listening
+  /// The latest one per route, which goes on while it is fresh.
+  conversations: [Route: Conversation] = [:]
+  last_turn: Turn? = none
+  /// With `recall`: what was said in the last two minutes and was not for Sail.
+  recent: [Utterance] = []
+  last_heard: LastHeard? = none
+  /// The routine under way. It only takes a step while the phase is `Listening`.
+  routine: Running? = none
+  /// When this step is, in ms since 1970.
+  now = 0.0
+  effects: [Effect] = []
+
+  fn tell(effect: Effect) { effects.add(effect) }
+  fn release(utterances: [int]) { if !utterances.empty { tell(Release(utterances)) } }
+  fn set_timers(to: [Timer]) { timers = to; timers_changed = true }
+
+  /// What the room was like when someone spoke. None when nobody may wake Sail without its name.
+  fn room(at: num): Room? {
+    if !settings.wake_up { return none }
+    let last = last_heard ?? return Room(true, "")
+    Room(at - last.at >= _quiet, if at - last.at <= halves { last.call } else { "" })
+  }
+  /// How long nobody had spoken when someone started to.
+  fn silence_before(from: num): num = if let last = last_heard { from - last.at } else { infinity }
+
+  fn working_on: Turn? = match phase { Thinking(work) => work.turn, Capturing(draft) => draft.early?.turn, else => none }
+  /// What was said before the request Sail works on. None while it works on none.
+  fn recent_speech: [Recent]? {
+    let asked = working_on()?.started_at ?? return none
+    recent.filter(u => u.at <= asked).map(u => Recent(((asked - u.at) / 1000).round, u.text))
+  }
+}
+type Recent { seconds_before: int, text: text }

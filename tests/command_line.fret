@@ -1,0 +1,124 @@
+// The `lull-sail` command. scripts/compare/cli.ts compares all of it with the version in TypeScript.
+use ../cli/ask { say_command }
+use ../cli/doctor { doctor_command }
+use ../cli/local { local_date, local_time }
+use ../cli/options { options_of }
+use ../cli/qr { qr_code }
+use ../cli/service { service_command, service_unit }
+use ../cli/setup { setup_command }
+use ../cli/terminal
+use ../engine/models
+use ../engine/models { File, Model }
+use ../engine/paths
+use ./kit/stand_ins { new_folder, stand_in, why }
+use files
+use json
+use line
+use secret { hash_bytes }
+use system
+use time
+use web
+
+var _lines: [text] = []
+fn _keep(line: text = "") { _lines.add(line) }
+fn _keep_too(line: text) { _lines.add(line) }
+swap terminal.out with _keep
+swap terminal.out_for_now with _keep_too
+/// What a command prints, whether it goes well or not.
+fn _printed(run: () => nothing): text {
+  _lines = []
+  try run() catch why { _lines.add("FAILED {why}") }
+  _lines.join("\n")
+}
+
+test "reads options as Node does" {
+  let typed = options_of(["--json", "-n", "5", "a", "--", "-b"], ["json"], ["n"], takes_words: true)
+  check(typed.given == ["json": "", "n": "5"] && typed.words == ["a", "-b"])
+  check(options_of(["--n=5"], [], ["n"]).given["n"] == "5" && options_of(["-n5"], [], ["n"]).given["n"] == "5")
+  check(why(() => options_of(["--dance"], ["json"])) == "Unknown option '--dance'")
+  check(why(() => options_of(["--n"], [], ["n"])) == "Option '-n, --n <value>' argument missing")
+  check(why(() => options_of(["--json=1"], ["json"])) == "Option '--json' does not take an argument")
+  check(why(() => options_of(["a"])) == "Unexpected argument 'a'. This command does not take positional arguments")
+}
+test "writes the day and the time as the user's language does" {
+  let at = time.moment(2026, 9, 6, 15, 4, 5)
+  var language = ""
+  swap system.env with n => if n == "LC_ALL" { language } else { none }
+  let shown: [text: text] = [:]
+  for l in ["en_US.UTF-8", "nl_BE.UTF-8", "de_AT", "it_IT", "ja_JP", "C"] { language = l; shown[l] = "{local_date(at)} {local_time(at)}" }
+  check(shown.values == ["9/6/2026 3:04:05 PM", "6/9/2026 15:04:05", "6.9.2026 15:04:05", "06/09/2026 15:04:05", "2026-09-06 15:04:05", "9/6/2026 3:04:05 PM"])
+}
+test "draws the QR codes that uqr draws" {
+  let codes: [text] = []
+  var size = 10
+  while size < 2954 { codes.add(qr_code("lull-sail:aB3-".repeat(300).cut(0, size))); size += 90 }
+  check(hash_bytes(codes.join("\n").bytes).hex == "9d99887c417ba7d0aa56d46c9f1e4122e3f8eb72f01ba76bea62c869b4f1f308")
+  check(why(() => qr_code("x".repeat(2954))) != "it did not fail")
+}
+
+test "the service starts this program, in place of the one that was there" {
+  let folder = new_folder()
+  let unit = "{folder}/config/systemd/user/lull-sail.service"
+  files.make_folder(files.folder_of(unit))
+  files.write(unit, "ExecStart=node cli.ts daemon")
+  swap system.env with n => match n { "XDG_CONFIG_HOME" => "{folder}/config", "PATH" => "/a b:/50%", else => none }
+  swap system.program with () => "/my apps/lull-sail"
+  var ran: [text] = []
+  swap terminal.run_here with words => { ran.add(words.join(" ")); true }
+  _printed(() => service_command(["install"]))
+  let told = ["systemctl --user daemon-reload", "systemctl --user enable --now lull-sail.service"]
+  check(ran == told + ["systemctl --user restart lull-sail.service"])
+  let text = files.read(unit)
+  check(text == service_unit("/my apps/lull-sail", "/a b:/50%"))
+  check(text.has(`ExecStart="/my apps/lull-sail" daemon`) && text.has(`Environment="PATH=/a b:/50%%"`))
+  ran = []
+  _printed(() => service_command(["install"]))
+  check(ran == told)
+}
+
+let _MODEL = "numbers".bytes
+test "setup gets sherpa-onnx and the models, and keeps nothing with another SHA-256" {
+  let folder = new_folder()
+  stand_in(folder, "codex", "exit 0")
+  files.write("{folder}/config.json", `{"gate":{"model":""},"provider":"codex","providers":{"codex":{"command":"${folder}/bin/codex"}}}`)
+  let port = random_int(20000, 30000)
+  start web.serve(port, _ => web.Reply(200, [:], _MODEL))
+  var sha256 = "0000"
+  swap paths.config with () => "{folder}/config.json"
+  swap paths.models with () => "{folder}/models"
+  swap paths.socket with () => "{folder}/s"
+  swap models.model with id => Model(id, "a {id}", "http://127.0.0.1:{port}/model.bin", [File("model.bin", sha256)])
+  swap system.exit with code => fail "ended with {code}"
+  let first = "a {models.library_id}"
+
+  check(_printed(() => setup_command()).has("FAILED Could not install {first}: model.bin has SHA-256"))
+  check(!models.is_installed(models.library_id))
+  check(_printed(() => doctor_command()).starts("fix   {first} is not installed. Run: lull-sail setup\n"))
+
+  sha256 = hash_bytes(_MODEL).hex
+  let good = _printed(() => setup_command())
+  check(good.starts("get   {first}\n      100%\nok    {first}, checksum verified\nget   a silero-vad\n") && good.has("\nDone."))
+  check(_printed(() => doctor_command()).starts("ok    {first}\nok    a silero-vad\n"))
+}
+
+/// A daemon that answers each request with these lines in one go, in which ID is the number of the request.
+fn _daemon(answers: [text: text]): text {
+  let path = "{new_folder()}/s"
+  start line.listen_at(path, l => {
+    while let asked = l.until("\n") {
+      let request = json.read(asked.text)
+      l.say((answers[request.words("method") ?? ""] ?? `{"id":ID,"result":{}}\n`).replace("ID", "{(request.number("id") ?? 0).round}").bytes)
+    }
+  })
+  path
+}
+test "say hears an answer that comes at once, and doctor ends when the daemon refuses" {
+  let ended = `{"event":"turn","data":{"id":"t1","conversationId":"c1","route":"ask","heard":"hi","request":"hi","reply":"Hello.","provider":"claude","status":"done","error":null,"startedAt":1,"endedAt":2,"typed":false,"note":null}}`
+  let path = _daemon(["say": `{"id":ID,"result":{"turnId":"t1"}}\n${ended}\n`, "status": `{"id":ID,"error":{"code":"internal","message":"no"}}\n`])
+  swap paths.socket with () => path
+  check(_printed(() => say_command(["hi"])) == "Hello.")
+  swap paths.config with () => "{files.folder_of(path)}/none.json"
+  swap paths.models with () => "{files.folder_of(path)}/none"
+  swap system.exit with code => {}
+  check(_printed(() => doctor_command()).has("Daemon not running."))
+}

@@ -1,0 +1,49 @@
+// The window of Sail: what it is doing, the conversation, the history and the settings. The daemon runs on its own, and goes on when the
+// window closes.
+use line
+use system
+use window
+use /client/sail { sail }
+use /engine/paths
+use /parts/look { Look }
+use /window/frame { Frame }
+use /window/tray { put_icon }
+use /window/view { view }
+
+/// A test and a picture have no icon and no other window to think of.
+let _seen = system.env("FRET_TEST") == none && system.env("FRET_STAGE") == none
+/// Next to the socket of the daemon. Whoever starts the window once more calls here, with the leave to come to the front.
+let _door = "{paths.socket()}.window"
+if _seen {
+  try { let l = line.reach(_door); l.say("{system.env("XDG_ACTIVATION_TOKEN") ?? ""}\n".bytes); l.close(); system.exit() } catch { none }
+}
+
+app "Lull Sail" {
+  window.opens(1040, 720, 360, 520, id: "software.lull.sail")
+  if system.env("FRET_TEST") == none { start { sail.follow(first: 2000, most: 2000) } }
+  if _seen {
+    start { try { line.listen_at(_door, l => { if let t = l.until("\n") { window.raise(t.text.trim) } }) } catch why { print("a second window can't reach this one: {why}") } }
+    put_icon()
+  }
+  // A turn may have changed the welcome, a command or the files Sail may read.
+  effect { if sail.link == Connected && sail.history.size >= 0 { view.read_config() } }
+  let provider = view.config?.provider
+  effect { if provider != none { view.list_models() } }
+
+  <window onclose={system.exit()} />
+  <Look><Frame /></Look>
+  <style>
+    @font-face { font-family: 'Inter'; font-weight: 300; src: url('/fonts/Inter-Light.ttf') }
+    @font-face { font-family: 'Inter'; font-weight: 400; src: url('/fonts/Inter-Regular.ttf') }
+    @font-face { font-family: 'Inter'; font-weight: 500; src: url('/fonts/Inter-Medium.ttf') }
+    body { height: 100%; overflow: hidden; background: #0a0a0b; font: 15px/1.6 'Inter', sans-serif }
+    button { padding: 0; border: 0; background: none; font: inherit; text-align: left }
+    input, textarea { font: inherit }
+    button:focus-visible, input:focus-visible { outline: 2px solid #c2c5cb; outline-offset: 2px }
+    input::placeholder, textarea::placeholder { color: #7e8189 }
+    ::selection { background: #3a3c42 }
+    ::-webkit-scrollbar { width: 10px }
+    ::-webkit-scrollbar-track { background: transparent }
+    ::-webkit-scrollbar-thumb { border: 2px solid transparent; border-radius: 5px; background: #3a3c42 padding-box }
+  </style>
+}

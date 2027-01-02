@@ -1,0 +1,87 @@
+// What a window makes of what the daemon says, and what it says back.
+use files
+use json
+use json { Json, Number, Things, Words }
+use line
+use line { Line }
+use /client/sail { Sail }
+use /core/protocol { Cancel, Say, SetTimer, Toggle }
+use /demo/made_up as made
+use /parts/left { left_of }
+use time
+
+/// A daemon that knows two turns. What it was asked goes in `asked`, and after "cancel" it hangs up.
+fn daemon(where: text, asked: [Json], phase = "listening") {
+  let turn = (id: text, reply: text, how: text, at: num) => Things([
+    "id": Words(id), "conversationId": Words(id), "route": Words("ask"), "provider": Words("claude"), "heard": Words("{id}?"), "reply": Words(reply), "status": Words(how),
+    "startedAt": Number(at), "note": Words("/n/{id}.md"),
+  ])
+  let now = (phase: text) => Things(["phase": Words(phase), "muted": json.Yes(false), "provider": Words("claude"), "more": Number(1), "turn": turn("b", phase, "thinking", 2)])
+  let tell = (l: Line, j: Json) => l.say("{j.text()}\n".bytes)
+  line.listen_at(where, l => {
+    while let t = l.until("\n") {
+      let call = json.read(t.text)
+      asked.add(call)
+      let id = call.at("id")
+      match call.words("method") ?? "" {
+        "subscribe" => tell(l, Things(["id": id, "result": now(phase)]))
+        "history" => tell(l, Things(["id": id, "result": json.Many([turn("a", "one", "done", 1), turn("b", "two", "done", 2)])]))
+        "say" => {
+          tell(l, Things(["event": Words("status"), "data": now("thinking")]))
+          tell(l, Things(["event": Words("turn"), "data": turn("c", "three", "done", 3)]))
+          tell(l, Things(["id": id, "result": Things(["turnId": Words("b")])]))
+        }
+        "cancel" => return
+        else => tell(l, Things(["id": id, "error": Things(["code": Words("busy"), "message": Words("20 timers run already.")])]))
+      }
+    }
+  })
+}
+fn soon(is: () => bool) { for i in 0..250 { if is() { return }; sleep(20) }; fail "that did not come" }
+
+test "it follows the daemon, asks it things, and finds it again" {
+  let where = "{files.temporary()}/d.sock"
+  let asked: [Json] = []
+  let s = Sail()
+  check(s.link == Connecting)
+  start { s.follow(where) }
+  soon(() => s.link == Offline(""))
+  check(s.now == none && !s.does(Toggle) && s.trouble == "Lull Sail is not running.")
+
+  start { daemon(where, asked) }
+  soon(() => s.history.size == 2)
+  check(s.link == Connected && s.now?.phase == Listening && s.turns.map(t => t.note) == ["/n/a.md", "/n/b.md"])
+
+  check(s.does(Say("more", Idea, false)) && s.trouble == "")
+  check(s.now?.phase == Thinking && s.turns.map(t => t.turn.id) == ["a", "b", "c"] && s.turns[1].turn.reply == "thinking" && s.turns[1].note == "/n/b.md")
+  let last = asked.last ?? fail "it was asked"
+  check(last.words("method") == "say" && last.words("params/text") == "more" && last.words("params/route") == "idea")
+
+  check(!s.does(SetTimer(60, none)) && s.trouble == "20 timers run already.")
+  check(asked.last?.number("params/seconds") == 60)
+
+  check(!s.does(Cancel) && s.trouble == "The daemon closed the connection.")
+  soon(() => s.link == Offline("It stopped. Start it again to listen."))
+  soon(() => s.link == Connected)
+  check(asked.count(c => c.words("method") == "subscribe") == 2)
+}
+test "a daemon it cannot read says so" {
+  let where = "{files.temporary()}/d.sock"
+  start { daemon(where, [], phase: "dancing") }
+  let s = Sail()
+  start { s.follow(where) }
+  soon(() => s.link == Offline("This window can't read what Sail says. Update Lull Sail."))
+  check(s.now == none)
+}
+test "the turn under way comes after the ones that are over" {
+  let s = Sail()
+  s.history = made.turns()
+  s.now = made.with(n => n.turn = made.turn("new", 0, "And now?", "", status: Thinking).turn)
+  check(s.turns.map(t => t.turn.id) == ["egg", "mail", "lamp", "new"])
+}
+test "the time that is left" {
+  let now = time.now()
+  check(left_of(none, none, none) == none && left_of(none, none, 0) == none)
+  check(left_of(none, none, 60) == 60000 && left_of(none, 4000, 60) == 4000)
+  check(left_of(now - 5000, none, 60) == 0 && left_of(now + 900000, none, 60) == 60000)
+}

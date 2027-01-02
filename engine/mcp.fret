@@ -1,0 +1,102 @@
+// Sail's own MCP server, which Claude Code starts for each request (`lull-sail mcp`). It speaks JSON-RPC over stdin and stdout, one
+// message per line, which is all MCP's stdio transport needs.
+use ../core/config { Config }
+use ../core/fields { all_words, is_object, object }
+use ../core/protocol { config_info_of }
+use ../core/servers/server { lull_server }
+use json
+use json { Json, Many, Nothing, Number, Things, Words, Yes }
+use system
+
+/// The daemon, as the tools see it. `call` gives its answer to a method, and fails with its message.
+class Daemon {
+  call: (text, Json) => Json
+  fn config: Config = (config_info_of(call("config", Nothing)) ?? fail "The daemon gave no settings.").config
+  fn configure(patch: [text: Json?]) { call("configure", object(["patch": object(patch)])) }
+}
+
+type Tool {
+  name: text
+  description: text
+  /// What it takes, as `takes` writes it.
+  schema: Json
+  /// Gives what Claude reads, and fails with what Claude can do something about.
+  call: (Json) => text
+  /// It changes nothing.
+  reads = false
+  fn json: Json = object([
+    "name": Words(name), "description": Words(description), "inputSchema": schema,
+    "annotations": if reads { object(["readOnlyHint": Yes(true)]) } else { none },
+  ])
+}
+fn takes(fields: [text: Json] = [:], needs: [text] = []): Json =
+  object(["type": Words("object"), "properties": Things(fields), "required": if needs.empty { none } else { all_words(needs) }])
+fn field(kind: text, about = ""): Json = object(["type": Words(kind), "description": _about(about)])
+fn one_of_these(names: [text], about = ""): Json = object(["type": Words("string"), "enum": all_words(names), "description": _about(about)])
+fn list_of(item: Json, about: text): Json = object(["type": Words("array"), "items": item, "description": Words(about)])
+fn _about(about: text): Json? = if about == "" { none } else { Words(about) }
+
+/// What Claude Code calls a tool of this server.
+fn full_name(tool: text) = "mcp__{lull_server}__{tool}"
+
+/// What the user reads before a tool call. `picked` hears which of the choices they took, from 0.
+type Asking { title: text, detail = "", choices: [text]? = none, picked: (int) => nothing = (i) => {} }
+
+/// Claude Code's permission prompt: its answer must be JSON that allows or denies the call.
+fn approve_tool(daemon: Daemon, describe: (text, Json) => Asking): Tool = Tool(
+  "approve", "Asks the user whether a tool call may run.",
+  takes(["tool_name": field("string"), "input": field("object"), "tool_use_id": field("string")], ["tool_name", "input"]),
+  args => {
+    let input = _object(args.at("input"))
+    let no = try { _ask(daemon, describe, args.words("tool_name") ?? "a tool", input) } catch why { "Sail could not ask the user: {why}" }
+    let answer = if let reason = no { object(["behavior": Words("deny"), "message": Words(reason)]) }
+      else { object(["behavior": Words("allow"), "updatedInput": input]) }
+    answer.text()
+  },
+)
+/// Why the call may not run, or none when it may.
+fn _ask(daemon: Daemon, describe: (text, Json) => Asking, tool: text, input: Json): text? {
+  let asking = describe(tool, input)
+  let answer = daemon.call("ask", object([
+    "title": Words(asking.title), "detail": Words(asking.detail), "choices": if let all = asking.choices { all_words(all) } else { none },
+    "tool": Words(tool),
+  ]))
+  if answer.yes("allow") != true { return answer.words("reason") ?? "" }
+  if let choice = answer.number("choice") { asking.picked(choice.floor - 1) }
+  none
+}
+fn _object(value: Json): Json = if is_object(value) { value } else { Things([:]) }
+
+/// Answers every line until there are no more, and until every call is done. Calls run next to each other.
+fn serve_mcp(tools: [Tool], version: text, hear: () => text? = system.typed, say: (text) => nothing = line => print(line)) {
+  let calls: [job<nothing>] = []
+  while let line = hear() {
+    if let message = try json.read(line) else none { calls.add(start _handle(message, tools, version, say)) }
+    else { say(_trouble(Nothing, -32700, "Parse error.")) }
+  }
+  for one in calls { one.wait }
+}
+fn _handle(message: Json, tools: [Tool], version: text, say: (text) => nothing) {
+  let id = message.at("id")
+  // Without an id it is a notification.
+  if id == Nothing { return }
+  let params = _object(message.at("params"))
+  let reply = (result: Json) => say(object(["jsonrpc": Words("2.0"), "id": id, "result": result]).text())
+  match message.words("method") ?? "" {
+    "initialize" => reply(object([
+      "protocolVersion": Words(params.words("protocolVersion") ?? "2025-06-18"), "capabilities": object(["tools": Things([:])]),
+      "serverInfo": object(["name": Words("lull"), "version": Words(version)]),
+    ]))
+    "ping" => reply(Things([:]))
+    "tools/list" => reply(object(["tools": Many(tools.map(t => t.json))]))
+    "tools/call" => {
+      let tool = tools.pick(t => t.name == params.words("name")) ?? return say(_trouble(id, -32602, "Unknown tool."))
+      reply(try { _said(tool.call(_object(params.at("arguments"))), false) } catch why { _said(why, true) })
+    }
+    else => say(_trouble(id, -32601, "Method not found."))
+  }
+}
+fn _said(words: text, wrong: bool): Json =
+  object(["content": Many([object(["type": Words("text"), "text": Words(words)])]), "isError": if wrong { Yes(true) } else { none }])
+fn _trouble(id: Json, code: int, message: text): text =
+  object(["jsonrpc": Words("2.0"), "id": id, "error": object(["code": Number(code), "message": Words(message)])]).text()

@@ -1,0 +1,14 @@
+// What was said just before the request, for Claude. Only there while the user turned `tools.recall` on.
+use ../core/protocol { recent_of }
+use ./mcp { Daemon, Tool, takes }
+use json { Nothing }
+
+fn recall_tool(daemon: Daemon): Tool = Tool(
+  "recent_speech", "What was said near the microphone in the two minutes before the request, written down by a speech recognizer.", takes(),
+  args => {
+    let said = daemon.call("recent", Nothing).list().map(recent_of).filter(s => s != none)
+    if said.empty { "Sail heard nothing in the two minutes before the request." }
+    else { said.map(s => "{s.seconds_before} s before the request: {s.text}").join("\n") }
+  },
+  reads: true,
+)

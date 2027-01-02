@@ -1,0 +1,87 @@
+// The icon of the window in the bar of the desktop: a press shows the window, and its menu can also mute Sail. `tray` of Fret has no menu,
+// so on Linux this talks to the bar itself (StatusNotifierItem).
+use bus { Answer, Bus, Value, pair, session }
+use system
+use tray
+use tray { Picture }
+use window
+use /client/sail { sail }
+use /core/protocol { Toggle }
+use ./menu { Item, Menu, menu_path }
+
+let _path = "/StatusNotifierItem"
+let _part = "org.kde.StatusNotifierItem"
+let _bar = "org.kde.StatusNotifierWatcher"
+/// What a Linux desktop wants to see before a window may come to the front.
+var _leave = ""
+
+/// The mark of Lull on its dark tile, as the icon of the app is. Each dot is the mean of nine.
+fn _in_mark(x: num, y: num): bool {
+  let far = (x - 0.5).abs
+  let down = (y - 0.349) / 0.454
+  y > 0.197 && y < 0.803 && far > 0.296 && far < 0.366 || down > 0 && down < 1 && far < 0.036 + 0.168 * down && far > 0.158 * (down - 0.2) / 0.8
+}
+fn _draw(size: int): Picture {
+  let dots = new_bytes(size * size * 4)
+  for i in 0..size * size {
+    var light = 0
+    var solid = 0
+    for k in 0..9 {
+      let x = (i % size + (k % 3 + 0.5) / 3) / size
+      let y = (div(i, size) + (div(k, 3) + 0.5) / 3) / size
+      let corner = vec2(max((x - 0.5).abs - 0.418, 0), max((y - 0.5).abs - 0.418, 0))
+      if corner.length < 0.082 { solid++ }
+      if _in_mark(x, y) { light++ }
+    }
+    for c in 0..3 { dots[i * 4 + c] = 30 + light * 25 }
+    dots[i * 4 + 3] = div(solid * 255, 9)
+  }
+  Picture(size, dots)
+}
+
+/// What it says when the pointer rests on it.
+fn hint: text = if sail.now == none { "Lull Sail is not running" } else if sail.now?.muted ?? false { "Lull Sail: muted" } else { "Lull Sail: listening" }
+fn items: [Item] = [
+  Item("Open Lull Sail", () => window.raise(_leave)),
+  Item(if sail.now?.muted ?? false { "Unmute" } else { "Mute" }, () => sail.does(Toggle), sail.now != none),
+  Item(),
+  Item("Quit", () => system.exit()),
+]
+
+fn _about(pixels: Value): [Value] {
+  let empty = List([])
+  [
+    pair("Category", "s", Text("ApplicationStatus")), pair("Id", "s", Text("lull-sail")), pair("Title", "s", Text("Lull Sail")), pair("Status", "s", Text("Active")),
+    pair("WindowId", "i", Int(0)), pair("ItemIsMenu", "b", Yes(false)), pair("Menu", "o", Text(menu_path)), pair("IconName", "s", Text("")),
+    pair("IconPixmap", "a(iiay)", pixels), pair("OverlayIconName", "s", Text("")), pair("OverlayIconPixmap", "a(iiay)", empty),
+    pair("AttentionIconName", "s", Text("")), pair("AttentionIconPixmap", "a(iiay)", empty), pair("AttentionMovieName", "s", Text("")),
+    pair("IconThemePath", "s", Text("")), pair("ToolTip", "(sa(iiay)ss)", List([Text(""), empty, Text(hint()), Text("")])),
+  ]
+}
+/// Shows the icon on this bus, for as long as the program runs.
+fn show_icon(b: Bus) {
+  let p = _draw(44)
+  let dots: [Value] = []
+  for i in 0..p.size * p.size { for j in [3, 0, 1, 2] { dots.add(Int(p.dots[i * 4 + j])) } }
+  let pixels = List([List([Int(p.size), Int(p.size), List(dots)])])
+  let menu = Menu(b, items)
+  b.answer(menu_path, said => menu.answer(said))
+  b.answer(_path, said => match said.name {
+    "GetAll" => Answer("a\{sv}", [List(_about(pixels))])
+    "Get" => Answer("v", [List(_about(pixels)).of(said.values[1].text) ?? return none])
+    // The bar may give leave to come to the front just before it says that somebody pressed.
+    "ProvideXdgActivationToken" => { _leave = said.values[0].text; Answer() }
+    "Activate" | "SecondaryActivate" => { window.raise(_leave); Answer() }
+    "ContextMenu" | "Scroll" => Answer()
+    else => none
+  })
+  // The bar can come later than the program, or start over.
+  let ask = () => { try { b.call(_bar, "/StatusNotifierWatcher", _bar, "RegisterStatusNotifierItem", "s", [Text(b.me)]) } catch { none } }
+  b.hear("/org/freedesktop/DBus", "org.freedesktop.DBus", "NameOwnerChanged", said => { if said.values[0].text == _bar && said.values[2].text != "" { ask() } })
+  ask()
+  effect { if hint() != "" && b.open { start { menu.changed(); b.tell(_path, _part, "NewToolTip") } } }
+}
+fn put_icon {
+  if system.name() != "linux" { tray.icon(() => tray.Look("Lull Sail", _draw(44), hint()), b => window.raise()); return }
+  start { show_icon(try session() catch why { print("no icon in the bar: {why}"); return }) }
+}

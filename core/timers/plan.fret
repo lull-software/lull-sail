@@ -1,0 +1,85 @@
+// What an order about the timers comes down to, from the ones that are there.
+use ../calendar { capital }
+use ../spoken { Dutch, English, Lang }
+use ./countdown { duration }
+use ./order { Left, Set, Steer, TimerOrder, Which }
+use ./timers { End, GoOn, Hold, Timer, TimerSteering, most_timers }
+
+/// What changes the timers.
+type TimerChange = SetTimer(seconds: int, name: text?) | SteerTimers(how: TimerSteering, ids: [text])
+type TimerPlan {
+  change: TimerChange?
+  reply: text
+  /// For the provider, which was not asked.
+  note: text
+}
+
+/// "Pasta", or "10 minutes" for a timer without a name.
+fn timer_title(t, lang: Lang = English): text = if let name = t.name { capital(name) } else { duration(t.seconds, lang) }
+
+fn _meant(timers: [Timer], which: Which): [Timer] = timers.filter(t => {
+  let named = which.name == none || t.name?.lower == which.name
+  named && (which.seconds == none || t.seconds == which.seconds) && (!which.alarm || t.ringing)
+})
+
+/// None when it is about a timer Sail does not have. The user may mean another one. `silent`: the sounds are off.
+fn timer_plan(order: TimerOrder, timers: [Timer], now: num, silent = false): TimerPlan? = match order.does {
+  Set(seconds, name) => _set(seconds, name, timers.size, order.lang, silent)
+  Left(which) => {
+    let found = _meant(timers, which)
+    if found.empty { none } else { TimerPlan(none, _left_of(found, order.lang, now), "told them how long is left") }
+  }
+  Steer(how, which) => _steer(how, which, timers, order.lang, now)
+}
+
+fn _set(seconds: int, name: text?, there: int, lang: Lang, silent: bool): TimerPlan {
+  let dutch = lang == Dutch
+  if there >= most_timers {
+    let reply = if dutch { "Er lopen al {most_timers} timers." } else { "{most_timers} timers run already." }
+    return TimerPlan(none, reply, "set no timer, because there are too many")
+  }
+  let time = duration(seconds, lang)
+  let what = if let called = name { "{capital(called)}, {time}" } else { time }
+  let quiet = if !silent { "" } else if dutch { " Geluid staat uit, dus je ziet het alleen." } else { " Sounds are off, so you will only see it." }
+  TimerPlan(
+    SetTimer(seconds, name),
+    // Read aloud, so the user hears it when Sail understood another time.
+    "{what}, {if dutch { "vanaf nu" } else { "starting now" }}.{quiet}",
+    "set a timer for {duration(seconds)}{if let called = name { " called \"{called}\"" } else { "" }}",
+  )
+}
+
+fn _steer(how: TimerSteering, which: Which, timers: [Timer], lang: Lang, now: num): TimerPlan? {
+  let dutch = lang == Dutch
+  let fits = _meant(timers, which).filter(t => how == End || !t.ringing && (t.left == none) == (how == Hold))
+  let ringing = fits.filter(t => t.ringing)
+  let mine = if which.all || ringing.empty { fits } else { ringing }
+  if mine.empty { return none }
+  let many = mine.size > 1
+  if many && !which.all && ringing.empty {
+    return TimerPlan(none, "{if dutch { "Welke?" } else { "Which one?" }} {_left_of(mine, lang, now)}", "asked which timer they mean")
+  }
+  let done = match how {
+    End => if dutch { "gestopt" } else { "stopped" }
+    Hold => if dutch { "op pauze" } else { "paused" }
+    GoOn => if !dutch { "running again" } else if many { "lopen weer" } else { "loopt weer" }
+  }
+  let did = match how { End => "stopped", Hold => "paused", GoOn => "resumed" }
+  TimerPlan(
+    SteerTimers(how, mine.map(t => t.id)), "✓ {if many { "Timers" } else { "Timer" }} {done}.",
+    if many { "{did} their timers" } else { "{did} the timer \"{timer_title(mine[0])}\"" },
+  )
+}
+
+type _LeftOf { title: text, left: text }
+fn _left_of(timers: [Timer], lang: Lang, now: num): text {
+  let dutch = lang == Dutch
+  let all = timers.map(t => {
+    let time = duration((t.left_at(now) / 1000).ceil, lang)
+    let left = if t.ringing { if dutch { "klaar" } else { "done" } } else if dutch { "nog {time}" } else { "{time} left" }
+    let paused = if t.left == none { "" } else if dutch { ", op pauze" } else { ", paused" }
+    let title = if t.name != none { timer_title(t) } else { "{if dutch { "De timer van" } else { "The timer of" }} {duration(t.seconds, lang)}" }
+    _LeftOf(title, left + paused)
+  })
+  if all.size == 1 { "{capital(all[0].left)}." } else { all.map(one => "{one.title}, {one.left}.").join(" ") }
+}

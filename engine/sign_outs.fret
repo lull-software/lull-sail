@@ -1,0 +1,57 @@
+// The sign-ins that wait to be forgotten, after the user removed their server. They are in a file by name, with no address and no key, so one
+// that waits when Sail stops is still forgotten after the next start.
+use ../core/servers/server { undo_for }
+use ./paths
+use files
+use json
+use json { Json, Number, Things }
+use time
+
+class SignOuts {
+  file: text
+  sign_out: (text) => nothing
+  /// When each is forgotten.
+  _waiting: [text: num] = [:]
+  _urls: [text: text] = [:]
+  _stopped = false
+
+  /// Goes on with the ones that waited when Sail stopped.
+  fn load {
+    let saved = try json.read(files.read(file)) else return
+    for name, at in saved.things() { if let n = at.number() { _waiting[name] = n } }
+    for name, at in _waiting { _wait(name, at) }
+  }
+  /// Forgets the sign-in to a server the user removed, unless it comes back in time.
+  fn forget(name: text, url: text) {
+    _urls[name] = url
+    let at = time.now() + undo_for
+    _waiting[name] = at
+    _save()
+    _wait(name, at)
+  }
+  /// A server with this name is there again. At another address, or as a program here (none), the old sign-in goes at once.
+  fn back(name: text, url: text?) {
+    if !_waiting.has(name) { return }
+    drop(name)
+    if let old = _urls[name] { if old != url { sign_out(name) } }
+  }
+  /// Leaves the sign-in alone from now on.
+  fn drop(name: text) { if _waiting.drop(name) { _save() } }
+  fn stop { _stopped = true }
+
+  fn _wait(name: text, at: num) {
+    start {
+      sleep((at - time.now()).clamp(0, undo_for))
+      if _waiting[name] != at || _stopped { return }
+      try { drop(name) } catch { none }
+      sign_out(name)
+    }
+  }
+  fn _save {
+    if _waiting.empty { files.remove(file); return }
+    paths.make_private(files.folder_of(file))
+    let all: [text: Json] = [:]
+    for name, at in _waiting { all[name] = Number(at) }
+    files.write_private(file, Things(all).text())
+  }
+}

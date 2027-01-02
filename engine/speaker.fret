@@ -1,0 +1,37 @@
+// Whose voice it is: a vector for each part of what was said, which core/voiceprint compares.
+use ./audio { sample_rate }
+use ./models { model_file }
+use ./sherpa
+
+let speaker_model = "campplus-1"
+let _PART = 2 * 2 * sample_rate
+
+/// Cuts speech in parts of two seconds. The last one reaches back to be as long.
+fn parts_of(sound: bytes): [bytes] {
+  let out: [bytes] = []
+  var at = 0
+  while at + _PART < sound.size {
+    out.add(sound.cut(at, at + _PART))
+    at += _PART
+  }
+  out.add(sound.cut(max(sound.size - _PART, 0)))
+  out
+}
+
+type SpeakerModel {
+  /// A vector of length 1 for each part, or none for speech too short to say anything about.
+  vectors: (bytes) => [[num]]?
+}
+/// The model that tells voices apart, at `file` or else the installed one.
+fn load_speaker_model(file: text = model_file(speaker_model, "campplus.onnx")): SpeakerModel {
+  let model = sherpa.voices(sherpa.library(), file)
+  SpeakerModel(sound => {
+    let out: [[num]] = []
+    for part in parts_of(sound) { out.add(_unit(model.vector(part) ?? return none)) }
+    out
+  })
+}
+fn _unit(v: [num]): [num] {
+  let length = sqrt(v.sum(x => x * x))
+  if length == 0 { v } else { v.map(x => x / length) }
+}

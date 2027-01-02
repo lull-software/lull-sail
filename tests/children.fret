@@ -1,0 +1,59 @@
+use ../engine/children { json_lines, launch_child }
+use ./kit/stand_ins { alive, new_folder, until }
+use files
+use json { Json }
+use system
+
+test "gives a program the environment without what a session around Sail left in it" {
+  let folder = new_folder()
+  var said: [text] = []
+  let more = ["CLAUDECODE": "1", "CLAUDE_CODE_ENTRYPOINT": "x", "CLAUDE_PID": "1", "ELECTRON_RUN_AS_NODE": "1", "ELECTRON_NO_ATTACH_CONSOLE": "1", "CLAUDE_CONFIG_DIR": "a b"]
+  let child = launch_child(["env"], folder, out => { while let l = out.until("\n") { said.add(l.text.trim) } }, more)
+  check(child.exited.wait.code == 0)
+  check(said.has("CLAUDE_CONFIG_DIR=a b") && said.has("HOME={system.env("HOME") ?? ""}"))
+  check(!said.any(l => l.starts("CLAUDE_CODE_") || more.keys.any(n => n != "CLAUDE_CONFIG_DIR" && l.starts("{n}="))))
+}
+test "stops what a program started too, also a tool that does not want to" {
+  let folder = new_folder()
+  let child = launch_child(["sh", "-c", "(trap '' TERM; echo > tool; exec sleep 60) & echo $! > inner; echo $$ > outer; wait"], folder)
+  until(() => files.exists("{folder}/tool") && files.exists("{folder}/outer"))
+  check(alive("{folder}/inner") && alive("{folder}/outer"))
+  child.stop()
+  check(child.exited.wait.code == none)
+  until(() => !alive("{folder}/inner"))
+}
+test "leaves nothing behind when Sail is killed" {
+  let folder = new_folder()
+  let fret = system.env("FRET") ?? "fret"
+  check(system.run("{fret} build --debug tests/kit/children.fret -o {folder}/sail").code == 0)
+  let sail = system.launch("{folder}/sail {folder}")
+  start { while sail.err.hear() != none {} }
+  check(sail.hear() == "ready")
+  until(() => files.exists("{folder}/tool") && files.exists("{folder}/outer"))
+  sail.stop(patience: 0)
+  until(() => !alive("{folder}/inner") && !alive("{folder}/outer"))
+}
+test "leaves alone what a program left running when it ended by itself" {
+  let folder = new_folder()
+  let child = launch_child(["sh", "-c", "sleep 60 & echo $! > inner; echo why >&2; exit 3"], folder)
+  let exit = child.exited.wait
+  check(exit.code == 3 && exit.err == "why")
+  child.stop()
+  sleep(300)
+  check(alive("{folder}/inner"))
+  system.run("kill {files.read("{folder}/inner").trim}")
+}
+test "types into a program, and hears each line of JSON however it is cut" {
+  let heard: [Json] = []
+  let script = `read -r a; printf '%s' 'mise ok
+{"a":"'; sleep 0.1; printf '%s' "$a"; sleep 0.1; printf '%s\n' '"}' '{broken' ' {"a":2} ' '[3]'; printf '{"a":4}'`
+  let child = launch_child(["sh", "-c", script], "/", out => json_lines(out, one => heard.add(one)))
+  child.say("é🎈\n")
+  check(child.exited.wait.code == 0)
+  check(heard.size == 2 && heard[0].words("a") == "é🎈" && heard[1].number("a") == 2)
+  child.say("nobody reads this")
+}
+test "says why a program could not start" {
+  let exit = launch_child(["/no/such/program"], "/").exited.wait
+  check(exit.code == none && exit.err.has("No such file"))
+}

@@ -1,0 +1,102 @@
+// The user's own commands, for Claude to make and change by voice. In the code each is a routine.
+use ../core/fields { object }
+use ../core/routines/beats { describe_step }
+use ../core/routines/phrase { needs_name }
+use ../core/routines/routine { OwnCommand, routines_json, routines_of }
+use ../core/text { on_one_line, units }
+use ./mcp { Asking, Daemon, Tool, field, full_name, list_of, one_of_these, takes }
+use json { Json, Nothing, Things, Yes }
+
+/// What the daemon's `ask` takes. The user must see all of it, so nothing is cut.
+let _most_detail = 4000
+
+/// What a call comes down to: the command as it will be saved, or none to remove it.
+type _Change { name: text, command: OwnCommand? }
+fn _read(input: Json, saved: [text: OwnCommand]): _Change {
+  let name = on_one_line(input.words("name") ?? "")
+  let known = saved.keys.pick(n => n.lower == name.lower)
+  if input.yes("remove") == true { return _Change(known ?? fail "The user has no command called \"{name}\".", none) }
+  let called = known ?? name
+  let current = saved[called]?.json ?? Nothing
+  let given = (field: text) => {
+    let value = if input.at(field) == Nothing { current.at(field) } else { input.at(field) }
+    if value == Nothing { fail "A new command needs phrases and steps." }
+    value
+  }
+  let enabled = input.yes("enabled") ?? current.yes("enabled") ?? true
+  let next = object(["phrases": given("phrases"), "steps": given("steps"), "enabled": Yes(enabled)])
+  let all: [text: Json] = [:]
+  for other, one in saved { if other != called { all[other] = one.json } }
+  all[called] = next
+  let problems: [text] = []
+  _Change(called, routines_of(Things(all), problems)[called] ?? fail problems.join("; "))
+}
+
+/// The question for `set_command`, with the whole command in words. None for any other tool.
+fn describe_command(daemon: Daemon, tool: text, input: Json): Asking? {
+  if tool != full_name("set_command") { return none }
+  let saved = daemon.config().routines
+  let change = _read(input, saved)
+  let name = change.name
+  let command = change.command ?? return Asking("Remove your command \"{name}\"")
+  let said = command.phrases.map(p => "\"{p}\"{if needs_name(p) { " (after \"Hey Sail\", because it is short)" }}")
+  let parts = if command.enabled { [] } else { ["It is turned off."] }
+  parts.add(if said.empty { "It starts only from the app." } else { "When you say:\n{said.join("\n")}" })
+  parts.add("Sail does this:\n{command.steps.map((s, i) => "{i + 1}. {describe_step(s)}").join("\n")}")
+  let detail = parts.join("\n\n")
+  if units(detail) > _most_detail { fail "This command is too long to show in a question. The user can make it in the app." }
+  Asking("{if saved.has(name) { "Change" } else { "Save" }} your command \"{name}\"", detail)
+}
+
+let _step = takes(
+  [
+    "do": one_of_these(
+      ["say", "open", "music", "volume", "ask", "wait", "exercise"],
+      "say: text. open: app. music: play. volume: percent. ask: request. wait: seconds. exercise: name, sets, reps or seconds, rest.",
+    ),
+    "text": field("string", "What Sail says aloud."),
+    "app": field("string", "The name of an installed app, as the launcher shows it."),
+    "play": field("string", "A vibe or playlist in Lull Music by its exact name, or \"pause\" or \"resume\"."),
+    "percent": field("integer", "The volume of the computer, 0 to 100."),
+    "request": field("string", "A request for you, as the user would say it, with every detail it needs."),
+    "name": field("string", "The exercise, such as \"Squats\"."),
+    "sets": field("integer"),
+    "reps": field("integer", "Per set. Give this or seconds, never both."),
+    "seconds": field("integer", "How long to wait, or how long one set takes."),
+    "rest": field("integer", "Seconds of rest after each set."),
+  ],
+  ["do"],
+)
+
+fn command_tools(daemon: Daemon): [Tool] = [
+  Tool(
+    "list_commands", "Lists the user's own commands, each with its phrases and steps.", takes(),
+    args => routines_json(daemon.config().routines).text(), reads: true,
+  ),
+  Tool(
+    "set_command",
+    "Saves, changes or removes one of the user's own commands. The user sees every phrase and step and approves them first.",
+    takes(
+      [
+        "name": field("string", "A short name for it, such as \"Morning\"."),
+        "phrases": list_of(
+          field("string"),
+          "What the user says to start it, in their own words. All of them, also when it changes. One of four words or more also counts " +
+            "without Sail's name. Two or three ways to say it help Sail understand others.",
+        ),
+        "steps": list_of(_step, "All the steps, in order."),
+        "enabled": field("boolean", "false turns it off and keeps it."),
+        "remove": field("boolean", "true removes it."),
+      ],
+      ["name"],
+    ),
+    args => {
+      let change = _read(args, daemon.config().routines)
+      let name = change.name
+      let saved: [text: Json] = [name: change.command?.json ?? Nothing]
+      daemon.configure(["routines": Things(saved)])
+      let command = change.command ?? return "Removed \"{name}\"."
+      if let first = command.phrases.first { "Saved. The user starts it with \"{first}\"." } else { "Saved." }
+    },
+  ),
+]

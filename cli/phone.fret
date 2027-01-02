@@ -1,0 +1,53 @@
+// Pairing a phone with Sail, and the phones that are paired.
+use ../core/fields { object }
+use ../core/protocol { Configure, GetPhones, PairPhone, Phone, RemovePhone, invite_of, phone_of }
+use ../engine/client { Client, connect }
+use ./local { local_date }
+use ./qr { qr_code }
+use ./status { ask_status }
+use ./terminal { number_to, out }
+use json { Yes }
+use time
+
+fn phone_command(args: [text]) {
+  let daemon = connect()
+  match args.first ?? "pair" {
+    "pair" => _pair(daemon)
+    "list" => {
+      let all = _phones(daemon)
+      if all.empty { out("No phone yet. Pair one with: lull-sail phone") }
+      for p, i in all { out("{i + 1}  {p.name}, since {local_date(p.added_at)}{if p.connected { ", connected" }}") }
+    }
+    "remove" => {
+      let all = _phones(daemon)
+      let phone = all[(number_to(all.size, args.at(1)) ?? fail "Pick a number from: lull-sail phone list") - 1]
+      daemon.call(RemovePhone(phone.id))
+      out("Removed {phone.name}. It cannot reach Sail any more.")
+    }
+    "on" => { _enable(daemon, true); out("Paired phones can reach Sail.") }
+    "off" => { _enable(daemon, false); out("Off. No phone can reach Sail.") }
+    else => fail "Usage: lull-sail phone [list | remove <number> | on | off]"
+  }
+}
+fn _phones(daemon: Client): [Phone] = daemon.call(GetPhones).list().map(p => phone_of(p) ?? fail "The daemon gave no id for a phone.")
+fn _enable(daemon: Client, on: bool) { daemon.call(Configure(object(["phone": object(["enabled": Yes(on)])]))) }
+
+fn _pair(daemon: Client) {
+  let before = _phones(daemon).map(p => p.id)
+  _enable(daemon, true)
+  let answer = try daemon.call(PairPhone) catch why { fail ask_status(daemon).problems.pick(p => p.code == "phones")?.message ?? why }
+  let invite = invite_of(answer) ?? fail "The daemon gave no code."
+  out(qr_code(invite.qr))
+  out("\nScan this with the Lull Sail app on your phone. Or type it there:")
+  out("  PC    {invite.hosts.map(h => "{h}:{invite.port}").join(" or ")}")
+  out("  Code  {invite.code}")
+  if let command = invite.firewall { out("\nYour firewall may keep the phone out. Open it: {command}") }
+  out("\nThe code works once, for five minutes. Ctrl+C stops waiting.")
+  while time.now() < invite.expires_at {
+    sleep(1000)
+    if let added = _phones(daemon).pick(p => !before.has(p.id)) {
+      return out("\nPaired with {added.name}. Turn phones off with: lull-sail phone off")
+    }
+  }
+  fail "\nThe code is no longer valid. Run this again for a new one."
+}

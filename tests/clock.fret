@@ -1,0 +1,73 @@
+// The two clocks, and what Linux counts.
+use ../core/machine/state { Alarm, CaptureEnd, Forget, TimerTime }
+use ../engine/clock { audio_clock, wall_clock }
+use ../engine/cpu { cpu_meter, memory_mb, pid }
+use system
+use tester { set_time }
+use time
+
+test "rings each alarm once at its time, and not one that was cleared or set anew" {
+  set_time(1000000)
+  let rang: [text] = []
+  let c = wall_clock(alarm => rang.add("{alarm} {time.now() - 1000000}"))
+  c.set(CaptureEnd, 1000500)
+  c.set(Forget, 1000200)
+  c.set(CaptureEnd, 1000900)
+  c.set(TimerTime, 1040000)
+  c.clear(Forget)
+  sleep(800)
+  check(rang == [])
+  sleep(50000)
+  check(rang == ["CaptureEnd 900", "TimerTime 40000"])
+}
+test "an alarm of the past rings at once, but not before who set it is done" {
+  let rang: [Alarm] = []
+  let c = wall_clock(alarm => rang.add(alarm))
+  c.set(CaptureEnd, 0)
+  check(rang == [])
+  sleep(10)
+  check(rang == [CaptureEnd])
+}
+test "rings soon after the computer slept through the end" {
+  let rang: [Alarm] = []
+  var asleep = 0
+  swap time.now with () => time.clock() + asleep
+  set_time(1000000)
+  wall_clock(alarm => rang.add(alarm)).set(TimerTime, time.now() + 600000)
+  sleep(20000)
+  // The time goes on, and the waiting does not.
+  asleep = 900000
+  check(rang == [])
+  sleep(15000)
+  check(rang == [TimerTime])
+}
+test "the clock of a file moves with the sound, and rings in order of time" {
+  let rang: [text] = []
+  let c = audio_clock(_ => {}, 0)
+  c.rings = alarm => {
+    rang.add("{alarm} {c.now()}")
+    if alarm == Forget { c.set(Forget, c.now() + 30) }
+  }
+  c.set(CaptureEnd, 100)
+  c.set(Forget, 50)
+  c.set(TimerTime, 100)
+  c.advance(40)
+  check(rang == [])
+  c.advance(70)
+  check(rang == ["Forget 110", "CaptureEnd 110", "TimerTime 110"])
+  check(c.skip() && c.now() == 140 && rang.last == "Forget 140")
+  c.clear(Forget)
+  check(!c.skip() && c.now() == 140)
+}
+
+test "knows what it uses itself" {
+  check(system.run(system.command(["sh", "-c", "echo $PPID"])).out.trim.int == pid())
+  check(memory_mb() > 1 && memory_mb() < 2000)
+  let m = cpu_meter()
+  check(m.read().percent == 0)
+  let from = time.clock()
+  var n = 0
+  while time.clock() - from < 1200 { n++ }
+  let used = m.read()
+  check(n > 0 && used.seconds > 0.5 && used.percent > 30 && used.percent <= 110)
+}

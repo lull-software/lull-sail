@@ -1,0 +1,77 @@
+// whisper-server is played by the test itself: it listens at the path the program is told.
+use ../engine/models
+use ../engine/programs
+use ../engine/speech { clean_transcript, Engine, Inside, lazy, open, Whisper }
+use ../engine/speech
+use ./kit/stand_ins { new_folder, tone, until, why }
+use files
+use line
+use system
+
+test "drops what models write for silence, and what stands between brackets" {
+  check(clean_transcript(" Hey Sail,\n what  time is it? ") == "Hey Sail, what time is it?")
+  for noise in ["Thank you.", "[BLANK_AUDIO]", "(music playing)", "♪ ♪", "...", "You", "Thanks for watching!"] { check(clean_transcript(noise) == "") }
+  check(clean_transcript("[door] Thank you, Sail (coughs)") == "Thank you, Sail")
+  check(clean_transcript("an open [bracket") == "an open [bracket")
+}
+test "says which model is missing" {
+  check(why(() => open(Inside("moonshine-tiny-en", 2), [])) == "The moonshine-tiny-en model is not installed. Run: lull-sail setup")
+  swap models.is_installed with _ => true
+  check(why(() => open(Whisper("whisper-base", 4, server: "no-such-server"), [])).starts("whisper-server was not found (no-such-server)."))
+}
+
+/// Answers as whisper-server does, and keeps what it was asked.
+fn _whisper(at: text, asked: [text], answer: text) {
+  start line.listen_at(at, l => {
+    let head = (l.until("\r\n\r\n") ?? return).text
+    let size = head.lines.pick(h => h.starts("Content-Length:"))?.split(" ").last?.trim.int ?? 0
+    let body = l.take(size) ?? return
+    if head.starts("POST") { asked.add(body.hex) }
+    let said = if head.starts("POST") { answer } else { "" }
+    l.say("HTTP/1.1 200 OK\r\nContent-Length: {said.bytes.size}\r\n\r\n{said}".bytes)
+    l.close()
+  })
+}
+test "asks whisper-server over a socket of its own, and steers it with the name" {
+  let folder = new_folder()
+  swap system.env with n => if n == "LULL_SAIL_SOCKET" { "{folder}/daemon.sock" } else { system.env(n) }
+  swap models.is_installed with _ => true
+  swap programs.on_path with c => c
+  let asked: [text] = []
+  let told: [text] = []
+  swap programs.launch_tied with words => {
+    for w in words { told.add(w) }
+    _whisper(words.last ?? "", asked, "\{\"text\":\" Hey Sail, stop. [noise]\\n\"}")
+    system.launch("cat")
+  }
+  let e = open(Whisper("whisper-base", 4, "en"), ["sail", "sailor"])
+  check(e.label == "whisper.cpp base")
+  check(told.join(" ").has("ggml-base-q5_1.bin -t 4 -l en -nt --host {folder}/whisper-"))
+  check(e.transcribe(tone(0.1, 1600)) == "Hey Sail, stop.")
+  check(asked.size == 1 && asked[0].has("Sail, Sailor.".bytes.hex) && asked[0].has("RIFF".bytes.hex))
+  let at = told.last ?? ""
+  check(files.exists(at))
+  e.close()
+  check(!files.exists(at))
+}
+test "a server that stops while it starts is no reason to wait" {
+  swap models.is_installed with _ => true
+  swap programs.on_path with c => c
+  swap programs.launch_tied with _ => system.launch("true")
+  check(why(() => open(Whisper("whisper-base", 4), [])) == "whisper-server exited while starting")
+}
+test "loads a model on first use, closes it after a quiet spell, and tries again after it failed" {
+  let log: [text] = []
+  swap speech.open with (ear, names) => {
+    log.add("open")
+    Engine(ear.label(), sound => if sound.size == 0 { fail "no sound" } else { "words" }, () => log.add("close"))
+  }
+  let e = lazy(Inside("parakeet-v3", 2), ["sail"], 100)
+  check(e.label == "parakeet-v3" && log.empty)
+  check(e.transcribe(tone(0, 10)) == "words" && e.transcribe(tone(0, 10)) == "words")
+  check(log == ["open"])
+  until(() => log == ["open", "close"])
+  check(e.transcribe(tone(0, 10)) == "words")
+  check(why(() => e.transcribe(tone(0, 0))) == "no sound")
+  until(() => log == ["open", "close", "open", "close"])
+}

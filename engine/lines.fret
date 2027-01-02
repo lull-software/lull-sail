@@ -1,0 +1,114 @@
+// Requests on a connection, one JSON object on each line. The Unix socket and the connection of a paired phone both speak this.
+use ../core/protocol { Answer, Problem, Request, ServerEvent, answer_line, longest_line, refusal_line, request_of }
+use ./phones/tls { Session }
+use line { Line }
+use time
+
+/// What comes of a request. With `hang_up` the connection closes after it.
+type Said = Gives(answer: Answer) | Refuses(why: Problem, hang_up: bool = false)
+fn refused(code: text, message: text): Said = Refuses(Problem(code, message))
+
+/// A client that stops reading is dropped once this much waits for it.
+let _MOST_WAITING = 4 * 1024 * 1024
+
+class Conversation {
+  line: Line
+  /// For a phone, all that goes over the line is sealed.
+  tls: Session? = none
+  /// The longest line that it takes, in bytes.
+  longest: int = longest_line
+  over = false
+  /// When something last went over it, by `time.clock`.
+  used_at = time.clock()
+  _queue: [bytes] = []
+  _waiting = 0
+  _sends = false
+
+  /// Answers every request until the connection is over. They run next to each other, as some take a while.
+  fn answer(call: (Request) => Said, subscribe: ((ServerEvent) => nothing) => (() => nothing)) {
+    var stop: (() => nothing)? = none
+    let handle = (request: Request) => {
+      match try call(request) catch why { refused("failed", why) } {
+        Gives(answer) => {
+          _send(answer_line(request.id, answer))
+          if request.called == "subscribe" && stop == none && !over { stop = subscribe(event => _send(event.json.text)) }
+        }
+        Refuses(why, hang_up) => {
+          _send(refusal_line(request.id, why))
+          if hang_up { close() }
+        }
+      }
+    }
+    _each_line(said => {
+      if let request = request_of(said) { start handle(request) }
+      else { _send(refusal_line(none, Problem("bad_request", "Expected a JSON request."))) }
+    })
+    close()
+    if let s = stop { s() }
+  }
+  fn _each_line(take: (text) => nothing) {
+    var begun: [bytes] = []
+    var size = 0
+    while let b = _hear() {
+      var from = 0
+      while from < b.size {
+        let end = b.find("\n", from)
+        let part = b.cut(from, end ?? b.size)
+        from += part.size + 1
+        begun.add(part)
+        size += part.size
+        if size > longest { return _send(refusal_line(none, Problem("too_long", "Line too long."))) }
+        if end == none { break }
+        let said = join_bytes(begun).text.trim
+        begun = []
+        size = 0
+        if said != "" { take(said) }
+        if over { return }
+      }
+    }
+  }
+  /// What the other side said, or none when the connection is over.
+  fn _hear: bytes? {
+    if over || (tls?.over ?? false) { return none }
+    try {
+      let b = line.hear() ?? return none
+      used_at = time.clock()
+      let sealed = tls ?? return b
+      let plain = sealed.open(b)
+      _post(sealed.sealed())
+      plain
+    } catch { none }
+  }
+  fn _send(said: text) {
+    if over { return }
+    if _waiting > _MOST_WAITING { return close() }
+    let b = "{said}\n".bytes
+    try _post(if let t = tls { t.seal(b) } else { b }) catch { close() }
+  }
+  /// Sends in the order it was sealed in, without waiting for the other side. What fits is gone when this returns.
+  fn _post(b: bytes) {
+    if b.size == 0 { return }
+    _queue.add(b)
+    _waiting += b.size
+    if !_sends { start _send_queue() }
+  }
+  fn _send_queue {
+    _sends = true
+    try {
+      while !_queue.empty {
+        let all = join_bytes(_queue)
+        _queue = []
+        line.say(all)
+        _waiting -= all.size
+        used_at = time.clock()
+      }
+    } catch { close() }
+    _sends = false
+  }
+  fn close {
+    if over { return }
+    over = true
+    if let t = tls { _post(t.end()) }
+    line.close()
+  }
+}

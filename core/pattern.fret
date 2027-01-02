@@ -1,0 +1,376 @@
+// Finding a shape in a text. A pattern is written as a regular expression. It knows the part of them that Sail uses: groups, `|`, classes,
+// `? * + {1,3}` and their lazy forms, `^ $ \b`, `\1`, looking ahead, and looking back at one character. It steps through the ways a text
+// can fit one by one, so it never meets itself in a loop: what is repeated has to take at least one character.
+
+class Pattern {
+  source: text
+  /// Upper and lower case of a to z are the same.
+  fold: bool
+  /// `^` and `$` also match where a line starts and ends.
+  lines: bool
+  /// Read the first time it is used: there are hundreds of patterns, and a command of the terminal uses a few.
+  ops: [Op] = []
+  slots = 0
+
+  fn _read {
+    if !ops.empty { return }
+    let reader = _Reader(codes_of(source), fold)
+    let all = reader.any_of()
+    if reader.at < reader.source.size { fail "a bracket is missing in {source}" }
+    all.add(Done)
+    slots = reader.groups * 2
+    ops = all
+  }
+  fn fits(t: text) = find(t) != none
+  /// The first place where it fits.
+  fn find(t: text): Hit? = find_from(t, codes_of(t), 0)
+  fn find_from(t: text, codes: [int], from: int): Hit? {
+    _read()
+    for i in from..(codes.size + 1) {
+      let places: [int] = []
+      for s in 0..slots { places.add(-1) }
+      let to = _run(self, codes, 0, i, places)
+      if to >= 0 { return Hit(t, i, to, places) }
+    }
+    none
+  }
+  /// Where it ends when it fits right at `from`. None when it does not.
+  fn end_at(codes: [int], from: int): int? {
+    _read()
+    let places: [int] = []
+    for s in 0..slots { places.add(-1) }
+    let to = _run(self, codes, 0, from, places)
+    if to >= 0 { to } else { none }
+  }
+  fn all(t: text): [Hit] {
+    let codes = codes_of(t)
+    let out: [Hit] = []
+    var at = 0
+    while at <= codes.size {
+      let hit = find_from(t, codes, at) ?? break
+      out.add(hit)
+      at = if hit.to > hit.from { hit.to } else { hit.to + 1 }
+    }
+    out
+  }
+  /// The text with something else in the place of each hit.
+  fn replace(t: text, with: (Hit) => text): text {
+    let hits = all(t)
+    if hits.empty { return t }
+    var at = 0
+    let out: [text] = []
+    for hit in hits {
+      out.add(t.cut(at, hit.from))
+      out.add(with(hit))
+      at = hit.to
+    }
+    out.add(t.cut(at))
+    out.join("")
+  }
+  fn split(t: text): [text] {
+    var at = 0
+    let out: [text] = []
+    for hit in all(t) {
+      out.add(t.cut(at, hit.from))
+      at = hit.to
+    }
+    out.add(t.cut(at))
+    out
+  }
+}
+
+/// Where a pattern fits in a text.
+type Hit {
+  of: text
+  from: int
+  to: int
+  slots: [int]
+  fn whole = of.cut(from, to)
+  fn size = to - from
+  /// What a group holds, counted from 1. None when that part was not there.
+  fn group(n: int): text? {
+    let a = slots[n * 2 - 2]
+    let b = slots[n * 2 - 1]
+    if a < 0 || b < 0 { none } else { of.cut(a, b) }
+  }
+}
+
+fn codes_of(t: text): [int] {
+  let out: [int] = []
+  for c in t { out.add(c.code) }
+  out
+}
+
+/// One step. Jumps count from the step they are in.
+type Op =
+  One(code: int) |
+  In(ranges: [int], not: bool) |
+  /// Try the first way, and the second one when that leads nowhere.
+  Either(first: int, second: int) |
+  Jump(by: int) |
+  Keep(slot: int) |
+  Again(group: int) |
+  Start |
+  End |
+  Edge |
+  Ahead(size: int, not: bool) |
+  Behind(one: Op, not: bool) |
+  Done
+
+fn pattern(source: text, fold = false, lines = false) = Pattern(source, fold, lines)
+
+// ---- reading one ----
+let _space = [9, 13, 32, 32, 160, 160, 5760, 5760, 8192, 8202, 8232, 8233, 8239, 8239, 8287, 8287, 12288, 12288, 65279, 65279]
+let _digit = [48, 57]
+let _word = [48, 57, 65, 90, 95, 95, 97, 122]
+let _line_end = [10, 10, 13, 13, 8232, 8233]
+fn _others(ranges: [int]): [int] {
+  let out: [int] = []
+  var next = 0
+  var i = 0
+  while i < ranges.size {
+    if ranges[i] > next { out.add(next); out.add(ranges[i] - 1) }
+    next = ranges[i + 1] + 1
+    i += 2
+  }
+  out.add(next)
+  out.add(1114111)
+  out
+}
+fn _class(letter: text): [int]? = match letter {
+  "s" => _space
+  "S" => _others(_space)
+  "d" => _digit
+  "D" => _others(_digit)
+  "w" => _word
+  "W" => _others(_word)
+  else => none
+}
+fn _lower(code: int) = if code >= 65 && code <= 90 { code + 32 } else { code }
+
+class _Reader {
+  source: [int]
+  fold: bool
+  at = 0
+  groups = 0
+
+  fn here = if at < source.size { source[at].letter ?? "" } else { "" }
+  fn next(wanted: text): bool {
+    if at + wanted.size > source.size { return false }
+    var i = at
+    for c in wanted {
+      if source[i] != c.code { return false }
+      i++
+    }
+    at = i
+    true
+  }
+
+  fn any_of(): [Op] {
+    let ways = [all_of()]
+    while next("|") { ways.add(all_of()) }
+    // How many steps come after a way, until the end of the last one.
+    var left = ways.sum(w => w.size + 2) - 2
+    let out: [Op] = []
+    for way, i in ways {
+      let last = i == ways.size - 1
+      if !last { out.add(Either(1, way.size + 2)) }
+      for op in way { out.add(op) }
+      left -= way.size + 2
+      if !last { out.add(Jump(left + 1)) }
+    }
+    out
+  }
+  fn all_of(): [Op] {
+    let out: [Op] = []
+    while at < source.size && here() != "|" && here() != ")" {
+      for op in repeated(one()) { out.add(op) }
+    }
+    out
+  }
+
+  fn one(): [Op] {
+    if next("(?:") { return inside() }
+    if next("(?=") { return ahead(false) }
+    if next("(?!") { return ahead(true) }
+    if next("(?<=") { return [Behind(inside()[0], false)] }
+    if next("(?<!") { return [Behind(inside()[0], true)] }
+    if next("(") {
+      let slot = groups * 2
+      groups++
+      let out: [Op] = [Keep(slot)]
+      for op in inside() { out.add(op) }
+      out.add(Keep(slot + 1))
+      return out
+    }
+    if next("[") { return [set()] }
+    if next("^") { return [Start] }
+    if next("$") { return [End] }
+    if next(".") { return [In(_line_end, true)] }
+    if next("\\") {
+      let letter = here()
+      at++
+      if letter == "b" { return [Edge] }
+      if let n = letter.int { return [Again(n)] }
+      if let ranges = _class(letter) { return [In(ranges, false)] }
+      return [plain(_escaped(letter))]
+    }
+    at++
+    [plain(source[at - 1])]
+  }
+  fn plain(code: int): Op = One(if fold { _lower(code) } else { code })
+  fn inside(): [Op] {
+    let out = any_of()
+    if !next(")") { fail "a bracket is missing" }
+    out
+  }
+  fn ahead(not: bool): [Op] {
+    let body = inside()
+    let out: [Op] = [Ahead(body.size + 1, not)]
+    for op in body { out.add(op) }
+    out.add(Done)
+    out
+  }
+  fn set(): Op {
+    let not = next("^")
+    let ranges: [int] = []
+    while !next("]") {
+      if next("\\") {
+        let letter = here()
+        at++
+        if let more = _class(letter) {
+          for n in more { ranges.add(n) }
+          continue
+        }
+        ranges.add(_escaped(letter))
+        ranges.add(_escaped(letter))
+        continue
+      }
+      let from = source[at]
+      at++
+      let to = if here() == "-" && source[at + 1] != 93 { at += 2; source[at - 1] } else { from }
+      ranges.add(from)
+      ranges.add(to)
+    }
+    In(ranges, not)
+  }
+
+  fn repeated(body: [Op]): [Op] {
+    var least = 1
+    var most = 1
+    if next("?") { least = 0 } else if next("*") { least = 0; most = -1 } else if next("+") { most = -1 } else if next("\{") {
+      least = number()
+      most = if next(",") { if here() == "\}" { -1 } else { number() } } else { least }
+      at++
+    } else { return body }
+    let lazy = next("?")
+    let out: [Op] = []
+    for i in 0..least { for op in body { out.add(op) } }
+    if most < 0 {
+      out.add(_either(1, body.size + 2, lazy))
+      for op in body { out.add(op) }
+      out.add(Jump(-body.size - 1))
+      return out
+    }
+    for left in 0..(most - least) {
+      out.add(_either(1, (most - least - left) * (body.size + 1), lazy))
+      for op in body { out.add(op) }
+    }
+    out
+  }
+  fn number(): int {
+    var n = 0
+    while let digit = here().int {
+      n = n * 10 + digit
+      at++
+    }
+    n
+  }
+}
+fn _either(first: int, second: int, lazy: bool): Op = if lazy { Either(second, first) } else { Either(first, second) }
+fn _escaped(letter: text): int = match letter { "n" => 10, "t" => 9, "r" => 13, else => letter.code }
+
+// ---- following one ----
+fn _holds(ranges: [int], code: int): bool {
+  var i = 0
+  while i < ranges.size {
+    if code >= ranges[i] && code <= ranges[i + 1] { return true }
+    i += 2
+  }
+  false
+}
+fn _takes(op: Op, code: int, fold: bool): bool = match op {
+  One(wanted) => code == wanted || fold && _lower(code) == wanted
+  In(ranges, not) => {
+    let low = _lower(code)
+    let there = _holds(ranges, code) || fold && (_holds(ranges, low) || low >= 97 && low <= 122 && _holds(ranges, low - 32))
+    there != not
+  }
+  else => false
+}
+fn _in_word(codes: [int], i: int) = i >= 0 && i < codes.size && _holds(_word, codes[i])
+
+/// Where it ends, or -1. `undo` holds the ways that are still open: a step and a place, or a slot below zero and what it held.
+fn _run(p: Pattern, codes: [int], from: int, start: int, slots: [int]): int {
+  let undo: [int] = []
+  var pc = from
+  var at = start
+  while true {
+    let op = p.ops[pc]
+    var ok = true
+    match op {
+      Done => return at
+      Either(first, second) => {
+        undo.add(pc + second)
+        undo.add(at)
+        pc += first
+      }
+      Jump(by) => pc += by
+      Keep(slot) => {
+        undo.add(-1 - slot)
+        undo.add(slots[slot])
+        slots[slot] = at
+        pc++
+      }
+      Again(group) => {
+        let a = slots[group * 2 - 2]
+        let size = slots[group * 2 - 1] - a
+        ok = at + size <= codes.size
+        for i in 0..size { if ok && codes[a + i] != codes[at + i] { ok = false } }
+        if ok { at += size }
+        pc++
+      }
+      Start => {
+        ok = at == 0 || p.lines && _holds(_line_end, codes[at - 1])
+        pc++
+      }
+      End => {
+        ok = at == codes.size || p.lines && _holds(_line_end, codes[at])
+        pc++
+      }
+      Edge => {
+        ok = _in_word(codes, at - 1) != _in_word(codes, at)
+        pc++
+      }
+      Ahead(size, not) => {
+        ok = (_run(p, codes, pc + 1, at, slots) >= 0) != not
+        pc += size + 1
+      }
+      Behind(one, not) => {
+        ok = (at > 0 && _takes(one, codes[at - 1], p.fold)) != not
+        pc++
+      }
+      else => {
+        ok = at < codes.size && _takes(op, codes[at], p.fold)
+        at++
+        pc++
+      }
+    }
+    while !ok {
+      if undo.empty { return -1 }
+      at = undo.take(-1) ?? 0
+      pc = undo.take(-1) ?? 0
+      if pc < 0 { slots[-1 - pc] = at } else { ok = true }
+    }
+  }
+}

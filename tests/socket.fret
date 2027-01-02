@@ -1,0 +1,108 @@
+// The daemon's socket, and the client for it.
+use ../core/protocol { AskUser, Cancel, GetStatus, Mute, Outcome, Say, ServerEvent, StatusChanged, Subscribe, longest_line }
+use ../core/types { Ask }
+use ../core/config { PhoneLink as PhoneSettings }
+use ../engine/client { Client, call_daemon, connect, not_running }
+use ../engine/phones/link { PhoneLink }
+use ../engine/server { Daemon, serve }
+use ./kit/daemon { quiet_daemon, status }
+use ./kit/stand_ins { new_folder, until, why }
+use files
+use json
+use line
+use line { Line }
+use system
+
+/// The path of a socket with this daemon behind it, and with no phones.
+fn _open(daemon: Daemon): text {
+  let folder = new_folder()
+  serve(daemon, PhoneLink(() => PhoneSettings(), "{folder}/phones.json", _ => {}, () => {}), "{folder}/sail/daemon.sock")
+  "{folder}/sail/daemon.sock"
+}
+fn _mode(path: text) = system.run("stat -c %a {path}").out.trim
+/// What comes back for these bytes, up to the end of a line.
+fn _said(l: Line, what: text): text {
+  l.say(what.bytes)
+  (l.until("\n") ?? return "nothing").text.trim
+}
+
+test "only the user can open the socket, and only one daemon has it" {
+  let path = _open(quiet_daemon())
+  check(_mode(path) == "600" && _mode(files.folder_of(path)) == "700")
+  check(why(() => serve(quiet_daemon(), PhoneLink(() => PhoneSettings(), "", _ => {}, () => {}), path)) == "Lull Sail is already running ({path}).")
+  check(call_daemon(GetStatus, path).words("phase") == "listening")
+  check(why(() => _open_at("/tmp/{"x".repeat(110)}")).starts("The socket path is too long"))
+}
+fn _open_at(path: text) = serve(quiet_daemon(), PhoneLink(() => PhoneSettings(), "", _ => {}, () => {}), path)
+
+test "a socket that a dead daemon left is taken over" {
+  let folder = new_folder()
+  let path = "{folder}/s.sock"
+  system.run("python3 -c {"import socket, sys; socket.socket(socket.AF_UNIX).bind(sys.argv[1])"} {path}")
+  check(files.exists(path))
+  _open_at(path)
+  check(call_daemon(GetStatus, path).yes("muted") == false)
+}
+test "a client hears answers and events, and what the daemon has against it" {
+  let daemon = quiet_daemon()
+  let listeners: [(ServerEvent) => nothing] = []
+  var left = 0
+  daemon.subscribe = send => { listeners.add(send); () => { left++ } }
+  daemon.say = (words, route, aloud) => if words == "busy" { none } else if words == "broken" { fail "it broke" } else { "t{words}" }
+  let path = _open(daemon)
+  let events: [ServerEvent] = []
+  var closed = 0
+  let client = connect(e => events.add(e), () => closed++, path)
+  check(client.call(Say("7", Ask, false)).words("turnId") == "t7")
+  check(why(() => client.call(Say("busy", Ask, false))) == "Sail is still answering. Cancel it first.")
+  check(why(() => client.call(Say("broken", Ask, false))) == "it broke")
+  client.call(Subscribe)
+  client.call(Subscribe)
+  check(listeners.size == 1)
+  for send in listeners { send(StatusChanged(status())) }
+  until(() => events.size == 1)
+  client.close()
+  until(() => left == 1 && closed == 1)
+  check(why(() => client.call(GetStatus)) == "The daemon closed the connection.")
+  check(why(() => connect(path: "{path}.none")) == not_running)
+}
+test "a question that waits for the user holds up nobody" {
+  let daemon = quiet_daemon()
+  let answer: job<Outcome> = later()
+  daemon.ask = (title, detail, tool, choices) => answer.wait
+  let client = connect(path: _open(daemon))
+  let asked = start client.call(AskUser("Send it?", "", none, none))
+  client.call(Mute)
+  client.call(Cancel)
+  give(answer, Outcome(false, "no"))
+  check(asked.wait.words("reason") == "no")
+}
+test "what is no request gets an answer, and the connection goes on" {
+  let l = line.reach(_open(quiet_daemon()))
+  let bad = `{"id":null,"error":{"code":"bad_request","message":"Expected a JSON request."}}`
+  for t in ["\{\n", "null\n", "[1]\n", "\{\"id\":1}\n", "{"[".repeat(100000)}\n", "\u{0}\n"] { check(_said(l, t) == bad) }
+  l.say(from_hex("7b226d6574686f64223a22c3ff22"))
+  sleep(20)
+  check(_said(l, "}\n").has("unknown_method"))
+  check(_said(l, "\n \r\n\{\"id\":\"a\",\"method\":\"mute\"}\n").starts(`{"id":"a","result"`))
+}
+test "a line that is too long ends the connection" {
+  let path = _open(quiet_daemon())
+  let l = line.reach(path)
+  let request = (size: int) => "\{\"method\":\"mute\",\"x\":\"{"x".repeat(size - 24)}\"}"
+  check(request(longest_line).size == longest_line && _said(l, "{request(longest_line)}\n").has("result"))
+  check(_said(l, "{request(longest_line + 1)}\n") == `{"id":null,"error":{"code":"too_long","message":"Line too long."}}`)
+  check((try l.hear() catch { none }) == none)
+}
+test "a client that stops reading is dropped, and the others go on" {
+  let daemon = quiet_daemon()
+  daemon.towns = name => ["x".repeat(1000000)]
+  let path = _open(daemon)
+  let deaf = line.reach(path)
+  deaf.say("\{\"method\":\"towns\",\"params\":\{\"name\":\"a\"}}\n".repeat(10).bytes)
+  check(call_daemon(GetStatus, path).there())
+  sleep(100)
+  var size = 0
+  while let b = try deaf.hear() catch { none } { size += b.size }
+  check(size < 9000000)
+}

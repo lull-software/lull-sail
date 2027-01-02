@@ -1,0 +1,80 @@
+// One question or idea with its answer: all of it, or only the start of it in a list.
+use time
+use window
+use /core/messages { failure_reason, note_title }
+use /core/prompts { is_welcome_request }
+use /core/types { TurnRecord }
+use /parts/press { Button }
+use /parts/words { blocks }
+use ./opening { open }
+use ./settings/pages { pages }
+use ./styles
+use ./view { view }
+use ./when { when }
+
+component OneTurn(of: TurnRecord, short = false) {
+  let t = of.turn
+  let said = t.request ?? t.heard
+  let idea = t.route == Idea
+  let welcome = is_welcome_request(said)
+  let start = if idea { note_title(t.reply) ?? t.reply } else { t.reply.lines.filter(l => !l.trim.starts("```")).join("\n") }
+  state copied = -1
+  fn copy(what: text, i: int) { window.copy_text(what); copied = i; sleep(2000); copied = -1 }
+  <article class:short>
+    <p class="about small">
+      <span>{if idea { "Your idea" } else if welcome { "Your welcome" } else if t.typed { "You typed" } else { "You asked" }}</span>
+      <span class="dim">{when(t.started_at)}</span>
+    </p>
+    {#if !welcome}<p class="said">{said}</p>{/if}
+    {#if t.status == Transcribing || t.status == Thinking && t.reply == ""}
+      <p class="dim waits">Waiting for the answer<span class="dots">...</span></p>
+    {:else if t.status.word == "failed"}
+      <p class="strong">{failure_reason(t)}</p>
+      {#if of.note != none}<p class="dim small">Your words are saved in the note.</p>{/if}
+    {:else if t.status.word == "cancelled"}
+      <p class="dim">Cancelled.</p>
+    {:else if short}
+      <p class="start">{start}</p>
+    {:else}
+      <div class="reply">
+        {#each blocks(t.reply) as block, i}
+          {#match block}
+            {:case Title(w)}<h3>{w}</h3>
+            {:case Plain(w)}<p>{w}</p>
+            {:case Item(w)}<p class="item">{w}</p>
+            {:case Draft(w)}
+              <div class="draft">
+                <p class="written">{w}</p>
+                <div class="end"><Button does={() => copy(w, i)}>{if copied == i { "Copied" } else { "Copy" }}</Button></div>
+              </div>
+          {/match}
+        {/each}
+      </div>
+    {/if}
+    {#if welcome && !short && pages.has("Welcome")}<div class="change"><Button does={() => view.open_page("Welcome")}>Change your welcome</Button></div>{/if}
+    {#if let note = of.note}{#if !short}
+      <div class="saved"><span class="dim small">Saved to your ideas</span><Button does={() => open(note)}>Open note</Button></div>
+    {/if}{/if}
+  </article>
+  <style>
+    article { display: grid; gap: 10px }
+    .short { gap: 4px }
+    .about { display: flex; justify-content: space-between; gap: 12px; color: var(--soft) }
+    .said, .written { white-space: pre-wrap; overflow-wrap: anywhere }
+    .short .said { color: var(--soft) }
+    .reply { display: grid; gap: 8px; color: var(--silver); overflow-wrap: anywhere }
+    .start { color: var(--silver); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden }
+    h3 { font-size: 19px; font-weight: 300; line-height: 1.4 }
+    .item { position: relative; padding-left: 18px }
+    .item::before { content: ''; position: absolute; left: 2px; top: 0.75em; width: 6px; height: 1px; background: var(--soft) }
+    .draft { display: grid; gap: 4px; padding: 14px 16px 6px; border-radius: var(--radius); background: var(--elevated) }
+    .end { display: flex; justify-content: flex-end; margin-right: -10px }
+    /* No red: a problem is brighter and heavier. */
+    .strong { color: var(--silver); font-weight: 500 }
+    .waits { display: flex }
+    .dots { overflow: hidden; width: 0; animation: dots 1.4s steps(4, end) infinite }
+    @keyframes dots { to { width: 1.2em } }
+    .saved { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 4px }
+    .change { margin: 4px 0 0 -16px }
+  </style>
+}

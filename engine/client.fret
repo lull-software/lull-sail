@@ -1,0 +1,66 @@
+// A small client for the daemon's socket, for the CLI and the app.
+use ../core/protocol { Event, Method, Refusal, Result, ServerEvent, Unknown, line_of, request_line }
+use ./paths
+use json { Json }
+use line
+use line { Line }
+
+/// Why `connect` fails when no daemon answers.
+let not_running = "Lull Sail is not running. Start it with: lull-sail daemon"
+let _CLOSED = "The daemon closed the connection."
+
+class Client {
+  line: Line
+  on_event: (ServerEvent) => nothing
+  on_close: () => nothing
+  /// Hears every line as it came.
+  on_line: (text) => nothing
+  _waiting: [int: job<Json>] = [:]
+  _last = 0
+
+  /// What the daemon gives back, for `status_of` and the like in the protocol. It fails with what the daemon has against it.
+  fn call(method: Method): Json {
+    _last++
+    let id = _last
+    let answer: job<Json> = later()
+    _waiting[id] = answer
+    try line.say("{request_line(id, method)}\n".bytes) catch { _waiting.drop(id); fail _CLOSED }
+    answer.wait
+  }
+  fn close = line.close()
+  fn _listen {
+    while let said = try line.until("\n") catch { none } {
+      on_line(said.text)
+      match line_of(said.text) {
+        Event(event) => on_event(event)
+        Result(id, value) => if let answer = _asked(id) { give(answer, value) }
+        Refusal(id, why) => if let answer = _asked(id ?? 0) { give_up(answer, why.message) }
+        Unknown => {}
+      }
+    }
+    line.close()
+    for answer in _waiting.values { give_up(answer, _CLOSED) }
+    _waiting = [:]
+    on_close()
+  }
+  fn _asked(id: int): job<Json>? {
+    let answer = _waiting[id] ?? return none
+    _waiting.drop(id)
+    answer
+  }
+}
+
+fn connect(
+  on_event: (ServerEvent) => nothing = _ => {}, on_close: () => nothing = () => {}, path: text = paths.socket(), on_line: (text) => nothing = _ => {},
+): Client {
+  let client = Client(try line.reach(path) catch { fail not_running }, on_event, on_close, on_line)
+  start client._listen()
+  client
+}
+/// Asks one thing.
+fn call_daemon(method: Method, path: text = paths.socket()): Json {
+  let client = connect(path: path)
+  let answer = try client.call(method) catch why { client.close(); fail why }
+  client.close()
+  answer
+}

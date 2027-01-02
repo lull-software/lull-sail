@@ -1,0 +1,20 @@
+// A daemon that does nothing but give its status. A test gives it the functions it is about.
+use ../../core/config { Config }
+use ../../core/protocol { ConfigInfo, Outcome, PhoneCommands, Status, status_of }
+use ../../engine/server { Daemon }
+use json
+
+fn status: Status = status_of(json.read(`{"muted": false, "phase": "listening", "provider": "claude"}`)) ?? fail "no status"
+fn quiet_daemon: Daemon {
+  let same = _ => status()
+  let config = () => ConfigInfo("/made/up/config.json", Config(), [])
+  Daemon(
+    status: () => status(), subscribe: _ => () => {}, dispatch: same, say: (words, route, aloud) => "t1", welcome: () => "t2", run_routine: _ => none,
+    steer_routine: same, set_timer: (seconds, name) => none, steer_timer: (how, id) => status(), history: _ => [], clear_history: () => {}, config: config,
+    configure: _ => config(), reload: config, ask: (title, detail, tool, choices) => Outcome(true, ""), answer: (allow, choice, question) => status(),
+    preview_voice: () => status(), preview_sound: () => status(), teach_voice: same, forget_voice: () => status(), speakers: () => [], towns: _ => [],
+    models: () => [], threads: () => [], check_servers: _ => [:], sign_in: (name, server) => {}, sign_out: _ => {}, recent: () => none,
+    transcribe: sound => "{sound.size} bytes", commands: () => PhoneCommands([:], [], none, 0), which_command: _ => none,
+    model_part: (model, file, from) => none,
+  )
+}

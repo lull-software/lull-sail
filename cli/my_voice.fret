@@ -1,0 +1,86 @@
+// Teaching Sail the user's voice, and answering only that one.
+use ../core/fields { object }
+use ../core/protocol { Cancel, Configure, ForgetVoice, GetConfig, Me, Other, Speaking, Status, Subscribe, TeachVoice, config_info_of }
+use ../engine/client { Client, connect }
+use ./options { options_of }
+use ./status { ask_status, status_from }
+use ./terminal { on_interrupt, out }
+use json { Yes }
+use system
+
+let _sentences = [
+  "Hey Sail, what is the weather going to be like tomorrow?",
+  "Put on some quiet music and turn it down a little.",
+  "I have an idea for a small game about a lighthouse.",
+  "Hey Sail, remind me what I still have to do today.",
+  "Yes, go ahead and send that message to my friend.",
+  "The train leaves at a quarter past nine from platform four.",
+  "Stop, that is not what I meant, please try it again.",
+  "Hey Sail, open the browser and look up a good recipe.",
+]
+
+fn my_voice_command(args: [text]) {
+  let typed = options_of(args, ["other"], takes_words: true)
+  let action = typed.words.first ?? "status"
+  if action == "teach" { return _teach(if typed.given.has("other") { Other } else { Me }) }
+  if action == "test" { return _test() }
+  let daemon = connect()
+  let now = ask_status(daemon).my_voice
+  if action == "on" && !now.taught { fail "Teach Sail your voice: lull-sail my-voice teach" }
+  match action {
+    "on" => _only(daemon, true)
+    "off" => _only(daemon, false)
+    "forget" => daemon.call(ForgetVoice)
+    "status" => {}
+    else => fail "Usage: lull-sail my-voice [teach [--other] | test | on | off | forget]"
+  }
+  let then = ask_status(daemon).my_voice
+  out(if then.only { "Sail answers only your voice." } else { "Sail answers everyone." })
+  out("Your voice: {if then.taught { "known" } else { "not known. Teach it with: lull-sail my-voice teach" }}")
+  if then.taught {
+    out("A voice like yours: {if then.other { "known, and never answered" } else { "none. Add one with: lull-sail my-voice teach --other" }}")
+  }
+}
+fn _only(daemon: Client, on: bool) { daemon.call(Configure(object(["myVoice": object(["only": Yes(on)])]))) }
+
+fn _teach(who: Speaking) {
+  var shown = -1
+  let show = (s: Status) => {
+    let t = s.my_voice.teaching ?? return
+    if t.done == shown || t.done == t.total { return }
+    shown = t.done
+    out("{shown + 1}/{t.total}  {_sentences[shown % _sentences.size]}")
+  }
+  let daemon = connect(event => match event { StatusChanged(s) => show(s), else => {} })
+  out(match who {
+    Me => "Read these out where you usually talk to Sail, in your normal voice, with nobody else talking."
+    Other => "Let the other person read these out, where they usually sit. Ask them first: Sail keeps numbers that describe their voice, on this computer only."
+  })
+  out("Sail saves no sound. Ctrl+C stops.\n")
+  // The daemon then refuses what is asked below, and says why.
+  on_interrupt(() => { start { try { daemon.call(Cancel) } catch {} } })
+  try { daemon.call(Subscribe); daemon.call(TeachVoice(who)) } catch why { fail "\n{why}" }
+  out(match who {
+    Me => "\nDone. Sail now answers only your voice. Check it with: lull-sail my-voice test"
+    Other => "\nDone. Sail never answers that voice. Let both of you check it with: lull-sail my-voice test"
+  })
+}
+
+fn _test {
+  let never: job<nothing> = later()
+  var last: num? = none
+  let show = (s: Status) => {
+    let heard = s.my_voice.last ?? return
+    if heard.at == last { return }
+    last = heard.at
+    out("{heard.score.fixed(2)}  {if heard.fits { "you" } else { "not you, ignored" }}")
+  }
+  let daemon = connect(event => match event { StatusChanged(s) => show(s), else => {} })
+  let now = status_from(daemon.call(Subscribe)).my_voice
+  if !now.only || !now.taught { fail "Teach Sail your voice first: lull-sail my-voice teach" }
+  last = now.last?.at
+  let match_at = (config_info_of(daemon.call(GetConfig)) ?? fail "The daemon gave no settings.").config.my_voice.match_at
+  daemon.on_close = () => system.exit()
+  out("Talk, and let others talk. From {match_at} up counts as you. Sail still answers. Ctrl+C stops.\n")
+  never.wait
+}

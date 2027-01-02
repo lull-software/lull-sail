@@ -1,0 +1,53 @@
+// Sail as a systemd user service, so it starts with the session.
+use ../engine/paths { given, home }
+use ./terminal { out, run_here }
+use files
+use system
+
+/// systemd reads % as a specifier and splits on spaces unless quoted.
+fn _unit_word(value: text): text {
+  let v = value.replace("%", "%%")
+  if [" ", "\t", "\n", "\r", "\"", "\\"].any(c => v.has(c)) { "\"{v.replace("\\", "\\\\").replace("\"", "\\\"")}\"" } else { v }
+}
+/// The PATH is the one of the shell that installed it, so the provider CLIs are found as they are there.
+fn service_unit(program: text, path: text) = `[Unit]
+Description=Lull Sail, a local voice assistant
+After=pipewire.service pipewire-pulse.service
+Wants=pipewire.service
+
+[Service]
+ExecStart=${_unit_word(program)} daemon
+Environment=${_unit_word("PATH={path}")}
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target
+`
+fn _systemctl(words: [text]) = run_here(["systemctl", "--user"] + words)
+
+fn service_command(args: [text]) {
+  let folder = "{given("XDG_CONFIG_HOME") ?? "{home()}/.config"}/systemd/user"
+  let file = "{folder}/lull-sail.service"
+  let unit = service_unit(system.program(), system.env("PATH") ?? "/usr/bin:/bin")
+  match args.first ?? "" {
+    "print" => out(unit)
+    "install" => {
+      let before = if files.exists(file) { files.read(file) } else { unit }
+      files.make_folder(folder)
+      files.write(file, unit)
+      let works = _systemctl(["daemon-reload"]) && _systemctl(["enable", "--now", "lull-sail.service"])
+      // What ran until now is the old program, such as the version in TypeScript.
+      if !works || before != unit && !_systemctl(["restart", "lull-sail.service"]) { fail "Wrote {file}, but systemctl failed." }
+      out("Lull Sail now starts with your session ({file}).")
+      out("Run this again after you move the program.")
+    }
+    "uninstall" => {
+      _systemctl(["disable", "--now", "lull-sail.service"])
+      files.remove(file)
+      _systemctl(["daemon-reload"])
+      out("Removed the service.")
+    }
+    else => fail "Usage: lull-sail service install | uninstall | print"
+  }
+}

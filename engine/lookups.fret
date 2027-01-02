@@ -1,0 +1,109 @@
+// Looks up what a request is about in the place the user gave for it. Sail answers a plain question itself. For any other it gives the
+// provider what it found, so that need not look again.
+use ../core/calendar { date_of, full_date }
+use ../core/config { Tools }
+use ../core/intent
+use ../core/lookup/sources
+use ../core/lookup/sources { is_file, sources_for }
+use ../core/lookup/tasks { read_tasks, tasks_ask, tasks_reply }
+use ../core/lookup/time { Elsewhere, time_ask, time_reply }
+use ../core/lookup/weather { forecast_lines, weather_ask, weather_reply }
+use ../core/orders/command { without_the_name }
+use ../core/servers/categories
+use ../core/text { normalize, says, units }
+use ../core/tools { enabled_servers }
+use ../core/types { Claude, Provider }
+use ../core/wake_name { WakeWords }
+use ./mcp { full_name }
+use ./paths { expand_home }
+use ./weather { WeatherService }
+use ./zones { here, there }
+use files
+
+type LookedUp {
+  /// Sail's own answer, or none when the provider has to give it.
+  reply: text?
+  /// For the provider: what Sail answered, or what it found.
+  note: text
+  /// The tool that would have read this. What it holds may come from other people.
+  read: text? = none
+}
+fn _told(reply: text) = LookedUp(reply, "told them \"{reply}\"")
+
+let _most_letters = 40000
+
+class LookUps {
+  tools: () => Tools
+  wake: () => WakeWords
+  /// What the intent model makes of a sentence. None while it is not there.
+  judge: () => ((text) => [num])?
+  weather: WeatherService
+  now: () => num
+
+  /// None when the sentence is about nothing Sail has a place for.
+  fn look_up(t: text, provider: Provider): LookedUp? {
+    let judge = judge() ?? return none
+    let said = without_the_name(t, wake())
+    match intent.request_in(judge(said)) ?? return none {
+      Time => _time(said)
+      Weather => _forecast(said)
+      Tasks => _tasks(said, provider)
+      Email => _nowhere("email", sources.Email, [categories.Email, categories.Other])
+      Calendar => _nowhere("calendar", sources.Calendar, [categories.Calendar, categories.Other, categories.Notes, categories.Email])
+      else => none
+    }
+  }
+
+  fn _time(said: text): LookedUp? {
+    let at = now()
+    let clock = here(at)
+    let unanswered = LookedUp(none, "It is {clock.clock} on {full_date(clock.day)}.")
+    let ask = time_ask(said) ?? return unanswered
+    let place = ask.place ?? return _told(time_reply(ask, clock))
+    let town = weather.towns(place).first ?? return unanswered
+    _told(time_reply(ask, clock, Elsewhere(town.name, there(at, town.time_zone))))
+  }
+
+  fn _forecast(said: text): LookedUp? {
+    let ask = weather_ask(said)
+    let wanted = ask?.place ?? tools().sources.pick(s => s.kind == sources.Weather)?.place ?? return none
+    let town = weather.towns(wanted).first ?? return none
+    let found = weather.forecast(town)
+    if ask != none { if let reply = weather_reply(ask, found, town.name) { return _told(reply) } }
+    let whose = if ask?.place == none { ", the town of the user," } else { "" }
+    LookedUp(
+      none,
+      "It is {found.now.time.replace("T", " ")} in {town.label}. The forecast for {town.name}{whose} from open-meteo.com. Answer from it, " +
+        "unless they ask about another place or time:\n{forecast_lines(found)}",
+    )
+  }
+
+  fn _tasks(said: text, provider: Provider): LookedUp? {
+    let allowed = tools().files
+    let names = (about: text) => says(normalize(said), normalize(about))
+    let mine = sources_for(tools().sources, sources.Tasks, names)
+    if mine.empty || !mine.all(s => is_file(s.place) && allowed.has(s.place)) { return none }
+    let texts = mine.map(s => files.read(expand_home(s.place)))
+    let lists = texts.map(t => read_tasks(t))
+    let about = if mine.size == 1 && names(mine[0].about) { mine[0].about } else { "" }
+    let all = lists.map(l => l.tasks).flat
+    let today = here(now()).day
+    let ask = tasks_ask(said, lists.map(l => l.headings).flat, about)
+    // A list without boxes is for the provider to read.
+    let reply = if ask == none || all.empty { none } else { tasks_reply(all, ask, date_of(today).written) }
+    // Only Claude may read the user's files (`tools.files`).
+    if provider != Claude { return if reply == none { none } else { LookedUp(reply, "read them their tasks") } }
+    let read = full_name("read_file")
+    if reply != none { return LookedUp(reply, "read them this from their tasks: \"{reply}\"", read) }
+    let whole = mine.map((s, i) => "{s.place}:\n{texts[i]}").join("\n\n")
+    if units(whole) > _most_letters { return none }
+    LookedUp(none, "It is {full_date(today)}. The tasks of the user, from {whole}", read)
+  }
+
+  /// Says so at once when nothing the user connected could know, instead of having it searched.
+  fn _nowhere(subject: text, kind: sources.Kind, maybe: [categories.Category]): LookedUp? {
+    let tools = tools()
+    if tools.sources.any(s => s.kind == kind) || enabled_servers(tools).values.any(s => maybe.has(s.rules.category)) { return none }
+    _told("I can't see your {subject} yet. You can connect it in Settings, under Tools.")
+  }
+}

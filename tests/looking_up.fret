@@ -1,0 +1,207 @@
+// Looking up what a request is about, and doing short orders without the provider.
+use ../core/config { Tools }
+use ../core/intent as intent
+use ../core/intent { Intent, intents }
+use ../core/lookup/sources { Source, Tasks, Weather }
+use ../core/machine/state { Event, Quick as WithoutProvider, ReplyDone, SetTimer as NewTimer, ToolUsed }
+use ../core/orders/command { Pause, Quick, QuickCommand }
+use ../core/servers/categories { Other }
+use ../core/servers/server { Local, McpServer, Rules }
+use ../core/spoken { English }
+use ../core/timers/plan { SetTimer, TimerPlan }
+use ../core/types { Ask, Claude, Codex, Idea, Thinking, Turn }
+use ../core/wake_name { wake_words }
+use ../engine/lookups { LookUps, LookedUp }
+use ../engine/orders { Carried, ForProvider, Orders }
+use ../engine/weather { WeatherService }
+use ../engine/zones { there }
+use ./kit/stand_ins { new_folder, why }
+use files
+use json
+use time
+
+// ---- the weather ----
+fn _town(name: text, region: text, country: text, kind: text) =
+  `{"name":"${name}","admin1":"${region}","country":"${country}","feature_code":"${kind}","latitude":51.2,"longitude":4.4,"timezone":"Asia/Tokyo"}`
+let _towns = [_town("Antwerp", "", "", "PCLI"), _town("Antwerp", "Flanders", "Belgium", "PPLA2"), _town("Antwerp", "Ohio", "United States", "PPL")]
+/// From Wednesday 30 December, dry, with rain on Thursday at three.
+let _sky = `{"current":{"time":"2026-12-30T14:00","temperature_2m":6.4,"apparent_temperature":2.2,"weather_code":3,"wind_speed_10m":12},"hourly":{
+  "time":["2026-12-30T15:00","2026-12-31T09:00","2026-12-31T15:00"],"temperature_2m":[8.2,5.1,8.2],"precipitation_probability":[5,5,80],
+  "precipitation":[0,0,1.4],"weather_code":[1,1,63],"wind_speed_10m":[10,10,10]}}`
+
+class _Web {
+  asked: [text] = []
+  fn service = WeatherService(url => {
+    asked.add(url)
+    if !url.has("geocoding") { json.read(_sky) }
+    else if url.lower.has("name=antwerp&") { json.read("\{\"results\":[{_towns.join(",")}]}") }
+    else { json.read("\{}") }
+  })
+}
+test "takes a town, not a country, and asks only once" {
+  let web = _Web()
+  let service = web.service()
+  check(service.towns("Antwerp").map(t => t.label) == ["Antwerp, Flanders, Belgium", "Antwerp, Ohio, United States"])
+  service.towns("antwerp")
+  check(web.asked == ["https://geocoding-api.open-meteo.com/v1/search?name=Antwerp&count=10&language=en&format=json"])
+  check(service.towns("Antwerp, ohio").map(t => t.label) == ["Antwerp, Ohio, United States"])
+  check(service.towns("Nowhere & co").empty && web.asked.last?.has("name=Nowhere%20%26%20co&") == true)
+}
+test "keeps a forecast, and fails when there is none" {
+  let web = _Web()
+  let service = web.service()
+  let town = service.towns("Antwerp")[0]
+  check(service.forecast(town).hours.size == 3 && service.forecast(town).now.temperature == 6.4)
+  check(web.asked.size == 2)
+  check(why(() => WeatherService(url => json.read("\{}")).forecast(town)) == "open-meteo.com gave no weather")
+}
+test "knows the clock of another time zone, and no file outside those" {
+  check(there(1798635900000, "Asia/Kathmandu").clock == "18:50" && there(1798635900000, "America/St_Johns").clock == "09:35")
+  for zone in ["Mars/Base", "../../../etc/passwd", "/etc/passwd", ""] { check(why(() => there(0, zone)) == "there is no time zone {zone}") }
+}
+
+// ---- looking it up ----
+let _TODO = "# Shop\n- [ ] Buy milk 📅 2026-12-29\n- [x] Buy eggs\n## Web-App\n- [ ] Sign in 📅 2026-12-30\n"
+class _Looks {
+  tools: Tools
+  about: Intent = intent.Time
+  web = _Web()
+  fn look(said: text, provider = Claude): LookedUp? = LookUps(
+    () => tools, () => wake_words(["sail"]), () => words => intents.values.map(i => if i == about { 0.99 } else { 0 }), web.service(),
+    () => time.moment(2026, 12, 30, 14, 5),
+  ).look_up(said, provider)
+}
+fn _looks: _Looks {
+  let file = "{new_folder()}/todo.md"
+  files.write(file, _TODO)
+  _Looks(Tools(files: [file], sources: [Source(Tasks, "", file), Source(Weather, "", "Antwerp")]))
+}
+
+test "answers a plain question itself" {
+  let it = _looks()
+  check(it.look("Hey Sail, what time is it?", Codex) == LookedUp("It's 14:05.", "told them \"It's 14:05.\""))
+  check((it.look("what time is it in Antwerp")?.reply ?? "").has("in Antwerp"))
+  check(it.look("what time is it in Nowhere") == LookedUp(none, "It is 14:05 on Wednesday 30 December 2026."))
+  it.about = intent.Weather
+  check((it.look("Will it rain tomorrow?", Codex)?.reply ?? "").has("Tomorrow in Antwerp"))
+  it.about = intent.Tasks
+  let found = it.look("Sail, what are my tasks for the web app?")
+  check((found?.reply ?? "").has("Sign in") && found?.read == "mcp__lull__read_file")
+}
+test "gives the provider what it found for a harder one" {
+  let it = _looks()
+  it.about = intent.Tasks
+  let found = it.look("Which of my tasks is the most urgent?")
+  check(found != none && found.reply == none && found.read == "mcp__lull__read_file")
+  check(found.note == "It is Wednesday 30 December 2026. The tasks of the user, from {it.tools.files[0]}:\n{_TODO}")
+  it.about = intent.Weather
+  let harder = it.look("Is it warmer than yesterday?")
+  check(harder?.reply == none && (harder?.note ?? "").has("2026-12-31 15:00 8°C, 80% rain"))
+}
+test "gives the words of a file to no other provider than Claude" {
+  let it = _looks()
+  it.about = intent.Tasks
+  check(it.look("Which of my tasks is the most urgent?", Codex) == none)
+  let found = it.look("What are my tasks for the shop?", Codex)
+  check((found?.reply ?? "").has("milk") && found?.note == "read them their tasks" && found?.read == none)
+}
+test "reads no file the user took back, and no list that is too long" {
+  let it = _looks()
+  it.about = intent.Tasks
+  files.write(it.tools.files[0], "x".repeat(41000))
+  check(it.look("What are my tasks?") == none)
+  it.tools.files = []
+  check(it.look("What are my tasks?") == none)
+}
+test "says at once that no mail is connected, and only then" {
+  let it = _looks()
+  it.about = intent.Email
+  check(it.look("check my email")?.reply == "I can't see your email yet. You can connect it in Settings, under Tools.")
+  it.tools.servers = ["work": McpServer(Local("x", [], [:]), Rules(category: Other))]
+  check(it.look("check my email") == none)
+}
+test "tells open-meteo.com the town and nothing else" {
+  let it = _looks()
+  it.about = intent.Weather
+  it.look("Hey Sail, is it warmer than when my sister called")
+  check(it.web.asked.size == 2 && it.web.asked.all(url => !url.lower.has("sister") && !url.lower.has("sail")))
+  it.about = intent.Request
+  it.look("write a poem")
+  it.about = intent.Weather
+  it.tools.sources = []
+  check(it.look("what is the weather") == none && it.web.asked.size == 2)
+}
+
+// ---- two things at once ----
+/// Sail that knows the time, the tasks and one timer, and can look up a hard question about tasks.
+class _Sail {
+  events: [Event] = []
+  works = true
+  order = QuickCommand(Pause, English, true)
+  orders: Orders = Orders(
+    () => Tools(desktop: true), t => none, t => false, t => false, t => none, (t, p) => none, id => true, event => {},
+  )
+}
+fn _sail(tools = Tools()): _Sail {
+  let it = _Sail()
+  it.orders = Orders(
+    () => tools, t => if t == "pause the music" { Quick(it.order) } else { none }, t => false, t => false,
+    t => if t.starts("set a timer") { TimerPlan(SetTimer(600, none), "10 minutes, starting now.", "set a timer for 10 minutes") } else { none },
+    (t, provider) => {
+      if t == "what time is it" { LookedUp("It's 14:05.", "told them the time") }
+      else if t.has("fail") { fail "there is no network" }
+      else if !t.ends("tasks") { none }
+      else { LookedUp(if t.has("urgent") { none } else { "Nothing is open." }, "the tasks", "mcp__lull__read_file") }
+    },
+    id => it.works, event => it.events.add(event),
+  )
+  it
+}
+fn _turn(heard: text, route = Ask) = Turn("t", "c", route, Claude, heard, none, "", Thinking, 0, false)
+fn _timers(it: _Sail) = it.events.filter(e => e == NewTimer(600, none)).size
+fn _replies(it: _Sail): [text] = it.events.map(e => match e { ReplyDone(t, reply, s) => reply, else => none }).filter(r => r != none)
+fn _notes(it: _Sail) = it.orders.untold("c").map(d => d.done.note)
+
+test "does both when it knows both, with one answer" {
+  let it = _sail()
+  check(it.orders.carry_out(_turn("what time is it and set a timer for ten minutes")) == Carried)
+  check(_timers(it) == 1 && it.events.filter(e => e == WithoutProvider("t")).size == 1)
+  check(_replies(it) == ["It's 14:05.\n10 minutes, starting now."])
+  check(_notes(it) == ["told them the time, and set a timer for 10 minutes"])
+  let heard = it.orders.untold("c")
+  check(it.orders.untold("other").empty)
+  it.orders.carry_out(_turn("set a timer"))
+  it.orders.told(heard)
+  check(_notes(it) == ["set a timer for 10 minutes"])
+}
+test "does nothing by itself when it does not know a part, and gives what it found" {
+  let it = _sail()
+  check(it.orders.carry_out(_turn("what time is it and write a poem")) == ForProvider("The answer to \"what time is it\": It's 14:05."))
+  for said in ["write a poem and set a timer", "set a timer and remember this one", "find a recipe with salt and pepper", "this has to fail"] {
+    check(it.orders.carry_out(_turn(said)) == ForProvider(none))
+  }
+  check(_timers(it) == 0 && _replies(it).empty && it.orders.carry_out(_turn("set a timer", Idea)) == ForProvider(none))
+}
+test "leaves it to the provider when two parts come down to the same answer" {
+  let it = _sail()
+  check(it.orders.carry_out(_turn("what are my tasks and read my tasks")) == ForProvider("The answer to \"what are my tasks\": Nothing is open."))
+  check(_replies(it).empty)
+}
+test "leaves the rest to the provider when a part fails, and says what is done" {
+  // No music plays here, so nothing can be paused.
+  let it = _sail(Tools(desktop: true))
+  check(it.orders.carry_out(_turn("set a timer and pause the music")) == ForProvider(none))
+  check(_replies(it).empty && _notes(it) == ["set a timer for 10 minutes"])
+}
+test "marks the conversation once it read a file" {
+  let it = _sail()
+  it.orders.carry_out(_turn("what are my urgent tasks and what time is it"))
+  check(it.events == [ToolUsed("t", "mcp__lull__read_file")])
+  let other = _sail()
+  check(other.orders.carry_out(_turn("what are my tasks")) == Carried && other.events.has(ToolUsed("t", "mcp__lull__read_file")))
+}
+test "does nothing when the user went on talking" {
+  let it = _sail()
+  it.works = false
+  check(it.orders.carry_out(_turn("set a timer")) == ForProvider(none) && it.events.empty && _notes(it).empty)
+}

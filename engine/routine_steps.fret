@@ -1,0 +1,12 @@
+// Carries out a step of a routine that needs no provider. It fails with what the user can fix.
+use ../core/routines/routine { Act, Music, Open, Volume }
+use ./desktop { open_app, set_level }
+use ./music { play_named }
+
+fn carry_out(act: Act) {
+  match act {
+    Open(app) => open_app(app)
+    Volume(percent) => set_level(percent)
+    Music(play) => play_named(play, () => open_app("Lull Music"))
+  }
+}

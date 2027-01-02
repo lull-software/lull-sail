@@ -1,0 +1,67 @@
+// The other programs Sail uses.
+use files
+use line { Line }
+use system
+use system { Program, Ran }
+use time
+
+rust "programs.rs" { fn runs(path: text): bool }
+
+/// Where a command is that can be run, or none. One with a `/` in it is a path already. It does not wait for anything.
+fn on_path(command: text): text? {
+  if command.has("/") { return if files.exists(command) { files.full(command) } else { none } }
+  (system.env("PATH") ?? "").split(":").filter(f => f != "").map(f => "{f}/{command}").pick(runs)
+}
+
+/// Starts a program that stops when `typed` of it is closed, and so also when Sail ends or is killed.
+fn launch_tied(words: [text]): Program {
+  let script = `exec 3<&0; "$@" & p=$!; { read -r _ <&3; kill $p; } & wait $p`
+  system.launch(system.command(["sh", "-c", script, "sh"] + words))
+}
+
+/// Hears all that a program complains about, and gives the last of it.
+fn last_words(err: Line, most: int = 2000): text {
+  var said = new_bytes(0)
+  while let more = err.hear() {
+    said = join_bytes([said, more])
+    if said.size > most { said = said.cut(said.size - most) }
+  }
+  said.text.trim
+}
+
+/// All that a program says.
+fn hear_all(l: Line): text {
+  let parts: [bytes] = []
+  while let b = l.hear() { parts.add(b) }
+  join_bytes(parts).text
+}
+
+/// Does something when `over` is not so after this many milliseconds. It looks all the time, because a `sleep` of the whole time would keep the
+/// program open.
+fn unless_over(most: num, over: () => bool, late: () => nothing) {
+  let until = time.clock() + most
+  start {
+    while !over() && time.clock() < until { sleep(50) }
+    if !over() { late() }
+  }
+}
+
+/// Runs a program until it is done. Stops it when it takes longer than so many milliseconds.
+fn run_within(words: [text], input: text, most: num): Ran {
+  let p = system.launch(system.command(words))
+  let out = start hear_all(p.out)
+  let err = start hear_all(p.err)
+  unless_over(most, () => !p.running, () => p.stop())
+  // It may be done before it read all of that.
+  try { p.typed.say(input.bytes) } catch {}
+  p.typed.close()
+  Ran(p.wait(), out.wait, err.wait)
+}
+
+/// Runs a program and gives what it says. Fails with the last thing it complains about.
+fn run_command(name: text, args: [text]): text {
+  let r = system.run(system.command([name] + args))
+  if r.code == 0 { return r.out }
+  let why = r.err.trim.lines.last ?? ""
+  fail if why == "" { "{name} exited with code {r.code}" } else { why }
+}

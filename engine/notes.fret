@@ -1,0 +1,82 @@
+// Ideas become Markdown notes with YAML frontmatter, readable by Sail, Obsidian or any editor. A conversation keeps one note: a follow-up
+// ("and it should also ...") rewrites the same file.
+use ../core/fields { name_of }
+use ../core/messages { note_title }
+use ../core/pattern { pattern }
+use ../core/text { first_units, on_one_line, pieces }
+use ../core/types { Cancelled, Done, Failed, Idea, Turn, providers }
+use ./zones { ahead }
+use files
+use time
+
+/// An older conversation is over, so its note is done.
+let _MOST_OPEN = 20
+type _Note { file: text, created: num, heard: [text] }
+
+class Notes {
+  /// Gives the folder the notes go in, and fails when there is none.
+  folder: () => text
+  _open: [text: _Note] = [:]
+
+  /// Writes the note for a finished idea turn. Gives its path, or none for other turns.
+  fn save(turn: Turn): text? {
+    let answered = match turn.status { Done(at) => turn.reply.trim != "", Cancelled(at) => return none, else => false }
+    if turn.route != Idea { return none }
+    let into = folder()
+    let said = turn.request ?? turn.heard
+    // The provider failed: keep the user's words, so no idea is ever lost.
+    let body = if answered { _with_title(turn.reply.trim) } else { "# {_title(said)}\n\n{said}" }
+    let known = _open[turn.conversation]
+    let note = if known != none && files.exists(known.file) { known } else {
+      files.make_folder(into)
+      _Note(_free_name(into, "{_stamp(turn.started_at)} {_file_title(body)}"), turn.started_at, [])
+    }
+    _open[turn.conversation] = note
+    for old in _open.keys.cut(0, -_MOST_OPEN) { _open.drop(old) }
+    note.heard.add(said)
+    let front = [
+      "---", "created: {_local_iso(note.created)}", "updated: {_local_iso(turn.status.ended_at ?? turn.started_at)}", "source: lull-sail",
+      "provider: {name_of(providers, turn.provider)}",
+    ]
+    if let why = turn.status.error { front.add("error: {to_json(why.code)}") }
+    front.add("heard:")
+    for h in note.heard { front.add("  - {to_json(h)}") }
+    files.write("{note.file}.tmp", "{front.join("\n")}\n---\n\n{body.trim}\n")
+    files.move("{note.file}.tmp", note.file)
+    note.file
+  }
+}
+
+let _titled = pattern("^#\\s")
+fn _with_title(markdown: text): text = if _titled.fits(markdown) { markdown } else { "# Idea\n\n{markdown}" }
+
+let _last_marks = pattern("[.,!?;:]+$")
+fn _title(said: text): text {
+  let words = pieces(said)
+  if words.empty { "Idea" } else { _last_marks.replace(words.cut(0, 8).join(" "), hit => "") }
+}
+/// The note's heading as a safe file name.
+fn _file_title(markdown: text): text {
+  let heading = note_title(markdown) ?? "Idea"
+  let safe = heading.split("").map(c => if c.code < 32 || "\\/:*?\"<>|#^[]".has(c) { " " } else { c }).join("")
+  let short = first_units(on_one_line(safe), 60).trim
+  if short == "" { "Idea" } else { short }
+}
+fn _free_name(folder: text, base: text): text {
+  var file = "{folder}/{base}.md"
+  var i = 2
+  while files.exists(file) { file = "{folder}/{base} {i}.md"; i++ }
+  file
+}
+
+fn _two(n: int) = "{n}".pad(2, "0")
+fn _stamp(at: num): text {
+  let d = time.day(at)
+  "{d.date} {_two(d.hour)}{_two(d.minute)}"
+}
+/// ISO 8601 in local time with the offset, as people read it in the note.
+fn _local_iso(at: num): text {
+  let d = time.day(at)
+  let off = ahead(at)
+  "{d.date}T{d.time}:{_two(d.second)}{if off < 0 { "-" } else { "+" }}{_two(div(off.abs, 60))}:{_two(off.abs % 60)}"
+}

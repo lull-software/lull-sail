@@ -1,0 +1,148 @@
+// Carries out short orders and answers plain questions without the provider, and remembers them until the provider of that conversation has
+// heard of them.
+use ../core/config { Tools }
+use ../core/machine/state { Event, Quick as WithoutProvider, ReplyDone, SetTimer as NewTimer, SteerTimers as Steering, ToolUsed, Transcribed }
+use ../core/orders/command { OpenApp, Quick, ShortOrder }
+use ../core/orders/parts { Step, steps_of, together }
+use ../core/orders/song { names_music }
+use ../core/prompts { QuickDone }
+use ../core/spoken { language_of }
+use ../core/timers/plan { SetTimer, SteerTimers, TimerChange, TimerPlan }
+use ../core/types { Ask, Provider, Turn }
+use ./desktop { Happened, open_named, quick_volume }
+use ./lookups { LookedUp }
+use ./music { run_quick }
+
+/// What Sail did by itself in a conversation. Two are never the same one.
+class Did {
+  conversation: text
+  done: QuickDone
+}
+/// When it is not done the provider has to do it, with what Sail found about it.
+type Carried = Carried | ForProvider(found: text?)
+
+fn _event(change: TimerChange): Event = match change {
+  SetTimer(seconds, name) => NewTimer(seconds, name)
+  SteerTimers(how, ids) => Steering(how, ids)
+}
+
+class Orders {
+  tools: () => Tools
+  /// The short order in a sentence for Sail.
+  order_in: (text) => ShortOrder?
+  /// Whether the rules know the whole sentence, whatever joins its words.
+  is_one: (text) => bool
+  /// Whether a sentence calls Sail by its name.
+  called: (text) => bool
+  /// What a sentence asks of the timers. None when it is about something else.
+  timer_in: (text) => TimerPlan?
+  look_up: (text, Provider) => LookedUp?
+  /// Whether Sail still works on this turn.
+  works_on: (text) => bool
+  apply: (Event) => nothing
+  _done: [Did] = []
+  /// The last turn that Sail carried out itself.
+  _last_own: text? = none
+  /// The conversation the provider spoke in last.
+  _last_answered: text? = none
+
+  /// What Sail did by itself in a conversation, for the next prompt in it.
+  fn untold(conversation: text): [Did] = _done.filter(d => d.conversation == conversation)
+  /// The provider has heard of these.
+  fn told(heard: [Did]) { _done = _done.filter(d => !heard.has(d)) }
+  /// A turn ended, by Sail itself or by the provider.
+  fn ended(turn: Turn) { if turn.id != _last_own { _last_answered = turn.conversation } }
+
+  /// What a sentence that asks one thing comes down to. Nothing happened yet: `act` does it, once its `start` said that the user did not go
+  /// on talking. It gives none when nothing could be done. `looked` gets what was looked up, by what the provider reads of it.
+  fn _step(t: text, turn: Turn, called: bool, looked: [text: LookedUp]): Step<(() => bool) => Happened?>? {
+    let tools = tools()
+    if let plan = timer_in(t) {
+      return Step(start => {
+        if !start() { return none }
+        if let change = plan.change { apply(_event(change)) }
+        Happened(plan.reply, plan.note)
+      }, none)
+    }
+    if tools.music || tools.desktop {
+      match order_in(t) {
+        OpenApp => return Step(start => if tools.desktop { open_named(t, language_of(t), start) } else { none }, none)
+        Quick(command) => {
+          if !command.sure && !called && _last_answered == turn.conversation { return none }
+          return Step(start => {
+            let did = if tools.music { run_quick(command, start) } else { none }
+            if did != none || !tools.desktop || names_music(t) { did } else { quick_volume(command, start) }
+          }, none)
+        }
+        none => {}
+      }
+    }
+    // Without the network the provider still may know.
+    let found = (try look_up(t, turn.provider) else none) ?? return none
+    let reply = found.reply
+    let note = if reply == none { found.note } else { "The answer to \"{t}\": {reply}" }
+    looked[note] = found
+    if reply == none { return Step(none, note) }
+    Step(start => {
+      if !start() { return none }
+      _read(found, turn)
+      Happened(reply, found.note)
+    }, note)
+  }
+  /// From here on, the conversation holds words from outside.
+  fn _read(found: LookedUp, turn: Turn) { if let tool = found.read { apply(ToolUsed(turn.id, tool)) } }
+
+  /// Carries out a short order, or answers a question, right away.
+  fn carry_out(turn: Turn): Carried {
+    if turn.route != Ask { return ForProvider(none) }
+    var started = false
+    let start = () => {
+      if started { return true }
+      // The user went on talking, and the whole request comes in a turn of its own.
+      if !works_on(turn.id) { return false }
+      _last_own = turn.id
+      apply(Transcribed(turn.id, turn.heard))
+      apply(WithoutProvider(turn.id))
+      started = true
+      true
+    }
+    // `say` looks for the turn it started, so an order may not be done before that is over.
+    sleep(0)
+    let called = called(turn.heard)
+    let looked: [text: LookedUp] = [:]
+    let all = steps_of(turn.heard, t => _step(t, turn, called, looked), is_one)
+    let steps = all.steps
+    if steps.empty || !works_on(turn.id) { return ForProvider(none) }
+    // "What's the weather and what should I wear": the same answer twice misses the point.
+    let answers: [text] = []
+    let news = steps.filter(step => {
+      let answer = looked[step.found ?? ""]?.reply ?? return true
+      let first = !answers.has(answer)
+      answers.add(answer)
+      first
+    })
+    if !all.whole || news.size < steps.size || !steps.all(step => step.act != none) {
+      let found = news.map(step => step.found).filter(note => note != none)
+      for note in found { if let it = looked[note] { _read(it, turn) } }
+      return ForProvider(found.join("\n\n"))
+    }
+    let did: [Happened] = []
+    for step in steps {
+      let act = step.act ?? break
+      let result = act(start) ?? break
+      did.add(result)
+      // The provider does the rest, and hears what is done.
+      if result.reply == none { break }
+    }
+    if did.empty { return ForProvider(none) }
+    _done.add(Did(turn.conversation, QuickDone(turn.heard, did.map(d => d.note).join(", and "))))
+    _done = _done.cut(-10)
+    let replies = did.map(d => d.reply).filter(reply => reply != none)
+    if replies.size < steps.size {
+      _last_own = none
+      return ForProvider(none)
+    }
+    apply(ReplyDone(turn.id, together(replies), none))
+    Carried
+  }
+}

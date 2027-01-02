@@ -1,0 +1,31 @@
+// TLS 1.3, by the OpenSSL of this computer.
+rust "tls.rs" {
+  type Library {
+    fn new_key: text
+    fn public_key(key: text): bytes
+    fn sign(key: text, what: bytes): bytes
+    fn server(key: text, cert: text): Server
+  }
+  type Server {
+    fn session: Session
+  }
+  type Session {
+    fn open(sealed: bytes): bytes
+    fn over: bool
+    fn seal(plain: bytes): bytes
+    fn sealed: bytes
+    fn end: bytes
+  }
+  fn open(names: [text]): Library
+  fn caller(file: int): text?
+  fn port_of(door: int): int
+}
+
+var _library: Library? = none
+/// OpenSSL, which is opened once, and only when somebody asks for it.
+fn library: Library {
+  if let l = _library { return l }
+  let l = open(["libssl.so.3", "libssl.so.4"])
+  _library = l
+  l
+}

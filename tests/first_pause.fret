@@ -1,0 +1,69 @@
+// A question goes to the provider at the first pause, and its answer waits until the user is done.
+use ../core/machine/state { Abort, Answered, Asks, CancelSound, CaptureEnd, Mute, Play, Prepare, Release, ReplyFailed, Speak, Typed, Wake }
+use ../core/spoken { English }
+use ../core/types { Ask, TurnError }
+use ./common/story { At, Story, for_sail, grows, heard, idea_opener, replied, run, settings, silent, speaking, talks }
+
+let _first = "Canberra is the capital of Australia."
+let _second = "About 470 thousand people live there."
+let _full = "{_first} {_second}"
+fn _order(at: num, id: text, tool: text) = At(at, Asks(id, "Do it", "", tool, none))
+
+test "asks the provider at once, makes the first sentence, and says nothing until the user is done" {
+  let held = run(
+    [heard(0, "hey sail what is the capital of australia", for_sail), grows(600, "{_first} About", session: "s1"), replied(1000, _full, "s1")], speaking(),
+  )
+  check(held.ran().turn.id == "id1" && held.ran().utterances == [1])
+  check(held.effects.has(Prepare(_first, English)))
+  check(held.spoken().empty && held.finished().empty && held.after.phase.draft != none)
+
+  let said = run([silent(1200)], held.after, "later")
+  check(said.after.phase.talk?.conversation?.id == "id2")
+  check(said.effects.has(Release([1])))
+  check(said.spoken() == [Speak("later1", _first, true, English), Speak("later1", _second, false, English)])
+  check(said.finished().map(t => t.reply) == [_full])
+  check(said.after.conversations[Ask]?.session == "s1")
+}
+test "starts again with the whole request when the user goes on" {
+  let start = heard(0, "hey sail what is the capital of", for_sail)
+  let first = run([start, talks(700), grows(800, "The capital of what?", session: "s1")])
+  let again = run([heard(1500, "australia", id: 2)], first.after, "more")
+  check(again.effects.has(Abort("id1")))
+  let ran = again.ran()
+  check(ran.turn.id == "more1" && ran.turn.heard == "hey sail what is the capital of australia" && ran.utterances == [1, 2] && ran.resume == "s1")
+  check(again.effects.has(Wake(CaptureEnd, 1500 + settings.end_silence)))
+  check(run([heard(900, "australia", id: 2)], run([start]).after, "quick").ran().resume == none)
+
+  let late = run([grows(1600, "The capital of what? Please"), At(1700, ReplyFailed("id1", TurnError("aborted", "x")))], again.after)
+  check(late.effects.empty)
+  let sent = run([silent(2700)], late.after)
+  check(sent.after.phase.work?.turn?.id == "more1" && sent.after.phase.work?.turn?.reply == "")
+}
+test "holds a tool question until the user is done, and turns it down if they go on" {
+  let held = run([heard(0, "hey sail email bob that I am late", for_sail), _order(500, "q1", "mcp__mail__send")])
+  check(held.questions().empty && !held.answered())
+  check(run([silent(1200)], held.after).questions().map(q => q.id) == ["q1"])
+
+  let t3 = run([_order(600, "q2", "mcp__lull__t3_start_thread"), silent(1200)], held.after)
+  check(t3.effects.has(Answered("q2", true, "", none)))
+
+  let more = run([heard(900, "for dinner", id: 2)], held.after, "more")
+  check(more.effects.has(Abort("id1")) && more.effects.has(Answered("q1", false, "The user said more.", none)))
+  check(run([silent(2100)], more.after).questions().empty)
+}
+test "stops the early run on cancel, on mute and for a typed request" {
+  let held = run([heard(0, "hey sail what is the capital of australia", for_sail), _order(500, "q1", "mcp__mail__send")])
+  let stopped = (s: Story) => s.effects.has(Abort("id1")) && s.answered() && s.finished().empty
+  let never = run([heard(800, "never mind")], held.after)
+  check(stopped(never) && never.effects.has(Play(CancelSound)))
+  check(stopped(run([At(800, Mute)], held.after)))
+  let typed = run([At(800, Typed("what time is it", Ask, false))], held.after)
+  check(stopped(typed) && typed.ran().turn.request == "what time is it")
+  check(run([replied(900, _full, "s1")], never.after).effects.empty)
+}
+test "waits for the end silence with an idea, and sends at once on \"that's it\"" {
+  check(run([heard(0, "hey I got an idea", idea_opener), heard(3000, "what if the bar showed the moon")]).runs().empty)
+  let early = run([heard(0, "hey sail what is the capital of", for_sail)])
+  let sent = run([heard(900, "australia, that's it")], early.after, "sent")
+  check(sent.effects.has(Abort("id1")) && sent.after.phase.work?.turn?.id == "sent1")
+}

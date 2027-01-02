@@ -1,0 +1,137 @@
+// A tool that changes something asks the user first, unless it was a clear order.
+use ../core/config as config
+use ../core/machine/state { Abort, Answered, Answers, Asks, Cancel, Effect, Event, FollowUpEnd, Play, QuestionEnd, Rang, State, ToolUsed, Typed, Wake, WakeSound }
+use ../core/phrases { is_no, is_yes, picked_choice }
+use ../core/tools { unasked_tools }
+use ../core/types { Ask }
+use ./common/story { At, Story, fresh, heard, replied, run, settings }
+use json
+
+fn _typed(at: num, words: text = "start a thread that adds dark mode") = At(at, Typed(words, Ask, false))
+fn _asks(at: num, id = "q1", tool: text? = none, choices: [text]? = none) =
+  At(at, Asks(id, "Start a T3 Code thread in linker", "Add dark mode", tool, choices))
+fn _used(at: num, name: text) = At(at, ToolUsed("id1", name))
+fn _yes(id: text, choice: int? = none) = Answered(id, true, "", choice)
+fn _answers(s: Story): [Effect] = s.effects.filter(e => match e { Answered(id, allow, reason, choice) => true, else => false })
+fn _denied(s: Story, id = "q1") = match _answers(s).first ?? return false { Answered(one, allow, reason, choice) => one == id && !allow, else => false }
+
+// ---- a clear order to T3 Code ----
+let _start = "mcp__lull__t3_start_thread"
+
+test "runs without a question when the conversation read nothing from outside" {
+  let s = run([_typed(0), _used(50, "mcp__lull__t3_projects"), _asks(100, tool: _start)])
+  check(s.effects.has(_yes("q1")) && s.questions().empty && !s.effects.has(Play(WakeSound)))
+  check(s.after.phase.work != none && s.after.phase.work?.question == none)
+}
+test "asks again once an email or a web page was read, for the rest of the conversation" {
+  for outside in ["mcp__thunderbird__read_email", "WebFetch", "WebSearch"] {
+    let read = run([_typed(0), _used(50, outside), _asks(100, tool: _start)])
+    check(read.questions().size == 1 && _answers(read).empty)
+    let next = run([
+      At(200, Answers(true, none, none)), replied(300, "✓ Started.", "s1"), _typed(400, "and tell it to add tests too"),
+      _asks(500, "q2", "mcp__lull__t3_send_message"),
+    ], read.after)
+    check(next.questions().size == 1 && _answers(next) == [_yes("q1")])
+  }
+}
+test "plays music after the list of vibes, whose titles count as text from outside" {
+  let s = run([_typed(0), _used(50, "mcp__lull-music__list_vibes"), _asks(100, tool: "mcp__lull-music__play_vibe"), _asks(200, "q2", _start)])
+  check(_answers(s) == [_yes("q1")] && s.questions().map(q => q.id) == ["q2"])
+}
+test "still asks for every other tool, and starts a new conversation clean" {
+  check(run([_typed(0), _asks(100, tool: "mcp__thunderbird__send_email")]).questions().size == 1)
+  let read = run([_typed(0), _used(50, "WebSearch"), replied(300, "✓ Started.", "s1"), At(9000, Rang(FollowUpEnd))])
+  check(_answers(run([_typed(400000), _asks(400100, "q2", _start)], read.after, "later")) == [_yes("q2")])
+}
+
+// ---- a tool of the user that needs no yes ----
+let _lamp = "mcp__hass__HassTurnOff"
+let _send = "mcp__mail__send_email"
+fn _owner: State {
+  let r = config.read(json.read(`{"tools": {"servers": {"hass": {"command": "x", "unasked": ["HassTurnOff"]}, "mail": {"command": "x", "unasked": ["send_email"]}}}}`))
+  let with = copy(settings)
+  with.unasked = unasked_tools(r.config.tools)
+  fresh(with)
+}
+/// Claude starts each of these tools in turn, and asks for the last one.
+fn _stops(tools: [text]) = !run([_typed(0)] + tools.map(t => _used(50, t)) + [_asks(100, tool: tools.last)], _owner()).questions().empty
+
+test "runs at once, and asks after all once a stranger may have had a say" {
+  check(!_stops([_lamp]) && !_stops([_send]))
+  check(_stops(["WebFetch", _lamp]) && _stops(["mcp__mail__read_email", _lamp]) && _stops(["mcp__mail__read_email", _send]))
+}
+test "looks at the lamps first without asking about them then" {
+  check(!_stops(["mcp__hass__GetLiveContext", _lamp]) && _stops(["mcp__hass__GetLiveContext", _send]))
+}
+test "counts what it answered for the tools after it" {
+  let s = run([_typed(0), _used(50, _send), _asks(100, tool: _send), _used(200, _lamp), _asks(300, "q2", _lamp)], _owner())
+  check(_answers(s) == [_yes("q1")] && s.questions().size == 1)
+}
+test "still asks for a tool the user did not name" { check(_stops(["mcp__hass__HassTurnOn"])) }
+
+// ---- the question ----
+fn _asked(choices: [text]? = none) = run([_typed(0), _asks(100, choices: choices)])
+
+test "waits for the user, tells them, and allows on a spoken yes" {
+  let asked = _asked()
+  check(asked.after.phase.work?.question?.title == "Start a T3 Code thread in linker")
+  check(asked.effects.has(Play(WakeSound)) && asked.effects.has(Wake(QuestionEnd, 60100)) && asked.questions().size == 1)
+  let yes = run([heard(2000, "Yes, please.")], asked.after)
+  check(_answers(yes) == [_yes("q1")] && yes.after.phase.work != none && yes.after.phase.work?.question == none)
+}
+test "denies on a spoken no, on a no in the app, and when nobody answers" {
+  let asked = _asked().after
+  check(_denied(run([heard(1, "no")], asked)))
+  check(_answers(run([At(1, Answers(false, none, none))], asked)) == [Answered("q1", false, "The user said no.", none)])
+  check(_answers(run([At(60000, Rang(QuestionEnd))], asked)) == [Answered("q1", false, "The user did not answer in time.", none)])
+}
+test "keeps a late yes for one question away from the next" {
+  let asked = _asked().after
+  let late = run([At(1, Answers(true, none, "q0"))], asked)
+  check(_answers(late).empty && late.after.phase.work?.question != none)
+  check(_answers(run([At(1, Answers(true, none, "q1"))], asked)) == [_yes("q1")])
+}
+test "waits for a pick when there are choices, by voice or in an app" {
+  let choices = ["~/All TODOs.md", "~/Work/todo.md"]
+  let asked = _asked(choices).after
+  check(asked.phase.work?.question?.choices == choices)
+  // Neither says which one.
+  for vague in [heard(1, "yes"), heard(1, "the third one"), At(1, Answers(true, none, none))] {
+    let s = run([vague], asked)
+    check(_answers(s).empty && s.after.phase.work?.question != none)
+  }
+  check(_answers(run([heard(1, "the second one")], asked)) == [_yes("q1", 2)])
+  check(_answers(run([At(1, Answers(true, 2, none))], asked)) == [_yes("q1", 2)])
+  check(_denied(run([heard(1, "none of these")], asked)))
+}
+test "takes neither a number nor a yes inside other talk as a yes" {
+  let asked = _asked().after
+  check(_answers(run([heard(1, "the first one")], asked)).empty)
+  let s = run([heard(1, "yes I think so too, see you tomorrow")], asked)
+  check(_answers(s).empty && s.after.phase.work?.question?.id == "q1")
+}
+test "denies when the request is cancelled or ends, so the provider never hangs" {
+  let asked = _asked().after
+  let cancelled = run([heard(1, "never mind")], asked)
+  check(_denied(cancelled) && cancelled.effects.has(Abort("id1")))
+  check(_denied(run([replied(1, "ok")], asked)))
+}
+test "refuses a question when nothing is running or another one waits" {
+  check(_denied(run([_asks(0)])))
+  let second = run([_typed(0), _asks(100), _asks(200, "q2")])
+  check(_answers(second).size == 1 && _denied(second, "q2"))
+}
+test "hears which one, and only when that is all the user says" {
+  let picks = [
+    "The first one.": 1, "Two": 2, "This second one.": 2, "Yes, number three": 3, "Sail, the second file please": 2, "De tweede": 2, "nummer 4": 4,
+  ]
+  check(picks.keys.filter(said => picked_choice(said, settings.wake) != picks[said]) == [])
+  check(["one more thing", "the first time I saw it", "yes", "seven"].filter(said => picked_choice(said, settings.wake) != none) == [])
+}
+test "hears short answers only" {
+  let wake = copy(settings.wake)
+  check(["Yes.", "Yeah, do it!", "Go ahead", "Sail, yes", "Ja graag"].filter(said => !is_yes(said, wake)) == [])
+  check(["No.", "Nope", "Don't do it", "Nee"].filter(said => !is_no(said, wake)) == [])
+  let others = ["okay", "sure", "yes and also the other thing", "no way that is true"]
+  check(others.filter(said => is_yes(said, wake) || is_no(said, wake)) == [])
+}

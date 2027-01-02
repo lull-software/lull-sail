@@ -1,0 +1,45 @@
+// What the user reads about a turn, for the notifications and the app.
+use ./pattern { pattern }
+use ./text { first_units, units }
+use ./types { Antigravity, Ask, Claude, Codex, Done, Failed, Idea, Provider, Turn, TurnRecord }
+
+fn provider_name(provider: Provider) = match provider { Claude => "Claude", Codex => "Codex", Antigravity => "Antigravity" }
+
+/// Why a turn failed, in a sentence the user can act on.
+fn failure_reason(turn: Turn): text {
+  let name = provider_name(turn.provider)
+  let why = turn.status.error
+  match why?.code ?? "failed" {
+    "limit" => "{name} hit its usage limit."
+    "not_signed_in" => "Sign in to {name} first."
+    "not_installed" => "{name} is not installed."
+    "session_lost" => "{name} lost the conversation. Ask again."
+    "timeout" => "{name} took too long."
+    else => "{name} failed: {clip(why?.message ?? "unknown error", 200)}"
+  }
+}
+
+let _heading = pattern(`^#\\s+(.+)$`, lines: true)
+/// The heading of an idea note.
+fn note_title(markdown: text): text? = _heading.find(markdown)?.group(1)?.trim
+
+type Notification { title: text, body: text }
+fn notification(record: TurnRecord): Notification? {
+  let turn = record.turn
+  let idea = turn.route == Idea
+  match turn.status {
+    Done(at) => if idea { Notification("Idea saved", note_title(turn.reply) ?? "Idea") } else { Notification("Sail", clip(turn.reply, 600)) }
+    Failed(at, why) => {
+      let reason = failure_reason(turn)
+      if idea && (record.note ?? "") != "" { Notification("Idea saved without an answer", "{reason} Your words are in the note.") }
+      else { Notification("Sail could not answer", reason) }
+    }
+    else => none
+  }
+}
+
+/// At most this long, as `units` counts.
+fn clip(t: text, most: int): text {
+  let whole = t.trim
+  if units(whole) <= most { whole } else { "{first_units(whole, most - 1)}…" }
+}

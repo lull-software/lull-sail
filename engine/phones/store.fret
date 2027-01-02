@@ -1,0 +1,84 @@
+// The PC's own key and the phones it lets in, in a file only the user can read. A phone's key is kept as its SHA-256, so the file does not
+// hold what a phone needs to get in.
+use ../../core/fields { is_object, object }
+use ../paths
+use ./certificate { Identity, new_identity }
+use files
+use json
+use json { Json, Many, Number, Words }
+use secret { hash, random_bytes }
+use time
+
+type PairedPhone {
+  id: text
+  name: text
+  key_hash: text
+  added_at: num
+  fn json: Json = object(["id": Words(id), "name": Words(name), "keyHash": Words(key_hash), "addedAt": Number(added_at)])
+}
+type NewPhone { phone: PairedPhone, key: text }
+
+class PhoneStore {
+  file: text
+  phones: [PairedPhone] = []
+  _identity: Identity? = none
+
+  /// The PC's key, made the first time.
+  fn identity: Identity {
+    if let i = _identity { return i }
+    let made = new_identity()
+    _identity = made
+    _save()
+    made
+  }
+  fn add(name: text): NewPhone {
+    let key = random_bytes(32).base64.replace("+", "-").replace("/", "_").replace("=", "")
+    let phone = PairedPhone(random_bytes(4).hex, name, hash(key), time.now().floor)
+    phones = phones + [phone]
+    _save()
+    NewPhone(phone, key)
+  }
+  fn remove(id: text) {
+    phones = phones.filter(p => p.id != id)
+    _save()
+  }
+  fn with_key(key: text): PairedPhone? {
+    let wanted = hash(key)
+    phones.pick(p => same(p.key_hash, wanted))
+  }
+  fn _save {
+    paths.make_private(files.folder_of(file))
+    files.write_private(file, object([
+      "key": if let i = _identity { Words(i.key) } else { none }, "cert": if let i = _identity { Words(i.cert) } else { none },
+      "phones": Many(phones.map(p => p.json)),
+    ]).text)
+  }
+}
+
+/// Fails when the file is there but cannot be read, so a damaged one lets nobody in.
+fn open_store(file: text): PhoneStore {
+  let store = PhoneStore(file)
+  if !files.exists(file) { return store }
+  let broken = "{file} is damaged. Delete it and pair your phones again."
+  let said = files.read(file)
+  let value = try { json.read(said) } catch { fail broken }
+  let list = match value.at("phones") { Many(l) => l, else => fail broken }
+  store._identity = Identity(value.words("key") ?? fail broken, value.words("cert") ?? fail broken)
+  store.phones = list.map(p => _phone_of(p) ?? fail broken)
+  store
+}
+fn _phone_of(value: Json): PairedPhone? {
+  let all = ["id", "name", "keyHash"].map(field => value.words(field) ?? "")
+  if all.has("") { return none }
+  PairedPhone(all[0], all[1], all[2], value.number("addedAt") ?? return none)
+}
+
+/// Whether two secrets are the same. It takes as long for a guess that is nearly right as for any other.
+fn same(a: text, b: text): bool {
+  let x = a.bytes
+  let y = b.bytes
+  if x.size != y.size { return false }
+  var different = 0
+  for i in 0..x.size { different = different | (x[i] ^ y[i]) }
+  different == 0
+}

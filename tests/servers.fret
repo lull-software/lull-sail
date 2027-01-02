@@ -1,0 +1,153 @@
+// The MCP servers the user adds: what was pasted, what a server is for, and which of its tools only look.
+use ../core/config as config
+use ../core/config { Reading }
+use ../core/prompts { servers_note }
+use ../core/servers/categories { Calendar, Category, Code, Design, Email, Home, Media, Messages, Notes, Other, guess_category, kind_of }
+use ../core/servers/check as offers
+use ../core/servers/known { known_servers }
+use ../core/servers/pasted { Field, PastedServer, read_pasted, to_fields, with_fields }
+use ../core/servers/server { Http, Launch, Local, McpServer, Online, Rules, Sse, longest_about, servers_json }
+use ../core/tools { allowed_tools, describe_tool }
+use json
+use json { Json }
+
+fn _read(servers: text): Reading = config.read(json.read("\{\"tools\": \{\"servers\": {servers}\}\}"))
+
+// ---- what people copy from the page of a tool ----
+fn _one(t: text): PastedServer {
+  let all = read_pasted(t)
+  check(all.size == 1)
+  all[0]
+}
+test "reads a link" {
+  check(_one("https://mcp.notion.com/mcp") == PastedServer("notion", Online(Http, "https://mcp.notion.com/mcp", [:]), [], []))
+  check(_one(" https://mcp.linear.app/sse\n").launch == Online(Sse, "https://mcp.linear.app/sse", [:]))
+  check(_one("http://homeassistant.local:8123/mcp_server/sse").name == "homeassistant" && _one("http://127.0.0.1:3845/mcp").name == "my-tool")
+}
+test "reads the JSON for Claude, Cursor and VS Code, whole or in part" {
+  let inner = `"github": { "command": "docker", "args": ["run", "-i", "--rm", "-e", "GITHUB_TOKEN", "ghcr.io/github/github-mcp-server"], "env": { "GITHUB_TOKEN": "<YOUR_TOKEN>" }, }`
+  let forms = [
+    `{ "mcpServers": { ` + inner + " } }", "```json\n" + `{ "servers": { ` + inner + " } }\n```", `{ "mcp": { "servers": { ` + inner + " } } }",
+    `"mcpServers": { ` + inner + " }", "\{ " + inner + " }", inner + ",", "\{\n// your token goes here\n" + inner + " }",
+  ]
+  for form in forms {
+    let server = _one(form)
+    check(server.name == "github" && server.fields == [Field("GITHUB_TOKEN", "", "")] && server.blanks.empty)
+    check(server.launch.json.words("command") == "docker")
+  }
+  let bare = _one(`{ "command": ["npx", "-y", "@playwright/mcp@latest"], "environment": {} }`)
+  check(bare.name == "playwright" && bare.launch == Local("npx", ["-y", "@playwright/mcp@latest"], [:]))
+  check(_one(`{ "docs": { "serverUrl": "https://docs.example.com/mcp" } }`).name == "docs")
+}
+test "reads every server of a list" {
+  let list = `{"mcpServers": {"a": {"command": "x"}, "b": {"url": "https://b.example/mcp"}}}`
+  check(read_pasted(list).map(s => s.name) == ["a", "b"])
+}
+test "reads the command to add it to Claude Code" {
+  let sentry = _one("claude mcp add --transport http sentry https://mcp.sentry.dev/mcp")
+  check(sentry.name == "sentry" && sentry.launch == Online(Http, "https://mcp.sentry.dev/mcp", [:]))
+  let airtable = _one("claude mcp add airtable -e AIRTABLE_API_KEY=YOUR_KEY -- npx -y airtable-mcp-server")
+  check(airtable.name == "airtable" && airtable.launch.json.words("command") == "npx" && airtable.fields == [Field("AIRTABLE_API_KEY", "", "")])
+  let github = _one("claude mcp add -t http github https://api.githubcopilot.com/mcp \\\n  -H \"Authorization: Bearer YOUR_GITHUB_PAT\"")
+  check(github.name == "github" && github.launch.json.words("url") == "https://api.githubcopilot.com/mcp")
+  let weather = _one(`claude mcp add-json weather '{"type":"http","url":"https://weather.example/mcp"}'`)
+  check(weather.name == "weather" && weather.launch == Online(Http, "https://weather.example/mcp", [:]))
+}
+test "reads a plain command and finds a name in it" {
+  let names = [
+    "npx -y @modelcontextprotocol/server-filesystem /home/me/Notes": "filesystem", "$ npx -y @upstash/context7-mcp@latest": "context7",
+    "npx -y @notionhq/notion-mcp-server": "notion", "uvx mcp-server-git": "git", "docker run -i --rm mcp/brave-search": "brave-search",
+    "uv run --script /home/me/thunderbird-mcp/server.py": "thunderbird", "node \"/home/me/my tools/dist/index.js\"": "my-tools",
+    "lull-music-mcp": "my-lull-music", "# install it first\nspotify-mcp --stdio": "spotify",
+  ]
+  check(names.keys.map(command => _one(command).name) == names.values)
+  check(_one("API_KEY=abc FOO=\"a b\" npx -y some-mcp").fields == [Field("API_KEY", "abc", ""), Field("FOO", "a b", "")])
+}
+test "says what the user still has to replace" {
+  check(_one("npx -y @modelcontextprotocol/server-filesystem /path/to/folder").blanks == ["/path/to/folder"])
+  check(_one("https://<your-site>.example.com/mcp").blanks == ["<your-site>"])
+  let key = "$" + "\{API_KEY}"
+  check(_one("npx -y tool --key " + key).blanks == [key])
+}
+test "finds nothing in an empty box or in broken JSON" {
+  check(["", "  \n", `{ "mcpServers": `, `{ "theme": "dark" }`, "[]"].filter(t => !read_pasted(t).empty) == [])
+}
+test "puts Bearer in front of a key once" {
+  let server = _one(`{ "a": { "url": "https://a.example/mcp", "headers": { "Authorization": "Bearer <token>" } } }`)
+  check(server.fields == [Field("Authorization", "", "Bearer ")])
+  let with = (key: text) => with_fields(server.launch, [Field("Authorization", key, "Bearer ")])
+  let want = Online(Http, "https://a.example/mcp", ["Authorization": "Bearer abc"])
+  check(with(" abc ") == want && with("Bearer abc") == want)
+}
+test "comes back the same when a saved server is opened again" {
+  let launch = Local("npx", ["x"], ["A": "1", "B": "Bearer 2"])
+  check(with_fields(launch, to_fields(launch)) == launch)
+}
+
+// ---- what a server is for ----
+test "guesses what a server is for from its name, and from its tools when the name says nothing" {
+  let named: [text: Category] = [
+    "thunderbird": Email, "google-calendar": Calendar, "home-assistant": Home, "slack_bot": Messages, "notion": Notes, "github": Code,
+    "spotify": Media, "figma": Design, "atlas": Other,
+  ]
+  check(named.keys.filter(name => guess_category(name) != named[name]) == [])
+  check(guess_category("acorn", ["HassTurnOn", "HassLightSet"]) == Home)
+  check(guess_category("acorn", ["list_events", "create_event", "search_emails"]) == Calendar)
+  check(guess_category("github", ["search_emails", "read_email"]) == Code)
+}
+test "takes what it is for from the config first, and reports a mistake there" {
+  let long = (1..=longest_about + 1).map(i => "a").join("")
+  let r = _read(`{"mail": {"command": "x", "category": "code", "about": "  the bugs\n of our app "},
+    "calendar": {"command": "x", "category": "Kalender"}, "long": {"command": "x", "about": "` + long + `"}}`)
+  let rules = (name: text) => r.config.tools.servers[name]?.rules ?? fail "no {name}"
+  check(rules("mail").category == Code && rules("mail").about == "the bugs of our app")
+  check(rules("calendar").category == Calendar && rules("calendar").about == "")
+  check(rules("long").about.size == longest_about && r.problems.size == 2)
+}
+test "tells Claude about the servers that are on and have something to say" {
+  let note = servers_note(_read(`{"thunderbird": {"command": "x", "about": "my private mail"}, "hass": {"command": "x"},
+    "atlas": {"command": "x", "about": "the stock of my shop"}, "mystery": {"command": "x"}, "slack": {"command": "x", "enabled": false}}`).config.tools.servers)
+  check(note.has("\n- thunderbird: {kind_of(Email).use_for}, \"my private mail\"\n") && note.has("\n- hass: {kind_of(Home).use_for}\n"))
+  check(note.has("\n- atlas: \"the stock of my shop\"\n") && !note.has("mystery") && !note.has("slack"))
+  check(servers_note(_read(`{"mystery": {"command": "x"}}`).config.tools.servers) == "")
+}
+
+// ---- what its tools may do ----
+test "guesses from the name which tools only look things up, and never one that may change something" {
+  let looks = ["list_events", "getUser", "search", "read_file", "HassGetState", "show-tabs", "ask_question"]
+  check(looks.filter(name => !offers.reads_by_name(name)) == [])
+  let changes = ["create_event", "search_and_replace", "get_or_create_user", "query", "execute_sql", "HassTurnOn", "mark_as_read"]
+  check(changes.filter(name => offers.reads_by_name(name)) == [])
+}
+test "lets a new server look things up, and everything else asks first" {
+  let tools = [offers.ServerTool("search_mail", true), offers.ServerTool("send_mail", false)]
+  check(offers.first_rules("work", tools) == Rules(true, ["search_mail"], [], Email, ""))
+  check(offers.first_rules("work", tools, Notes) == Rules(true, ["search_mail"], [], Notes, ""))
+}
+test "knows servers that the config takes, each with a name of its own" {
+  let servers: [text: McpServer] = [:]
+  for one in known_servers { servers[one.name] = McpServer(one.launch, Rules()) }
+  let r = _read(servers_json(servers).text())
+  check(r.problems == [] && r.config.tools.servers.size == known_servers.size)
+}
+test "keeps valid servers, fills in defaults and reports the rest" {
+  let r = _read(`{"mail": {"command": "uv", "args": ["run", "server.py"], "allow": ["search_emails"]}, "off": {"command": "x", "enabled": false},
+    "lull": {"command": "x"}, "lull-music": {"command": "x"}, "Bad Name": {"command": "x"}, "empty": {"args": []}}`)
+  let servers = r.config.tools.servers
+  check(servers["mail"] == McpServer(Local("uv", ["run", "server.py"], [:]), Rules(true, ["search_emails"], [], Email, "")))
+  check(servers["off"]?.rules?.enabled == false && servers.keys == ["mail", "off"] && r.problems.size == 4)
+  check(allowed_tools(r.config.tools) ==
+    ["mcp__lull__read_file", "mcp__lull__list_commands", "mcp__lull__list_timers", "mcp__mail__search_emails"])
+}
+test "reaches a server on the web by its address, with its key in a header" {
+  let r = _read(`{"notion": {"url": "https://mcp.notion.com/mcp", "headers": {"Authorization": "Bearer k"}, "category": "notes"},
+    "old": {"type": "sse", "url": "http://homeassistant.local:8123/mcp_server/sse"}, "file": {"url": "file:///etc/passwd"},
+    "socket": {"type": "ws", "url": "https://example.com"}, "key": {"url": "https://example.com", "headers": {"X-Key": 5}}}`)
+  check(r.problems.size == 3 && r.config.tools.servers.keys == ["notion", "old"])
+  check(r.config.tools.servers["notion"]?.launch == Online(Http, "https://mcp.notion.com/mcp", ["Authorization": "Bearer k"]))
+  check(r.config.tools.servers["old"]?.launch == Online(Sse, "http://homeassistant.local:8123/mcp_server/sse", [:]))
+}
+test "describes a tool call in words the user can check" {
+  let d = describe_tool("mcp__thunderbird-mail__send_email", json.read(`{"to": "a@b.c", "body": "Hi"}`))
+  check(d.title == "Use send_email from thunderbird-mail" && d.detail == "to: a@b.c\nbody: Hi")
+}

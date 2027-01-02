@@ -1,0 +1,69 @@
+// The model that answers, and how long it thinks.
+use /client/sail { sail }
+use /core/fields { name_of, object, words_or_null }
+use /core/messages { provider_name }
+use /core/provider_models { Effort, ProviderModel, effort_levels, efforts_of }
+use /core/types { Claude, providers }
+use json { Json, Nothing, Words }
+use ./styles
+use ./view { view }
+
+fn effort_name(e: Effort) = match e { Low => "Low", Medium => "Medium", High => "High", ExtraHigh => "Extra high", Most => "Max" }
+
+type Choice { id: text?, name: text, about: text }
+/// What there is to choose from. A model that only the config names is one of them.
+fn choices(listed: [ProviderModel]?, chosen: text?, provider: text, own: bool): [Choice] {
+  let out = if own { [] } else { [Choice(none, "Default", "What {provider} is set to")] }
+  let all = listed ?? []
+  for m in all { out.add(Choice(m.id, m.name, m.about)) }
+  if let id = chosen { if listed != none && !all.any(m => m.id == id) { out.add(Choice(id, id, "From your settings file")) } }
+  out
+}
+
+component ModelChoice {
+  let provider = view.config?.provider ?? Claude
+  let now = view.chosen
+  let listed = view.models ?? []
+  let levels = efforts_of(listed, now.model)
+  fn save(change: [text: Json?]) { view.configure(object(["providers": object([name_of(providers, provider): object(change)])])) }
+  fn effort_json(e: Effort?): Json = if let some = e { Words(name_of(effort_levels, some)) } else { Nothing }
+  fn pick(id: text?) { save(["model": words_or_null(id), "effort": effort_json([now.effort].pick(e => e != none && efforts_of(listed, id).has(e)) ?? none)]) }
+
+  <div class="choice">
+    {#if view.models_trouble != ""}
+      <p class="small" role="status">Sail could not list the models. {view.models_trouble}</p>
+    {:else if view.models == none}
+      <p class="dim small">Looking up the models.</p>
+    {/if}
+    <div class="models" role="radiogroup" aria-label="Model">
+      {#each choices(view.models, now.model, provider_name(provider), provider == Claude) as m (m.id ?? "")}
+        <button class="model" role="radio" aria-checked={now.model == m.id} onclick={pick(m.id)}><span>{m.name}</span><span class="about dim small">{m.about}</span></button>
+      {/each}
+    </div>
+    {#if !levels.empty}
+      <div class="efforts">
+        <span class="dim small">Thinking</span>
+        <div class="levels" role="radiogroup" aria-label="Thinking">
+          <button class="level" role="radio" aria-checked={now.effort == none} onclick={save(["effort": Nothing])}>Default</button>
+          {#each levels as e}
+            <button class="level" role="radio" aria-checked={now.effort == e} onclick={save(["effort": effort_json(e)])}>{effort_name(e)}</button>
+          {/each}
+        </div>
+      </div>
+    {/if}
+    <p class="dim small">A higher level thinks longer before it answers. This also counts for what you ask out loud.</p>
+  </div>
+  <style>
+    .choice { display: grid; gap: 14px }
+    .efforts { display: grid; gap: 8px }
+    .models { display: grid; gap: 2px }
+    button { border-radius: var(--radius); background: var(--surface) }
+    button:hover { background: var(--hover) }
+    .model { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; padding: 9px 14px }
+    .about { font-weight: 400 }
+    .levels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px }
+    .level { padding: 8px 4px; font-size: 14px; text-align: center }
+    button[aria-checked="true"] { background: var(--hover-strong); box-shadow: inset 2px 0 0 var(--silver); color: var(--silver); font-weight: 500 }
+    .level[aria-checked="true"] { box-shadow: inset 0 -2px 0 var(--silver) }
+  </style>
+}

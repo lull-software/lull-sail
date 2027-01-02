@@ -1,0 +1,33 @@
+// Whether Sail keeps what it was asked, and clearing it.
+use /client/sail { sail }
+use /core/config { Config }
+use /core/protocol { ClearHistory }
+use /parts/press { Button }
+use /core/fields { object }
+use json { Number }
+use ../view { view }
+use ./check { Check }
+use ./section { Section }
+
+component HistoryPage(config: Config) {
+  state asking = false
+  <Section title="History">
+    <Check title="Keep a history of what you asked" about="Background talk never goes in it." checked={config.history_size > 0}
+           onchange={on => view.configure(object(["historySize": Number(if on { Config().history_size } else { 0 })]))} />
+    {#if asking}
+      <div class="sure" role="group" aria-label="Clear the whole history?">
+        <p>Clear the whole history? This cannot be undone. Idea notes stay in their folder.</p>
+        <div class="buttons">
+          <Button does={() => { if sail.does(ClearHistory) { sail.history = [] }; asking = false }}>Clear history</Button>
+          <Button does={() => { asking = false }}>Keep it</Button>
+        </div>
+      </div>
+    {:else}
+      <div><Button does={() => { asking = true }}>Clear history</Button></div>
+    {/if}
+  </Section>
+  <style>
+    .sure { display: grid; gap: 10px; padding: 14px 16px; background: var(--surface); color: var(--silver); font-weight: 500 }
+    .buttons { display: flex; gap: 8px }
+  </style>
+}

@@ -1,0 +1,63 @@
+// A tool that needs the user's yes.
+use ../spoken { English, spoken_question }
+use ../tools { runs_unasked, source_of }
+use ../types { Question }
+use ./capture { with_source }
+use ./reading { hush_talk }
+use ./state { Answered, Asked, Hush, NoWake, Play, QuestionEnd, Speak, State, Wake, WakeSound, Work }
+
+/// How long a question waits for the user's answer before it counts as no.
+let _patience = 60000
+
+fn ask(s: State, id: text, title: text, detail: text, tool: text?, choices: [text]?) {
+  let work = s.phase.work ?? {
+    s.tell(Answered(id, false, "Sail is not working on a request.", none))
+    return
+  }
+  let unasked = s.settings.unasked
+  let free = tool != none && runs_unasked(tool, work.read, unasked)
+  if !free && work.question != none {
+    s.tell(Answered(id, false, "Another question is waiting for the user. Ask again once it is answered.", none))
+    return
+  }
+  if tool != none && unasked.has(tool) { work.read = with_source(work.read, source_of(tool)) }
+  if free {
+    s.tell(Answered(id, true, "", none))
+    return
+  }
+  let question = Question(id, title, detail, choices, s.now)
+  work.question = question
+  // Asked out loud, Sail asks out loud, instead of the rest of what it was saying.
+  hush_talk(s, work)
+  s.tell(Asked(question))
+  s.tell(Play(WakeSound))
+  if let reading = work.reading {
+    reading.talk = none
+    reading.paused = false
+    if !reading.hushed {
+      let talk = s.new_id()
+      reading.talk = talk
+      s.tell(Speak(talk, spoken_question(question), false, English))
+    }
+  }
+  s.tell(Wake(QuestionEnd, s.now + _patience))
+}
+
+/// `choice` counts from 1.
+fn answer(s: State, allow: bool, why: text, choice: int? = none) {
+  let work = s.phase.work ?? return
+  let question = work.question ?? return
+  // "Yes" does not say which one, and "the first one" says nothing about a yes or no question.
+  let picked = choice ?? 0
+  let fits = if let all = question.choices { picked >= 1 && picked <= all.size } else { picked == 0 }
+  if allow && !fits { return }
+  hush_talk(s, work)
+  drop_question(s, work, allow, why, choice)
+  if let reading = work.reading { reading.talk = none }
+}
+fn drop_question(s: State, work: Work, allow: bool, why: text, choice: int? = none) {
+  let question = work.question ?? return
+  s.tell(NoWake(QuestionEnd))
+  s.tell(Answered(question.id, allow, why, if allow && choice != 0 { choice } else { none }))
+  work.question = none
+}

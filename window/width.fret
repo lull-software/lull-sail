@@ -1,0 +1,5 @@
+use window
+
+/// Whether the window is at most this wide, for a class. A Fret program stops when the pointer moves between a new size and its first picture
+/// while a style has an `@media` or a `vh`, so there are none.
+fn up_to(width: num) = window.width() <= width

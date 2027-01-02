@@ -1,0 +1,146 @@
+// The fixed rules that tell a request from talk, the names, and the short replies.
+use ../core/gate { model_messages, model_verdict, rule_gate }
+use ../core/phrases { ends_with_send, is_cancel, is_closer, is_echo, is_listening, is_no, is_yes }
+use ../core/prompts { instructions_for }
+use ../core/types { Ask, ForSail, Idea, Model, Nobody, NotForSail, Opener, Source, Verdict, Wake, nothing_heard }
+use ../core/wake_name { WakeWords, display_name, spoken_names, wake_words }
+
+let _sail = wake_words(["sail"])
+let _mister = wake_words(["sail", "hey mister AI"])
+let _jarvis = wake_words(["Jarvis"])
+fn _rule(words: text, wake: WakeWords = _sail) = rule_gate(words, wake, true)
+/// Those of the sentences that the rules do not take as they should.
+fn _not(said: [text], fits: (Verdict) => bool, wake: WakeWords = _sail) = said.filter(words => if let v = _rule(words, wake) { !fits(v) } else { true })
+fn _leaves(said: [text], wake: WakeWords = _sail) = _not(said, v => v == nothing_heard, wake)
+/// Those that the rules do not leave to the local model.
+fn _decided(said: [text], wake: WakeWords = _sail) = said.filter(words => _rule(words, wake) != none)
+fn _named(v: Verdict) = v.route == Ask && v.by == Wake
+
+test "hears the wake word, also as the speech model misspells it" {
+  check(_rule("Hey Sail, what is the capital of Australia?") == ForSail(Ask, true, Wake, none, none))
+  check(_rule("Sale, how long should I boil an egg")?.route == Ask)
+  check(_rule("Hey Sail") == ForSail(Ask, false, Wake, none, none))
+}
+test "takes a request of one or two words, and waits for the rest of one that stops halfway" {
+  let whole = ["Hey Sail, play music", "Hey Sail, do this", "Sail, next song", "Sail, pause", "Hé Sail, doe dit", "Hey Sail, volgende"]
+  check(_not(whole, v => v.route == Ask && v.complete) == [])
+  let half = [
+    "Hey Sail, can you", "Hey Sail, what is", "Sail, remind me", "Hey Sail, what", "Hey Sail, play", "Hé Sail, kan je", "Hey Sail, uh",
+  ]
+  check(_not(half, v => v.route == Ask && !v.complete) == [])
+}
+test "hears idea openers with or without the name" {
+  check(_rule("Hey, I got an idea") == ForSail(Idea, false, Opener, none, none))
+  check(_rule("Note to self, the spare key is under the blue pot") == ForSail(Idea, true, Opener, none, none))
+  let others = [
+    "Not to self, the spare key is under the pot", "Ik heb een idee, een app die je planten water geeft", "Ik heb een ideetje, een lamp die dimt",
+  ]
+  check(_not(others, v => v.route == Idea) == [])
+  check(_not(["Okay Sail, write down that we need oat milk"], v => v.route == Idea && v.by == Wake) == [])
+}
+test "leaves ordinary talk alone without asking the model" {
+  check(_leaves([
+    "Can you pass me the salt please", "We should get pizza tonight", "Ik ga even koffie halen", "Hallo, hoe gaat het met je vandaag?",
+  ]) == [])
+}
+test "asks the model only when a word hints at Sail" {
+  check(_decided(["I have no idea what time the train leaves", "He said he had a great idea for the party"]) == [])
+  check(rule_gate("I have no idea what time the train leaves", _sail, false) == nothing_heard)
+}
+test "tells \"sale\" the name from \"sale\" the word" {
+  check(_not([
+    "Hey sale, the lamp in the kitchen is too bright", "Sale. Remind me to call the dentist", "HeySale, what is the capital of Australia?",
+    "He sailed, translate good morning into Japanese", "Sales, what is 12% of 85?", "Hé Syle, hoe laat is het in Tokio?",
+    "Heesel, laat een agent een donkere modus toevoegen", "Hecel, hoe ver is het van Amsterdam naar Parijs?", "Hey cell, play something calm",
+  ], _named) == [])
+  check(_rule("Hey Sale")?.complete == false && _rule("Hé sale, ik heb een idee voor een lamp die dimt")?.route == Idea)
+  check(_leaves([
+    "Sale ends on Friday, so we should go soon", "Sail ends on Friday", "Hey, sales called about the invoice again",
+    "So, sale prices only count in the store", "Okay, sell it if you want to", "Sell the old one first", "Hé, zal ik je even helpen?",
+    "Hé, sale is pas volgende week hoor", "He sailed across the lake",
+  ]) == [])
+}
+test "hears the name in the middle of other talk, and lets go of that talk" {
+  let all = [
+    "Yeah, I think we should go to the market first. And hey, Sale, what is the capital of Australia?":
+    "hey, Sale, what is the capital of Australia?",
+    "I do not know, hey sale how far is the moon?": "hey sale how far is the moon?",
+    "That is the plan. Sale, what time is it in Tokyo?": "Sale, what time is it in Tokyo?",
+    "Ja dat klopt, hé sale, hoe laat is het?": "hé sale, hoe laat is het?",
+    "We could do that. HeySale, play something calm": "HeySale, play something calm",
+  ]
+  check(_not(all.keys, v => _named(v) && v.complete) == [])
+  check(all.keys.map(words => _rule(words)?.call?.said ?? "") == all.values)
+  let half = _rule("It needs a toggle. Hey Sail") ?? fail "no verdict"
+  check(!half.complete && half.call?.before == "It needs a toggle." && half.call?.said == "Hey Sail")
+  check(_rule("So that is it, hey Jarvis, stop", _jarvis)?.call?.said == "hey Jarvis, stop")
+}
+test "leaves \"sale\" the word alone in the middle of talk" {
+  check(_leaves([
+    "They put the house up for sale. What do you think?", "We got it on sale, can you believe it?", "It was cheap. Sale ends on Friday",
+    "That is okay, sale prices only count in the store", "I said he sailed. What a trip", "And then, hey, sales called about the invoice",
+    "Sure, sell it. Can you help me carry it?", "Hessel, hoe laat kom je morgen?", "He said it was nice. Hell, what do I know",
+  ]) == [])
+}
+test "answers to another name when configured" {
+  check(_rule("Hey Jarvis, what time is it", _jarvis)?.route == Ask)
+  check(rule_gate("Hey Sail, what time is it", _jarvis, false) == nothing_heard)
+}
+test "treats a broken model reply as no" {
+  check(model_verdict("not json") == NotForSail(Model, none))
+  check(model_verdict(`{"route":"ask","complete":true}`) == ForSail(Ask, true, Model, none, none))
+}
+
+// ---- names the user types ----
+test "hears a name of more than one word, as the speech models write it" {
+  check(_not([
+    "Heyyy mister AI, what time is it in Tokyo", "Mr. A. I., what is the weather tomorrow", "Okay Mr. Ai, set a timer for ten minutes",
+    "Hey Sail, what time is it in Tokyo",
+  ], v => _named(v) && v.complete, _mister) == [])
+  check(_rule("Hey Mr. AI", _mister) == ForSail(Ask, false, Wake, none, none))
+  check(_rule("Mister AI, I got an idea", _mister)?.route == Idea)
+}
+test "lets the local model judge a name that came out a little wrong" {
+  let said = ["Mr. Aye, set a timer", "He mystery, I need a timer", "Mr. I, call mom"]
+  check(_decided(said, _mister) == [])
+  check(said.filter(words => rule_gate(words, _mister, false) != nothing_heard) == [])
+  check(_decided(["Javis, what time is it", "Jorvis, set a timer", "Hey Javas, help me"], _jarvis) == [])
+}
+test "leaves names that only look alike alone" {
+  check(_leaves(["Mister Anderson is here", "Mr. Smith called about the car"], _mister) == [])
+  check(_leaves(["Travis is coming over later", "He jaw this, open the door"], _jarvis) == [])
+}
+test "shows and passes on the names as typed" {
+  check(spoken_names(["hey mister AI", "sail", "Mister  AI", " "]) == ["mister AI", "Sail"])
+  check(display_name(["Jarvis", "sail"]) == "Jarvis" && display_name(["sail", "hey mister AI"]) == "Sail" && display_name([]) == "Sail")
+  let prompt = model_messages("Mr. Aye, set a timer", ["Sail", "mister AI"])[0].content
+  check(prompt.has("\"mister AI\"") && prompt.ends("Answer with JSON only."))
+  // The default prompt stays the same, so the model server keeps its cache.
+  check(model_messages("x", ["Sail"]) == model_messages("x"))
+  check(instructions_for(Idea, ["Sail", "mister AI"]) == "{instructions_for(Idea, ["Sail"])} The user also calls you \"mister AI\".")
+}
+test "adds Dutch rules and examples to the prompt only with Dutch on" {
+  let english = model_messages("x")
+  let dutch = model_messages("x", dutch: true)
+  check(!english[0].content.has("Dutch") && dutch[0].content.has("talk Dutch"))
+  check(dutch.size > english.size && dutch.last?.content == "x")
+}
+
+// ---- short replies ----
+test "knows never mind, thanks, yes, no and that is it" {
+  check(is_cancel("Never mind.", _sail) && !is_cancel("never mind the weather, what about tomorrow", _sail))
+  check(is_cancel("Laat maar zitten.", _sail))
+  check(is_closer("Thanks!", _sail) && is_closer("Thanks, Jarvis", _jarvis) && is_closer("Dank je wel!", _sail))
+  check(ends_with_send("and add milk, that is it") && ends_with_send("en voeg melk toe, dat was het"))
+  check(is_yes("Ja, doe maar.", _sail) && !is_yes("Prima.", _sail) && is_no("Nee, niet doen.", _sail) && is_no("Nein.", _sail))
+}
+test "takes a hum or \"okay\" for listening, however the speech model spells it" {
+  let hums = ["Mhm.", "M Hm.", "Uh-huh.", "Hmm, hmm.", "Okay, okay.", "Ja ja.", "Ah, I see.", ""]
+  check(hums.filter(words => !is_listening(words, _sail)) == [])
+  let others = ["Yes.", "Oh no.", "Uh, what about Sydney?", "Okay, and in Paris?"]
+  check(others.filter(words => is_listening(words, _sail)) == [])
+}
+test "knows its own words coming back" {
+  let said = "Canberra is the capital of Australia."
+  check(is_echo("the capital of Australia", said) && !is_echo("what about Sydney", said))
+}

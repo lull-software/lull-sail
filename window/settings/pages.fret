@@ -1,0 +1,2 @@
+// The pages of the settings, in the order they are listed. `settings.fret` has what is on each.
+let pages = ["History", "Status"]

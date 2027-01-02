@@ -1,0 +1,199 @@
+// The MCP servers the user adds. Claude Code starts them, tells what they offer and signs the user in, so what Sail shows is what Claude can
+// use, and Sail never sees a token.
+use ../core/fields { name_of, object }
+use ../core/pattern { pattern }
+use ../core/servers/check { Broken, Ready, ServerCheck, ServerTool, SignIn, WantsKey, reads_by_name }
+use ../core/servers/folder { has_folder }
+use ../core/servers/server { Launch, Local, McpServer, Online, WebKind, web_kinds }
+use ./children { Child, json_lines, launch_child }
+use ./paths
+use ./programs { last_words, on_path }
+use ./providers/provider { last_error }
+use files
+use json { Json, Many, Nothing, Things, Words }
+use secret { random_bytes }
+
+/// Long, because npx and uvx download a server the first time.
+let _CHECK_MS = 90000
+let _POLL_MS = 300
+let _SIGN_IN_MS = 300000
+/// How long a server that closed the connection gets to say why.
+let _REASON_MS = 10000
+
+/// npx and uvx know no package with the name in the command.
+let _no_package = pattern("npm error code E404|not found in the package registry")
+/// The last line npm prints, which says nothing about what went wrong.
+let _npm_log = pattern("^npm error A complete log.*$", lines: true)
+/// A service such as GitHub lets no app sign in that it does not know, and wants a key instead.
+let _unknown_app = pattern("dynamic client registration", fold: true)
+let _wants_key = pattern(`\\b40[13]\\b|authorization header`, fold: true)
+let _slow = pattern("timed out", fold: true)
+let _no_answer = pattern("timed out|connect|ENOTFOUND|resolve", fold: true)
+
+let _comes_with = ["npx": "Node.js", "node": "Node.js", "uvx": "uv", "uv": "uv", "docker": "Docker"]
+
+/// Claude Code keeps a sign-in by a server's name and address, as text. With /./ in it, the address reaches the same place, and Sail's sign-in
+/// stays apart from one the user's own Claude Code has.
+let _site = pattern("^(https?://[^/?#]+)/?")
+fn _own_address(url: text) = _site.replace(url, hit => "{hit.group(1) ?? ""}/./")
+
+/// What Claude Code gets to reach a server. One the user gave a folder starts through `mcp_run`, the words that start `lull-sail mcp-run`, which keeps
+/// it to that folder.
+fn start_of(launch: Launch, mcp_run: [text]): Launch = match launch {
+  Online(kind, url, headers) => Online(kind, _own_address(url), headers)
+  Local(command, args, env) => if has_folder(launch) { Local(mcp_run[0], mcp_run.cut(1) + [command] + args, env) } else { launch }
+}
+
+fn _claude(command: text): text = on_path(command) ?? fail "Tools need Claude Code, which is not installed."
+
+/// Starts the servers in a Claude Code of their own, which is asked nothing, and ends it again.
+fn check_servers(servers: [text: McpServer], command: text, mcp_run: [text]): [text: ServerCheck] {
+  let checks: [text: ServerCheck] = [:]
+  let here: [text: Launch] = [:]
+  for name, server in servers {
+    let missing = match server.launch { Local(program, args, env) => if on_path(program) == none { program } else { none }, else => none }
+    if let program = missing {
+      let from = _comes_with[program]
+      checks[name] = Broken("There is no \"{program}\" on this computer.{if from != none { " It comes with {from}." }}")
+    } else { here[name] = server.launch }
+  }
+  if here.empty { return checks }
+  let found = _status(_claude(command), here, mcp_run)
+  let jobs: [text: job<ServerCheck>] = [:]
+  for name, launch in here { jobs[name] = start _check(launch, found[name] ?? Nothing) }
+  for name, one in jobs { checks[name] = one.wait }
+  checks
+}
+
+/// What Claude Code says about each server, once all of them started or failed.
+fn _status(claude: text, servers: [text: Launch], mcp_run: [text]): [text: Json] {
+  let folder = files.folder_of(paths.socket())
+  paths.make_private(folder)
+  paths.make_private(paths.workspace())
+  let list: [text: Json] = [:]
+  for name, launch in servers { list[name] = start_of(launch, mcp_run).json }
+  // The keys of a server are in it, so only the user can read it, and it is gone after the check.
+  let file = "{folder}/check-{random_bytes(16).hex}.json"
+  files.write_private(file, object(["mcpServers": Things(list)]).text())
+  let words = [
+    claude, "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--restricted", "--strict-mcp-config", "--tools", "",
+    "--mcp-config", file,
+  ]
+  let found: [text: Json] = [:]
+  let over: job<nothing> = later()
+  let child = launch_child(words, paths.workspace(), out => json_lines(out, said => {
+    if said.words("type") != "control_response" { return }
+    if said.words("response/subtype") == "error" { give_up(over, "This Claude Code is too old to check tools. Update it.") }
+    match said.at("response/response/mcpServers") {
+      Many(all) => {
+        for one in all { found[one.words("name") ?? ""] = one }
+        if all.all(one => one.words("status") != "pending") { give(over, none) }
+      }
+      else => {}
+    }
+  }), ["MCP_TIMEOUT": "{_CHECK_MS}"])
+  let ask = (what: text) => child.say("{object(["type": Words("control_request"), "request_id": Words(what), "request": object(["subtype": Words(what)])]).text()}\n")
+  var asks = true
+  start {
+    ask("initialize")
+    while asks { ask("mcp_status"); sleep(_POLL_MS) }
+  }
+  start { sleep(_CHECK_MS); give(over, none) }
+  start {
+    let why = last_error(child.exited.wait.err)
+    give_up(over, "Claude Code stopped: {if why == "" { "no reason given" } else { why }}")
+  }
+  let why = try { over.wait; none } catch why { why }
+  asks = false
+  child.stop()
+  files.remove(file)
+  if let w = why { fail w }
+  found
+}
+
+fn _check(launch: Launch, found: Json): ServerCheck {
+  let status = found.words("status") ?? ""
+  let error = found.words("error") ?? ""
+  if status == "connected" { return Ready(found.list("tools").map(_tool)) }
+  match launch {
+    Online(kind, url, headers) => if status == "needs-auth" { if _can_sign_in(url) { SignIn } else { WantsKey } } else { _web_check(url, !headers.empty, error) }
+    Local(command, args, env) => {
+      if status == "needs-auth" { return SignIn }
+      if status == "" || status == "pending" || _slow.fits(error) { return Broken("It started, but does not answer.") }
+      // Claude Code does not pass on what a server printed before it stopped, so Sail starts it once more.
+      let child = launch_child([command] + args, paths.workspace(), more: env)
+      start { sleep(_REASON_MS); child.stop() }
+      let said = child.exited.wait.err
+      if _no_package.fits(said) { return Broken("There is no package with this name. Look for a typo.") }
+      let why = last_error(_npm_log.replace(said, hit => "")).cut(0, 300)
+      Broken("It stopped right away{if why == "" { "." } else { ": {why}" }}")
+    }
+  }
+}
+fn _tool(tool: Json): ServerTool {
+  let name = tool.words("name") ?? ""
+  ServerTool(name, if tool.things("annotations").empty { reads_by_name(name) } else { tool.yes("annotations/readOnly") == true })
+}
+fn _web_check(url: text, has_key: bool, error: text): ServerCheck {
+  if _wants_key.fits(error) || _unknown_app.fits(error) { return if has_key { Broken("It did not accept the key.") } else { WantsKey } }
+  let host = _host(url)
+  if error == "" || _no_answer.fits(error) { return Broken("Nothing answers at {host}.") }
+  Broken("{host} answered with an error: {error.cut(0, 200)}")
+}
+
+let _before_host = pattern(`^https?://([^/?#\\\\]*@)?`)
+let _after_host = pattern(`[/?#\\\\][\\s\\S]*$`)
+/// The name of the site in an address, with the port when it is not the usual one.
+fn _host(url: text): text {
+  let host = _after_host.replace(_before_host.replace(url, hit => ""), hit => "").lower
+  let usual = if url.starts("https:") { ":443" } else { ":80" }
+  if host.ends(usual) { host.cut(0, -usual.size) } else { host }
+}
+let _this_computer = pattern(`^(localhost|127\\.[\\d.]+|\\[::1\\])(:\\d+)?$`)
+/// Claude Code signs in over https only, or on this computer itself.
+fn _can_sign_in(url: text) = url.starts("https:") || _this_computer.fits(_host(url))
+
+class _SigningIn {
+  name: text
+  child: Child
+  stopped = false
+  fn stop {
+    stopped = true
+    // Ctrl+C, which ends the login at once. `script` itself waits for it.
+    start child.say("\u{3}")
+    start { sleep(500); child.stop() }
+  }
+}
+var _signing_in: _SigningIn? = none
+
+/// Signs in to a server in the browser. Claude Code keeps the token by the server's name and address, and only for a server in its own settings,
+/// so Sail adds it there for its own folder.
+fn sign_in(name: text, kind: WebKind, url: text, command: text) {
+  let claude = _claude(command)
+  sign_out(name, command)
+  _claude_mcp(claude, ["add", "--scope", "local", "-t", name_of(web_kinds, kind), name, _own_address(url)])
+  // `claude mcp login` wants a terminal, which `script` gives it.
+  let login = [claude, "mcp", "login", name].map(w => "'{w.replace("'", "'\\''")}'").join(" ")
+  var said = ""
+  let child = launch_child(["script", "-qec", login, "/dev/null"], paths.workspace(), out => { said = last_words(out, 4096) })
+  let mine = _SigningIn(name, child)
+  _signing_in = mine
+  start { sleep(_SIGN_IN_MS); mine.stop() }
+  let code = child.exited.wait.code
+  if _signing_in == mine { _signing_in = none }
+  if _unknown_app.fits(said) { fail "It does not let Sail sign in. Use a key instead." }
+  if mine.stopped || code != 0 { fail "The sign-in did not finish. Try it again." }
+}
+/// Forgets the sign-in to a server, and stops one that is under way.
+fn sign_out(name: text, command: text) {
+  if let under_way = _signing_in { if under_way.name == name { under_way.stop() } }
+  let claude = on_path(command) ?? return
+  try { _claude_mcp(claude, ["remove", "--scope", "local", name]) } catch { none }
+}
+fn _claude_mcp(claude: text, args: [text]) {
+  paths.make_private(paths.workspace())
+  let exit = launch_child([claude, "mcp"] + args, paths.workspace(), typed: false).exited.wait
+  if exit.code == 0 { return }
+  let why = last_error(exit.err)
+  fail if why == "" { "Claude Code could not add the tool." } else { why }
+}

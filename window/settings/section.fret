@@ -1,0 +1,11 @@
+/// Settings that belong together, under their name.
+component Section(title: text) {
+  <section aria-label={title}>
+    <h2>{title}</h2>
+    {children}
+  </section>
+  <style>
+    section { display: grid; gap: 14px }
+    h2 { font-size: 15px; font-weight: 400; color: var(--soft) }
+  </style>
+}

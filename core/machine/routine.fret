@@ -1,0 +1,317 @@
+// A routine under way: one beat after the other. What it says is a talk and what it asks is a turn, so a request the user makes meanwhile
+// never overlaps it: the next beat waits.
+use ../protocol { RunningRoutine, SetShown }
+use ../routines/beats { Acts, Asks, Beat, Pause as Wait, Readies, Tells, Waits, beats_of, how_to_go_on, is_workout }
+use ../routines/phrase { Begun, Half, Phrase, Whole, heard_phrase }
+use ../routines/steering { Back, Guide, Leave, Left, Next, Pause, Resume, Skip, Steer, Stop, guide_word, said_by_sail }
+use ../spoken { English }
+use ../timers/countdown { countdown, duration }
+use ../tools { talk as from_talk }
+use ../types { Ask }
+use ./cancel { cancel, drop }
+use ./capture { typed, with_source }
+use ./state { Acting, CancelSound, Carry, Counting, DoneSound, Due, Intro, Listening, NoWake, Play, Prepare, RoutineTime, Running, State, Talking, Thinking, Voice, Waiting, Wake, WithName, halves }
+use ./talk { talk }
+
+/// Lull Music may have to start first, and then fetch the songs.
+let _act_time = 45000
+/// Said in one go, since a word and the pause after it take the voice about a second.
+let _countdown = "Three. Two. One."
+let _count_time = 3000
+
+/// The user's own phrase in what was heard, which started at `from`.
+fn phrase_in(s: State, t: text, from: num, alike: ((text, [text]) => [num])? = none): Phrase? {
+  let silence = s.silence_before(from)
+  var before = if silence <= halves { s.last_heard?.begun } else { none }
+  if let draft = s.phase.draft {
+    if draft.has_content && draft.begun == none { return none }
+    before = draft.begun ?? Begun(draft.utterances.map(u => u.text).join(" "), 0)
+  }
+  let found = heard_phrase(Begun(t, silence), before, s.settings.routines, s.settings.wake, alike) ?? return none
+  let talking = s.phase.talk != none || s.phase.work != none
+  let named = match found { Whole(routine, named) => named, Half(begun) => false }
+  if talking && s.settings.talk_over == WithName && !named { none } else { found }
+}
+
+/// What a sentence means to the workout under way. Other routines only tell how long is left.
+fn guide_in(s: State, t: text): Guide? {
+  let running = s.routine ?? return none
+  // After "Hey Sail" and a pause.
+  let called = if let draft = s.phase.draft { !draft.has_content } else { false }
+  if !called && !owns_phase(s) { return none }
+  let said = guide_word(t, s.settings.wake) ?? return none
+  if let talk = s.phase.talk { if said_by_sail(t, talk.said) { return none } }
+  if is_workout(running.beats) || said.guide == Left && (called || said.named) { said.guide } else { none }
+}
+
+/// What goes on is the routine's own, so "stop" is about the routine.
+fn owns_phase(s: State): bool {
+  let running = s.routine ?? return false
+  match s.phase {
+    Listening => true
+    Talking(talk) => running.voice != none && (talk.id == running.voice || talk.conversation?.id == running.voice)
+    Thinking(work) => work.turn.conversation == running.voice
+    else => false
+  }
+}
+
+fn start_routine(s: State, name: text, unnamed: bool) {
+  let routine = s.settings.routines[name] ?? return
+  drop(s)
+  s.routine = Running(name, routine.steps.size, beats_of(routine.steps), unnamed: unnamed)
+  s.tell(NoWake(RoutineTime))
+}
+fn stop_routine(s: State) {
+  let owned = owns_phase(s)
+  s.routine = none
+  s.tell(NoWake(RoutineTime))
+  if s.phase == Listening { s.tell(Play(CancelSound)) }
+  if owned { cancel(s) }
+}
+/// Nobody can steer it by voice for now: a workout waits, and any other routine ends.
+fn hold_routine(s: State) {
+  let running = s.routine ?? return
+  if is_workout(running.beats) { steer(s, Steer(Pause)) } else {
+    s.routine = none
+    s.tell(NoWake(RoutineTime))
+  }
+}
+
+fn _to(running: Running, at: int) {
+  running.at = at
+  running.doing = Due
+  running.voice = none
+}
+
+/// The time of a beat is up, or nearly.
+fn beat_over(s: State) {
+  let running = s.routine ?? return
+  if running.paused { return }
+  match running.doing {
+    Counting(time) => {
+      if s.now >= time.until {
+        _to(running, running.at + 1)
+        return
+      }
+      let at = _alarm(s, running, time.until)
+      s.tell(Wake(RoutineTime, at))
+      // The clock may ring a moment too soon.
+      if at == time.until && time.until - s.now > _count_time / 2 && s.phase == Listening { _say(s, _countdown) }
+    }
+    Acting(id) => _to(running, running.at + 1)
+    else => {}
+  }
+}
+/// When to look at the time again: at its end, or in time to count down to it.
+fn _alarm(s: State, running: Running, until: num): num {
+  let counts = match running.beats.at(running.at)?.does { Waits(wait) => wait.count, else => false }
+  if counts && until - s.now > _count_time { until - _count_time } else { until }
+}
+fn _start_time(s: State, running: Running, ms: num) {
+  let time = countdown(ms, s.now)
+  let at = _alarm(s, running, time.until)
+  running.doing = Counting(time)
+  s.tell(Wake(RoutineTime, at))
+  if s.settings.speak && !s.muted && at < time.until { s.tell(Prepare(_countdown, English)) }
+}
+
+/// A step the daemon carried out is over.
+fn acted(s: State, id: text) {
+  let running = s.routine ?? return
+  if running.doing != Acting(id) { return }
+  _to(running, running.at + 1)
+  s.tell(NoWake(RoutineTime))
+}
+
+/// `aloud`: the user said it, so Sail answers in words where nothing else shows that it heard.
+fn steer(s: State, guide: Guide, aloud = false) {
+  let running = s.routine ?? return
+  match guide {
+    Left => _tell_left(s, running)
+    Skip => _jump(s, running, _after(running, b => !_is_rest(b)))
+    Leave => {
+      let step = running.beats.at(running.at)?.step ?? 0
+      _jump(s, running, _after(running, b => b.step > step))
+    }
+    Steer(how) => match how {
+      Stop => stop_routine(s)
+      Pause => if !running.paused { _pause(s, running, aloud) }
+      Resume => _resume(s, running, aloud)
+      Next => _jump(s, running, running.at + 1)
+      Back => _jump(s, running, _before(running))
+    }
+  }
+}
+
+fn _resume(s: State, running: Running, aloud: bool) {
+  // "Go on" after a set is one way to say that it is done.
+  if !running.paused {
+    if aloud && running.doing == Waiting { _jump(s, running, running.at + 1) }
+    return
+  }
+  running.paused = false
+  match running.doing {
+    Waiting => _to(running, running.at)
+    Counting(time) => {
+      _start_time(s, running, time.left ?? 0)
+      if aloud { _tell_left(s, running) }
+    }
+    else => {}
+  }
+}
+
+fn _is_rest(b: Beat) = match b.does { Waits(wait) => wait.rest, else => false }
+/// The next beat like this, or the end.
+fn _after(running: Running, like: (Beat) => bool): int {
+  for i in running.at + 1..running.beats.size { if like(running.beats[i]) { return i } }
+  running.beats.size
+}
+/// The beat to do again. What was opened or asked does not happen twice, and a rest is no goal.
+fn _before(running: Running): int {
+  for less in 1..running.at + 1 {
+    let i = running.at - less
+    let again = match running.beats.at(i)?.does { Acts(act) => false, Asks(request) => false, Waits(wait) => !wait.rest, none => false, else => true }
+    if again { return i }
+  }
+  running.at
+}
+
+/// Sail says this sentence of the routine right now.
+fn _talks(s: State, running: Running) = if let talk = s.phase.talk { talk.id == running.voice } else { false }
+
+fn _tell_left(s: State, running: Running) {
+  let talks = _talks(s, running) && running.doing != Intro
+  if s.phase != Listening && !talks { return }
+  let words = match running.doing {
+    Counting(time) => {
+      let left = (time.left_at(s.now) / 1000).ceil
+      if left <= 0 { return }
+      "{duration(left)} left."
+    }
+    Waiting => {
+      let beat = running.beats[running.at]
+      "{beat.title}.{if let set = beat.set { " {set.each}." } else { "" }} {how_to_go_on}"
+    }
+    else => return
+  }
+  if talks { drop(s) }
+  _say(s, words)
+}
+
+fn _jump(s: State, running: Running, at: int) {
+  if owns_phase(s) { drop(s) }
+  _to(running, at)
+  running.paused = false
+  s.tell(NoWake(RoutineTime))
+}
+
+fn _pause(s: State, running: Running, aloud: bool) {
+  let talks = _talks(s, running)
+  if talks { drop(s) }
+  match running.doing {
+    Counting(time) => {
+      running.doing = Counting(time.held(s.now))
+      s.tell(NoWake(RoutineTime))
+    }
+    // A sentence that was cut off is said again.
+    Voice | Intro => { if talks { running.doing = Due } }
+    else => {}
+  }
+  running.paused = true
+  if aloud && s.phase == Listening { _say(s, "Paused. Say \"go on\" to continue.") }
+}
+
+/// Begins the next beats for as long as nothing else goes on and none has to be waited for.
+fn go_on(s: State) {
+  while true {
+    let running = s.routine ?? return
+    if running.paused || s.phase != Listening { return }
+    let beat = running.beats.at(running.at)
+    match running.doing {
+      Due => {}
+      Voice => _to(running, running.at + 1)
+      Intro => match beat?.does {
+        Waits(wait) => {
+          _start_time(s, running, wait.seconds * 1000)
+          return
+        }
+        else => return
+      }
+      else => return
+    }
+    _begin(s, running)
+  }
+}
+
+fn _begin(s: State, running: Running) {
+  let beat = running.beats.at(running.at) ?? {
+    s.routine = none
+    match running.beats[-1].does { Tells(words) => {}, else => s.tell(Play(DoneSound)) }
+    return
+  }
+  match beat.does {
+    Tells(words) => {
+      running.doing = Voice
+      _say(s, words)
+    }
+    Readies(words) => {
+      running.doing = Waiting
+      _say(s, words)
+    }
+    Acts(act) => {
+      let id = s.new_id()
+      running.doing = Acting(id)
+      s.tell(Carry(id, running.name, act))
+      s.tell(Wake(RoutineTime, s.now + _act_time))
+    }
+    Asks(request) => _ask(s, running, request)
+    Waits(wait) => _wait(s, running, wait)
+  }
+}
+fn _ask(s: State, running: Running, request: text) {
+  typed(s, request, Ask, true)
+  let work = s.phase.work ?? {
+    _to(running, running.at + 1)
+    return
+  }
+  if running.unnamed { work.read = with_source(work.read, from_talk) }
+  // After the last step the answer is a conversation like any other, with a follow-up.
+  if running.at == running.beats.size - 1 { s.routine = none }
+  running.doing = Voice
+  running.voice = work.turn.conversation
+}
+fn _wait(s: State, running: Running, wait: Wait) {
+  let words = wait.words ?? ""
+  if wait.after && words != "" {
+    running.doing = Intro
+    if _say(s, words) { return }
+  }
+  _start_time(s, running, wait.seconds * 1000)
+  if words != "" { _say(s, words) }
+}
+
+/// Says something of the routine's own. False when Sail has no voice now.
+fn _say(s: State, words: text): bool {
+  if s.muted || !s.settings.speak { return false }
+  let id = talk(s, words)
+  if let running = s.routine { running.voice = id }
+  true
+}
+
+/// What clients see of it.
+fn routine_shown(s: State): RunningRoutine? {
+  let running = s.routine ?? return none
+  let beats = running.beats
+  let beat = beats[min(running.at, beats.size - 1)]
+  let time = match running.doing { Counting(time) => time, else => none }
+  let next = beats.at(running.at + 1)
+  RunningRoutine(
+    running.name, beat.step + 1, running.steps, beat.label,
+    ends_at: if running.paused { none } else { time?.until },
+    left: if running.paused { time?.left } else { none },
+    seconds: match beat.does { Waits(wait) => wait.seconds, else => none },
+    paused: running.paused, waiting: running.doing == Waiting, workout: is_workout(beats),
+    set: if let set = beat.set { SetShown(set.at, set.of, set.each) } else { none },
+    next: if next != none && next.label != "Done" { next.title } else { none },
+  )
+}

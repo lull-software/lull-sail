@@ -1,0 +1,34 @@
+// Made-up things for the tests and the pictures. Nothing in it comes from a person.
+use json
+use time
+use /client/sail { sail }
+use /core/protocol { Problem, RunningRoutine, RunningTimer, SetShown, Status, status_of }
+use /core/types { Claude, Question, Route, Turn, TurnError, TurnRecord, TurnStatus }
+
+/// A moment of today, so many minutes ago.
+fn ago(minutes: num) = time.now() - minutes * 60000
+fn turn(id: text, minutes: num, said: text, reply: text, status: TurnStatus = Done(0), route: Route = Ask, note: text? = none) =
+  TurnRecord(Turn(id, id, route, Claude, said, said, reply, status, ago(minutes), typed: false), note)
+let limit: TurnStatus = Failed(0, TurnError("limit", "usage limit reached"))
+
+let egg = () => turn("egg", 190, "How long do I boil an egg for a soft yolk?", "Six and a half minutes in water that is already boiling, then straight into cold water.")
+let mail = () => turn("mail", 39, "Write a short mail to Nora that Friday at seven works", "Here is a draft:\n\n```\nHi Nora,\n\nFriday at seven works for me. See you there.\n```")
+let lamp = () => turn(
+  "lamp", 4, "A lamp that dims itself when the room goes quiet.",
+  "# A lamp that dims when the room goes quiet\n\nA bedside lamp that fades out once the talking stops.\n\n- Fades out over ten minutes\n- A tap brings it back", route: Idea, note: "/home/you/lull/Ideas/lamp.md",
+)
+fn turns = [egg(), mail(), lamp()]
+
+fn status: Status = status_of(json.read(`{"name":"Sail","muted":false,"phase":"listening","provider":"claude"}`)) ?? fail "it is a status"
+/// The same with something else about it.
+fn with(change: (Status) => nothing): Status { let s = status(); change(s); s }
+fn timer(id: text, name: text?, whole: int, left: num, paused = false, ringing = false) =
+  RunningTimer(id, name, whole, if paused { none } else { time.now() + left * 1000 }, if paused { left * 1000 } else { none }, ringing)
+fn timers = [timer("a", "Pasta", 600, 402), timer("b", none, 1500, 1120, paused: true)]
+fn problem(message: text) = Problem("mic", message)
+let question = Question("q", "Turn on the lamp in the kitchen", "home-assistant: turn_on\nentity: light.kitchen", none, 0)
+let pick = Question("p", "Which file do you mean?", "", ["~/Notes/todo.md", "~/Notes/work/todo.md", "~/Documents/old/todo.md"], 0)
+fn workout = RunningRoutine("Push day", 2, 6, "Push-ups", waiting: true, workout: true, set: SetShown(2, 3, "12 reps"), next: "rest for 1 minute")
+fn rest = RunningRoutine("Push day", 3, 6, "Rest", ends_at: time.now() + 41000, seconds: 60, workout: true, next: "push-ups")
+/// Shows this, as if a daemon said it.
+fn show(s: Status?, all: [TurnRecord] = []) { sail.link = if s == none { Offline("") } else { Connected }; sail.history = all; sail.now = s }

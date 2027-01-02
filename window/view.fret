@@ -1,0 +1,56 @@
+// What the window shows, and what it knows besides the status: the config, the models and the threads.
+use window
+use /client/sail { ask, sail }
+use /core/protocol { ConfigInfo, Configure, GetConfig, GetModels, GetThreads, T3Thread, config_info_of, thread_of }
+use /core/provider_models { Effort, ProviderModel, model_of }
+use ./settings/pages { pages }
+use json { Json }
+
+/// Which model answers, and how long it thinks. None is what the provider is set to.
+type Chosen { model: text?, effort: Effort? }
+type Tab = Home | Chat | History
+
+class View {
+  state tab: Tab = Home
+  /// The settings take the place of the tab, which is there again after them.
+  state settings = false
+  state page: text = pages[0]
+  state info: ConfigInfo? = none
+  /// The models of the provider in use. None until they are known.
+  state models: [ProviderModel]? = none
+  state models_trouble = ""
+  /// The T3 Code threads of the last week. None until they are known.
+  state threads: [T3Thread]? = none
+  state threads_trouble = ""
+  /// The element that scrolls.
+  state scrolls = 0
+
+  let config = info?.config
+  let chosen: Chosen = if let c = config { match c.provider {
+    Claude => Chosen(c.clis.claude.model, c.clis.claude.effort)
+    Codex => Chosen(c.clis.codex.model, c.clis.codex.effort)
+    Antigravity => Chosen(c.clis.antigravity.model, c.clis.antigravity.effort)
+  } } else { Chosen(none, none) }
+  /// Whether there is a daemon to show something of.
+  let online = sail.link == Connected && sail.now != none
+
+  fn top { window.scroll_to(scrolls, 0, 0) }
+  fn go(to: Tab) { tab = to; settings = false; top() }
+  fn toggle_settings { settings = !settings; top() }
+  fn open_page(name: text) { page = name; settings = true; top() }
+
+  fn read_config { info = config_info_of(try ask(sail, GetConfig) else return) ?? info }
+  fn configure(patch: Json): bool = sail.tries(() => { info = config_info_of(ask(sail, Configure(patch))) ?? info })
+  fn list_models {
+    models = none
+    models_trouble = ""
+    try { models = ask(sail, GetModels).list().map(model_of).filter(m => m != none) } catch why { models_trouble = why }
+  }
+  fn list_threads {
+    try {
+      threads = ask(sail, GetThreads).list().map(thread_of).filter(t => t != none)
+      threads_trouble = ""
+    } catch why { threads_trouble = why }
+  }
+}
+let view = View()

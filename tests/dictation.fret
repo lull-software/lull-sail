@@ -1,0 +1,51 @@
+// A press of the button on a phone.
+use ../core/protocol { Written }
+use ../engine/dictation { Dictation, most_seconds }
+use ../engine/lines { Gives, Refuses, Said }
+use tester { pass, set_time }
+use time
+
+let _second = new_bytes(32000)
+fn _code(said: Said) = match said { Refuses(why, hang_up) => why.code, else => "none" }
+
+test "writes down the parts together, and keeps nothing" {
+  let heard: [int] = []
+  let d = Dictation(sound => { heard.add(sound.size); "the moon" })
+  check(d.add(_second, true) == Gives(Written(none)) && d.add(_second, false) == Gives(Written("the moon")))
+  check(d.add(new_bytes(0), false) == Gives(Written("")) && d.add(new_bytes(2), false) == Gives(Written("the moon")))
+  check(heard == [64000, 2])
+}
+test "takes a minute of sound, and not one sample more" {
+  let heard: [int] = []
+  let d = Dictation(sound => { heard.add(sound.size); "" })
+  for _ in 1..most_seconds { d.add(_second, true) }
+  d.add(_second, false)
+  for _ in 0..most_seconds { check(_code(d.add(_second, true)) == "none") }
+  check(_code(d.add(new_bytes(2), false)) == "too_long")
+  // Nothing of it is left.
+  d.add(_second, false)
+  check(heard == [1920000, 32000])
+}
+test "one at a time, also after one that failed" {
+  let gate: job<text> = later()
+  let d = Dictation(_ => gate.wait)
+  let first = start try { d.add(_second, false); "" } catch why { why }
+  check(_code(d.add(_second, false)) == "busy")
+  give_up(gate, "no model")
+  check(first.wait == "no model")
+  check((try { d.add(_second, false); "" } catch why { why }) == "no model")
+}
+test "parts that nobody finishes are dropped" {
+  set_time(time.moment(2026, 6, 1, 10))
+  let heard: [int] = []
+  let d = Dictation(sound => { heard.add(sound.size); "" })
+  d.add(_second, true)
+  sleep(29000)
+  d.add(_second, true)
+  sleep(29000)
+  d.add(_second, false)
+  d.add(_second, true)
+  sleep(31000)
+  d.add(new_bytes(2), false)
+  check(heard == [96000, 2])
+}

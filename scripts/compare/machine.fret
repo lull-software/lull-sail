@@ -1,0 +1,178 @@
+// Plays a story: a row of events, each at its time. The answer has what the machine asked for after each, and how it then stood.
+use ../../core/config
+use ../../core/fields { all_words, name_of, number_or_null, object, one_of, texts, words_or_null }
+use ../../core/machine/machine { start_effects, step }
+use ../../core/machine/shown { shown }
+use ../../core/machine/state { Alarm, Answers, Acted, Asks, Cancel, CancelSound, CaptureEnd, Changed, Conversation, DoneSound, Draft, Effect, ErrorSound, Event, FollowUpEnd, Forget, Heard, Mute, Preview, QuestionEnd, Quick, Rang, Reading, ReplyDone, ReplyFailed, ReplyGrows, RingSound, RoutineTime, Running, SetTimer, Settings, Sound, SpeechStarts, Spoken, StartRoutine, State, SteerRoutine, SteerTimers, Stranger, TimerTime, Toggle, ToolUsed, Transcribed, Typed, Unmute, VoiceBack, WakeSound }
+use ../../core/protocol { phases }
+use ../../core/routines/phrase { Begun }
+use ../../core/routines/steering { Guide, Leave, Left, Skip, Steer, steerings }
+use ../../core/timers/timers { timer_steerings, timers_of }
+use ../../core/types { Ask, Call, ForSail, Heard as HeardBy, NoEcho, Nobody, NotForSail, Removed, TurnError, Utterance, Verdict, providers, routes }
+use ../../tests/common/household { verdict_on }
+use ./sentences { alike }
+use ./shapes { beat, begun, maybe, rows, sources }
+use ./shapes as shapes
+use json { Json, Nothing, Number, Things, Words, Yes }
+
+let _alarms: [text: Alarm] = [
+  "capture": CaptureEnd, "followup": FollowUpEnd, "question": QuestionEnd, "resume": VoiceBack, "recall": Forget, "routine": RoutineTime,
+  "timers": TimerTime,
+]
+let _sounds: [text: Sound] = ["wake": WakeSound, "done": DoneSound, "error": ErrorSound, "cancel": CancelSound, "ring": RingSound]
+
+fn _settings(v: Json): Settings = config.machine_settings(
+  config.read(v.at("written")).config, v.yes("canSpeak") ?? false,
+  match v.words("echo") ?? "" { "none" => NoEcho, "removed" => Removed, else => HeardBy },
+)
+fn _begun(v: Json): Begun? = if let t = v.words("text") { Begun(t, v.number("silenceMs") ?? 0) } else { none }
+fn _verdict(v: Json): Verdict? {
+  if v == Nothing { return none }
+  let by = one_of(sources, v.at("by")) ?? Nobody
+  let call = if let said = v.words("call/said") { Call(v.words("call/before") ?? "", said) } else { none }
+  if let route = one_of(routes, v.at("route")) { ForSail(route, v.yes("complete") ?? false, by, call, _begun(v.at("begun"))) } else { NotForSail(by, _begun(v.at("begun"))) }
+}
+fn _utterance(v: Json): Utterance = Utterance((v.number("id") ?? 0).round, v.words("text") ?? "", v.number("at") ?? 0)
+
+fn _event(v: Json): Event {
+  let words = (name: text) => v.words(name) ?? ""
+  let turn = words("turnId")
+  match words("type") {
+    "mute" => Mute
+    "unmute" => Unmute
+    "toggle" => Toggle
+    "settings" => Changed(_settings(v))
+    "speechStart" => SpeechStarts
+    "heard" => {
+      let u = _utterance(v.at("utterance"))
+      if v.yes("stranger") ?? false { Stranger(u.id, u.at) } else { Heard(u, _verdict(v.at("verdict"))) }
+    }
+    "typed" => Typed(words("text"), one_of(routes, v.at("route")) ?? Ask, v.yes("aloud") ?? false)
+    "timeout" => Rang(one_of(_alarms, v.at("timer")) ?? fail "no such alarm")
+    "transcribed" => Transcribed(turn, words("text"))
+    "quick" => Quick(turn)
+    "replyDelta" => ReplyGrows(turn, words("text"), v.words("sessionId"))
+    "replyDone" => ReplyDone(turn, words("text"), v.words("sessionId"))
+    "replyFailed" => ReplyFailed(turn, TurnError(words("error/code"), words("error/message")))
+    "ask" => Asks(words("id"), words("title"), words("detail"), v.words("tool"), texts(v.at("choices")))
+    "toolUsed" => ToolUsed(turn, words("name"))
+    "answer" => Answers(v.yes("allow") ?? false, if let n = v.number("choice") { n.round } else { none }, v.words("question"))
+    "cancel" => Cancel
+    "routine" => StartRoutine(words("name"))
+    "steer" => SteerRoutine(one_of(steerings, v.at("do")) ?? fail "no such steering")
+    "setTimer" => SetTimer((v.number("seconds") ?? 0).round, v.words("name"))
+    "steerTimer" => SteerTimers(one_of(timer_steerings, v.at("do")) ?? fail "no such steering", texts(v.at("ids")) ?? [])
+    "acted" => Acted(words("id"))
+    "spoken" => Spoken(words("id"))
+    "preview" => Preview(words("text"))
+    else => fail "no such event: {words("type")}"
+  }
+}
+/// Says something, which goes through the gate as in the daemon.
+fn _say(s: State, v: Json, now: num): [Effect] {
+  let start = v.number("start") ?? 0
+  let t = v.words("text") ?? ""
+  let effects = copy(step(s, SpeechStarts, start))
+  let verdict = if v.yes("model") ?? false { verdict_on(s, t, start, now, alike) } else { verdict_on(s, t, start, now) }
+  effects + step(s, Heard(Utterance((v.number("id") ?? 0).round, t, now), verdict), now)
+}
+
+/// As the TypeScript holds one.
+fn effect(e: Effect): Json = match e {
+  Microphone(on) => object(["type": Words("mic"), "on": Yes(on)])
+  Play(sound) => object(["type": Words("sound"), "sound": Words(name_of(_sounds, sound))])
+  Wake(alarm, at) => object(["type": Words("timer"), "timer": Words(name_of(_alarms, alarm)), "at": Number(at)])
+  NoWake(alarm) => object(["type": Words("clearTimer"), "timer": Words(name_of(_alarms, alarm))])
+  Run(turn, utterances, resume, unnamed) => object([
+    "type": Words("run"), "turn": turn.json, "utteranceIds": rows(utterances, id => Number(id)), "resume": words_or_null(resume), "unnamed": Yes(unnamed),
+  ])
+  Abort(turn) => object(["type": Words("abort"), "turnId": Words(turn)])
+  Carry(id, routine, act) => object(["type": Words("act"), "id": Words(id), "routine": Words(routine), "act": act.json])
+  Finished(turn) => object(["type": Words("finished"), "turn": turn.json])
+  TimeUp(timer) => object(["type": Words("timeUp"), "timer": timer.json])
+  Release(utterances) => object(["type": Words("release"), "utteranceIds": rows(utterances, id => Number(id))])
+  Asked(question) => object(["type": Words("asked"), "question": question.json])
+  Answered(id, allow, reason, choice) => object([
+    "type": Words("answered"), "id": Words(id), "allow": Yes(allow), "reason": Words(reason), "choice": maybe(choice, n => Number(n)),
+  ])
+  Speak(id, words, more, lang) => object(["type": Words("speak"), "id": Words(id), "text": Words(words), "more": Yes(more), "lang": shapes.lang(lang)])
+  Hush(id, over) => object(["type": Words("hush"), "id": Words(id), "over": Yes(over)])
+  Pause(id) => object(["type": Words("pause"), "id": Words(id)])
+  GoOn(id) => object(["type": Words("resume"), "id": Words(id)])
+  Prepare(words, lang) => object(["type": Words("prepare"), "text": Words(words), "lang": shapes.lang(lang)])
+}
+
+fn _shown(s: State): Json {
+  let v = shown(s)
+  object([
+    "muted": Yes(v.muted), "phase": Words(name_of(phases, v.phase)), "route": maybe(v.route, r => Words(name_of(routes, r))),
+    "provider": Words(name_of(providers, v.provider)), "draft": maybe(v.draft, d => object(["route": Words(name_of(routes, d.route)), "text": Words(d.text)])),
+    "turn": maybe(v.turn, t => t.json), "question": maybe(v.question, q => q.json), "routine": maybe(v.routine, r => r.json), "timers": rows(v.timers, t => t.json),
+  ])
+}
+
+fn _draft(d: Draft): Json = object([
+  "id": Words(d.id), "conversationId": Words(d.conversation), "route": Words(name_of(routes, d.route)), "utterances": rows(d.utterances, _said),
+  "hasContent": Yes(d.has_content), "startedAt": Number(d.started_at), "unnamed": Yes(d.unnamed), "begun": maybe(d.begun, begun),
+  "early": maybe(d.early, run => object([
+    "turn": run.turn.json, "reply": Words(run.reply), "sessionId": words_or_null(run.session), "read": all_words(run.read), "prepared": Number(run.prepared),
+    "held": Number(run.held.size),
+  ])),
+])
+fn _said(u: Utterance): Json = object(["id": Number(u.id), "text": Words(u.text), "at": Number(u.at)])
+fn _reading(r: Reading): Json =
+  object(["said": all_words(r.said), "talk": words_or_null(r.talk), "hushed": Yes(r.hushed), "paused": Yes(r.paused), "misses": Number(r.misses)])
+fn _phase(s: State): Json = match s.phase {
+  Listening => object(["kind": Words("listening")])
+  Capturing(draft) => object(["kind": Words("capturing"), "draft": _draft(draft)])
+  Thinking(work) => object([
+    "kind": Words("thinking"), "turn": work.turn.json, "question": maybe(work.question, q => q.json), "reading": maybe(work.reading, _reading),
+    "sessionId": words_or_null(work.session), "read": all_words(work.read), "noFollowUp": Yes(work.no_follow_up),
+  ])
+  FollowUp(conversation, route, until) =>
+    object(["kind": Words("followup"), "conversationId": Words(conversation), "route": Words(name_of(routes, route)), "until": Number(until)])
+  Talking(talk) => object([
+    "kind": Words("talking"), "id": Words(talk.id), "said": Words(talk.said), "paused": Yes(talk.paused), "misses": Number(talk.misses),
+    "conversation": maybe(talk.conversation, c => object(["id": Words(c.id), "route": Words(name_of(routes, c.route))])),
+  ])
+}
+fn _running(r: Running): Json = object([
+  "name": Words(r.name), "steps": Number(r.steps), "beats": rows(r.beats, beat), "at": Number(r.at), "voice": words_or_null(r.voice), "paused": Yes(r.paused),
+  "unnamed": Yes(r.unnamed),
+  "doing": match r.doing {
+    Due => object(["kind": Words("due")])
+    Voice => object(["kind": Words("voice")])
+    Intro => object(["kind": Words("intro")])
+    Acting(id) => object(["kind": Words("act"), "id": Words(id)])
+    Counting(time) => object(["kind": Words("timer"), "until": Number(time.until), "left": number_or_null(time.left)])
+    Waiting => object(["kind": Words("user")])
+  },
+])
+fn _conversations(s: State): Json {
+  let out: [text: Json] = [:]
+  for route, c in s.conversations {
+    out[name_of(routes, route)] = object([
+      "id": Words(c.id), "route": Words(name_of(routes, c.route)), "provider": Words(name_of(providers, c.provider)), "sessionId": words_or_null(c.session),
+      "lastAt": Number(c.last_at), "turns": Number(c.turns), "read": all_words(c.read),
+    ])
+  }
+  Things(out)
+}
+fn _state(s: State): Json = object([
+  "muted": Yes(s.muted), "phase": _phase(s), "conversations": _conversations(s), "lastTurn": maybe(s.last_turn, t => t.json), "recent": rows(s.recent, _said),
+  "lastHeard": maybe(s.last_heard, h => object(["at": Number(h.at), "call": Words(h.call), "begun": maybe(h.begun, begun)])), "routine": maybe(s.routine, _running),
+  "timers": rows(s.timers, t => t.json), "working": maybe(s.working_on(), t => Words(t.id)),
+  "recentSpeech": maybe(s.recent_speech(), all => rows(all, r => object(["secondsBefore": Number(r.seconds_before), "text": Words(r.text)]))),
+])
+
+fn story(input: Json): Json {
+  var n = 0
+  let s = State(_settings(input.at("settings")), () => { n += 1; "id{n}" }, muted: input.yes("muted") ?? false, timers: timers_of(input.at("timers")))
+  let steps = [object(["effects": rows(start_effects(s), effect), "state": _state(s)])]
+  for v in input.list("events") {
+    let now = v.number("now") ?? 0
+    let effects = if v.words("type") == "say" { _say(s, v, now) } else { step(s, _event(v), now) }
+    steps.add(object(["effects": rows(effects, effect), "shown": _shown(s), "state": _state(s)]))
+  }
+  object(["steps": rows(steps, one => one)])
+}

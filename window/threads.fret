@@ -1,0 +1,53 @@
+// The T3 Code threads of the last week: first those that wait for the user.
+use /core/protocol { T3Thread }
+use /core/threads { thread_state, waits_for_you }
+use ./opening { open }
+use ./styles
+use ./view { view }
+use ./when { when }
+
+let _shown = 5
+component _List(of: [T3Thread], name: text, counts = false) {
+  {#if !of.empty}
+    <section aria-label={name}>
+      <h3 class="small dim">{name}</h3>
+      <div class="rows">
+        {#each of.cut(0, _shown) as t (t.id)}
+          {#snippet about()}
+            <span class="title">{t.title}</span>
+            <span class="dim small">{t.project} · {thread_state(t)} · {when(t.updated_at)}</span>
+          {/snippet}
+          {#if let link = t.link}<button class="row" onclick={open(link)}>{about()}</button>{:else}<div class="row">{about()}</div>{/if}
+        {/each}
+      </div>
+      {#if counts && of.size > _shown}<p class="dim small more">And {of.size - _shown} more in T3 Code.</p>{/if}
+    </section>
+  {/if}
+  <style>
+    section { display: grid; gap: 6px }
+    h3 { font-weight: 400 }
+    .rows { display: grid; gap: 2px; margin: 0 -16px }
+    .row { display: grid; gap: 2px; width: 100%; padding: 10px 16px; border-radius: var(--radius) }
+    button.row:hover { background: var(--surface) }
+    .title { color: var(--silver); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+    .more { padding-top: 2px }
+  </style>
+}
+component Threads {
+  start { view.list_threads() }
+  <window onfocus={view.list_threads()} />
+  <div class="threads">
+    <h2>T3 Code</h2>
+    {#if let all = view.threads}
+      {#if all.empty}<p class="dim">No thread changed this week.</p>{/if}
+      <_List of={all.filter(waits_for_you)} name="Waiting for you" counts />
+      <_List of={all.filter(t => !waits_for_you(t))} name="Lately" />
+    {:else}
+      <p class="dim">{if view.threads_trouble != "" { view.threads_trouble } else { "Looking at your threads." }}</p>
+    {/if}
+  </div>
+  <style>
+    .threads { display: grid; gap: 20px; align-content: start }
+    h2 { font-size: 15px; font-weight: 400; color: var(--soft) }
+  </style>
+}

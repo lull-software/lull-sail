@@ -1,0 +1,87 @@
+// The Sail daemon as a window sees it: what it does now, the turns, and what can be asked of it. It looks for the daemon until it is there,
+// and again when it went away.
+use /core/protocol { History, Method, Status, Subscribe, TurnEnded, StatusChanged, status_of }
+use /core/types { TurnRecord, record_of }
+use /engine/client { Client, connect, not_running }
+use /engine/paths
+use json { Json }
+
+type Link =
+  Connecting |
+  Connected |
+  /// Somebody started the daemon from the window, and it is not there yet.
+  Starting |
+  /// `why` is empty while it was never there.
+  Offline(why: text)
+
+let _kept = 200
+class Sail {
+  state link: Link = Connecting
+  /// None while there is no daemon.
+  state now: Status? = none
+  /// What is over, the oldest first.
+  state history: [TurnRecord] = []
+  /// Why the last thing that was asked did not work.
+  state trouble = ""
+  _client: Client? = none
+
+  /// What is over and what is under way. The note is only in the history.
+  let turns: [TurnRecord] = if let t = now?.turn {
+    let over = history.pick(r => r.turn.id == t.id)
+    if over == none { history + [TurnRecord(t, none)] } else { history.map(r => if r.turn.id == t.id { TurnRecord(t, r.note) } else { r }) }
+  } else { history }
+
+  /// Goes on for as long as the program runs. It waits `first` ms before it looks again, and twice as long each time, up to `most`.
+  fn follow(where: text = paths.socket(), first: num = 500, most: num = 8000) {
+    var pause = first
+    while true {
+      try {
+        _talk(where)
+        pause = first
+        link = Offline("It stopped. Start it again to listen.")
+      } catch why { _missed(why) }
+      now = none
+      _rest(pause)
+      pause = min(pause * 2, most)
+    }
+  }
+  fn _missed(why: text) {
+    if link == Starting { return }
+    if why != not_running { link = Offline(why) } else if link == Connecting || link == Connected { link = Offline("") }
+  }
+  /// While the daemon starts, it looks four times a second.
+  fn _rest(pause: num) {
+    var rested = 0.0
+    while rested < pause {
+      sleep(250)
+      rested += 250
+      if link == Starting { return }
+    }
+  }
+  fn _talk(where: text) {
+    let gone: job<nothing> = later()
+    let client = connect(path: where, on_close: () => give(gone, none), on_event: event => match event {
+      StatusChanged(status) => now = status
+      TurnEnded(record) => history = (history.filter(r => r.turn.id != record.turn.id) + [record]).cut(-_kept)
+    })
+    _client = client
+    try {
+      now = status_of(client.call(Subscribe)) ?? fail "This window can't read what Sail says. Update Lull Sail."
+      link = Connected
+      history = client.call(History(100)).list().map(record_of).filter(r => r != none)
+      gone.wait
+    } catch why { _client = none; client.close(); fail why }
+    _client = none
+  }
+  fn _ask(method: Method): Json = (_client ?? fail "Lull Sail is not running.").call(method)
+  /// Does something that may fail, and keeps why. Gives whether it went well.
+  fn tries(what: () => nothing): bool {
+    trouble = ""
+    try { what(); true } catch why { trouble = why; false }
+  }
+  /// Asks for something that changes what Sail does.
+  fn does(method: Method): bool = tries(() => { if let status = status_of(ask(self, method)) { now = status } })
+}
+/// A function by itself, so that a test can put another one in its place.
+fn ask(of: Sail, method: Method): Json = of._ask(method)
+let sail = Sail()

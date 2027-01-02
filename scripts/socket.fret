@@ -1,0 +1,133 @@
+// The side in Fret of scripts/socket.ts: the real socket server and phone link, in front of a daemon that only says what it was asked.
+//
+// Usage: socket serve <folder>    with what the daemon says in given.json. It writes down what it was asked in calls.txt.
+//        socket ask <socket>      talks to a daemon as a client, and prints what comes back
+use ../core/config { PhoneLink as PhoneSettings }
+use ../core/fields { all_words, name_of, object, words_or_null }
+use ../core/protocol {
+  Cancel, FilePart, GetStatus, History, Method, Mute, Outcome, PhoneCommands, Problem, RunRoutine, Say, ServerEvent, StatusChanged, Subscribe, TurnEnded,
+  config_info_of, model_files, phone_of, recent_of, speaker_of, speakers, status_of, thread_of
+}
+use ../core/provider_models { model_of }
+use ../core/routines/steering { steerings }
+use ../core/servers/check { check_of }
+use ../core/servers/server { servers_json }
+use ../core/timers/timers { timer_steerings }
+use ../core/types { Ask, record_of, routes }
+use ../engine/client { call_daemon, connect }
+use ../engine/phones/link { PhoneLink }
+use ../engine/server { Daemon, serve }
+use files
+use json
+use json { Json, Many, Nothing, Number, Words, Yes }
+use system
+
+let args = system.args()
+if args[0] == "serve" { _serve(args[1]) } else { _ask(args[1]) }
+
+fn _serve(folder: text) {
+  let given = json.read(files.read("{folder}/given.json"))
+  var phone = PhoneSettings(given.yes("phone/enabled") ?? false, (given.number("phone/port") ?? 0).round, "127.0.0.1")
+  var problem: text? = none
+  let listeners: [int: (ServerEvent) => nothing] = [:]
+  var last = 0
+
+  let link = PhoneLink(() => phone, "{folder}/phones.json", why => problem = why, () => {})
+  let status = () => {
+    let s = status_of(given.at("status")) ?? fail "no status"
+    let count = link.count()
+    s.paired = count.paired
+    s.connected = count.connected
+    s.problems = if let why = problem { [Problem("phones", why)] } else { [] }
+    s
+  }
+  let asked = (name: text, all: [Json]) => files.append("{folder}/calls.txt", "{Many([Words(name)] + all).text()}\n")
+  let with_status = (name: text, all: [Json]) => { asked(name, all); status() }
+  let config = () => config_info_of(given.at("config")) ?? fail "no config"
+  let turns = () => given.list("history").map(t => record_of(t) ?? fail "no turn")
+  let tell = () => { for _, send in listeners { send(StatusChanged(status())); send(TurnEnded(turns()[0])) } }
+  serve(Daemon(
+    status: status,
+    subscribe: send => { last++; let id = last; listeners[id] = send; () => { listeners.drop(id) } },
+    dispatch: method => with_status("dispatch", [Words(method.called)]),
+    say: (words, route, aloud) => {
+      asked("say", [Words(words), Words(name_of(routes, route)), Yes(aloud)])
+      if words == "broken" { fail "it broke" }
+      if words == "events" { tell() }
+      if words == "busy" { none } else { "t1" }
+    },
+    welcome: () => { asked("welcome", []); "t2" },
+    run_routine: name => { asked("runRoutine", [Words(name)]); if name == "busy" { none } else { status() } },
+    steer_routine: how => with_status("steerRoutine", [Words(name_of(steerings, how))]),
+    set_timer: (seconds, name) => { asked("setTimer", [Number(seconds), words_or_null(name)]); if seconds == 13 { none } else { status() } },
+    steer_timer: (how, id) => with_status("steerTimer", [Words(name_of(timer_steerings, how)), words_or_null(id)]),
+    history: limit => { asked("history", [Number(limit)]); turns().reverse().cut(0, limit).reverse() },
+    clear_history: () => asked("clearHistory", []),
+    config: config,
+    configure: patch => {
+      asked("configure", [patch])
+      if patch.at("bad").there() { fail "bad: no such setting" }
+      phone = PhoneSettings(patch.yes("phone/enabled") ?? phone.enabled, (patch.number("phone/port") ?? phone.port).round, phone.host)
+      link.refresh()
+      config()
+    },
+    reload: () => { asked("reload", []); config() },
+    ask: (title, detail, tool, choices) => {
+      asked("ask", [Words(title), Words(detail), words_or_null(tool), if let all = choices { all_words(all) } else { Nothing }])
+      sleep(300)
+      Outcome(true, "", 1)
+    },
+    answer: (allow, choice, question) => with_status("answer", [Yes(allow), if let n = choice { Number(n) } else { Nothing }, words_or_null(question)]),
+    preview_voice: () => with_status("previewVoice", []),
+    preview_sound: () => with_status("previewSound", []),
+    teach_voice: who => with_status("teachVoice", [Words(name_of(speakers, who))]),
+    forget_voice: () => with_status("forgetVoice", []),
+    speakers: () => given.list("speakers").map(s => speaker_of(s) ?? fail "no speaker"),
+    towns: name => { asked("towns", [Words(name)]); ["Antwerp"] },
+    models: () => given.list("models").map(m => model_of(m) ?? fail "no model"),
+    threads: () => given.list("threads").map(t => thread_of(t) ?? fail "no thread"),
+    check_servers: servers => {
+      asked("checkServers", [if let all = servers { servers_json(all) } else { Nothing }])
+      ["mail": check_of(given.at("check")) ?? fail "no check"]
+    },
+    sign_in: (name, server) => asked("signIn", [Words(name), server.json]),
+    sign_out: name => asked("signOut", [Words(name)]),
+    recent: () => { asked("recent", []); none },
+    transcribe: sound => {
+      var sum = 0
+      for i in 0..sound.size { sum = (sum * 31 + sound[i]) % 1000003 }
+      asked("transcribe", [Number(sound.size), Number(sum)])
+      sleep(200)
+      "{sound.size} bytes"
+    },
+    commands: () => PhoneCommands(config().config.routines, ["sail"], "intent-3", 1700000000000.0),
+    which_command: words => { asked("whichCommand", [Words(words)]); if words == "work time" { "work" } else { none } },
+    model_part: (model, file, from) => {
+      asked("modelPart", [Words(model), Words(name_of(model_files, file)), Number(from)])
+      if model != "intent-3" { return none }
+      let part = new_bytes(max(0, min(393216, 700000 - from)))
+      for i in 0..part.size { part[i] = (from + i) * 7 & 255 }
+      FilePart(700000, part)
+    },
+  ), link, "{folder}/s.sock")
+  print("ready")
+  sleep(600000)
+}
+
+fn _ask(path: text) {
+  var events: [Json] = []
+  var closed = 0
+  let client = connect(event => events.add(event.json), () => closed++, path)
+  let ask = (method: Method) => try client.call(method) catch why { object(["failed": Words(why)]) }
+  let said = [
+    ask(GetStatus), ask(Subscribe), ask(Say("events", Ask, false)), ask(Say("busy", Ask, false)), ask(RunRoutine("none")), ask(History(2)),
+    ask(Say("é".repeat(5000), Ask, true)),
+  ]
+  let both = [start ask(Mute), start ask(Cancel)].map(j => j.wait)
+  sleep(50)
+  client.close()
+  sleep(50)
+  let after = [ask(GetStatus), call_daemon(GetStatus, path)]
+  let nobody = try { call_daemon(GetStatus, "{path}.none"); "" } catch why { why }
+  print(Many(said + both + events + after + [Number(closed), Words(nobody)]).text())
+}

@@ -1,0 +1,55 @@
+// "Noodles just went in, shout in eight minutes": no rule knows that sentence, but the intent model hears a timer in it. Sail starts one
+// when it knows every word, except the ones that say what the timer is for.
+use ../lookup/words { is_common, name_in }
+use ../orders/command { without_the_name }
+use ../pattern { pattern }
+use ../spoken { English }
+use ../text { word_list }
+use ../wake_name { WakeWords }
+use ./order { Set, TimerOrder }
+use ./spoken_time { is_number, time_in }
+use ./timers { is_timer_time }
+
+let _timer = word_list(
+  "# timer timers countdown clock count counting down beep ping ring alert shout yell buzz nudge warn remind reminder wake call " +
+    "tell holler notify poke chime bell alarm time timing track eye keep start starting set setting put begin run running ready " +
+    "done finished passed over up gone off new short quick in out into on went goes need needs needed takes long has have cook " +
+    "cooking cooks boil boiling simmer simmering bake baking steep steeping rest resting nap break go going it them they its " +
+    "theyre oven pot pan water stove side starts when after then make made once kick hold wait stay work say said mark hit lets " +
+    "gotta must should thats that this there here second good great perfect fire away ok sound signal noise only mind letting ends " +
+    "turn flip check",
+)
+/// With one of these it asks for more than a timer, or for a change to one that runs.
+let _more = word_list(
+  "and or if until unless every each daily not dont never no stop cancel pause resume left more another longer extra add less " +
+    "instead at oclock tomorrow tonight today morning evening ago last first yesterday how why what whats which who where",
+)
+/// "For the rice", "remind me to check the rice".
+let _before = word_list("for the my to of")
+/// "Rice, ten minutes", "rice needs ten minutes", "rice is on".
+let _after = word_list("# need needs takes take is are has have in on went goes just")
+let _name = pattern("^[a-z]\{2,20\}(?: [a-z]\{2,20\})?$")
+
+/// The timer in a sentence that the model took for one. None when it says more than that.
+fn timer_heard(t: text, wake: WakeWords): TimerOrder? {
+  let time = time_in(without_the_name(t, wake)) ?? return none
+  let seconds = time.seconds.floor
+  if seconds != time.seconds || !is_timer_time(seconds) { return none }
+  let said = time.rest.split(" ")
+  if said.any(w => _more.has(w)) { return none }
+  let reminder = said.any(w => w.starts("remind")) && said.has("to")
+  // "Remind me to take my pills", but not "take ten minutes for it".
+  let understood = (w: text) => is_common(w) || _timer.has(w) || reminder && w == "take"
+  // "Remind me in ten minutes to turn it off" says what for, but not in a word.
+  if said.all(understood) { return if reminder { none } else { TimerOrder(Set(seconds, none), English) } }
+  let found = name_in(said, understood, 2) ?? return none
+  if !_name.fits(found.name) { return none }
+  let words = found.name.split(" ")
+  var next = ""
+  for w, i in said { if w == words[-1] { next = said.at(i + 1) ?? "" } }
+  let placed = _before.has(found.before) || found.before == "" && (next == "" || _after.has(next))
+  if !placed || words.any(is_number) { return none }
+  // "Tea's in" is about the tea.
+  let owner = found.name.cut(0, -1)
+  TimerOrder(Set(seconds, if pattern("\\b{owner}['’]s\\b", fold: true).fits(t) { owner } else { found.name }), English)
+}

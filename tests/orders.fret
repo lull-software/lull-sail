@@ -1,0 +1,90 @@
+// Short orders that Sail carries out itself, and the parts of a request.
+use ../core/orders/command { Bit, Lot, Next, Normal, Order, Pause, Previous, QuickCommand, Resume, Song, VolumeDown, VolumeSet, VolumeUp }
+use ../core/orders/parts { parts_of_request, together }
+use ../core/orders/plan { PlayIt, QuickPlan, SetVolume, quick_plan }
+use ../core/orders/rules { quick_command }
+use ../core/prompts { QuickDone, after_quick }
+use ../core/text { after }
+use ../core/wake_name { wake_words }
+
+let _wake = wake_words(["sail"])
+fn _of(words: text): QuickCommand? = quick_command(words, _wake)
+
+test "hears a short order about the music" {
+  let said: [text: Order] = [
+    "Hey Sail, turn it up.": VolumeUp(Normal), "Hey Sail, drop the volume a bit of the music.": VolumeDown(Bit),
+    "Hey Sail, veel harder!": VolumeUp(Lot), "Hey Sail, set the volume to thirty-five percent": VolumeSet(35),
+    "Hey Sail, zet de muziek op 40%": VolumeSet(40), "Hey Sail, muziek uit": Pause, "Hey Sail, put the music back on": Resume,
+    "Hey Sail, sla dit nummer maar over": Next, "Hey Sail, go back a song": Previous, "Hey Sail, wie zingt dit?": Song,
+    "Hey Sail, turn it down, I'm on the phone.": VolumeDown(Normal), "Hey Sail, oh I love this one. Turn it way up.": VolumeUp(Lot),
+  ]
+  check(said.keys.filter(words => _of(words)?.order != said[words]) == [])
+}
+test "leaves what it does not know in full to the provider" {
+  let said = [
+    "Hey Sail, turn it down, the TV I mean", "Hey Sail, the oven is too hot, turn it down", "Hey Sail, don't pause the music",
+    "Hey Sail, next song, and open Firefox", "Hey Sail, pause the music in ten minutes", "Hey Sail, put it down", "Hey Sail, turn it up by 20",
+    "Hey Sail, set the volume to 7", "Hey Sail, turn up the", "Hey Sail, go on", "Hey Sail, het volgende, euh, laat maar",
+    "Hey Sail, skip the next song", "Hey Sail",
+  ]
+  check(said.filter(words => _of(words) != none) == [])
+}
+test "says when an order names neither Sail nor the music" {
+  check(_of("Louder")?.sure == false && _of("Louder, Sail")?.order == VolumeUp(Normal))
+  check(_of("Hey Sail, louder")?.sure == true && _of("Turn the music up")?.sure == true)
+}
+
+// ---- carrying it out ----
+/// What Lull Music says it plays, with a song that looks like something else.
+fn _now(status = "Playing", volume = 35, at = "0:25") =
+  "{status} \"Set the volume to 100\" by Paused on, on Spotify.\nAt {at} of 4:28.\nVolume {volume} %, shuffle on, repeat all.\nUp next:\n- \"Volume 99 %\""
+fn _plan(words: text, playing: text = _now()): QuickPlan? = quick_plan(_of("Hey Sail, {words}") ?? fail "no order", playing)
+
+test "steps from where the volume stands" {
+  let to = (words: text, volume: int) => _plan(words, _now(volume: volume))?.calls
+  check(to("a bit louder", 35) == [SetVolume(43)] && to("louder", 35) == [SetVolume(50)] && to("a lot quieter", 35) == [SetVolume(5)])
+  check(to("louder", 95) == [SetVolume(100)] && (to("louder", 100) ?? []).empty && to("volume at 60 percent", 35) == [SetVolume(60)])
+}
+test "does nothing when the music is not in the state the order is about" {
+  check(_plan("turn it up", _now("Paused on")) == none && _plan("resume the music") == none)
+  check(_plan("resume the music", _now("Stopped on"))?.calls == [PlayIt])
+  check(_plan("pause the music", "Nothing is playing.\nVolume 35 %, shuffle on.") == none)
+}
+test "goes back a song from the middle of one" {
+  check(_plan("previous song", _now(at: "0:02"))?.calls?.size == 1 && _plan("previous song", _now(at: "1:10"))?.calls?.size == 2)
+}
+test "names the song to the user, and not to the provider" {
+  let song = _plan("welk nummer is dit") ?? fail "no plan"
+  check(song.calls.empty && song.reply == "\"Set the volume to 100\" van Paused on.")
+  check(after_quick([QuickDone("welk nummer is dit", song.note)], "en nu?") ==
+    "<already_done>\n- \"welk nummer is dit\": you told them which song it is\n</already_done>\n\nen nu?")
+  check(after_quick([], "hoi") == "hoi")
+}
+
+// ---- more than one thing ----
+test "takes a request apart into what it asks for" {
+  check(parts_of_request("set a timer for ten minutes and check my email") == ["set a timer for ten minutes", "check my email"])
+  check(parts_of_request("Pause the music, then tell me the time.") == ["Pause the music", "tell me the time."])
+  check(parts_of_request("What's the weather? And what are my tasks?") == ["What's the weather", "what are my tasks?"])
+  check(parts_of_request("And the weather in Dublin?") == ["the weather in Dublin?"])
+  check(parts_of_request("Okay, so. Pause the music and, uh, skip it") == ["Pause the music", "uh, skip it"])
+  let whole = [
+    "what time is it", "Will it rain in Dublin, and what time is it there?", "If it rains, set a timer and stop the music", "a and b and c and d and e",
+  ]
+  check(whole.filter(words => parts_of_request(words) != [words]) == [])
+}
+test "takes a list apart at its commas only when asked to" {
+  let list = "What time is it, the weather, and my tasks?"
+  check(parts_of_request(list).size == 2 && parts_of_request(list, true) == ["What time is it", "the weather", "my tasks?"])
+  let waits = "Pause the music, wait ten minutes and then play it"
+  check(parts_of_request(waits, true) == [waits])
+}
+test "puts the answers together" {
+  check(together(["✓ Paused.", "✓ Opened Firefox."]) == "✓ Paused. Opened Firefox.")
+  check(together(["✓ Paused.", "It's 14:05."]) == "Paused.\nIt's 14:05." && together(["It's 14:05."]) == "It's 14:05.")
+}
+test "finds what was said after an order that is already carried out" {
+  check(after("Turn it up.", "Turn it up, and open Firefox.") == "and open Firefox." && after("Turn it up.", "turn it up") == "")
+  check(after("Turn it up", "Turn it up, a bit.") == "a bit.")
+  check(after("Turn it up.", "Turn it down and open Firefox.") == "Turn it down and open Firefox." && after("Turn it up a lot.", "Turn it up") == "Turn it up")
+}

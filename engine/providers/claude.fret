@@ -1,0 +1,170 @@
+// Claude Code in print mode, on the user's own subscription.
+use ../../core/config { ClaudeCli, Tools }
+use ../../core/fields { name_of, object, shown }
+use ../../core/pattern { pattern }
+use ../../core/prompts {
+  commands_note, desktop_note, files_note, look_note, music_note, recall_note, servers_note, set_welcome_note, t3_note, timers_note, tools_note,
+}
+use ../../core/provider_models { claude_models, effort_levels }
+use ../../core/servers/server { Local, lull_server }
+use ../../core/tools { allowed_tools, approve_tool, enabled_servers }
+use ../paths
+use ../programs { on_path }
+use ../servers { start_of }
+use ./claude_process { ClaudeProcess, start_claude }
+use ./provider { Cli, Provider, Reading, Request, Run, not_installed }
+use files
+use json { Json, Things, Words }
+use time
+
+/// The programs of Sail itself that Claude Code starts, each as the words in front of what it is given: the MCP server with Sail's own
+/// tools, and `mcp_run`.
+type Starts { mcp: [text], mcp_run: [text] }
+/// The MCP servers for Claude, and the file that tells Claude Code how to reach them.
+type Mcp { file: text, tools: Tools }
+
+fn mcp_config(tools: Tools, socket: text, starts: Starts): Json {
+  let env = ["LULL_SAIL_SOCKET": socket]
+  if tools.t3 { env["LULL_T3"] = "1" }
+  if tools.desktop { env["LULL_DESKTOP"] = "1" }
+  if tools.recall { env["LULL_RECALL"] = "1" }
+  let all = [lull_server: Local(starts.mcp[0], starts.mcp.cut(1), env).json]
+  for name, server in enabled_servers(tools) { all[name] = start_of(server.launch, starts.mcp_run).json }
+  Things(["mcpServers": Things(all)])
+}
+/// Only the user can read the file: it may hold keys.
+fn write_mcp_config(tools: Tools, starts: Starts): Mcp {
+  let folder = files.folder_of(paths.socket())
+  paths.make_private(folder)
+  let file = "{folder}/claude-mcp.json"
+  files.write_private(file, mcp_config(tools, paths.socket(), starts).text())
+  Mcp(file, tools)
+}
+
+/// `--restricted` drops the tools that run code or edit files and ignores settings files, so only the tools named here and the servers in the
+/// MCP config exist. A call to a tool that is not allowed outright goes to Sail's approve tool, which asks the user.
+fn claude_args(options: ClaudeCli, instructions: text, resume: text?, mcp: Mcp): [text] {
+  let tools = mcp.tools
+  let notes = [
+    instructions, tools_note, set_welcome_note, commands_note, timers_note, files_note(tools.files), servers_note(tools.servers), look_note(tools.sources),
+    if tools.t3 { t3_note } else { "" }, if tools.desktop { desktop_note } else { "" }, if tools.music { music_note } else { "" },
+    if tools.recall { recall_note } else { "" },
+  ]
+  let args = [
+    "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--include-partial-messages", "--restricted",
+    "--strict-mcp-config", "--disable-slash-commands", "--tools", options.tools.join(","), "--model", options.model,
+    "--append-system-prompt", notes.join(), "--allowedTools", (options.tools + allowed_tools(tools)).join(","),
+    "--mcp-config", mcp.file, "--permission-prompt-tool", approve_tool,
+  ]
+  if let effort = options.effort { args.add("--effort"); args.add(name_of(effort_levels, effort)) }
+  if (resume ?? "") != "" { args.add("--resume"); args.add(resume ?? "") }
+  args
+}
+
+fn claude_cli(command: text) = Cli("Claude", command, pattern("no conversation found", fold: true))
+
+fn read_claude(into: Reading, on_tool: (text) => nothing = name => {}): (Json) => nothing = said => {
+  into.session = said.words("session_id") ?? into.session
+  match said.words("type") ?? "" {
+    "stream_event" => match said.words("event/type") ?? "" {
+      // Each new message takes the place of the text before it: what comes after a web search is the answer.
+      "message_start" => { into.text = "" }
+      "content_block_start" => { if said.words("event/content_block/type") == "tool_use" { on_tool(said.words("event/content_block/name") ?? "") } }
+      "content_block_delta" => { if said.words("event/delta/type") == "text_delta" { into.text += said.words("event/delta/text") ?? "" } }
+      else => {}
+    }
+    "result" => {
+      if said.yes("is_error") == true {
+        let errors = said.list("errors").map(e => shown(e)).join(" ")
+        into.failure = said.words("result") ?? [errors, said.words("subtype") ?? "", "error"].pick(t => t != "")
+      } else { into.final = said.words("result") ?? into.text }
+    }
+    else => {}
+  }
+}
+
+let _IDLE_MS = 300000
+let _SPARE_CHECK_MS = 600000
+
+class _Kept {
+  /// The instructions it started with.
+  key: text
+  /// Claude Code tells the model the date when it starts.
+  day: text
+  claude: ClaudeProcess
+  /// How many questions it got.
+  asked = 0
+}
+fn _today = time.day(time.now()).date
+
+/// Keeps up to one Claude Code for each conversation, and a spare that has started but was asked nothing, so a new question finds one waiting.
+class _Claudes {
+  options: ClaudeCli
+  mcp: Mcp
+  _spare: _Kept? = none
+  _kept: [_Kept] = []
+  _instructions: text? = none
+  _folder = ""
+  _closed = false
+
+  fn _start(instructions: text, folder: text, resume: text?): _Kept? {
+    let binary = on_path(options.command) ?? return none
+    _Kept(instructions, _today(), start_claude(claude_cli(options.command), [binary] + claude_args(options, instructions, resume, mcp), folder, resume))
+  }
+  /// The spare, when it can take a question with these instructions.
+  fn _usable(instructions: text): _Kept? {
+    let one = _spare ?? return none
+    if one.key == instructions && !one.claude.closing && one.day == _today() { one } else { none }
+  }
+  fn _prepare {
+    let instructions = _instructions ?? return
+    if _closed || !options.ready || _usable(instructions) != none { return }
+    _spare?.claude.close()
+    // Without it, the next question starts its own.
+    _spare = try _start(instructions, _folder, none) else none
+  }
+  fn watch { start { while !_closed { sleep(_SPARE_CHECK_MS); _prepare() } } }
+  fn ready(instructions: text, folder: text) {
+    _instructions = instructions
+    _folder = folder
+    _prepare()
+  }
+  fn _take(request: Request): _Kept? {
+    if (request.resume ?? "") != "" {
+      if let same = _kept.pick(k => k.key == request.instructions && k.claude.session == request.resume && !k.claude.closing) {
+        if !same.claude.busy { return same }
+        same.claude.close()
+      }
+    } else if let waiting = _usable(request.instructions) {
+      _spare = none
+      return waiting
+    }
+    _start(request.instructions, request.folder, request.resume)
+  }
+  fn run(request: Request, on_text: (text, text?) => nothing): Run {
+    let mine = _take(request) ?? return not_installed(claude_cli(options.command))
+    mine.asked++
+    let asked = mine.asked
+    for k in _kept { if k != mine && k.key == mine.key { k.claude.close() } }
+    _kept = _kept.filter(k => k != mine && !k.claude.closing) + [mine]
+    let reading = Reading()
+    let run = mine.claude.ask(request.prompt, reading, read_claude(reading, request.on_tool), on_text)
+    start {
+      run.exited.wait
+      _prepare()
+      sleep(_IDLE_MS)
+      if mine.asked == asked { mine.claude.close() }
+    }
+    run
+  }
+  fn close {
+    _closed = true
+    _spare?.claude.close()
+    for k in _kept { k.claude.close() }
+  }
+}
+fn claude_provider(options: ClaudeCli, mcp: Mcp): Provider {
+  let all = _Claudes(options, mcp)
+  all.watch()
+  Provider(() => claude_models, (request, on_text) => all.run(request, on_text), (instructions, folder) => all.ready(instructions, folder), () => all.close())
+}

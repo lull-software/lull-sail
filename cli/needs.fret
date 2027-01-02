@@ -1,0 +1,38 @@
+// What the config needs on this computer. `setup` gets it, `doctor` checks it.
+use ../core/config { Config, Gate, Speech, engines, intent_model, voice_model, whisper_models }
+use ../core/fields { name_of }
+use ../engine/models { library_id }
+use ../engine/speaker { speaker_model }
+use json
+use web
+
+fn wanted_models(config: Config): [text] {
+  let ids = [library_id, "silero-vad", _model_of(config.listen)]
+  if let request = config.request { ids.add(_model_of(request)) }
+  if config.uses_intent() { ids.add(intent_model) }
+  if config.my_voice.only { ids.add(speaker_model) }
+  if config.speak.enabled { ids.add(voice_model) }
+  let out: [text] = []
+  for id in ids { if !out.has(id) { out.add(id) } }
+  out
+}
+fn _model_of(speech: Speech): text = match speech {
+  Sherpa(engine, threads) => name_of(engines, engine)
+  Whisper(server, model, language, threads) => name_of(whisper_models, model)
+}
+
+/// Whether Ollama has the second local model. None when it does not answer within three seconds.
+fn ollama_has(gate: Gate, model: text): bool? {
+  var url = gate.url
+  while url.ends("/") { url = url.cut(0, -1) }
+  let want = if model.has(":") { model } else { "{model}:latest" }
+  let has: job<bool?> = later()
+  start {
+    give(has, try {
+      let said = json.read(web.get("{url}/api/tags").text)
+      if json.Nothing == said { none } else { said.list("models").any(m => m.words("name") == want) }
+    } else none)
+  }
+  start { sleep(3000); give(has, none) }
+  has.wait
+}

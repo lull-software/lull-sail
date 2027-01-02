@@ -1,0 +1,29 @@
+// Time that runs out. The user's timers count on it, and so does a wait, a rest or an exercise in one of their commands.
+use ../spoken { Dutch, English, Lang }
+
+type Countdown {
+  /// When it is up, in ms since 1970.
+  until: num
+  /// How many ms are left while it is held. None while it runs.
+  left: num? = none
+
+  fn left_at(now: num): num = max(0, left ?? until - now)
+  fn held(now: num) = Countdown(until, left_at(now))
+  fn released(now: num): Countdown = if let ms = left { countdown(ms, now) } else { self }
+}
+fn countdown(ms: num, now: num) = Countdown(now + ms)
+
+/// "1 hour and 30 minutes", as people say it.
+fn duration(seconds: int, lang: Lang = English): text {
+  let dutch = lang == Dutch
+  let hours = (n: int) => "{n} {if dutch { "uur" } else if n == 1 { "hour" } else { "hours" }}"
+  let minutes = (n: int) => "{n} {if dutch { if n == 1 { "minuut" } else { "minuten" } } else if n == 1 { "minute" } else { "minutes" }}"
+  let just_seconds = (n: int) => "{n} {if dutch { if n == 1 { "seconde" } else { "seconden" } } else if n == 1 { "second" } else { "seconds" }}"
+  if seconds < 60 || seconds < 120 && seconds % 60 != 0 { return just_seconds(seconds) }
+  let said: [text] = []
+  if seconds >= 3600 { said.add(hours(div(seconds, 3600))) }
+  if div(seconds, 60) % 60 > 0 { said.add(minutes(div(seconds, 60) % 60)) }
+  if seconds % 60 > 0 { said.add(just_seconds(seconds % 60)) }
+  let last = said[-1]
+  if said.size == 1 { last } else { "{said.cut(0, -1).join(", ")} {if dutch { "en" } else { "and" }} {last}" }
+}

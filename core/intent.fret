@@ -1,0 +1,49 @@
+// What Sail's own small model says about a sentence: is it for Sail, and if so, is it a short order that Sail can carry out itself, or
+// about something it knows where to find. The engine runs it.
+use ./text { normalize }
+
+/// `Talk` is for someone else, and `Request` is for the provider.
+type Intent =
+  Talk | Request | VolumeUp | VolumeDown | VolumeSet | Pause | Resume | Next | Previous | Song | OpenApp | Time | Weather | Tasks | Email |
+  Calendar | Timer
+/// In the order the model was trained with. An older model lacks the last ones.
+let intents: [text: Intent] = [
+  "other": Talk, "claude": Request, "volume_up": VolumeUp, "volume_down": VolumeDown, "volume_set": VolumeSet, "pause": Pause,
+  "resume": Resume, "next": Next, "previous": Previous, "song": Song, "open_app": OpenApp, "time": Time, "weather": Weather, "tasks": Tasks,
+  "email": Email, "calendar": Calendar, "timer": Timer,
+]
+/// What a request asks to look up, each in a place of its own.
+let subjects: [Intent] = [Time, Weather, Tasks, Email, Calendar]
+
+/// The text as the model saw it in training.
+fn model_text(t: text) = normalize(t.replace("%", " percent"))
+
+fn chance_of(chances: [num], intent: Intent): num {
+  var i = 0
+  for name, one in intents {
+    if one == intent { return if i < chances.size { chances[i] } else { 0 } }
+    i++
+  }
+  0
+}
+fn for_sail(chances: [num]): num = 1 - chance_of(chances, Talk)
+
+/// Whether a sentence without the name is for Sail. While people talk, no model can tell "how is grape seed oil different from olive oil?"
+/// to a friend from a question to Sail, so the name is needed then. The longer nobody spoke before, the likelier it is for Sail.
+fn is_for_sail(chances: [num], silence: num): bool {
+  if silence < 3000 { return false }
+  for_sail(chances) >= if silence >= 10000 { 0.97 } else { 0.992 }
+}
+
+/// How sure the model must be of what a request is, given that it is for Sail.
+let sure_request = 0.95
+/// The one thing that a request is. None when the model is not sure.
+fn request_in(chances: [num]): Intent? {
+  let sure = sure_request * for_sail(chances)
+  for name, one in intents { if one != Talk && chance_of(chances, one) >= sure { return one } }
+  none
+}
+
+/// How sure the model must be that a sentence means the same as a phrase the user saved for a command of their own. bench/intent/score.ts
+/// picks it.
+let same_command = 0.87

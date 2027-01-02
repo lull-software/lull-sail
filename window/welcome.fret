@@ -1,0 +1,75 @@
+// What Sail tells when the computer starts: asked for until there is something, and shown once it is there.
+use window
+use /client/sail { sail }
+use /core/fields { all_words, object }
+use /core/protocol { Say, SayWelcome }
+use /core/types { Ask }
+use /parts/press { Button }
+use json { Yes }
+use ./styles
+use ./view { view }
+use ./width { up_to }
+use ./welcome_list { WelcomeList }
+
+component Welcome {
+  let welcome = view.config?.welcome
+  let unset = welcome != none && welcome.enabled && welcome.items.empty
+  // Only Claude has the tool that saves the list. Another provider gets the words as they are.
+  let claude = sail.now?.provider == Claude
+  let busy = sail.now?.phase == Thinking
+  let muted = sail.now?.muted ?? false
+  /// It was asked for on this screen, so what came of it is shown here too.
+  state begun = false
+  state asked = false
+  state typed = ""
+  effect { if unset { begun = true } }
+
+  fn ask_for(what: text, aloud: bool) { if sail.does(Say(what, Ask, aloud)) { asked = true; typed = "" } }
+  fn send {
+    let what = typed.trim
+    if what == "" || busy { return }
+    if !claude { view.configure(object(["welcome": object(["items": all_words([what])])])) } else if asked { ask_for(what, false) } else {
+      ask_for("Set up my welcome. When my computer starts, tell me: {what}", false)
+    }
+  }
+
+  {#if unset}
+    <section class="card" aria-label="Your welcome">
+      <div class="words">
+        <h2>What should Sail tell you when your computer starts?</h2>
+        <p>The weather, the emails that need an answer, the tasks in a file. Anything Sail can look up.</p>
+      </div>
+      <form class:phone={up_to(520)} onsubmit={send()}>
+        <input class="field" bind:value={typed} aria-label="What Sail tells you" maxlength={if claude { 2000 } else { 300 }}
+               placeholder={if asked { "Answer Sail, or add something" } else { "The weather in Antwerp, and the tasks in my todo file" }}>
+        <Button solid idle={busy || typed.trim == ""} does={send}>{if asked { "Send" } else { "Set it up" }}</Button>
+      </form>
+      <div class="other">
+        {#if claude}<Button solid idle={busy || muted} does={() => ask_for("Help me set up my welcome.", true)}>Talk about it</Button>{/if}
+        <Button does={() => view.configure(object(["welcome": object(["enabled": Yes(false)])]))}>Not now</Button>
+      </div>
+      {#if claude}
+        <p class="small dim">{if muted { "Unmute the microphone to talk about it." } else { "Sail asks you out loud, and you answer without \"Hey Sail\"." }}</p>
+      {/if}
+    </section>
+  {:else if begun && !(welcome?.items ?? []).empty}
+    <section class="card" aria-label="Your welcome">
+      <h2>When your computer starts, Sail tells you</h2>
+      <WelcomeList />
+      <div class="other">
+        <Button solid idle={busy} does={() => sail.does(SayWelcome)}>Say it now</Button>
+        <Button does={() => { begun = false }}>Done</Button>
+      </div>
+      <p class="small dim">Change it later in Settings, under Welcome, or tell Sail what to change.</p>
+    </section>
+  {/if}
+  <style>
+    section { display: grid; gap: 16px }
+    .words { display: grid; gap: 6px }
+    /* Clear of the cut corner. */
+    h2 { padding-right: 12px; font-size: 19px; font-weight: 300; line-height: 1.4; color: var(--silver) }
+    form { display: flex; gap: 8px }
+    .other { display: flex; align-items: center; gap: 4px }
+    .phone { flex-direction: column }
+  </style>
+}

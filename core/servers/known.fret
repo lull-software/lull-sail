@@ -1,0 +1,47 @@
+// MCP servers the app adds with one click. Only ones whose maker documents the address or the command, at `docs`.
+use ./categories { Category, Code, Files, Home, Notes }
+use ./pasted { Field }
+use ./server { Http, Launch, Local, Online }
+
+/// What the user gives before it works. An address comes with a key, or with a sign-in over https.
+type Asks = SigningIn | Key | Address | Folder
+type KnownServer {
+  label: text
+  name: text
+  category: Category
+  launch: Launch
+  asks: Asks
+  /// Where to find the key or the address.
+  help: text? = none
+  /// The page that makes a key.
+  key_page: text? = none
+  docs: text
+}
+fn _web(url: text): Launch = Online(Http, url, [:])
+
+let known_servers = [
+  KnownServer(
+    "Notion", "notion", Notes, _web("https://mcp.notion.com/mcp"), SigningIn,
+    docs: "https://developers.notion.com/guides/mcp/get-started-with-mcp",
+  ),
+  KnownServer("Todoist", "todoist", Notes, _web("https://ai.todoist.net/mcp"), SigningIn, docs: "https://github.com/todoist/todoist-mcp"),
+  KnownServer("Linear", "linear", Code, _web("https://mcp.linear.app/mcp"), SigningIn, docs: "https://linear.app/docs/mcp"),
+  KnownServer(
+    "GitHub", "github", Code, _web("https://api.githubcopilot.com/mcp/"), Key,
+    help: "GitHub wants a personal access token. What the token may do, Sail may do.",
+    key_page: "https://github.com/settings/personal-access-tokens/new",
+    docs: "https://github.com/github/github-mcp-server",
+  ),
+  KnownServer(
+    "Home Assistant", "home-assistant", Home, _web("http://homeassistant.local:8123/api/mcp"), Address,
+    help: "In Home Assistant, copy the address under Settings, System, AI. Make the key on your profile there, under Long-lived access tokens. " +
+      "With an https address you can leave the key empty and sign in.",
+    docs: "https://www.home-assistant.io/integrations/mcp_server/",
+  ),
+  KnownServer(
+    "A folder", "files", Files, Local("npx", ["-y", "@modelcontextprotocol/server-filesystem"], [:]), Folder,
+    docs: "https://github.com/modelcontextprotocol/servers/tree/main/src/filesystem",
+  ),
+]
+
+let key_field = Field("Authorization", "", "Bearer ")

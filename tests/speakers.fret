@@ -1,0 +1,111 @@
+// From pw-dump on PipeWire 1.6.12, trimmed to the fields the parser reads, with the serial number and the Bluetooth address replaced. The
+// configured default is a Bluetooth speaker that is switched off, so PipeWire plays on the analog output instead.
+use ../engine/speakers { echo_output, find_outputs, Heard, list_speakers, parse_sinks, play_on, Removed, Silent, SpeakerList }
+use ./kit/stand_ins { new_folder, stand_in, why }
+use files
+use json
+use system
+
+let _SCARLETT = "alsa_output.usb-Focusrite_Scarlett_4i4_4th_Gen_0000000000-00.analog-surround-21"
+let _ANALOG = "alsa_output.pci-0000_31_00.4.analog-stereo"
+let _HDMI = "alsa_output.pci-0000_2f_00.1.hdmi-stereo-extra3"
+let _PHONES = "bluez_output.00_00_00_00_00_00.1"
+
+fn _node(id: int, props: [text: text]) = `{"id":${id},"type":"PipeWire:Interface:Node","info":{"props":${to_json(props)}}}`
+fn _sink(id: int, name: text, description: text, nick: text) = _node(id, ["media.class": "Audio/Sink", "node.name": name, "node.description": description, "node.nick": nick])
+fn _plays_on(name: text) = `{"id":40,"type":"PipeWire:Interface:Metadata","props":{"metadata.name":"default"},"metadata":[
+  {"subject":0,"key":"default.configured.audio.sink","type":"Spa:String:JSON","value":{"name":"${_PHONES}"}},
+  {"subject":0,"key":"default.audio.sink","type":"Spa:String:JSON","value":{"name":"${name}"}}]}`
+let _USB = _sink(59, _SCARLETT, "Scarlett 4i4 4th Gen Analog Surround 2.1", "Scarlett 4i4 4th Gen")
+fn _dump(playing: text = _ANALOG): [text] = [
+  _node(29, ["node.name": "Dummy-Driver"]),
+  _plays_on(playing),
+  _USB,
+  _node(60, ["media.class": "Audio/Source", "node.name": "alsa_input.usb-Focusrite", "node.description": "Scarlett 4i4 4th Gen Analog Surround 2.1"]),
+  _sink(46, _ANALOG, "Starship/Matisse HD Audio Controller Analog Stereo", "ALC1220 Analog"),
+  _node(76, ["media.class": "Stream/Input/Audio", "node.name": "pw-record", "node.description": "Lull Sail"]),
+  _node(121, ["media.class": "Stream/Output/Audio", "node.name": "spotify"]),
+  _sink(33, _HDMI, "Navi 48 HDMI/DP Audio Controller Digital Stereo (HDMI 4)", "HDMI 3"),
+]
+/// The Bluetooth headphones and their device, from the same pw-dump.
+let _WORN = [
+  `{"id":108,"type":"PipeWire:Interface:Device","info":{"props":{"device.api":"bluez5","device.form-factor":"headset","device.icon-name":"audio-headset-bluetooth","media.class":"Audio/Device"}}}`,
+  `{"id":101,"type":"PipeWire:Interface:Node","info":{"props":{"media.class":"Audio/Sink","node.name":"${_PHONES}","node.description":"Nothing Headphone (1)","device.id":108}}}`,
+]
+fn _pipewire(folder: text, dump: [text]) {
+  files.write("{folder}/dump.json", "[{dump.join(",")}]")
+  stand_in(folder, "pw-dump", "while read -r l; do echo \"$l\"; done < {folder}/dump.json; echo \"$l\"")
+}
+fn _broken(folder: text) { stand_in(folder, "pw-dump", "echo no connection >&2; exit 1") }
+
+test "lists the outputs, with the default PipeWire plays on now" {
+  let found = parse_sinks(json.read("[{_dump().join(",")}]"))
+  check(found.map(s => s.name) == [_SCARLETT, _ANALOG, _HDMI])
+  check(found.map(s => s.default) == [false, true, false])
+  check(found[0].description == "Scarlett 4i4 4th Gen Analog Surround 2.1")
+  check(found.all(s => s.connected && !s.worn))
+}
+test "names an output by its nickname or node name when it has no description" {
+  let bare = [_node(1, ["media.class": "Audio/Sink", "node.name": "b", "node.nick": "Kitchen"]), _node(2, ["media.class": "Audio/Duplex", "node.name": "a"])]
+  check(parse_sinks(json.read("[{bare.join(",")}]")).map(s => s.description) == ["Kitchen", "a"])
+  check(parse_sinks(json.read("\{\"error\":\"not a list\"}")).empty)
+}
+test "keeps a picked device that was switched off in the list, by the name it had" {
+  let folder = new_folder()
+  swap system.env with n => if n == "PATH" { "{folder}/bin" } else { system.env(n) }
+  let l = SpeakerList()
+  _pipewire(folder, _dump())
+  let first = l.of([_SCARLETT, _PHONES])
+  check(first.map(s => s.description.cut(0, 8)) == ["bluez_ou", "Navi 48 ", "Scarlett", "Starship"])
+  check(first.map(s => s.connected) == [false, true, true, true])
+  _pipewire(folder, _dump().filter(o => o != _USB))
+  let gone = l.of([_SCARLETT]).pick(s => s.name == _SCARLETT)
+  check(gone?.description == "Scarlett 4i4 4th Gen Analog Surround 2.1" && gone?.connected == false)
+}
+test "plays on every picked device that is connected, or else on the default output" {
+  let folder = new_folder()
+  swap system.env with n => if n == "PATH" { "{folder}/bin" } else { system.env(n) }
+  check(why(() => list_speakers()) == "Sail needs PipeWire (pw-dump).")
+  check(play_on([_SCARLETT]) == [none])
+  _pipewire(folder, _dump())
+  check(play_on([]) == [none])
+  check(play_on([_SCARLETT, _HDMI]) == [_SCARLETT, _HDMI])
+  check(play_on([_PHONES, _SCARLETT]) == [_SCARLETT])
+  check(play_on([_PHONES]) == [none])
+  _broken(folder)
+  check(why(() => list_speakers()) == "pw-dump failed: no connection")
+  check(play_on([_SCARLETT]) == [none])
+}
+test "knows headphones from their device, and the default output as well as picked ones" {
+  let folder = new_folder()
+  swap system.env with n => if n == "PATH" { "{folder}/bin" } else { system.env(n) }
+  _pipewire(folder, _dump() + _WORN)
+  check(find_outputs([_PHONES]).echo == Silent && find_outputs([_PHONES]).targets == [_PHONES])
+  check(find_outputs([_PHONES, _SCARLETT]).echo == Heard)
+  check(find_outputs([]).echo == Heard)
+  _pipewire(folder, _dump(_PHONES) + _WORN)
+  check(find_outputs([]).echo == Silent && find_outputs([]).targets == [none])
+  _broken(folder)
+  check(find_outputs([_PHONES]).echo == Heard && find_outputs([_PHONES]).targets == [none])
+}
+test "tells the output whose echo Sail removes from headphones" {
+  let folder = new_folder()
+  swap system.env with n => if n == "PATH" { "{folder}/bin" } else { system.env(n) }
+  let reference = _node(130, ["media.class": "Stream/Input/Audio", "node.name": "lull-sail.echo.reference"])
+  let link = `{"id":131,"type":"PipeWire:Interface:Link","info":{"output-node-id":59,"input-node-id":130}}`
+  _pipewire(folder, _dump() + _WORN + [reference, link])
+  check(find_outputs([_PHONES, _SCARLETT]).echo == Removed)
+  check(find_outputs([_PHONES]).echo == Silent)
+  check(find_outputs([_SCARLETT, _HDMI]).echo == Heard)
+  check(find_outputs([]).echo == Heard)
+}
+test "removes the echo of the first output the microphone can hear, never of headphones" {
+  let folder = new_folder()
+  swap system.env with n => if n == "PATH" { "{folder}/bin" } else { system.env(n) }
+  _pipewire(folder, _dump() + _WORN)
+  check(echo_output([_PHONES, _HDMI, _SCARLETT]) == _HDMI)
+  check(echo_output([_PHONES]) == none)
+  check(echo_output([]) == _ANALOG)
+  _pipewire(folder, _dump(_PHONES) + _WORN)
+  check(echo_output([]) == none)
+}

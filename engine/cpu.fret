@@ -1,0 +1,43 @@
+// What Linux counts for Sail itself.
+use files
+use time
+
+/// Linux counts processor time in hundredths of a second.
+let _TICKS = 100
+let _EVERY_MS = 15000
+
+/// The fields of /proc/self/stat after the name of the program, which may hold spaces.
+fn _stat: [text] = (files.read("/proc/self/stat").split(") ").last ?? "").split(" ")
+fn pid: int = files.read("/proc/self/stat").split(" ")[0].int ?? 0
+/// The memory it has, in MB.
+fn memory_mb: num {
+  let line = files.read("/proc/self/status").lines.pick(l => l.starts("VmRSS:")) ?? return 0
+  ((line.cut(6, -2).trim.num ?? 0) * 1024 / 1000000).round
+}
+
+/// Processor time since the start in seconds, and how much of one core the last minute took.
+type Used { seconds: num, percent: num }
+type _Sample { at: num, seconds: num }
+fn _sample: _Sample {
+  let all = _stat()
+  _Sample(time.clock(), ((all[11].num ?? 0) + (all[12].num ?? 0)) / _TICKS)
+}
+fn cpu_meter(): CpuMeter {
+  let meter = CpuMeter([_sample()])
+  start { while true { sleep(_EVERY_MS); try { meter._keep() } catch { none } } }
+  meter
+}
+/// The last minute, from a sample every 15 s. Loading the models would make an average since the start look busy for a long time.
+class CpuMeter {
+  samples: [_Sample]
+  fn _keep {
+    samples.add(_sample())
+    if samples.size > 5 { samples.take(0) }
+  }
+  fn read: Used {
+    let now = _sample()
+    let since = samples[0]
+    let ms = now.at - since.at
+    Used(now.seconds, if ms > 1000 { (1000000 * (now.seconds - since.seconds) / ms).round / 10 } else { 0 })
+  }
+}

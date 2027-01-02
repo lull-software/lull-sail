@@ -1,0 +1,22 @@
+// The models that run, and what Sail takes of the computer.
+use /client/sail { sail }
+use ./section { Section }
+
+component StatusPage {
+  {#if let s = sail.now}
+    <Section title="Running">
+      <div class="facts">
+        <span class="name">Speech</span><span>{s.engines.listen}{if let r = s.engines.request { ", requests: {r}" } else { "" }}</span>
+        <span class="name">Local model</span><span>{s.engines.gate ?? "Off: only the name and idea phrases count"}</span>
+        <span class="name">Voice</span><span>{s.engines.voice ?? "Off"}</span>
+        <span class="name">Processor</span><span>{s.stats.cpu_percent}% of one core</span>
+        <span class="name">Memory</span><span>{s.stats.rss_mb} MB</span>
+        <span class="name">Heard</span><span>{s.stats.utterances} times someone spoke, {s.stats.gated} for Sail</span>
+      </div>
+    </Section>
+  {/if}
+  <style>
+    .facts { display: grid; grid-template-columns: max-content 1fr; gap: 6px 20px }
+    .name { color: var(--dim) }
+  </style>
+}

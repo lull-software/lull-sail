@@ -1,0 +1,178 @@
+// Answers that are read aloud, at the end and while they still come in.
+use ../core/machine/state { Abort, Answered, Answers, Asks, Cancel, CaptureEnd, DoneSound, ErrorSound, FollowUpEnd, Hush, Listening, Mute, Play, Preview, Release, ReplyFailed, Speak, Spoken, State, Typed, Wake, WithWords }
+use ../core/spoken { Dutch, English }
+use ../core/types { Ask, TurnError }
+use ./common/story { At, Story, asks, follows_until, for_sail, grows, heard, idea_opener, replied, run, silent, speaking }
+
+let _question = asks("hey sail what time is it in tokyo")
+let _nine = "Twenty past nine."
+fn _said = run(_question + [replied(3000, "**{_nine}**", "s1")], speaking())
+let _done = Play(DoneSound)
+
+test "says the answer instead of chiming, and opens the follow-up once it is said" {
+  let said = _said()
+  check(said.after.phase.talk?.id == "id3")
+  check(said.effects.has(Speak("id3", _nine, false, English)) && !said.effects.has(_done))
+  let over = run([At(9000, Spoken("id3"))], said.after)
+  check(follows_until(over.after) == 17000)
+  check(over.effects == [Wake(FollowUpEnd, 17000)])
+}
+test "hears itself without reacting, and stops on \"stop\"" {
+  let said = _said()
+  let echo = run([heard(4000, "Twenty past nine. Shall I set a timer?")], said.after)
+  check(echo.after.phase.talk != none && echo.effects == [Release([1])])
+
+  let stopped = run([heard(5000, "Sail, stop.")], said.after)
+  check(stopped.after.phase == Listening && stopped.effects.has(Hush("id3", false)))
+  let late = run([At(6000, Spoken("id3"))], stopped.after)
+  check(late.after.phase == Listening && late.effects.empty)
+}
+test "stops talking on cancel and on mute" {
+  for event in [Cancel, Mute] {
+    let s = run([At(4000, event)], _said().after)
+    check(s.after.phase == Listening && s.effects.has(Hush("id3", false)))
+  }
+}
+test "stops talking for a typed request, which continues the conversation" {
+  let s = run([At(4000, Typed("and in Sydney?", Ask, false))], _said().after, "next")
+  check(s.effects.has(Hush("id3", false)) && s.ran().resume == "s1")
+}
+
+let _welcome = Typed("It is 08:12. Welcome me.", Ask, true)
+test "starts a new conversation for a typed request it answers aloud" {
+  let before = run([At(0, Typed("set up my welcome", Ask, false)), replied(900, "Done.", "s0")], speaking())
+  check(run([At(2000, _welcome)], before.after, "new").ran().resume == none)
+}
+test "reads the answer to a typed request aloud when asked to, then listens for a follow-up" {
+  let s = run([At(0, _welcome)], speaking())
+  let turn = s.ran().turn
+  check(!turn.typed && turn.request == "It is 08:12. Welcome me.")
+  let read = run([replied(9000, "Good morning. It is dry.", "s1", turn.id), At(15000, Spoken("said1"))], s.after, "said")
+  check(read.spoken() == [Speak("said1", "Good morning. It is dry.", false, English)])
+  check(follows_until(read.after) != none && read.after.conversations[Ask]?.id == turn.conversation)
+}
+test "stays quiet for a typed request or while muted, and chimes instead" {
+  let typed = run([
+    At(0, Typed("what time is it in tokyo", Ask, false)), grows(1000, "Twenty past nine. It is"), replied(2000, _nine),
+  ], speaking())
+  let muted = run(_question + [At(1500, Mute), replied(3000, _nine)], speaking())
+  for s in [typed, muted] { check(s.after.phase.talk == none && s.spoken().empty && s.effects.has(_done)) }
+}
+test "chimes for an order it carried out, shows what it did, and does not read it" {
+  let reply = "Started a thread in Lull to fix the login. It runs on Sonnet."
+  for marked in ["✓ {reply}", "✅ {reply}", "\n✓{reply}"] {
+    let s = run(
+      asks("hey sail start a thread in lull to fix the login") + [grows(2000, "✓"), grows(2100, marked.cut(0, 30)), replied(3000, marked, "s1")],
+      speaking(),
+    )
+    check(s.spoken().empty && s.effects.has(_done) && follows_until(s.after) != none)
+    check(s.finished().map(t => "{t.status.word} {t.reply}") == ["done {reply}"])
+  }
+}
+test "finishes the sentences it was reading when the last message is an order carried out" {
+  let s = run(asks("hey sail start a thread in lull to fix the login") + [
+    grows(2000, "Let me look. One moment. I"), grows(2500, "✓ Started a thread."), replied(3000, "✓ Started a thread."),
+  ], speaking())
+  check(s.spoken() == [Speak("id3", "Let me look. One moment.", true, English), Speak("id3", "I", false, English)])
+}
+test "says nothing when an idea is saved, and chimes instead" {
+  check(run([heard(0, "I got an idea a lamp that dims when I talk", idea_opener), silent(7000)], speaking()).spoken().empty)
+  let idea = run([
+    heard(0, "I got an idea", idea_opener), heard(1000, "a lamp that dims when I talk"), silent(2400), grows(3000, "# A dimming lamp\n\nA lamp. It"),
+    replied(4000, "# A dimming lamp\n\nA lamp."),
+  ], speaking())
+  check(idea.spoken().empty && idea.effects.has(_done) && follows_until(idea.after) != none)
+}
+test "plays a voice sample, and listens again afterwards without a follow-up" {
+  let sample = run([At(0, Preview("Hi, this is how I sound."))], speaking())
+  check(sample.after.phase.talk != none && sample.after.phase.talk?.conversation == none)
+  check(sample.effects == [Speak("id1", "Hi, this is how I sound.", false, English)])
+  let over = run([At(3000, Spoken("id1"))], sample.after)
+  check(over.after.phase == Listening && over.effects.empty)
+  check(run(_question + [At(1500, Preview("Hi."))], speaking()).after.phase.work != none)
+}
+
+// ---- while it streams in ----
+let _asked = asks("hey sail what is the capital of australia")
+let _first = "Canberra is the capital of Australia."
+let _second = "About 470 thousand people live there."
+let _full = "{_first} {_second}"
+let _all = replied(2300, _full, "s1")
+fn _streaming =
+  run(_asked + [grows(2000, "Canberra is the capital"), grows(2100, "{_first} About"), grows(2200, _full)], speaking())
+
+test "starts on the first whole sentence and says the rest once the answer is done" {
+  let coming = _streaming()
+  check(coming.after.phase.work?.reading?.talk == "id3")
+  check(coming.spoken() == [Speak("id3", _first, true, English)])
+  let finished = run([_all], coming.after, "later")
+  check(finished.after.phase.talk?.id == "id3")
+  check(finished.effects.has(Speak("id3", _second, false, English)) && !finished.effects.has(_done))
+  check(follows_until(run([At(9000, Spoken("id3"))], finished.after).after) != none)
+}
+test "ends the talk with nothing more to say once a long answer was cut short" {
+  let long = (1..=30).map(i => "This is sentence number {i}.").join(" ")
+  let coming = run(_asked + [grows(2000, long)], speaking())
+  match coming.spoken().first ?? fail "it says nothing" {
+    Speak(id, words, more, lang) => check(more && words.ends("The rest is on screen."))
+    else => fail "it says nothing"
+  }
+  check(run([replied(2300, long)], coming.after, "later").spoken() == [Speak("id3", "", false, English)])
+}
+test "hears itself while it reads, and \"stop\" lets the answer finish on screen only" {
+  let coming = _streaming()
+  let echo = run([heard(2250, _first)], coming.after)
+  check(echo.after.phase.work?.reading?.talk == "id3" && echo.effects == [Release([1])])
+
+  let stopped = run([heard(2250, "stop"), _all], coming.after)
+  check(stopped.effects.has(Hush("id3", false)) && stopped.spoken().empty && !stopped.effects.has(_done))
+  check(stopped.after.phase == Listening)
+  check(stopped.after.last_turn?.status?.word == "done" && stopped.after.last_turn?.reply == _full)
+}
+test "takes cancel as Stop while it reads, and the request goes on" {
+  let stopped = run([At(2250, Cancel)], _streaming().after)
+  check(stopped.effects == [Hush("id3", false)] && stopped.after.phase.work != none)
+  check(run([At(2260, Cancel)], stopped.after).effects.has(Abort("id1")))
+}
+test "stops reading on mute or a failure" {
+  let muted = run([At(2250, Mute), _all], _streaming().after)
+  check(muted.effects.has(Hush("id3", false)) && muted.spoken().empty)
+  let failed = run([At(2250, ReplyFailed("id1", TurnError("failed", "x")))], _streaming().after)
+  check(failed.effects.has(Hush("id3", false)) && failed.effects.has(Play(ErrorSound)))
+}
+test "stops talking to ask, hears the answer, and reads on after the tool ran" {
+  let asking = run(asks("hey sail mail bob that I am late") + [
+    grows(2000, "I will mail Bob now. One"), grows(2050, "I will mail Bob now. One moment."),
+    At(2100, Asks("q1", "Send mail", "To Bob", none, none)),
+  ], speaking())
+  check(asking.effects.has(Speak("id3", "I will mail Bob now.", true, English)) && asking.effects.has(Hush("id3", false)))
+  check(asking.effects.has(Speak("id4", "May I send mail?", false, English)))
+  // It may hear itself ask, so an answer counts once it is done.
+  check(!run([heard(2300, "yes")], asking.after).answered())
+  let cancelled = run([At(2300, Cancel)], asking.after)
+  check(cancelled.effects.has(Hush("id4", false)) && cancelled.effects.has(Abort("id1")))
+
+  let yes = run([At(2400, Spoken("id4")), heard(2500, "yes")], asking.after, "later")
+  check(yes.effects.has(Answered("q1", true, "", none)))
+  let after = run([grows(3000, ""), grows(3100, "Done, Bob knows. Anything"), replied(3200, "Done, Bob knows. Anything else?")], yes.after, "later")
+  check(after.spoken() == [
+    Speak("later1", "One moment.", true, English), Speak("later1", "Done, Bob knows.", true, English), Speak("later1", "Anything else?", false, English),
+  ])
+}
+test "takes an answer while it still asks when the microphone does not hear it" {
+  let s = run(
+    asks("hey sail mail bob that I am late") + [At(2100, Asks("q1", "Send mail", "To Bob", none, none)), heard(2300, "yes")], speaking(WithWords),
+  )
+  check(s.effects.has(Answered("q1", true, "", none)) && s.effects.has(Hush("id3", false)))
+  check(s.after.phase.work?.reading != none && s.after.phase.work?.reading?.talk == none)
+}
+test "reads the end of a message the provider left for a tool, then the answer" {
+  let s = run(asks("hey sail what is the weather") + [
+    grows(2000, "Let me look that up."), grows(2100, ""), grows(5000, "It is 8 degrees."), replied(5100, "It is 8 degrees."),
+  ], speaking())
+  check(s.spoken() == [Speak("id3", "Let me look that up.", true, English), Speak("id3", "It is 8 degrees.", false, English)])
+}
+test "reads a Dutch answer as Dutch from its first sentence" {
+  let s = run(asks("hey sail wat is de hoofdstad van australie") + [grows(2000, "Canberra. Het")], speaking())
+  check(s.effects.has(Speak("id3", "Canberra.", true, Dutch)))
+}
