@@ -1,18 +1,19 @@
 import type { Config } from '../core/config.ts';
 import { NONE, ruleGate } from '../core/gate.ts';
 import { isForSail } from '../core/intent.ts';
+import { listensForWords, mayHearItself, OWN_WORDS } from '../core/machine/machine.ts';
 import { overable } from '../core/machine/reading.ts';
 import { guideIn, phraseIn } from '../core/machine/routine.ts';
 import { room, silenceBefore, type Event, type State } from '../core/machine/state.ts';
 import { shortOrder, steersMusic } from '../core/orders/heard.ts';
 import type { Stats } from '../core/protocol.ts';
-import { after } from '../core/text.ts';
+import { after, words } from '../core/text.ts';
 import type { GateVerdict } from '../core/types.ts';
-import { SAMPLE_RATE } from './audio.ts';
+import { FRAME, SAMPLE_RATE } from './audio.ts';
 import type { Clock } from './clock.ts';
 import type { GateModel } from './gate-model.ts';
 import type { IntentModel } from './intent.ts';
-import { createListener, type Listener } from './listener.ts';
+import { createListener, loudness, type Listener } from './listener.ts';
 import { modelFile } from './models.ts';
 import { musicPlays } from './music.ts';
 import type { VoiceCheck } from './my-voice.ts';
@@ -27,10 +28,27 @@ const GAP = new Float32Array(SAMPLE_RATE / 4);
 const FADES_MS = 500;
 /** A shorter rest is not worth writing down again. */
 const LEAST_MS = 500;
+/** Somebody who talks over Sail may be this much quieter than when they asked. */
+const QUIETER_DB = 8;
 const WITHOUT_NAME: GateVerdict = { route: 'ask', complete: true, by: 'intent' };
+
+/** How loud somebody speaks: the tenth loudest frame, so that a click does not count. */
+function level(samples: Float32Array): number {
+	const all: number[] = [];
+	for (let i = 0; i + FRAME <= samples.length; i += FRAME)
+		all.push(loudness(samples.subarray(i, i + FRAME)));
+	return (
+		all
+			.sort((a, b) => b - a)
+			.slice(0, 10)
+			.at(-1) ?? Infinity
+	);
+}
 
 export interface Hearing {
 	listener: Listener;
+	/** Listens the way the state machine now needs it. */
+	follow(): void;
 	/** Resolves once everything heard so far is handled. */
 	caughtUp(): Promise<void>;
 	/** Sail stopped talking: what was heard until now was mostly its own voice. */
@@ -69,6 +87,8 @@ export function createHearing(opts: {
 	// Audio of recent utterances, kept in memory only until the state machine releases it.
 	const audio = new Map<number, { samples: Float32Array; at: number; called: boolean }>();
 	let lastId = 0;
+	/** How loud the last request was. Until there was one, nothing is as loud. */
+	let userDb = Infinity;
 	/** Goes up when Sail stops talking: speech heard before that was mostly its own voice. */
 	let round = 0;
 	let queue: Promise<void> = Promise.resolve();
@@ -194,6 +214,10 @@ export function createHearing(opts: {
 		for (const [key, a] of audio) if (a.at < stale) audio.delete(key);
 		audio.set(id, { samples, at, called: !!verdict?.call });
 		opts.apply({ type: 'heard', utterance: { id, text, at }, verdict });
+		const { phase } = state();
+		const asked = phase.kind === 'capturing' && phase.draft.utterances.at(-1)?.id === id;
+		// Fewer words in a follow-up can be the last of Sail's own voice.
+		if (asked && words(text).length >= OWN_WORDS) userDb = level(samples);
 	}
 
 	/** The user's own phrases come before everything Sail knows by itself, such as "wake up". */
@@ -251,6 +275,10 @@ export function createHearing(opts: {
 
 	return {
 		listener,
+		follow() {
+			listener.forWords(listensForWords(state()));
+			listener.sureAt(mayHearItself(state()) ? userDb - QUIETER_DB : null);
+		},
 		caughtUp: () => queue,
 		forgetOwnVoice() {
 			listener.reset();

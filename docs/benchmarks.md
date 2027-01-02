@@ -337,14 +337,18 @@ Each room got 6 answers that were left alone, 6 that another voice talked over w
 
 | `--room` | Talked over, and Sail listened | Stopped on "stop" | Pauses for its own voice | Requests nobody made |
 | -------- | ------------------------------ | ----------------- | ------------------------ | -------------------- |
-| `far`    | 6 of 6                         | 5 of 6            | 1                        | 0                    |
-| `desk`   | 6 of 6                         | 6 of 6            | 1                        | 0                    |
-| `loud`   | 5 of 6                         | 5 of 6            | 6                        | 0                    |
-| `hall`   | 6 of 6                         | 4 of 6            | 12                       | 1                    |
+| `far`    | 6 of 6                         | 5 of 6            | 0                        | 0                    |
+| `desk`   | 6 of 6                         | 5 of 6            | 0                        | 0                    |
+| `loud`   | 4 of 6                         | 3 of 6            | 1                        | 0                    |
+| `hall`   | 6 of 6                         | 3 of 6            | 4                        | 0                    |
 
-The last two columns are for the answers left alone. Sail was quiet a median of 0.4 s after the other voice started (24 answers). A single "Stop." worked in 9 of 12 answers and three in a row in 11 of 12. Before it paused for speech there, it talked on for 7.5 to 9.7 s in the 3 answers at `desk` that were talked over.
+The last two columns are for the answers left alone. Sail was quiet a median of 0.4 s after the other voice started (24 answers). Before it paused for speech there, it talked on for 7.5 to 9.7 s in the 3 answers at `desk` that were talked over.
 
-A pause for its own voice takes about a second and starts the sentence again, at most twice in an answer. `hall` is the worst case: it echoes for 0.9 s, with a speaker that clips and is louder than the user. An earlier version paused there without that limit, and six answers started again 28 times. What the listening model makes of the leftover voice is mostly "Yeah", "Okay" or nothing.
+"Stop, stop, stop." worked in 12 of 12 answers. A single "Stop." is often lost in the canceller or misheard. With 24 more answers it worked in 13 of 18 at `far` and `desk`, and in 1 of 18 at `loud` and `hall`.
+
+A pause for its own voice takes about a second and starts the sentence again, at most twice in an answer. All 5 were in the first answer after Sail started, when the canceller does not know the room yet. `hall` is the worst case: it echoes for 0.9 s, with a speaker that clips and is louder than the user. Without the rule that a voice has to be about as loud as the user's last request, the same answers had 1, 1, 6 and 12 pauses and 1 request nobody made.
+
+Somebody who talks over Sail 6 dB softer than they asked (`--louder=-6`) was listened to in 5 of 6 answers at `far`, 5 of 6 at `desk` and 2 of 6 at `loud`.
 
 What this does not show: a real room, real speakers or a real voice. The script says so when the computer was too busy to keep up, and such a run does not count.
 

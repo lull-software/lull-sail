@@ -10,6 +10,7 @@ use ../engine/speaker
 use ../engine/my_voice { Comparing, Lesson, Settings, VoiceCheck, Voiceprint }
 use ../engine/speaker { SpeakerModel, speaker_model }
 use ./common/room { no_comparing, Room, room }
+use ./kit/stand_ins { tone }
 
 /// What the machine gets to hear: who said what, and where it goes.
 fn _heard(r: Room): [text] {
@@ -149,6 +150,20 @@ test "writes down what came after the voice paused when its own voice hides the 
   r.quiet()
   check(all.has("asks and how far is it from Sydney"))
   check(tried.size == 2 && tried[1] < tried[0])
+}
+test "while it talks on speakers, only somebody about as loud as the user pauses it at once" {
+  let pauses_after = (level: num, frames: int) => {
+    let r = room()
+    r.say("Hey Sail, what is the capital of Australia")
+    r.quiet(80)
+    r.apply(ReplyDone(r.machine.phase.work?.turn?.id ?? "", "Canberra is the capital of Australia.", "s1"))
+    for _ in 0..frames { r.hearing().listener().push(tone(level, 512)) }
+    r.machine.phase.talk?.paused == true
+  }
+  // The user asked at 0.3.
+  check(!pauses_after(0.3, 3) && pauses_after(0.3, 5))
+  check(pauses_after(0.15, 5))
+  check(!pauses_after(0.08, 20) && pauses_after(0.08, 30))
 }
 test "other settings count for what is still being written down, which is heard once" {
   let r = room()

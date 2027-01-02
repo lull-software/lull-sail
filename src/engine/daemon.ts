@@ -25,7 +25,7 @@ import {
 	type RecentSpeech,
 	type Steering
 } from '../core/machine/state.ts';
-import { listensForWords, startEffects, step } from '../core/machine/machine.ts';
+import { startEffects, step } from '../core/machine/machine.ts';
 import { displayName, findLaterWake, spokenNames } from '../core/wake-name.ts';
 import {
 	afterQuick,
@@ -417,7 +417,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 		const result = step(state, event, { now: clock.now(), newId: () => crypto.randomUUID() });
 		const { timers } = state;
 		state = result.state;
-		hearing.listener.forWords(listensForWords(state));
+		hearing.follow();
 		if (state.timers !== timers) keepTimers();
 		for (const effect of result.effects) perform(effect);
 		publishSoon();

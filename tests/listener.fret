@@ -71,3 +71,24 @@ test "asks for more loudness while Sail talks" {
   _hears(l, _LOUD, 20)
   check(l.vad_frames == 0)
 }
+test "while Sail talks, bursts of its voice start no speech, and somebody as loud as the user or who goes on does" {
+  let faint = tone(0.05, 512)
+  let loud = (times: int) => (0..times).map(_ => _LOUD)
+  let less = (times: int) => (0..times).map(_ => faint)
+  let quiet = (times: int) => (0..times).map(_ => _QUIET)
+  let starts = (least: num?, frames: [bytes]) => {
+    var started = 0
+    let l = listener(ear, () => started++, _ => {})
+    l.sure_at(least)
+    _hears(l, _QUIET, 50)
+    for frame in frames { l.push(frame) }
+    started
+  }
+  // 3 loud frames are a burst, and 4 within a quarter of a second are somebody.
+  check(starts(none, loud(1)) == 1)
+  check(starts(-20, loud(3) + quiet(40)) == 0)
+  check(starts(-20, loud(2) + quiet(3) + loud(2)) == 1)
+  // Not as loud as the user: only when it goes on.
+  check(starts(-20, less(23) + quiet(40)) == 0 && starts(-20, less(24)) == 1)
+  check(starts(infinity, loud(23)) == 0 && starts(infinity, loud(60)) == 1)
+}

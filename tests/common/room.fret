@@ -1,7 +1,7 @@
 // A room that Sail hears: frames go through the listener, a stand-in writes them down, and the real gate and machine take it from there, as the
 // daemon wires them. What is said is in the sound itself, as how loud it is.
 use ../../core/config { Config, machine_settings }
-use ../../core/machine/machine { listens_for_words, step }
+use ../../core/machine/machine { step }
 use ../../core/machine/state { Changed, Effect, Event, Microphone, Mute, NoWake, Rang, Release, Run, State, Unmute, Wake }
 use ../../core/protocol { Stats }
 use ../../core/text { normalize }
@@ -100,7 +100,7 @@ class Room {
 
   fn apply(event: Event) {
     let effects = copy(step(machine, event, clock().now()))
-    hearing().listener().for_words(listens_for_words(machine))
+    hearing().follow()
     told(event, effects)
     _do(effects)
   }

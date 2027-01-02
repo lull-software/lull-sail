@@ -2,7 +2,7 @@
 // machine take it from there, as daemon.ts wires them. What is said is in the sound itself, as how loud it is.
 import sherpa from 'sherpa-onnx-node';
 import { machineSettings, type Config } from '../../src/core/config.ts';
-import { listensForWords, step } from '../../src/core/machine/machine.ts';
+import { step } from '../../src/core/machine/machine.ts';
 import { initialState, type Effect, type Event } from '../../src/core/machine/state.ts';
 import type { Stats } from '../../src/core/protocol.ts';
 import type { GateVerdict } from '../../src/core/types.ts';
@@ -124,7 +124,7 @@ export function createRoom(opts: {
 	function apply(event: Event) {
 		const result = step(state, event, { now: clock.now(), newId: () => `id${++n}` });
 		state = result.state;
-		hearing.listener.forWords(listensForWords(state));
+		hearing.follow();
 		opts.told({
 			event: event.type === 'heard' ? event : event.type,
 			effects: result.effects.map(effectOf)

@@ -27,7 +27,7 @@ let _most_misses = 2
 /// On speakers, this many words that end this long after the voice paused are the user's. It counts the half second without speech that ends an
 /// utterance. In `bench/own-voice.ts` a hard room made its own voice last up to 1.5 s, and then it was one word.
 let _own_echo = 900
-let _own_words = 3
+let own_words = 3
 /// How long `recall` keeps what was said.
 let _recall = 120000
 
@@ -164,8 +164,9 @@ fn _speech_starts(s: State) {
 /// What a routine says is no conversation, so talk over it is only for Sail with the name.
 fn _alone(s: State) = if let talk = s.phase.talk { talk.conversation == none } else { false }
 /// A single word may be for Sail now: "stop" while it rings or talks on speakers, and "next" in a workout.
-fn listens_for_words(s: State) =
-  rings(s) || is_workout(s.routine?.beats ?? []) || s.settings.talk_over == PastEcho && overable(s) != none
+fn listens_for_words(s: State) = rings(s) || is_workout(s.routine?.beats ?? []) || may_hear_itself(s)
+/// It talks on speakers, and some of its voice gets past the echo canceller.
+fn may_hear_itself(s: State) = s.settings.talk_over == PastEcho && overable(s) != none
 fn _pauses_for_speech(s: State) = s.settings.talk_over == WithWords || s.settings.talk_over == PastEcho && !_alone(s)
 
 // ---- what was heard ----
@@ -326,7 +327,7 @@ fn _talked_over(s: State, u: Utterance, verdict: Verdict?) {
   let named = verdict?.route != none
   let listening = is_listening(t, s.settings.wake)
   let leaks = s.settings.talk_over == PastEcho
-  let goes_on = leaks && over.paused && u.at - over.paused_at >= _own_echo && words(t).size >= _own_words
+  let goes_on = leaks && over.paused && u.at - over.paused_at >= _own_echo && words(t).size >= own_words
   // One word without the name is most often noise the speech model made a word of.
   let noise = t == "" || !goes_on && is_echo(t, over.said) || !named && !listening && words(t).size < 2
   let needs_name = leaks && !goes_on || s.settings.follow_up <= 0 || _alone(s)

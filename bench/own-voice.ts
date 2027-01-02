@@ -2,11 +2,12 @@
 // the microphone, and whether someone who talks over it is still heard. Usage:
 //   node bench/own-voice.ts [--room far|desk|loud|hall] [--say <words over the answer>]
 //     [--answers 3] [--from <which of the six answers first>] [--engine parakeet-v3]
-//     [--sail <a built lull-sail>]
+//     [--sail <a built lull-sail>] [--louder=<dB, for who talks over it>]
 // The daemon runs as it does live, on a PipeWire of its own, so nothing plays on the computer's
 // speakers and its microphone stays closed. The room is made up: the voice is distorted as by a
 // small speaker, delayed, echoed by the walls and mixed with noise. `--say` is said by another of
-// Sail's voices two seconds into every answer. The models are the installed ones. Without `--sail`
+// Sail's voices two seconds into every answer. First that voice asks something, so Sail knows how
+// loud the user is. The models are the installed ones. Without `--sail`
 // it runs the TypeScript version.
 import { spawn, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
@@ -18,6 +19,7 @@ const { values } = parseArgs({
 	options: {
 		room: { type: 'string', default: 'desk' },
 		say: { type: 'string' },
+		louder: { type: 'string', default: '0' },
 		answers: { type: 'string', default: '3' },
 		engine: { type: 'string', default: 'parakeet-v3' },
 		from: { type: 'string', default: '0' },
@@ -276,7 +278,7 @@ console.log(`the room reaches the microphone after ${backAt - clickAt} ms`);
 const { loadVoice, trim, STEPS } = await import('../src/engine/voice.ts');
 const { connect } = await import('../src/client.ts');
 
-async function userSays(text: string): Promise<Float32Array> {
+async function userSays(text: string, db = USER_DB): Promise<Float32Array> {
 	const tts = await loadVoice(4);
 	const sid = 8;
 	const a = await tts.generateAsync({
@@ -296,9 +298,9 @@ async function userSays(text: string): Promise<Float32Array> {
 		out[i] = sum / (to - from);
 	}
 	const rms = Math.sqrt(out.reduce((t, v) => t + v * v, 0) / out.length);
-	return out.map((v) => (v * gain(USER_DB)) / rms);
+	return out.map((v) => (v * gain(db)) / rms);
 }
-const words = values.say ? await userSays(values.say) : null;
+const words = values.say ? await userSays(values.say, USER_DB + Number(values.louder)) : null;
 
 const env = { ...process.env, PATH: `${bin}:${process.env.PATH}` };
 const [program, ...first] = values.sail
@@ -323,6 +325,10 @@ const history = () =>
 		.split('\n')
 		.filter(Boolean)
 		.map((l) => JSON.parse(l) as { heard: string; status: string; typed: boolean });
+
+air.say(await userSays('Hey Sail, what is the capital of Australia?'));
+await until('the request', () => history().length > 0);
+await until('quiet', async () => (await status()).phase === 'listening');
 
 let pauses = 0;
 let cutOff = 0;

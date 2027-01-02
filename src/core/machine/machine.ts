@@ -70,7 +70,7 @@ const MAX_MISSES = 2;
  * its own voice last up to 1.5 s, and then it was one word.
  */
 const OWN_ECHO_MS = 900;
-const OWN_WORDS = 3;
+export const OWN_WORDS = 3;
 
 const RECALL_MS = 120_000;
 
@@ -210,7 +210,10 @@ const alone = ({ phase }: State) => phase.kind === 'talking' && !phase.conversat
 export const listensForWords = (state: State): boolean =>
 	rings(state) ||
 	(state.routine !== null && isWorkout(state.routine.beats)) ||
-	(state.settings.talkOver === 'pastEcho' && overable(state) !== null);
+	mayHearItself(state);
+/** It talks on speakers, and some of its voice gets past the echo canceller. */
+export const mayHearItself = (state: State): boolean =>
+	state.settings.talkOver === 'pastEcho' && overable(state) !== null;
 const pausesForSpeech = (state: State) =>
 	state.settings.talkOver === 'words' || (state.settings.talkOver === 'pastEcho' && !alone(state));
 
