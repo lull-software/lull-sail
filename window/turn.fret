@@ -7,7 +7,6 @@ use /core/types { TurnRecord }
 use /parts/press { Button }
 use /parts/words { blocks }
 use ./opening { open }
-use ./settings/pages { pages }
 use ./styles
 use ./view { view }
 use ./when { when }
@@ -51,7 +50,7 @@ component OneTurn(of: TurnRecord, short = false) {
         {/each}
       </div>
     {/if}
-    {#if welcome && !short && pages.has("Welcome")}<div class="change"><Button does={() => view.open_page("Welcome")}>Change your welcome</Button></div>{/if}
+    {#if welcome && !short}<div class="change"><Button does={() => view.open_page("Welcome")}>Change your welcome</Button></div>{/if}
     {#if let note = of.note}{#if !short}
       <div class="saved"><span class="dim small">Saved to your ideas</span><Button does={() => open(note)}>Open note</Button></div>
     {/if}{/if}

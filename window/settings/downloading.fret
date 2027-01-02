@@ -1,0 +1,18 @@
+use /core/protocol { Download }
+
+fn _mb(bytes: num) = (bytes / 1048576).round
+
+/// How far a download is, and what Sail does without it.
+component Downloading(of: Download, what: text, meanwhile: text) {
+  let part = if of.total > 0 { min(of.done / of.total, 1) } else { 0 }
+  <div class="download" role="status">
+    <div class="track"><div class="done" style:width="{part * 100}%"></div></div>
+    <p>{if part == 1 { "Unpacking {what}." } else { "Downloading {what}, {_mb(of.done)}{if of.total > 0 { " of {_mb(of.total)}" } else { "" }} MB." }} Until it is done, {meanwhile}.</p>
+  </div>
+  <style>
+    .download { display: grid; gap: 8px }
+    .track { height: 4px; border-radius: var(--radius); background: var(--track); overflow: hidden }
+    .done { height: 4px; background: var(--silver) }
+    p { font-size: 13px }
+  </style>
+}

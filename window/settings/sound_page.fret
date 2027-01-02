@@ -1,0 +1,83 @@
+// Where Sail is heard, how loud it chimes, and its notifications.
+use /client/sail { ask, sail }
+use /core/config { Config }
+use /core/fields { all_words, object }
+use /core/protocol { Cancel, GetSpeakers, PreviewSound, PreviewVoice, Speaker, speaker_of }
+use json { Number, Yes }
+use ../styles
+use ../view { view }
+use ./check { Check }
+use ./section { Section }
+use ./small_button { SmallButton }
+
+// They stay while another page is open.
+state _speakers: [Speaker] = []
+state _trouble = ""
+fn _list_speakers {
+  try {
+    _speakers = ask(sail, GetSpeakers).list().map(speaker_of).filter(s => s != none)
+    _trouble = ""
+  } catch why { _trouble = why }
+}
+
+component SoundPage(config: Config) {
+  // A speaker that is switched on shows up by itself.
+  start { while true { _list_speakers(); sleep(3000) } }
+  let picked = config.speakers
+  let usual = _speakers.pick(s => s.default)
+  fn play_on(names: [text]) { view.configure(object(["speakers": all_words(names)])) }
+
+  state dragged: num? = none
+  let volume = dragged ?? config.sound_volume
+  fn set_volume {
+    let wanted = dragged ?? return
+    let saved = view.configure(object(["soundVolume": Number(wanted)]))
+    // It may have moved on in the meantime.
+    if dragged == wanted { dragged = none }
+    if saved { sail.does(PreviewSound) }
+  }
+
+  <Section title="Speakers">
+    // Only picking a speaker turns this off.
+    <Check title="System default" about="Follows your sound settings{if let s = usual { ", now {s.description}" } else { "" }}." checked={picked.empty}
+           onchange={on => if on { play_on([]) }} />
+    {#each _speakers as s (s.name)}
+      <Check title={s.description} about={if s.connected { "" } else { "Not connected. Sail skips it until it is back." }} checked={picked.has(s.name)}
+             onchange={on => play_on(if on { picked + [s.name] } else { picked.filter(p => p != s.name) })} />
+    {/each}
+    {#if _trouble != ""}
+      <p class="small" role="status">Sail could not list the speakers, so it uses the system default. {_trouble}</p>
+    {:else}
+      <p class="dim small">Sail talks and chimes on every device you pick, all at once. When none of them is connected, it uses the system default.</p>
+    {/if}
+    {#if config.speak.enabled && sail.now?.engines.voice != none}
+      <div>
+        {#if sail.now?.phase == Talking}
+          <SmallButton does={() => sail.does(Cancel)}>Stop</SmallButton>
+        {:else}
+          <SmallButton does={() => sail.does(PreviewVoice)}>Test the voice</SmallButton>
+        {/if}
+      </div>
+    {/if}
+  </Section>
+  <Section title="Chimes and notifications">
+    <Check title="Chimes when Sail listens and answers" checked={config.sounds} onchange={on => view.configure(object(["sounds": Yes(on)]))} />
+    {#if config.sounds}
+      <div class="volume">
+        <input type="range" min=5 max=100 step=5 aria-label="Chime volume" value={volume} style:--filled="{(volume - 5) / 95 * 100}%"
+               oninput={e => { dragged = e.value.num }} onchange={set_volume()}>
+        <span class="percent">{volume}%</span>
+        <span class="help dim small">Let go of the slider to hear it.</span>
+      </div>
+    {/if}
+    <Check title="Show answers as notifications" checked={config.notifications} onchange={on => view.configure(object(["notifications": Yes(on)]))} />
+  </Section>
+  <style>
+    .volume { display: grid; grid-template-columns: minmax(0, 280px) max-content; align-items: center; gap: 2px 14px; margin-top: -10px; padding-left: 30px }
+    .help { grid-column: 1 / -1 }
+    .percent { min-width: 40px; font-variant-numeric: tabular-nums }
+    input { width: 100%; height: 28px; padding: 0; border: 0; appearance: none; background: transparent }
+    input::-webkit-slider-runnable-track { height: 4px; border-radius: var(--radius); background: linear-gradient(90deg, var(--silver) var(--filled), var(--track) var(--filled)) }
+    input::-webkit-slider-thumb { width: 14px; height: 14px; margin-top: -5px; border-radius: 50%; background: var(--silver); appearance: none }
+  </style>
+}

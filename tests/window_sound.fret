@@ -1,0 +1,238 @@
+// The pages Answers, Welcome, Listening, Voice and Sound of the settings: what each control asks of the daemon, as the Svelte page does, and
+// what they show while something downloads and when it goes wrong.
+use /client/sail { Sail, ask, sail }
+use /core/config { Config, read }
+use /core/protocol { ConfigInfo, Download, Method, Problem, Speaker, Status }
+use /core/prompts { welcome_request }
+use /core/provider_models { claude_models }
+use /demo/made_up as made
+use /engine/config_file { merge_patch }
+use /sail_window
+use json
+use json { Json, Many, Nothing }
+use tester { click, drag, fill, open, pass, place, press, sees, set_time, trace }
+use time
+use /window/view { view }
+
+let asked: [text] = []
+var written: Json = Nothing
+var speakers: [Speaker] = []
+/// The method that fails.
+var fails = ""
+fn _answer(of: Sail, method: Method): Json {
+  if method.called == fails { fail "It can't do that now." }
+  match method.called {
+    "config" => none
+    "speakers" => return Many(speakers.map(s => s.json))
+    "models" => return Many(claude_models.map(m => m.json))
+    "configure" => {
+      asked.add("{(method.params ?? Nothing).at("patch").text()}")
+      written = merge_patch(written, (method.params ?? Nothing).at("patch"))
+    }
+    else => { asked.add(method.called); return Nothing }
+  }
+  ConfigInfo("/c.json", read(written).config, []).json
+}
+swap ask with _answer
+
+fn _ready(s: Status) { s.engines.voice = "supertonic-3 F1" }
+fn begin(page: text, with = "\{}", change: (Status) => nothing = _ready) {
+  written = json.read(with)
+  speakers = [Speaker("built-in", "Built-in Audio", true, true), Speaker("kitchen", "Kitchen speaker", false, true)]
+  set_time(time.moment(2026, 12, 12, 17, 12))
+  open(1040, 1000)
+  made.show(made.with(change))
+  view.open_page(page)
+  pass(1)
+}
+fn now(change: (Status) => nothing) { sail.now = made.with(change) }
+/// What was asked since the last time.
+fn news: [text] { let all = copy(asked); asked.clear(); all }
+
+test "the app that answers, and its model" {
+  begin("Answers")
+  click("Your ChatGPT plan, through Codex.")
+  check(news() == [`{"provider":"codex"}`] && sees("What Codex is set to"))
+  click("Your Google AI plan, through Antigravity.")
+  click("Your Claude plan, through Claude Code.")
+  check(news() == [`{"provider":"antigravity"}`, `{"provider":"claude"}`])
+  fails = "models"
+  click("Your ChatGPT plan, through Codex.")
+  check(sees("Sail could not list the models. It can't do that now."))
+}
+test "the arrow keys go through a group, and Space and Enter pick" {
+  begin("Answers")
+  click("Your ChatGPT plan, through Codex.")
+  press("down")
+  press("down")
+  check(news().size == 1)
+  press("Space")
+  check(news() == [`{"provider":"claude"}`])
+  press("up")
+  press("Enter")
+  check(news() == [`{"provider":"antigravity"}`])
+  click("Your Claude plan, through Claude Code.")
+  click("For hard questions")
+  press("down")
+  press("Enter")
+  check(news().cut(1) == [`{"providers":{"claude":{"model":"opus","effort":null}}}`, `{"providers":{"claude":{"model":"fable","effort":null}}}`])
+  click("Sonnet")
+  click("High")
+  press("left")
+  press("Space")
+  check(news().cut(1) == [`{"providers":{"claude":{"effort":"high"}}}`, `{"providers":{"claude":{"effort":"medium"}}}`])
+}
+test "the welcome is turned off, said and stopped" {
+  begin("Welcome")
+  check(!sees("Welcome me") && !sees("Say it now"))
+  fill("Something Sail tells you when your computer starts", "The weather")
+  press("Enter")
+  check(news() == [`{"welcome":{"items":["The weather"],"enabled":true}}`])
+  click("Welcome me")
+  click("Say it now")
+  check(news() == [`{"welcome":{"enabled":false}}`, "welcome"])
+  now(s => s.phase = Thinking)
+  click("Looking it up")
+  check(news().empty)
+  now(s => { s.phase = Talking; s.route = Ask })
+  click("Stop")
+  check(news() == ["cancel"])
+  // Trying a voice is no welcome.
+  now(s => s.phase = Talking)
+  check(sees("Say it now"))
+}
+test "after the welcome, a button goes to its page" {
+  begin("Status")
+  let welcome = made.turn("w", 1, welcome_request(9, 0), "Good morning.")
+  made.show(made.with(s => s.turn = welcome.turn), [welcome])
+  view.go(Home)
+  click("Change your welcome")
+  check(sees("When your computer starts") && sees("Settings"))
+}
+test "the names are saved when they are typed, and only when they changed" {
+  begin("Listening")
+  check(sees("\"Sail\" also counts") && sees("needs no \"Hey Sail\""))
+  fill("Name to call it", " mister AI ,, Sail")
+  check(news().empty)
+  press("Enter")
+  check(news() == [`{"wakeWords":["mister AI","Sail"]}`] && sees("mister AI, Sail"))
+  fill("Name to call it", "mister AI,Sail ")
+  press("Tab")
+  fill("Name to call it", " , ")
+  press("Tab")
+  check(news().empty)
+  fill("Name to call it", "Sail, Jarvis")
+  // A turn that ends reads the settings again.
+  view.read_config()
+  click("Start muted")
+  check(news() == [`{"wakeWords":["Sail","Jarvis"]}`, `{"startMuted":true}`])
+  fill("Name to call it", "Jarvis")
+  press("Enter")
+  check(!sees("also counts"))
+}
+test "what Sail listens to" {
+  begin("Listening")
+  click("Talk to it without the name")
+  click("Wake it with a greeting")
+  click("Go on without the name after an answer")
+  click("Go on without the name after an answer")
+  check(news() == [`{"withoutName":false}`, `{"wakeUp":false}`, `{"timing":{"followUpMs":0}}`, `{"timing":{"followUpMs":8000}}`])
+  click("English and Dutch")
+  click("Moonshine tiny.")
+  check(news() == [`{"listen":{"engine":"parakeet-v3","threads":2}}`, `{"listen":{"engine":"moonshine-tiny-en","threads":1}}`])
+}
+test "the model for Dutch downloads, unpacks and fails" {
+  begin("Listening", change: s => s.download = Download("parakeet-v3", 196000000, 487000000))
+  check(sees("Downloading the speech model for Dutch, 187 of 464 MB. Until it is done, Sail listens in English."))
+  now(s => s.download = Download("parakeet-v3", 1048576, 0))
+  check(sees("Dutch, 1 MB."))
+  now(s => s.download = Download("parakeet-v3", 487000000, 487000000))
+  check(sees("Unpacking the speech model for Dutch. Until"))
+  now(s => { s.download = Download("supertonic-3", 1, 2); s.problems = [Problem("download", "")] })
+  check(sees("Sail could not set up the speech model for Dutch") && !sees("Downloading"))
+  now(_ready)
+  check(sees("Sail answers in the language you speak."))
+}
+test "a voice and a speed are saved and heard, also the one in use" {
+  begin("Voice")
+  click("Warm")
+  press("left")
+  press("Space")
+  click("Soft")
+  click("Faster")
+  check(news() == [
+    `{"speak":{"voice":"M5"}}`, "previewVoice", `{"speak":{"voice":"M4"}}`, "previewVoice", "previewVoice", `{"speak":{"speed":1.15}}`, "previewVoice",
+  ])
+  click("Read answers aloud")
+  check(news() == [`{"speak":{"enabled":false}}`] && !sees("Warm"))
+}
+test "without the voice nothing can be picked, and it says why" {
+  begin("Voice", change: s => s.download = Download("supertonic-3", 52000000, 128774318))
+  check(sees("Downloading the voice, 50 of 123 MB. Until it is done, answers are only shown."))
+  click("Warm")
+  check(news().empty)
+  now(s => s.problems = [Problem("mic", "No microphone."), Problem("player", "Nothing plays sound.")])
+  check(sees("Nothing plays sound.") && !sees("No microphone."))
+  now(s => s.download = Download("parakeet-v3", 1, 2))
+  check(sees("The voice is waiting for the speech model to download first."))
+}
+test "the speakers are picked, and only that turns the default off" {
+  begin("Sound")
+  check(sees("Follows your sound settings, now Built-in Audio."))
+  click("System default")
+  check(news().empty)
+  click("Kitchen speaker")
+  click("Built-in Audio")
+  click("Kitchen speaker")
+  click("System default")
+  check(news() == [`{"speakers":["kitchen"]}`, `{"speakers":["kitchen","built-in"]}`, `{"speakers":["built-in"]}`, `{"speakers":[]}`])
+  click("Test the voice")
+  now(s => { _ready(s); s.phase = Talking })
+  click("Stop")
+  check(news() == ["previewVoice", "cancel"])
+  now(s => none)
+  check(!sees("Test the voice"))
+}
+test "a speaker comes and goes by itself" {
+  begin("Sound")
+  speakers = [Speaker("kitchen", "Kitchen speaker", true, false)]
+  pass(3000)
+  check(sees("Not connected. Sail skips it until it is back.") && !sees("Built-in"))
+  fails = "speakers"
+  pass(3000)
+  check(sees("Sail could not list the speakers, so it uses the system default. It can't do that now.") && sees("Kitchen speaker"))
+  fails = ""
+  pass(3000)
+  check(sees("Sail talks and chimes on every device you pick"))
+}
+test "the chimes are as loud as the slider is let go" {
+  begin("Sound", with: `{"sounds":false}`)
+  check(!sees("Let go of the slider"))
+  click("Chimes when Sail listens and answers")
+  click("Show answers as notifications")
+  check(news() == [`{"sounds":true}`, `{"notifications":false}`])
+  let r = place("50%")
+  // The slider is 280 wide, and 14 to the left of the number.
+  let left = r[0] - 14 - 280 + 7
+  let y = r[1] + r[3] / 2
+  trace([left + 266 * 45 / 95, y, left + 266 * 15 / 95, y], drop: false)
+  check(sees("20%") && news().empty)
+  press("Escape")
+  trace([left + 266 * 15 / 95, y])
+  check(news() == [`{"soundVolume":20}`, "previewSound"])
+  press("right")
+  press("End")
+  press("right")
+  check(news() == [`{"soundVolume":25}`, "previewSound", `{"soundVolume":100}`, "previewSound"] && sees("100%"))
+}
+test "what could not be saved is said, and stays as it was" {
+  begin("Voice")
+  fails = "configure"
+  click("Warm")
+  check(sees("It can't do that now.") && news().empty)
+  view.open_page("Sound")
+  fails = ""
+  click("System default")
+  click("Show answers as notifications")
+  check(!sees("It can't do that now."))
+}

@@ -7,6 +7,7 @@ import readline from 'node:readline';
 import { connect } from '../src/client.ts';
 import { EXAMPLES } from '../src/core/routines/examples.ts';
 import {
+	SAMPLE_SPEAKERS,
 	SAMPLE_WELCOME,
 	sampleHistory,
 	sampleStatus,
@@ -164,6 +165,17 @@ async function later() {
 	await text('three days');
 }
 
+const full = { fullPage: true };
+const settings = (name) => press(name, '.settings .way');
+async function inSettings() {
+	await later();
+	fake.set({ phase: 'listening', route: null, turn: null });
+	await press('Settings');
+	await text('Answers come from');
+}
+const downloadFailed = (code, message) =>
+	fake.set({ download: null, problems: [{ code, message }] });
+
 // Each story has a window and a daemon of its own, so that they can be told at the same time.
 const stories = {
 	async starting() {
@@ -247,6 +259,9 @@ const stories = {
 		await text('return the ladder');
 		await press('Done');
 		await shot('welcome-said', { fullPage: true });
+		await press('Change your welcome');
+		await text('When your computer starts');
+		await press('Settings');
 		await fake.close();
 		fake = await startFakeDaemon(socket, {
 			status: { ...first, muted: true },
@@ -428,6 +443,113 @@ const stories = {
 		await press('Settings');
 		await gone('This cannot be undone');
 		await press('Home');
+	},
+	async answers() {
+		await inSettings();
+		await press(/^Opus/, '[role="radio"]');
+		await press('High');
+		await until('High', async () =>
+			(await page.all('[aria-checked="true"]')).some((e) => e.text.trim() === 'High')
+		);
+		await shot('settings-answers', full);
+		fake.failNext('models', 'failed', 'Codex is not installed.');
+		await press(/^Codex/);
+		await text('Codex is not installed');
+		await shot('settings-models-failed', full);
+		await press(/^Claude/);
+		await text('For hard questions');
+		await settings('Welcome');
+		await shot('settings-welcome', full);
+		await press('Edit The open tasks in ~/Notes/todo.md');
+		await fill('What Sail tells you', 'The open tasks in ~/Notes/home.md');
+		await shot('settings-welcome-editing', full);
+		await press('Save');
+		await press('Delete The open tasks in ~/Notes/home.md');
+		await gone('home.md');
+
+		await settings('Listening');
+		await shot('settings-listening', full);
+		await fill(/^Name to call it/, 'mister AI, Sail');
+		await settings('Listening');
+		await text('needs no "Hey mister AI"');
+		await shot('settings-name', full);
+		await press(/^English and Dutch/);
+		fake.set({ download: { model: 'parakeet-v3', done: 196e6, total: 487e6 } });
+		await text('Downloading the speech model for Dutch');
+		await shot('settings-downloading', full);
+		fake.set({ download: { model: 'parakeet-v3', done: 487e6, total: 487e6 } });
+		await text('Unpacking the speech model for Dutch');
+		await shot('settings-unpacking', full);
+		downloadFailed('download', 'The parakeet-v3 speech model did not download (fetch failed).');
+		await text('could not set up the speech model for Dutch');
+		await shot('settings-download-failed', full);
+		fake.set({ problems: [], engines: { ...fake.status.engines, listen: 'parakeet-v3' } });
+		await text('Sail answers in the language you speak');
+		await shot('settings-dutch', full);
+	},
+	async sound() {
+		await inSettings();
+		const picked = (name) =>
+			until(name, async () =>
+				(await page.all('button')).some((e) => fits(e, name) && e.attrs['aria-checked'] === 'true')
+			);
+		await settings('Voice');
+		await shot('settings-voice', full);
+		await press('Warm');
+		await picked('Warm');
+		await shot('settings-voice-picked', full);
+		await press('Faster');
+		await picked('Faster');
+		await shot('settings-speed', full);
+		await settings('Sound');
+		await text('Kitchen speaker');
+		await shot('settings-sound', full);
+		await press('Chime volume', 'input');
+		await page.say('key Home 0');
+		for (let i = 0; i < 3; i++) await page.say('key ArrowRight 0');
+		await text('20%');
+		await shot('settings-chimes', full);
+		await press('Chimes when Sail listens and answers');
+		await gone('Let go of the slider');
+		await shot('settings-chimes-off', full);
+		await press('Chimes when Sail listens and answers');
+		await settings('Voice');
+		fake.set({
+			phase: 'listening',
+			engines: { ...fake.status.engines, voice: null },
+			download: { model: 'supertonic-3', done: 52e6, total: 128_774_318 }
+		});
+		await text('Downloading the voice');
+		await shot('settings-voice-downloading', full);
+		downloadFailed(
+			'voice',
+			'The supertonic-3 voice did not download (fetch failed). Sail shows answers without reading them and tries again when it restarts.'
+		);
+		await text('without reading them');
+		await shot('settings-voice-failed', full);
+		fake.set({ problems: [], engines: { ...fake.status.engines, voice: 'supertonic-3 M5' } });
+
+		await settings('Sound');
+		await press('Kitchen speaker');
+		await press('USB Headset Analog Stereo');
+		await text('Test the voice');
+		await shot('settings-speakers', full);
+		// This talk lasts until Stop.
+		fake.set({ phase: 'talking', route: null });
+		await text('Stop');
+		await shot('settings-speakers-testing', full);
+		await press('Stop');
+		await text('Test the voice');
+		fake.setSpeakers(
+			SAMPLE_SPEAKERS.map((s) =>
+				s.description === 'Kitchen speaker' ? { ...s, connected: false } : s
+			)
+		);
+		await text('Not connected');
+		await shot('settings-speakers-missing', full);
+		fake.setSpeakers(null);
+		await text('could not list the speakers');
+		await shot('settings-speakers-failed', full);
 	},
 	async workout() {
 		await later();
