@@ -21,6 +21,16 @@ const TAIL_FRAMES = 10;
 /** Longer speech is no short order, so it is not passed on at a pause (5 s). */
 const MAX_AHEAD_FRAMES = 156;
 
+/**
+ * What is left of Sail's own voice comes in bursts. Somebody who talks is as loud for this many of
+ * the last frames (0.13 s in 0.26 s, as in "stop") ...
+ */
+const SURE_FRAMES = 4;
+const SURE_WITHIN = 8;
+/** ... or goes on for this many of them, however loud (0.8 s in 1 s). */
+const STEADY_FRAMES = 24;
+const STEADY_WITHIN = 32;
+
 export interface ListenerStats {
 	frames: number;
 	/** Frames the loudness gate let through to the VAD. */
@@ -39,12 +49,21 @@ export interface Listener {
 	 * off others, so shorter ones count too, and each comes with the sound from just before it.
 	 */
 	forWords(on: boolean): void;
+	/** Tells of speech only once it was this loud for a while, or went on. Null tells at once. */
+	sureAt(db: number | null): void;
 	/** Asks this many dB more of a frame to open the gate. */
 	raise(db: number): void;
 	readonly speaking: boolean;
 	/** Speech right now, without the half second that `speaking` waits. */
 	readonly voiced: boolean;
 	stats(): ListenerStats;
+}
+
+/** How loud a frame is, in dB under the loudest there is. */
+export function loudness(frame: Float32Array): number {
+	let sum = 0;
+	for (let i = 0; i < frame.length; i++) sum += frame[i]! * frame[i]!;
+	return 10 * Math.log10(sum / frame.length + 1e-12);
 }
 
 type Vad = InstanceType<typeof sherpa.Vad>;
@@ -86,6 +105,21 @@ export function createListener(opts: {
 	let extraDb = 0;
 	let openFor = 0;
 	let speaking = false;
+	let sureDb: number | null = null;
+	/** Whether `onSpeechStart` knows of the speech under way. */
+	let told = false;
+	/** How loud the last frames were. */
+	const levels: number[] = [];
+	const gateDb = () => Math.max(floorDb + OPEN_DB + extraDb, ABSOLUTE_MIN_DB);
+	const isSure = () => {
+		const least = sureDb;
+		if (least === null) return true;
+		const gate = gateDb();
+		return (
+			levels.slice(-SURE_WITHIN).filter((db) => db >= least).length >= SURE_FRAMES ||
+			levels.filter((db) => db > gate).length >= STEADY_FRAMES
+		);
+	};
 	const stats: ListenerStats = { frames: 0, vadFrames: 0, segments: 0, noiseFloorDb: floorDb };
 
 	const drain = (whole: Float32Array | null = null) => {
@@ -102,8 +136,12 @@ export function createListener(opts: {
 		stats.vadFrames++;
 		vad.acceptWaveform(frame);
 		const now = vad.isDetected();
-		if (now && !speaking) opts.onSpeechStart();
 		const started = now && !speaking;
+		if (started) told = false;
+		if (now && !told && isSure()) {
+			told = true;
+			opts.onSpeechStart();
+		}
 		speaking = now;
 		if (soFar.length <= MAX_AHEAD_FRAMES) soFar.push(frame);
 		const ended = vad === words && !vad.isEmpty() && soFar.length <= MAX_AHEAD_FRAMES;
@@ -132,10 +170,10 @@ export function createListener(opts: {
 		},
 		push(frame) {
 			stats.frames++;
-			let sum = 0;
-			for (let i = 0; i < frame.length; i++) sum += frame[i]! * frame[i]!;
-			const db = 10 * Math.log10(sum / frame.length + 1e-12);
-			const loud = db > Math.max(floorDb + OPEN_DB + extraDb, ABSOLUTE_MIN_DB);
+			const db = loudness(frame);
+			const loud = db > gateDb();
+			levels.push(db);
+			if (levels.length > STEADY_WITHIN) levels.shift();
 			if (!speaking && !loud) {
 				// Follow the floor down at once and up slowly, only while nobody talks.
 				floorDb = db < floorDb ? db : floorDb + 0.02 * (db - floorDb);
@@ -162,6 +200,9 @@ export function createListener(opts: {
 			vad = on ? (words ??= detector(0.5, 0.1)) : sentences;
 			vad.reset();
 			speaking = false;
+		},
+		sureAt(db) {
+			sureDb = db;
 		},
 		raise(db) {
 			extraDb = db;

@@ -26,7 +26,6 @@ import {
 	type Steering
 } from '../core/machine/state.ts';
 import { startEffects, step } from '../core/machine/machine.ts';
-import { rings } from '../core/machine/timers.ts';
 import { displayName, findLaterWake, spokenNames } from '../core/wake-name.ts';
 import {
 	afterQuick,
@@ -36,7 +35,7 @@ import {
 	outputsNote,
 	welcomeRequest
 } from '../core/prompts.ts';
-import { isWorkout, stepLabel } from '../core/routines/beats.ts';
+import { stepLabel } from '../core/routines/beats.ts';
 import { meantPhrase } from '../core/routines/phrase.ts';
 import { shown } from '../core/machine/shown.ts';
 import { timerHeard } from '../core/timers/heard.ts';
@@ -418,9 +417,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 		const result = step(state, event, { now: clock.now(), newId: () => crypto.randomUUID() });
 		const { timers } = state;
 		state = result.state;
-		hearing.listener.forWords(
-			rings(state) || (state.routine !== null && isWorkout(state.routine.beats))
-		);
+		hearing.follow();
 		if (state.timers !== timers) keepTimers();
 		for (const effect of result.effects) perform(effect);
 		publishSoon();

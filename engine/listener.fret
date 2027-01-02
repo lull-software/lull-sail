@@ -20,6 +20,14 @@ let _TAIL_FRAMES = 10
 /// Longer speech is no short order, so it is not passed on at a pause (5 s).
 let _MAX_AHEAD_FRAMES = 156
 
+/// What is left of Sail's own voice comes in bursts. Somebody who talks is as loud for this many of the last frames (0.13 s in
+/// 0.26 s, as in "stop") ...
+let _SURE_FRAMES = 4
+let _SURE_WITHIN = 8
+/// ... or goes on for this many of them, however loud (0.8 s in 1 s).
+let _STEADY_FRAMES = 24
+let _STEADY_WITHIN = 32
+
 /// What finds speech in frames.
 type Detector {
   accept: (bytes) => nothing
@@ -76,13 +84,20 @@ class Listener {
   _so_far: [bytes] = []
   _pre_roll: [bytes] = []
   _extra_db = 0.0
+  _sure_at: num? = none
+  /// Whether `on_speech_start` knows of the speech under way.
+  _told = false
+  /// How loud the last frames were.
+  _levels: [num] = []
   _open_for = 0
 
   fn _vad: Detector = if _for_words { _words ?? sentences } else { sentences }
   fn push(frame: bytes) {
     frames++
     let db = loudness(frame)
-    let loud = db > max(noise_floor_db + _OPEN_DB + _extra_db, _MIN_DB)
+    let loud = db > _gate()
+    _levels.add(db)
+    if _levels.size > _STEADY_WITHIN { _levels.take(0) }
     // Follow the floor down at once and up slowly, only while nobody talks.
     if !speaking && !loud { noise_floor_db = if db < noise_floor_db { db } else { noise_floor_db + 0.02 * (db - noise_floor_db) } }
     if loud { _open_for = _HANGOVER }
@@ -95,13 +110,19 @@ class Listener {
       if _pre_roll.size > _PRE_ROLL { _pre_roll.take(0) }
     }
   }
+  fn _gate: num = max(noise_floor_db + _OPEN_DB + _extra_db, _MIN_DB)
+  fn _is_sure: bool {
+    let least = _sure_at ?? return true
+    _levels.cut(-_SURE_WITHIN).count(db => db >= least) >= _SURE_FRAMES || _levels.count(db => db > _gate()) >= _STEADY_FRAMES
+  }
   fn _feed(frame: bytes) {
     vad_frames++
     let vad = _vad()
     vad.accept(frame)
     let now = vad.speaks()
     let started = now && !speaking
-    if started { on_speech_start() }
+    if started { _told = false }
+    if now && !_told && _is_sure() { _told = true; on_speech_start() }
     speaking = now
     if _so_far.size <= _MAX_AHEAD_FRAMES { _so_far.add(frame) }
     var ended = vad.next()
@@ -153,6 +174,8 @@ class Listener {
     _vad().reset()
     speaking = false
   }
+  /// Tells of speech only once it was this loud for a while, or went on. None tells at once.
+  fn sure_at(db: num?) { _sure_at = db }
   /// Asks this many dB more of a frame to open the gate.
   fn raise(db: num) { _extra_db = db }
 }

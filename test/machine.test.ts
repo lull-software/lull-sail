@@ -7,7 +7,7 @@ import {
 	type MachineSettings,
 	type State
 } from '../src/core/machine/state.ts';
-import { step } from '../src/core/machine/machine.ts';
+import { listensForWords, step } from '../src/core/machine/machine.ts';
 import { wakeWords } from '../src/core/wake-name.ts';
 import type { GateVerdict } from '../src/core/types.ts';
 import { DEFAULT_CONFIG, parseConfig } from '../src/core/config.ts';
@@ -47,9 +47,9 @@ function run(
 }
 
 let uid = 0;
-const heard = (text: string, verdict: GateVerdict | null = null): Event => ({
+const heard = (text: string, verdict: GateVerdict | null = null, at = 0): Event => ({
 	type: 'heard',
-	utterance: { id: ++uid, text, at: 0 },
+	utterance: { id: ++uid, text, at },
 	verdict
 });
 const ask: GateVerdict = { route: 'ask', complete: true, by: 'wake' };
@@ -950,21 +950,54 @@ describe('talking over Sail', () => {
 	});
 
 	describe('on speakers, where some of its voice gets past the echo canceller', () => {
-		const leaky = initialState({ ...settings, speak: true, talkOver: 'name' }, false);
+		const leaky = initialState({ ...settings, speak: true, talkOver: 'pastEcho' }, false);
 
-		it('talks on through whatever it hears without its name', () => {
-			const { state, effects } = run(
-				[
-					start,
-					[5000, heard('Yeah.')],
-					[6000, { type: 'speechStart' }],
-					[7000, heard('You do.')],
-					[8000, heard('The capital some people leaf there and more', none)]
-				],
-				run(asked, leaky).state
-			);
-			expect(state.phase).toMatchObject({ kind: 'talking', id: 'id3' });
-			expect(effects.map((e) => e.type)).toEqual(['release', 'release', 'release']);
+		const question = 'and how far is it from Sydney';
+		const speech = (at: number): [number, Event] => [at, { type: 'speechStart' }];
+
+		it('goes quiet when it hears speech, and talks on when that ends with its voice', () => {
+			const quiet = run([start], run(asked, leaky).state);
+			expect(quiet.effects.map((e) => e.type)).toEqual(['pause', 'timer']);
+			for (const [at, words] of [
+				[4800, 'some people leaf there'],
+				[5500, 'Yeah.'],
+				[5500, 'You do.'],
+				[5500, '']
+			] as const) {
+				const on = run([[at, heard(words, null, at)]], quiet.state);
+				expect(on.effects.map((e) => e.type)).toEqual(['clearTimer', 'resume', 'release']);
+				expect(on.state.phase).toMatchObject({ kind: 'talking', paused: false, misses: 1 });
+			}
+		});
+
+		it('takes what goes on after it went quiet as the next request', () => {
+			for (const events of [asked, streaming]) {
+				const talking = run(events, leaky).state;
+				const cut = run([start, [5500, heard(question, none, 5500)]], talking, 'next');
+				expect(cut.effects).toContainEqual({ type: 'hush', id: 'id3', over: true });
+				expect(runEffect(cut.effects)).toMatchObject({ resume: 's1', turn: { heard: question } });
+			}
+		});
+
+		it('takes a request in the words of the answer once it went quiet', () => {
+			const words = heard('how many people live there', null, 5500);
+			const cut = run([start, [5500, words]], run(asked, leaky).state, 'next');
+			expect(cut.effects).toContainEqual({ type: 'hush', id: 'id3', over: true });
+		});
+
+		it('needs its name in an answer that its own voice paused twice', () => {
+			const own = [start, [4800, heard('Yeah.')], speech(6000), [6800, heard('You do.')]];
+			const twice = run(own as [number, Event][], run(asked, leaky).state).state;
+			const deaf = run([speech(8000), [9500, heard(question, none, 9500)]], twice);
+			expect(deaf.effects.map((e) => e.type)).toEqual(['release']);
+			expect(deaf.state.phase).toMatchObject({ kind: 'talking', id: 'id3' });
+			const named = run([[9500, heard('Sail, and Sydney?', ask)]], twice, 'next');
+			expect(named.effects).toContainEqual({ type: 'hush', id: 'id3', over: true });
+		});
+
+		it('does not pause what a routine says', () => {
+			const sample = run([[0, { type: 'preview', text: 'Ten push-ups.' }], speech(1000)], leaky);
+			expect(sample.effects.map((e) => e.type)).not.toContain('pause');
 		});
 
 		it('takes a request with its name, unless Sail said that itself', () => {
@@ -974,6 +1007,13 @@ describe('talking over Sail', () => {
 			const cut = run([[5000, heard('Sail, how far is it from Sydney', ask)]], talking, 'next');
 			expect(cut.effects).toContainEqual({ type: 'hush', id: 'id3', over: true });
 			expect(runEffect(cut.effects)?.resume).toBe('s1');
+		});
+
+		it('listens for single words while it talks there, but not while it thinks or on headphones', () => {
+			for (const events of [asked, streaming])
+				expect(listensForWords(run(events, leaky).state)).toBe(true);
+			expect(listensForWords(run(asked.slice(0, 2), leaky).state)).toBe(false);
+			expect(listensForWords(run(asked, over).state)).toBe(false);
 		});
 
 		it('stops on a "stop" that comes with a piece of its own voice', () => {

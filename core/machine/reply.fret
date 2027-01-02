@@ -50,7 +50,7 @@ fn reply_done(s: State, turn_id: text, reply: text, session: text?) {
     if quiet == none {
       read_on(s, work, reply, true)
       if let talk = work.reading?.talk {
-        s.phase = Talking(Talk(talk, talked, reading.said.join(" "), reading.paused, reading.misses))
+        s.phase = Talking(Talk(talk, talked, reading.said.join(" "), reading.paused, reading.paused_at, reading.misses))
         return
       }
     } else if reading.talk != none { read_on(s, work, work.turn.reply, true) }

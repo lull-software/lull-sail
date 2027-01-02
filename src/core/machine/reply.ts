@@ -59,6 +59,7 @@ export function replyDone(
 						conversation: talked,
 						said: read.reading!.said.join(' '),
 						paused: read.reading!.paused,
+						pausedAt: read.reading!.pausedAt,
 						misses: read.reading!.misses
 					}
 				},
@@ -80,6 +81,7 @@ export function replyDone(
 						conversation: talked,
 						said: words,
 						paused: false,
+						pausedAt: 0,
 						misses: 0
 					}
 				},

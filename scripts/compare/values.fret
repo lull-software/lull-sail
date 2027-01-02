@@ -7,7 +7,7 @@ use ../../core/lookup/sources { source_kinds, sources_for, with_source }
 use ../../core/lookup/tasks { read_tasks, tasks_ask, tasks_reply }
 use ../../core/lookup/time { Elsewhere, TimeAsk, time_reply }
 use ../../core/lookup/weather { Forecast, Hour, RightNow, forecast_lines, weather_ask, weather_reply }
-use ../../core/machine/state { Never, WithName, WithWords }
+use ../../core/machine/state { Never, PastEcho, WithWords }
 use ../../core/messages { failure_reason, notification }
 use ../../core/orders/parts { Step, steps_of }
 use ../../core/orders/plan { MusicCall, quick_plan, volume_step }
@@ -82,7 +82,7 @@ fn _config(input: Json): Json {
     "folders": _map(c.tools.servers, s => Yes(has_folder(s.launch))), "launches": _map(c.tools.servers, s => s.launch.json),
     "beats": _map(c.routines, r => rows(beats_of(r.steps), beat)), "workouts": _map(c.routines, r => Yes(is_workout(beats_of(r.steps)))),
     "steps": _map(c.routines, r => rows(r.steps, s => all_words([step_label(s), describe_step(s)]))), "phone": _map(c.routines, r => Yes(r.fits_phone)),
-    "talkOver": match settings.talk_over { Never => Nothing, WithWords => Words("words"), WithName => Words("name") },
+    "talkOver": match settings.talk_over { Never => Nothing, WithWords => Words("words"), PastEcho => Words("pastEcho") },
     "speak": Yes(settings.speak), "recall": Yes(settings.recall), "endSilenceMs": Number(settings.end_silence),
   ])
 }

@@ -9,9 +9,10 @@ use ../timers/timers { Timer, TimerSteering }
 use ../types { Provider, Question, Room, Route, Turn, TurnError, Utterance, Verdict }
 use ../wake_name { WakeWords }
 
-/// What cuts the voice short besides "stop". On headphones any words do: speech pauses the voice, and a request said over it is the next one.
-/// With its echo removed on speakers, some of the voice still reaches the microphone and is misheard as other words, so a request needs the name.
-type TalkOver = Never | WithWords | WithName
+/// What cuts the voice short besides "stop". Speech pauses the voice, and a request said over it is the next one. On headphones any words do.
+/// With its echo removed on speakers, some of the voice still reaches the microphone and is misheard as other words. That ends when the voice
+/// pauses, so without the name only speech that goes on after that counts.
+type TalkOver = Never | WithWords | PastEcho
 
 type Settings {
   /// The assistant's names, which may come before any reply ("Sail, stop").
@@ -107,6 +108,7 @@ type Reading {
   hushed = false
   /// The user started talking over the voice.
   paused = false
+  paused_at = 0.0
   /// Pauses that were Sail's own voice or noise.
   misses = 0
 }
@@ -118,6 +120,7 @@ type Talk {
   /// What Sail says, to tell its own voice in the microphone from the user.
   said: text
   paused = false
+  paused_at = 0.0
   misses = 0
 }
 type Talked { id: text, route: Route }

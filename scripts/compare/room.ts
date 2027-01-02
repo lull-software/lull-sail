@@ -4,9 +4,7 @@ import sherpa from 'sherpa-onnx-node';
 import { machineSettings, type Config } from '../../src/core/config.ts';
 import { step } from '../../src/core/machine/machine.ts';
 import { initialState, type Effect, type Event } from '../../src/core/machine/state.ts';
-import { rings } from '../../src/core/machine/timers.ts';
 import type { Stats } from '../../src/core/protocol.ts';
-import { isWorkout } from '../../src/core/routines/beats.ts';
 import type { GateVerdict } from '../../src/core/types.ts';
 import { concat } from '../../src/engine/audio.ts';
 import { audioClock } from '../../src/engine/clock.ts';
@@ -126,9 +124,7 @@ export function createRoom(opts: {
 	function apply(event: Event) {
 		const result = step(state, event, { now: clock.now(), newId: () => `id${++n}` });
 		state = result.state;
-		hearing.listener.forWords(
-			rings(state) || (state.routine !== null && isWorkout(state.routine.beats))
-		);
+		hearing.follow();
 		opts.told({
 			event: event.type === 'heard' ? event : event.type,
 			effects: result.effects.map(effectOf)

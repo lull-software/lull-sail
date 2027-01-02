@@ -1,17 +1,19 @@
 import type { Config } from '../core/config.ts';
 import { NONE, ruleGate } from '../core/gate.ts';
 import { isForSail } from '../core/intent.ts';
+import { listensForWords, mayHearItself, OWN_WORDS } from '../core/machine/machine.ts';
+import { overable } from '../core/machine/reading.ts';
 import { guideIn, phraseIn } from '../core/machine/routine.ts';
 import { room, silenceBefore, type Event, type State } from '../core/machine/state.ts';
 import { shortOrder, steersMusic } from '../core/orders/heard.ts';
 import type { Stats } from '../core/protocol.ts';
-import { after } from '../core/text.ts';
+import { after, words } from '../core/text.ts';
 import type { GateVerdict } from '../core/types.ts';
-import { SAMPLE_RATE } from './audio.ts';
+import { FRAME, SAMPLE_RATE } from './audio.ts';
 import type { Clock } from './clock.ts';
 import type { GateModel } from './gate-model.ts';
 import type { IntentModel } from './intent.ts';
-import { createListener, type Listener } from './listener.ts';
+import { createListener, loudness, type Listener } from './listener.ts';
 import { modelFile } from './models.ts';
 import { musicPlays } from './music.ts';
 import type { VoiceCheck } from './my-voice.ts';
@@ -22,10 +24,31 @@ import type { SpeechEngine } from './speech.ts';
 
 /** Silence put between the utterances of one request before it is transcribed again. */
 const GAP = new Float32Array(SAMPLE_RATE / 4);
+/** Left out after the voice paused, while the player and the room still sound. */
+const FADES_MS = 500;
+/** A shorter rest is not worth writing down again. */
+const LEAST_MS = 500;
+/** Somebody who talks over Sail may be this much quieter than when they asked. */
+const QUIETER_DB = 8;
 const WITHOUT_NAME: GateVerdict = { route: 'ask', complete: true, by: 'intent' };
+
+/** How loud somebody speaks: the tenth loudest frame, so that a click does not count. */
+function level(samples: Float32Array): number {
+	const all: number[] = [];
+	for (let i = 0; i + FRAME <= samples.length; i += FRAME)
+		all.push(loudness(samples.subarray(i, i + FRAME)));
+	return (
+		all
+			.sort((a, b) => b - a)
+			.slice(0, 10)
+			.at(-1) ?? Infinity
+	);
+}
 
 export interface Hearing {
 	listener: Listener;
+	/** Listens the way the state machine now needs it. */
+	follow(): void;
 	/** Resolves once everything heard so far is handled. */
 	caughtUp(): Promise<void>;
 	/** Sail stopped talking: what was heard until now was mostly its own voice. */
@@ -64,6 +87,8 @@ export function createHearing(opts: {
 	// Audio of recent utterances, kept in memory only until the state machine releases it.
 	const audio = new Map<number, { samples: Float32Array; at: number; called: boolean }>();
 	let lastId = 0;
+	/** How loud the last request was. Until there was one, nothing is as loud. */
+	let userDb = Infinity;
 	/** Goes up when Sail stops talking: speech heard before that was mostly its own voice. */
 	let round = 0;
 	let queue: Promise<void> = Promise.resolve();
@@ -151,7 +176,7 @@ export function createHearing(opts: {
 			const utterance = { id: ++lastId, text: '', at };
 			return opts.apply({ type: 'heard', utterance, verdict: null, stranger: true });
 		}
-		const all = (!paused?.wentOn && paused?.text) || (await transcribe(samples));
+		const all = (!paused?.wentOn && paused?.text) || (await wordsOf(samples, at));
 		const text = paused?.acted ? after(paused.text, all) : all;
 		if (paused?.acted && !text) return;
 		let verdict = text ? await gate(text, at, startOf(samples, at)) : null;
@@ -161,6 +186,19 @@ export function createHearing(opts: {
 			if (intent && isForSail(intent.judge(all), Infinity)) verdict = WITHOUT_NAME;
 		}
 		if (during === round) understood(samples, text, at, verdict);
+	}
+
+	/**
+	 * Sail's own voice at the start of a sound can keep the listening model from making words of
+	 * what the user says after it. Then what came after the voice paused is written down by itself.
+	 */
+	async function wordsOf(samples: Float32Array, at: number): Promise<string> {
+		const all = await transcribe(samples);
+		const over = overable(state());
+		if (all || !over?.paused) return all;
+		const since = at - over.pausedAt - FADES_MS;
+		if (since < LEAST_MS || since >= (samples.length / SAMPLE_RATE) * 1000) return '';
+		return transcribe(samples.subarray(-Math.round(since * 16)));
 	}
 
 	function understood(
@@ -176,6 +214,10 @@ export function createHearing(opts: {
 		for (const [key, a] of audio) if (a.at < stale) audio.delete(key);
 		audio.set(id, { samples, at, called: !!verdict?.call });
 		opts.apply({ type: 'heard', utterance: { id, text, at }, verdict });
+		const { phase } = state();
+		const asked = phase.kind === 'capturing' && phase.draft.utterances.at(-1)?.id === id;
+		// Fewer words in a follow-up can be the last of Sail's own voice.
+		if (asked && words(text).length >= OWN_WORDS) userDb = level(samples);
 	}
 
 	/** The user's own phrases come before everything Sail knows by itself, such as "wake up". */
@@ -233,6 +275,10 @@ export function createHearing(opts: {
 
 	return {
 		listener,
+		follow() {
+			listener.forWords(listensForWords(state()));
+			listener.sureAt(mayHearItself(state()) ? userDb - QUIETER_DB : null);
+		},
 		caughtUp: () => queue,
 		forgetOwnVoice() {
 			listener.reset();

@@ -10,6 +10,7 @@ import {
 	isYes,
 	pickedChoice
 } from '../phrases.ts';
+import { isWorkout } from '../routines/beats.ts';
 import { languageOf, quietReply, readable } from '../spoken.ts';
 import { normalize, words } from '../text.ts';
 import { sourceOf } from '../tools.ts';
@@ -63,6 +64,13 @@ import {
 const HEARD_WAIT_MS = 20_000;
 /** After this many pauses for its own voice, an answer no longer pauses: the echo is not removed. */
 const MAX_MISSES = 2;
+/**
+ * On speakers, this many words that end this long after the voice paused are the user's. It counts
+ * the half second without speech that ends an utterance. In `bench/own-voice.ts` a hard room made
+ * its own voice last up to 1.5 s, and then it was one word.
+ */
+const OWN_ECHO_MS = 900;
+export const OWN_WORDS = 3;
 
 const RECALL_MS = 120_000;
 
@@ -193,12 +201,28 @@ function mute(state: State, ctx: Ctx): Step {
 	};
 }
 
+/** What a routine says is no conversation, so talk over it is only for Sail with the name. */
+const alone = ({ phase }: State) => phase.kind === 'talking' && !phase.conversation;
+/**
+ * A single word may be for Sail now: "stop" while it rings or talks on speakers, and "next" in a
+ * workout.
+ */
+export const listensForWords = (state: State): boolean =>
+	rings(state) ||
+	(state.routine !== null && isWorkout(state.routine.beats)) ||
+	mayHearItself(state);
+/** It talks on speakers, and some of its voice gets past the echo canceller. */
+export const mayHearItself = (state: State): boolean =>
+	state.settings.talkOver === 'pastEcho' && overable(state) !== null;
+const pausesForSpeech = (state: State) =>
+	state.settings.talkOver === 'words' || (state.settings.talkOver === 'pastEcho' && !alone(state));
+
 function speechStart(state: State, ctx: Ctx): Step {
 	const { phase } = state;
 	const over = overable(state);
-	if (state.settings.talkOver === 'words' && over && !over.paused && over.misses < MAX_MISSES) {
+	if (over && pausesForSpeech(state) && !over.paused && over.misses < MAX_MISSES) {
 		return {
-			state: setOver(state, { paused: true }),
+			state: setOver(state, { paused: true, pausedAt: ctx.now }),
 			effects: [
 				{ type: 'pause', id: over.id },
 				{ type: 'timer', timer: 'resume', at: ctx.now + HEARD_WAIT_MS }
@@ -528,20 +552,23 @@ function spoken(state: State, id: string, ctx: Ctx): Step {
 const hushedOver = (state: State, text: string, said: string) =>
 	state.settings.talkOver !== 'words' && endsInHush(text, said);
 
-/** On speakers, and with follow-ups off, talking over Sail takes the name. */
+/** With follow-ups off, and for what may be Sail's own voice, talking over Sail takes the name. */
 function talkedOver(state: State, u: Utterance, verdict: GateVerdict | null, ctx: Ctx): Step {
 	const over = overable(state)!;
 	const { wake, followUpMs, talkOver } = state.settings;
 	const text = u.text.trim();
 	const named = verdict !== null && verdict.route !== 'none';
 	const backchannel = isBackchannel(text, wake);
+	const leaks = talkOver === 'pastEcho';
+	const goesOn =
+		leaks && over.paused && u.at - over.pausedAt >= OWN_ECHO_MS && words(text).length >= OWN_WORDS;
 	// One word without the name is most often noise the speech model made a word of.
-	const miss =
-		!text || isEcho(text, over.said) || (!named && !backchannel && words(text).length < 2);
-	// What a routine says is no conversation, so talk over it is only for Sail with the name.
-	const alone = state.phase.kind === 'talking' && !state.phase.conversation;
-	const needsName = talkOver === 'name' || followUpMs <= 0 || alone;
-	const ignore = miss || backchannel || (!named && needsName);
+	const noise =
+		!text ||
+		(!goesOn && isEcho(text, over.said)) ||
+		(!named && !backchannel && words(text).length < 2);
+	const needsName = (leaks && !goesOn) || followUpMs <= 0 || alone(state);
+	const ignore = noise || backchannel || (!named && needsName);
 	const unpause: Effect[] = over.paused
 		? [
 				{ type: 'clearTimer', timer: 'resume' },
@@ -549,7 +576,8 @@ function talkedOver(state: State, u: Utterance, verdict: GateVerdict | null, ctx
 			]
 		: [];
 	if (ignore) {
-		const misses = over.misses + (miss && over.paused ? 1 : 0);
+		// Past the echo canceller, its own voice most often sounds like "yeah".
+		const misses = over.misses + (over.paused && (noise || leaks) ? 1 : 0);
 		return {
 			state: setOver(state, { paused: false, misses }),
 			effects: [...unpause, ...release([u.id])]

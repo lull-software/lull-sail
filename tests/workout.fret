@@ -1,6 +1,6 @@
 // A workout, led by voice from the first set to the last.
 use ../core/config as config
-use ../core/machine/state { Capturing, Listening, Mute, Never, Preview, Settings, Talking, Unmute, WithName, WithWords }
+use ../core/machine/state { Capturing, Listening, Mute, Never, Preview, Settings, Talking, Unmute, PastEcho, WithWords }
 use ../core/protocol { RunningRoutine }
 use ../core/routines/examples { examples }
 use ../core/routines/steering { Back, Leave, Left, Next, Pause, Resume, Skip, Steer, Stop, guide_word }
@@ -188,7 +188,7 @@ test "knows the words as the listening models write them, and in Dutch" {
   check(guide("How long less?") == Left && guide("Hoe lang nog?") == Left && guide("Sla deze oefening over.") == Leave)
 }
 test "leaves all other talk alone" {
-  for over in [Never, WithWords, WithName] {
+  for over in [Never, WithWords, PastEcho] {
     let r = _gym(change: s => { s.talk_over = over })
     let talk = [
       "Are you done with that?", "The next one is hard", "Wait for me at the door", "I want to go back home", "Can you skip this song for me?",

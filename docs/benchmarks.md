@@ -333,14 +333,22 @@ What this does not show: the voices are synthetic, and people breathe in the mid
 
 `node bench/own-voice.ts` runs the daemon on a PipeWire of its own and lets it read answers aloud in a simulated room, so the voice comes back into the microphone through the echo canceller. An answer that starts again was paused by Sail's own voice. A request nobody made was Sail's own voice too. Parakeet v3 listens.
 
-| Six answers in the worst room, `--room hall` | Started again | Requests nobody made |
-| -------------------------------------------- | ------------- | -------------------- |
-| A sound pauses the voice                     | 28 times      | 3                    |
-| Only the name or "stop" does                 | 0             | 0                    |
+Each room got 6 answers that were left alone, 6 that another voice talked over with "And how heavy is a grown elephant compared to that?", and 6 with "Stop." or "Stop, stop, stop.", without the name.
 
-One run per answer, in a room that echoes for 0.9 s, with a speaker that clips and is louder than the user. In the milder `--room loud`, two answers started again once before and never now. What the listening model made of the leftover voice was mostly "Yeah", "Okay" or nothing.
+| `--room` | Talked over, and Sail listened | Stopped on "stop" | Pauses for its own voice | Requests nobody made |
+| -------- | ------------------------------ | ----------------- | ------------------------ | -------------------- |
+| `far`    | 6 of 6                         | 5 of 6            | 0                        | 0                    |
+| `desk`   | 6 of 6                         | 5 of 6            | 0                        | 0                    |
+| `loud`   | 4 of 6                         | 3 of 6            | 1                        | 0                    |
+| `hall`   | 6 of 6                         | 3 of 6            | 4                        | 0                    |
 
-Talking over Sail on speakers stays hard. The canceller often swallows the start of what the user says, and with it a short word. At `--room desk`, "Stop, stop, stop" and "Hey Sail, stop" stopped 2 of 6 answers, and "Hey Sail, tell me about penguins instead" got through in 1 of 2.
+The last two columns are for the answers left alone. Sail was quiet a median of 0.4 s after the other voice started (24 answers). Before it paused for speech there, it talked on for 7.5 to 9.7 s in the 3 answers at `desk` that were talked over.
+
+"Stop, stop, stop." worked in 12 of 12 answers. A single "Stop." is often lost in the canceller or misheard. With 24 more answers it worked in 13 of 18 at `far` and `desk`, and in 1 of 18 at `loud` and `hall`.
+
+A pause for its own voice takes about a second and starts the sentence again, at most twice in an answer. All 5 were in the first answer after Sail started, when the canceller does not know the room yet. `hall` is the worst case: it echoes for 0.9 s, with a speaker that clips and is louder than the user. Without the rule that a voice has to be about as loud as the user's last request, the same answers had 1, 1, 6 and 12 pauses and 1 request nobody made.
+
+Somebody who talks over Sail 6 dB softer than they asked (`--louder=-6`) was listened to in 5 of 6 answers at `far`, 5 of 6 at `desk` and 2 of 6 at `loud`.
 
 What this does not show: a real room, real speakers or a real voice. The script says so when the computer was too busy to keep up, and such a run does not count.
 

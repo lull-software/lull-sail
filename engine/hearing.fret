@@ -3,26 +3,40 @@
 use ../core/config { Config }
 use ../core/gate { rule_gate }
 use ../core/intent { is_for_sail }
+use ../core/machine/machine { listens_for_words, may_hear_itself, own_words }
+use ../core/machine/reading { overable }
 use ../core/machine/routine { guide_in, phrase_in }
 use ../core/machine/state { Capturing, Event, FollowUp, Heard, Listening, Never, SpeechStarts, State, Stranger, Talking, Thinking }
 use ../core/orders/heard { short_order, steers_music }
 use ../core/protocol { Stats }
 use ../core/routines/phrase { Half, Whole }
-use ../core/text { after }
+use ../core/text { after, words }
 use ../core/types { Ask, ForSail, Guides, Intent, OwnPhrase, Utterance, Verdict, nothing_heard }
-use ./audio { seconds, silence }
+use ./audio { frame_bytes, seconds, silence }
 use ./clock { Clock }
-use ./listener { Detector, Listener, listener as new_listener }
+use ./listener { Detector, Listener, listener as new_listener, loudness }
 use ./my_voice { VoiceCheck }
 
 /// Between the utterances of one request, before it is written down again.
 let _GAP_S = 0.25
+/// Left out after the voice paused, while the player and the room still sound.
+let _FADES_MS = 500
+/// A shorter rest is not worth writing down again.
+let _LEAST_MS = 500
+/// Somebody who talks over Sail may be this much quieter than when they asked.
+let _QUIETER_DB = 8
 let _without_name: Verdict = ForSail(Ask, true, Intent, none, none)
 
 /// What the intent model says: how likely each label is, and how likely each phrase means the same as a text.
 type Meanings { judge: (text) => [num], alike: (text, [text]) => [num] }
 /// The sound of a request. `called`: it also holds the talk before the name.
 type Recorded { sound: bytes, called: bool }
+
+/// How loud somebody speaks: the tenth loudest frame, so that a click does not count.
+fn _level(sound: bytes): num {
+  let all = (0..div(sound.size, frame_bytes)).map(i => loudness(sound.cut(i * frame_bytes, (i + 1) * frame_bytes))).sort(db => -db)
+  all.cut(0, 10).last ?? infinity
+}
 
 /// What was heard up to a pause in the speech that is under way.
 class _Pause {
@@ -60,6 +74,8 @@ class Hearing {
   /// The sound of utterances, in memory only, until the state machine releases it.
   _kept: [int: _Kept] = [:]
   _last_id = 0
+  /// How loud the last request was. Until there was one, nothing is as loud.
+  _user_db = infinity
   /// Goes up when Sail stops talking: speech heard before that was mostly its own voice.
   _round = 0
   _pause: _Pause? = none
@@ -73,6 +89,12 @@ class Hearing {
     let it = new_listener(detector, () => _starts(), s => _segment(s), s => _pauses(s), () => _goes_on())
     _listener = it
     it
+  }
+  /// Listens the way the state machine now needs it.
+  fn follow {
+    let it = listener()
+    it.for_words(listens_for_words(machine()))
+    it.sure_at(if may_hear_itself(machine()) { _user_db - _QUIETER_DB } else { none })
   }
   /// Waits until everything heard so far is handled.
   fn caught_up { while _works { _work?.wait } }
@@ -173,7 +195,7 @@ class Hearing {
       return
     }
     let known = if whole { before?.text ?? "" } else { "" }
-    let all = if known != "" { known } else { _write_down(sound) }
+    let all = if known != "" { known } else { _words_of(sound, at) }
     let said = if acted { after(before?.text ?? "", all) } else { all }
     if acted && said == "" { return }
     var verdict = if said == "" { none } else { _gate(said, at, _start_of(sound, at)) }
@@ -183,6 +205,16 @@ class Hearing {
     }
     if during == _round { _understood(sound, said, at, verdict) }
   }
+  /// Sail's own voice at the start of a sound can keep the listening model from making words of what the user says after it. Then what came
+  /// after the voice paused is written down by itself.
+  fn _words_of(sound: bytes, at: num): text {
+    let all = _write_down(sound)
+    let over = overable(machine())
+    if all != "" || over == none { return all }
+    let since = at - over.paused_at - _FADES_MS
+    if !over.paused || since < _LEAST_MS || since >= seconds(sound) * 1000 { return "" }
+    _write_down(sound.cut(-2 * (since * 16).round))
+  }
   fn _understood(sound: bytes, said: text, at: num, verdict: Verdict?) {
     if verdict?.route != none { stats.gated++ }
     if machine().muted { return }
@@ -190,7 +222,10 @@ class Hearing {
     let stale = clock.now() - config().timing.max_capture - 60000
     for id in _kept.keys { if (_kept[id]?.at ?? 0) < stale { _kept.drop(id) } }
     _kept[_last_id] = _Kept(sound, at, verdict?.call != none)
-    apply(Heard(Utterance(_last_id, said, at), verdict))
+    let id = _last_id
+    apply(Heard(Utterance(id, said, at), verdict))
+    // Fewer words in a follow-up can be the last of Sail's own voice.
+    if machine().phase.draft?.utterances?.last?.id == id && words(said).size >= own_words { _user_db = _level(sound) }
   }
   fn _start_of(sound: bytes, at: num) = at - seconds(sound) * 1000
 

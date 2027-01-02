@@ -17,7 +17,7 @@ type Thinking = Extract<Phase, { kind: 'thinking' }>;
 /** A spoken question has its answer read aloud as it streams in. */
 export function readingFor(state: State, turn: Turn): Reading | null {
 	return state.settings.speak && !turn.typed && !state.muted && turn.route === 'ask'
-		? { said: [], talk: null, hushed: false, paused: false, misses: 0 }
+		? { said: [], talk: null, hushed: false, paused: false, pausedAt: 0, misses: 0 }
 		: null;
 }
 
@@ -79,6 +79,7 @@ export function hushReading(state: State, phase: Thinking, released: number[]): 
 interface Over {
 	id: string;
 	paused: boolean;
+	pausedAt: number;
 	misses: number;
 	said: string;
 }
@@ -88,13 +89,16 @@ export function overable(state: State): Over | null {
 	if (!state.settings.talkOver || state.muted) return null;
 	if (phase.kind === 'talking') return phase;
 	if (phase.kind === 'thinking' && phase.reading?.talk && !phase.question) {
-		const { talk, paused, misses, said } = phase.reading;
-		return { id: talk, paused, misses, said: said.join(' ') };
+		const { talk, paused, pausedAt, misses, said } = phase.reading;
+		return { id: talk, paused, pausedAt, misses, said: said.join(' ') };
 	}
 	return null;
 }
 
-export function setOver(state: State, change: Partial<Pick<Over, 'paused' | 'misses'>>): State {
+export function setOver(
+	state: State,
+	change: Partial<Pick<Over, 'paused' | 'pausedAt' | 'misses'>>
+): State {
 	const { phase } = state;
 	if (phase.kind === 'talking') return { ...state, phase: { ...phase, ...change } };
 	if (phase.kind === 'thinking' && phase.reading) {

@@ -28,11 +28,12 @@ export interface MachineSettings {
 	/** Read the answer to a spoken request aloud. */
 	speak: boolean;
 	/**
-	 * What cuts the voice short besides "stop". On headphones any speech pauses it, and a request
-	 * said over it is the next one. With its echo removed on speakers, some of the voice still
-	 * reaches the microphone and is misheard as other words, so a request needs the name.
+	 * What cuts the voice short besides "stop". Speech pauses it, and a request said over it is the
+	 * next one. On headphones any words do. With its echo removed on speakers, some of the voice
+	 * still reaches the microphone and is misheard as other words. That ends when the voice pauses,
+	 * so without the name only speech that goes on after that counts.
 	 */
-	talkOver: 'words' | 'name' | null;
+	talkOver: 'words' | 'pastEcho' | null;
 	/** Keep what was said around Sail for two minutes, for a request such as "do this". */
 	recall: boolean;
 	unasked: Unasked;
@@ -102,6 +103,7 @@ export interface Reading {
 	hushed: boolean;
 	/** The user started talking over the voice. */
 	paused: boolean;
+	pausedAt: number;
 	/** Pauses that were Sail's own voice or noise. */
 	misses: number;
 }
@@ -129,6 +131,7 @@ export type Phase =
 			/** What Sail says, to tell its own voice in the microphone from the user. */
 			said: string;
 			paused: boolean;
+			pausedAt: number;
 			misses: number;
 	  };
 

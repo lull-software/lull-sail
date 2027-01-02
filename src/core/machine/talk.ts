@@ -8,7 +8,15 @@ export function talk(state: State, text: string, ctx: Ctx): Step & { id: string 
 		id,
 		state: {
 			...state,
-			phase: { kind: 'talking', id, conversation: null, said: text, paused: false, misses: 0 }
+			phase: {
+				kind: 'talking',
+				id,
+				conversation: null,
+				said: text,
+				paused: false,
+				pausedAt: 0,
+				misses: 0
+			}
 		},
 		effects: [{ type: 'speak', id, text, more: false, lang: languageOf(text) }]
 	};
