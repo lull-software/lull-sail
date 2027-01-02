@@ -1,0 +1,23 @@
+<style>
+  /* One of a few choices, or a small action in a setting. */
+  .voice { min-width: 0; padding: 10px 12px; border-radius: var(--radius); background: var(--surface); color: var(--mid); text-align: center; overflow-wrap: anywhere }
+  .voice:hover { background: var(--hover) }
+  .voice[aria-checked="true"] { background: var(--elevated); box-shadow: inset 0 -2px 0 var(--silver); color: var(--silver); font-weight: 500 }
+  .voice:disabled { background: var(--surface); opacity: 0.5 }
+  /* The ground that something is changed on. */
+  .editor { display: grid; grid-template-columns: minmax(0, 1fr); padding: 18px; border-radius: var(--radius); background: var(--surface) }
+  .editor .voice { background: var(--elevated) }
+  .editor .voice:hover, .editor .voice[aria-checked="true"] { background: var(--hover) }
+  .editor .voice:disabled { background: var(--elevated) }
+  /* Something that is there, with what can be done to it at its end. */
+  .item {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 0 4px 16px; border-radius: var(--radius); background: var(--surface);
+    overflow-wrap: anywhere;
+  }
+  /* No red: a problem is silver at weight 500. */
+  .wrong { color: var(--silver); font-weight: 500; overflow-wrap: anywhere }
+  .buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 8px }
+  .field { min-width: 0 }
+  .field:disabled { color: var(--silver) }
+  .field.area { height: auto; padding: 10px 14px; resize: none; field-sizing: content; overflow-wrap: anywhere }
+</style>

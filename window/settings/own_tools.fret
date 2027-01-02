@@ -1,0 +1,45 @@
+// The MCP servers the user added, as the window knows them: what came of starting them, and the ones that can still come back.
+use time
+use /client/sail { ask, sail }
+use /core/fields { object }
+use /core/protocol { CheckServers, SignIn, SignOut }
+use /core/servers/check { ServerCheck, check_of }
+use /core/servers/server { McpServer, undo_for }
+use ../view { view }
+use json { Json, Nothing }
+
+fn servers_patch(servers: [text: Json?]): Json = object(["tools": object(["servers": object(servers)])])
+
+type _Removed { server: McpServer, at: num }
+class OwnTools {
+  state checks: [text: ServerCheck] = [:]
+  /// With their keys, for Undo.
+  state _removed: [text: _Removed] = [:]
+  let removed = _removed.keys
+
+  /// Starts these, or the ones that are on.
+  fn check_all(servers: [text: McpServer]? = none) {
+    for name, one in ask(sail, CheckServers(servers)).things() { if let c = check_of(one) { checks[name] = c } }
+  }
+  fn check_one(name: text, server: McpServer): ServerCheck {
+    check_all([name: server])
+    checks[name] ?? fail "Sail did not say what came of it."
+  }
+  fn sign_in(name: text, server: McpServer) { ask(sail, SignIn(name, server)) }
+  fn sign_out(name: text) { start { try { ask(sail, SignOut(name)) } catch {} } }
+
+  fn remove(name: text, server: McpServer) {
+    if !view.configure(servers_patch([name: Nothing])) { return }
+    let at = time.clock()
+    _removed[name] = _Removed(server, at)
+    start {
+      sleep(undo_for)
+      if _removed[name]?.at == at { _removed.drop(name) }
+    }
+  }
+  fn undo(name: text) {
+    let was = _removed[name] ?? return
+    if view.configure(servers_patch([name: was.server.json])) { _removed.drop(name) }
+  }
+}
+let own_tools = OwnTools()

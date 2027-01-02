@@ -1,0 +1,84 @@
+// The steps of a command while somebody fills them in: what each kind is called, and what it starts with.
+use /core/fields { object }
+use /core/routines/routine { Does, Exercise, Music, Open, Reps, Request, RoutineStep, Say, Seconds, Volume, Wait }
+use json { Json, Nothing, Number, Words }
+
+type Kind {
+  /// As the config calls it.
+  does: text
+  label: text
+  /// What to do when it is not filled in right.
+  needs: text
+}
+let kinds = [
+  Kind("say", "Say", "write what Sail says"),
+  Kind("open", "Open app", "write the name of the app"),
+  Kind("music", "Music", "write the name of a vibe or a playlist"),
+  Kind("volume", "Volume", "use a whole number from 0 to 100"),
+  Kind("ask", "Ask", "write what you want to ask"),
+  Kind("wait", "Wait", "use whole seconds, from 1 to 3600"),
+  Kind("exercise", "Exercise", "give it a name, 1 to 20 sets, 1 to 500 reps or up to 3600 seconds, and at most 900 seconds of rest"),
+]
+
+/// A step as it is in its fields, so also one that is not right yet.
+class Draft {
+  id: int
+  kind: Kind
+  /// What Sail says or asks, or the name of the app, the music or the exercise.
+  state words = ""
+  /// The percent of the volume, the seconds of a wait, or what one set of an exercise takes.
+  state amount = ""
+  /// The amount of a set is in reps, not in seconds.
+  state reps = true
+  state sets = ""
+  state rest = ""
+
+  fn json: Json {
+    let out: [text: Json?] = ["do": Words(kind.does)]
+    match kind.does {
+      "say" => out["text"] = Words(words)
+      "open" => out["app"] = Words(words)
+      "music" => out["play"] = Words(words)
+      "ask" => out["request"] = Words(words)
+      "volume" => out["percent"] = _number(amount)
+      "wait" => out["seconds"] = _number(amount)
+      else => {
+        out["name"] = Words(words)
+        out["sets"] = _number(sets)
+        out["rest"] = _number(rest)
+        out[if reps { "reps" } else { "seconds" }] = _number(amount)
+      }
+    }
+    object(out)
+  }
+}
+fn _number(typed: text): Json = if let n = typed.trim.num { Number(n) } else { Nothing }
+
+var _last = 0
+fn new_draft(kind: Kind): Draft {
+  _last++
+  let d = Draft(_last, kind)
+  match kind.does {
+    "volume" => d.amount = "40"
+    "wait" => d.amount = "60"
+    "exercise" => { d.sets = "3"; d.amount = "10"; d.rest = "60" }
+    else => {}
+  }
+  d
+}
+fn draft_of(step: RoutineStep): Draft {
+  let d = new_draft(kinds.pick(k => k.does == step.json.words("do")) ?? fail "every step has a kind")
+  match step {
+    Say(words) => d.words = words
+    Request(words) => d.words = words
+    Wait(seconds) => d.amount = "{seconds}"
+    Does(act) => match act { Open(app) => d.words = app, Music(play) => d.words = play.word, Volume(percent) => d.amount = "{percent}" }
+    Exercise(name, sets, each, rest) => {
+      d.words = name
+      d.sets = "{sets}"
+      d.rest = "{rest}"
+      match each { Reps(n) => d.amount = "{n}", Seconds(n) => { d.reps = false; d.amount = "{n}" } }
+    }
+  }
+  d
+}

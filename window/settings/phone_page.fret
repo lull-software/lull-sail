@@ -1,0 +1,108 @@
+// Phones that may reach Sail: letting them, pairing one with a code, and removing it.
+use time
+use /cli/local { local_date }
+use /cli/qr { dark_path }
+use /client/sail { ask, sail }
+use /core/config { Config }
+use /core/fields { object }
+use /core/protocol { GetPhones, PairPhone, PairingInvite, Phone, RemovePhone, invite_of, phone_of }
+use /parts/press { Button }
+use ../styles
+use ../view { view }
+use ./check { Check }
+use ./section { Section }
+use json { Yes }
+
+state _phones: [Phone] = []
+fn _list { _phones = (try ask(sail, GetPhones) else return).list().map(phone_of).filter(p => p != none) }
+
+component PhonePage(config: Config) {
+  state invite: PairingInvite? = none
+  state expired = false
+  state removing = ""
+  let counted = "{sail.now?.paired} {sail.now?.connected}"
+  let problem = sail.now?.problems.pick(p => p.code == "phones") ?? none
+  let code = if let i = invite { dark_path(i.qr, border: 3) } else { none }
+  effect { if counted != "" { _list() } }
+  // A new phone used the code.
+  var known = _phones.size
+  effect {
+    if _phones.size > known { invite = none }
+    known = _phones.size
+  }
+  effect {
+    if let i = invite {
+      sleep(i.expires_at - time.now())
+      invite = none
+      expired = true
+    }
+  }
+  fn turn(on: bool) {
+    invite = none
+    view.configure(object(["phone": object(["enabled": Yes(on)])]))
+    _list()
+  }
+  fn pair { expired = false; sail.tries(() => { invite = invite_of(ask(sail, PairPhone)) }) }
+  fn remove(id: text) { removing = ""; sail.tries(() => { ask(sail, RemovePhone(id)); _list() }) }
+
+  <Section title="Phone">
+    <Check title="Let your phone reach Sail" about="Over your own Wi-Fi or Tailscale, encrypted, and only phones you pair here." checked={config.phone.enabled} onchange={turn} />
+    {#if problem != none}
+      <p class="warning" role="status">{problem.message}</p>
+    {:else if config.phone.enabled}
+      {#if invite != none && code != none}
+        <div class="pairing">
+          <svg width=220 height=220 viewBox="0 0 {code.size} {code.size}" role="img" aria-label="Pairing code">
+            <rect width={code.size} height={code.size} fill="#fff" /><path d={code.path} fill="#000" />
+          </svg>
+          <div class="by-hand">
+            <p>Scan this with Lull Sail on your phone.</p>
+            <div class="small">
+              <p class="dim">Or type the address</p>
+              {#each invite.hosts as host (host)}<p class="mono">{host}:{invite.port}</p>{/each}
+              <p class="dim then">and the code</p>
+              <p class="mono">{invite.code}</p>
+            </div>
+            <div class="cancel"><Button does={() => { invite = none }}>Cancel</Button></div>
+          </div>
+        </div>
+        {#if let command = invite.firewall}
+          <div class="small"><p>Your firewall may keep the phone out. Run this once in a terminal:</p><p class="mono">{command}</p></div>
+        {/if}
+      {:else}
+        {#if expired}<p class="small" role="status">That code is no longer valid.</p>{/if}
+        <div><Button main does={pair}>Pair a phone</Button></div>
+      {/if}
+    {/if}
+  </Section>
+  {#if !_phones.empty}
+    <Section title="Paired phones">
+      <div class="phones">
+        {#each _phones as p (p.id)}
+          <div class="phone">
+            {#if removing == p.id}
+              <span class="who">Remove {p.name}?</span>
+              <Button does={() => remove(p.id)}>Remove</Button>
+              <Button does={() => { removing = "" }}>Keep it</Button>
+            {:else}
+              <div class="who"><p>{p.name}</p><p class="dim small">{if p.connected { "Connected" } else { "Paired {local_date(p.added_at)}" }}</p></div>
+              <Button aria-label="Remove {p.name}" does={() => { removing = p.id }}>Remove</Button>
+            {/if}
+          </div>
+        {/each}
+      </div>
+    </Section>
+  {/if}
+  <style>
+    .warning { color: var(--silver); font-weight: 500 }
+    .pairing { display: flex; flex-wrap: wrap; gap: 24px }
+    svg { border-radius: var(--radius) }
+    .by-hand { flex: 1 1 220px; display: grid; align-content: start; gap: 12px }
+    .then { margin-top: 8px }
+    .mono { display: block; font-family: monospace; color: var(--silver) }
+    .cancel { margin-left: -16px }
+    .phones { display: grid; gap: 4px }
+    .phone { display: flex; align-items: center; gap: 4px; min-height: 48px }
+    .who { flex: 1; min-width: 0; overflow-wrap: anywhere }
+  </style>
+}

@@ -1,0 +1,194 @@
+// The Tools page of the settings: what each press asks of the daemon, adding a tool in every way there is, and taking one away.
+use tester { click, fill, pass, press, sees }
+use files
+use bus { Bus }
+use json
+use system
+use /client/sail { ask }
+use /window/opening { open as open_it }
+use /window/welcome_list { pick_file }
+use ./common/settings_page as page
+use ./common/settings_page { answer, answers, asked, begin, last }
+
+let opened: [text] = []
+fn _opened(what: text) { opened.add(what) }
+fn _picked: text? = "~/Notes/All tasks.md"
+fn _folder(title: text, from: text?, on: Bus?): text? = "/home/you/My Recipes"
+swap ask with answer
+swap open_it with _opened
+swap pick_file with _picked
+swap files.choose_folder with _folder
+
+let _web = `"type":"http","url":"http://ha.local/mcp","headers":{"Authorization":"Bearer made-up"},"enabled":true`
+let _lights = `{"tools":{"files":["~/a.md"],"sources":[{"for":"tasks","in":"~/a.md"}],"servers":{"lights":{${_web},"allow":["state"],"category":"home"}}}}`
+let _tools = `{"state":"ready","tools":[{"name":"state","reads":true},{"name":"turn_on","reads":false}]}`
+/// What comes of starting this server.
+fn _comes(name: text, check: text) { answers["checkServers"] = json.read(`{"${name}":${check}}`) }
+fn _saved(name: text, what: text) = `configure {"patch":{"tools":{"servers":{"${name}":{${what}}}}}}`
+/// What a new tool is saved with: it looks things up by itself, and asks before it changes something.
+fn _new(about = "") = `"enabled":true,"allow":["state"],"unasked":[],"category":"other","about":"${about}"`
+fn _add(with = "\{}") { begin("Tools", with); click("Add a tool") }
+let _paste = "Or paste what the page of another tool says"
+
+test "what Sail has is turned on and off" {
+  begin("Tools", "\{}")
+  for title, id in ["T3 Code": "t3", "Apps and sound": "desktop", "Lull Music": "music", "What was just said": "recall"] {
+    click(title)
+    check(last().starts(`configure {"patch":{"tools":{"${id}":`))
+  }
+  check(asked.size == 4)
+}
+test "a town is found and saved, and a town nobody knows is not" {
+  begin("Tools", "\{}")
+  click("Set town")
+  press("Enter")
+  check(asked.empty)
+  answers["towns"] = json.read("[]")
+  fill("Your town", " Nowhere ")
+  press("Enter")
+  check(last() == `towns {"name":"Nowhere"}` && sees("No town is called that."))
+  answers["towns"] = json.read(`["Antwerp, Belgium","Antwerp, Ohio"]`)
+  click("Find")
+  click("Antwerp, Belgium")
+  check(last() == `configure {"patch":{"tools":{"sources":[{"for":"weather","about":"","in":"Antwerp, Belgium"}]}}}` && !sees("Find"))
+  click("Remove Antwerp, Belgium")
+  check(last() == `configure {"patch":{"tools":{"sources":[]}}}`)
+}
+test "a file to look in is one Sail may read, and no longer when it is removed" {
+  begin("Tools", _lights)
+  click("Add, Tasks")
+  click("Pick a file")
+  fill("Only for one thing? Leave it empty for all.", "school")
+  press("Enter")
+  check(last() == `configure {"patch":{"tools":{"sources":[{"for":"tasks","about":"","in":"~/a.md"},{"for":"tasks","about":"school","in":"~/Notes/All tasks.md"}],"files":["~/a.md","~/Notes/All tasks.md"]}}}`)
+  // The first three are of the two places and of the tool.
+  click("Remove", 4)
+  check(last() == `configure {"patch":{"tools":{"files":["~/Notes/All tasks.md"],"sources":[{"for":"tasks","about":"school","in":"~/Notes/All tasks.md"}]}}}`)
+}
+test "a tool that wants a sign-in gets one, and is added" {
+  _comes("notion", _tools)
+  _add()
+  click("Notion")
+  let server = `"type":"http","url":"https://mcp.notion.com/mcp","headers":{}`
+  check(asked[0].starts(`checkServers {"servers":{"notion":{${server}`))
+  check(asked[1] == _saved("notion", `${server},${_new().replace("other", "notes")}`))
+  check(sees("Added. It looks things up without asking, and asks before it changes something."))
+  _comes("todoist", `{"state":"signIn"}`)
+  click("Add a tool")
+  click("Todoist")
+  check(asked.any(a => a.starts("signIn ")) && sees("The sign-in did not work. Try it again.") && sees("Use a key"))
+}
+test "a known tool gets its key, its address or its folder" {
+  _comes("github", _tools)
+  _add()
+  click("GitHub")
+  click("Make a key in your browser")
+  check(opened.size == 1 && opened[0].starts("https://github.com/"))
+  press("Enter")
+  check(asked.empty)
+  fill("Key", "made-up")
+  press("Enter")
+  check(last().has(`"Authorization":"Bearer made-up"`) && last().has(`"github"`) && !sees("made-up"))
+  _comes("home-assistant", _tools)
+  click("Add a tool")
+  click("Home Assistant")
+  fill("Address", "http://10.0.0.2:8123/api/mcp")
+  fill("Key", "made-up")
+  press("Enter")
+  check(last().has(`"url":"http://10.0.0.2:8123/api/mcp"`) && last().has(`"category":"home"`))
+  _comes("recipes", _tools)
+  click("Add a tool")
+  click("A folder")
+  check(last().has(`"/home/you/My Recipes"]`) && last().has(`"about":"the files in /home/you/My Recipes"`))
+}
+test "a link, a command and JSON are pasted" {
+  _comes("example", _tools)
+  _add()
+  fill(_paste, "\{ not whole")
+  check(sees("Sail cannot read this."))
+  fill(_paste, "https://mcp.example.com/mcp")
+  // The first two are of Tasks and Anything else.
+  click("Add", 3)
+  check(last() == _saved("example", `"type":"http","url":"https://mcp.example.com/mcp","headers":{},${_new()}`))
+  click("Add a tool")
+  fill(_paste, "claude mcp add books -- uvx book-mcp --lib <library>")
+  check(sees("First replace <library> in the text above with your own."))
+  fill(_paste, `{"mcpServers":{"maps":{"url":"https://maps.example/mcp"},"books":{"command":"uvx","args":["book-mcp"],"env":{"SHELF_KEY":""}}}}`)
+  click("books")
+  fill("Name", "example")
+  check(sees("You already have a tool with this name."))
+  fill("Name", "my books")
+  fill("SHELF_KEY", "made-up")
+  _comes("my-books", `{"state":"failed","reason":"It stopped right away"}`)
+  press("Enter")
+  check(sees("It stopped right away") && !last().starts("configure"))
+  _comes("my-books", _tools)
+  click("Try again")
+  check(last() == _saved("my-books", `"command":"uvx","args":["book-mcp"],"env":{"SHELF_KEY":"made-up"},${_new()}`))
+}
+test "a tool of another app comes with its key, which nobody can read" {
+  let claude = "{system.env("HOME") ?? fail "a test has a home"}/.claude.json"
+  files.write(claude, `{"mcpServers":{"books":{"command":"uvx","args":["book-mcp"],"env":{"SHELF_KEY":"made-up"}}}}`)
+  _comes("books", _tools)
+  _add()
+  check(!sees("books"))
+  click("Look in your other apps")
+  check(sees("Claude Code") && sees("uvx book-mcp") && !sees("made-up"))
+  click("Add books from Claude Code")
+  check(last() == _saved("books", `"command":"uvx","args":["book-mcp"],"env":{"SHELF_KEY":"made-up"},${_new()}`))
+  files.remove(claude)
+}
+test "a tool is changed, with what it may do for each one" {
+  _comes("lights", _tools)
+  begin("Tools", _lights)
+  click("lights")
+  check(last() == _saved("lights", `${_web.replace("true", "false")},"allow":["state"],"unasked":[],"category":"home","about":""`))
+  click("lights")
+  click("Change lights")
+  click("Files")
+  fill("In your own words", "  the lamps ")
+  fill("Key", "another")
+  check(!sees("Look things up without asking"))
+  click("Check it again")
+  click("Look things up without asking")
+  click("Choose for each one")
+  click("turn_on")
+  check(sees("It still asks when you leave out the name"))
+  click("Save")
+  check(last() == _saved("lights", `"type":"http","url":"http://ha.local/mcp","headers":{"Authorization":"another"},"enabled":true,"allow":[],"unasked":["turn_on"],"category":"files","about":"the lamps"`))
+}
+test "what a tool wants is said, and a sign-in that is stopped is forgotten" {
+  _comes("lights", `{"state":"failed","reason":"Nothing answers."}`)
+  begin("Tools", _lights)
+  check(sees("Does not work now. Nothing answers."))
+  _comes("lights", `{"state":"wantsKey"}`)
+  click("lights")
+  click("lights")
+  check(sees("Wants a key. Choose Change to fill it in."))
+  _comes("lights", `{"state":"signIn"}`)
+  click("Change lights")
+  check(sees("It wants you to sign in."))
+  page.slow = "signIn"
+  click("Sign in")
+  check(last().starts(`signIn {"name":"lights"`) && sees("This page goes on when you are done."))
+  click("Cancel")
+  check(last() == `signOut {"name":"lights"}`)
+}
+test "a tool that is removed can come back for five minutes, with its key" {
+  _comes("lights", _tools)
+  begin("Tools", _lights)
+  click("Remove lights")
+  check(last() == `configure {"patch":{"tools":{"servers":{"lights":null}}}}` && sees("Removed lights."))
+  pass(299000)
+  press("Enter")
+  check(last() == _saved("lights", `${_web},"allow":["state"],"unasked":[],"category":"home","about":""`) && !sees("Removed lights."))
+  press("Enter")
+  check(sees("In your own words"))
+  click("Cancel")
+  page.refused = "configure"
+  click("Remove lights")
+  check(sees("The disk is full.") && !sees("Removed lights."))
+  click("Remove lights")
+  pass(301000)
+  check(!sees("Removed lights.") && !sees("The disk is full."))
+}

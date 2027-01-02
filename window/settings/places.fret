@@ -1,0 +1,148 @@
+// Where Sail looks something up: a town for the weather, and a file, a tool or a web page for the rest.
+use /client/sail { ask, sail }
+use /core/config { Config }
+use /core/fields { all_words, object, texts }
+use /core/lookup/sources { Calendar, Email, Kind, Other, Source, Tasks, Weather, is_file, source_of, with_source }
+use /core/protocol { GetTowns }
+use /core/servers/categories { Calendar as CalendarServer, Category, Email as EmailServer, Other as OtherServer }
+use /parts/press { Button }
+use ../styles
+use ../view { view }
+use ../welcome_list { pick_file }
+use ./editing
+use ./section { Section }
+use json { Json, Many }
+
+type _Row {
+  kind: Kind
+  title: text
+  add: text
+  hint: text
+  example = ""
+  /// The servers that are found for it without a line here.
+  found: Category? = none
+}
+let _rows = [
+  _Row(Weather, "Weather", "Set town", "Set your town, and Sail tells you the weather by itself."),
+  _Row(Tasks, "Tasks", "Add", "Pick the file with your to-do list, and Sail reads you what is open.", "school"),
+  _Row(Email, "Email", "Add", "Connect your mail below, under Your own tools.", "work", EmailServer),
+  _Row(Calendar, "Calendar", "Add", "Connect your calendar below, under Your own tools.", "family", CalendarServer),
+  _Row(Other, "Anything else", "Add", "A file, a tool or a web page, and what you find there.", "the opening hours of my gym", OtherServer),
+]
+fn _label(s: Source) = if s.about == "" { s.place } else { "{s.about}: {s.place}" }
+/// What changes when Sail looks in these places. It may read a file among them.
+fn _patch(sources: [Source], files: [text]? = none): Json =
+  object(["tools": object(["sources": Many(sources.map(s => s.json)), "files": if let f = files { all_words(f) } else { none }])])
+
+component Places(config: Config) {
+  let sources = config.tools.sources
+  let servers = config.tools.servers.keys.filter(n => config.tools.servers[n]?.rules.enabled ?? false)
+  state open: Kind? = none
+  state about = ""
+  state place = ""
+  state towns: [text]? = none
+  state busy = false
+  let draft: Source? = if let k = open { Source(k, about.trim, place.trim) } else { none }
+  let ready = if let d = draft { try { source_of(d.json); true } else false } else { false }
+  /// What was typed, and not picked.
+  let page = if is_file(place) || config.tools.servers.has(place) { "" } else { place }
+
+  fn found(c: Category?) = servers.filter(n => c != none && config.tools.servers[n]?.rules.category == c)
+  fn begin(kind: Kind) { open = kind; about = ""; place = ""; towns = none }
+  fn save(s: Source) {
+    let may = config.tools.files
+    let files = if !is_file(s.place) { none } else if may.has(s.place) { may } else { may + [s.place] }
+    if view.configure(_patch(with_source(sources, s), files)) { open = none }
+  }
+  fn submit { if ready { save(draft ?? return) } }
+  fn pick { sail.tries(() => { if let file = pick_file() { place = file } }) }
+  fn find {
+    if place.trim == "" || busy { return }
+    busy = true
+    towns = none
+    sail.tries(() => { towns = texts(ask(sail, GetTowns(place.trim))) })
+    busy = false
+  }
+
+  <Section title="Where to look">
+    <p class="dim small">
+      Sail answers the time, the weather and your open tasks by itself, in English and without asking Claude. For the rest, it tells Claude where to look.
+    </p>
+    <div class="kinds">
+      {#each _rows as row}
+        {let mine = sources.filter(s => s.kind == row.kind)}
+        {let auto = found(row.found)}
+        {let in_server = row.kind == Email || row.kind == Calendar}
+        <div class="kind">
+          <div class="head">
+            <div>
+              <h3>{row.title}</h3>
+              {#if mine.empty}<p class="dim small">{if auto.empty { row.hint } else { "From {auto.join(" and ")}." }}</p>{/if}
+            </div>
+            {#if open != row.kind && !(row.kind == Weather && !mine.empty) && !(in_server && servers.empty)}
+              <Button aria-label="{row.add}, {row.title}" does={() => begin(row.kind)}>{row.add}</Button>
+            {/if}
+          </div>
+          {#each mine as s (_label(s))}
+            <div class="item">
+              <span>{_label(s)}</span>
+              <div class="does">
+                {#if row.kind == Weather && open != Weather}<Button does={() => begin(Weather)}>Change</Button>{/if}
+                <Button aria-label="Remove {_label(s)}" does={() => view.configure(_patch(sources.filter(o => o != s)))}>Remove</Button>
+              </div>
+            </div>
+          {/each}
+          {#if open == Weather && row.kind == Weather}
+            <form onsubmit={find()}>
+              <div class="line">
+                <input class="field" autofocus bind:value={place} oninput={towns = none} aria-label="Your town" placeholder="Your town" maxlength=80>
+                <Button solid idle={place.trim == ""} does={find}>Find</Button>
+                <Button does={() => { open = none }}>Cancel</Button>
+              </div>
+              {#if let some = towns}
+                {#if some.empty}<p class="small" role="status">No town is called that.</p>
+                {:else}
+                  <div class="towns" role="group" aria-label="Which one?">
+                    {#each some as town (town)}<Button solid does={() => save(Source(Weather, "", town))}>{town}</Button>{/each}
+                  </div>
+                {/if}
+              {/if}
+              <p class="dim small">The forecast comes from open-meteo.com, which gets the town.</p>
+            </form>
+          {:else if open == row.kind}
+            <form onsubmit={submit()}>
+              <div class="where" role="group" aria-label="Where">
+                <span class="small">Where</span>
+                <div class="line">
+                  {#if !in_server}<Button solid class="place" aria-pressed={is_file(place)} does={pick}>{if is_file(place) { place } else { "Pick a file" }}</Button>{/if}
+                  {#each servers as name (name)}<Button solid class="place" aria-pressed={place == name} does={() => { place = name }}>{name}</Button>{/each}
+                </div>
+                {#if row.kind == Other}
+                  <input class="field" value={page} oninput={e => { place = e.value }} aria-label="Address of a web page" placeholder="Or a web page: https://" maxlength=300>
+                {/if}
+              </div>
+              <label>
+                <span class="small">{if row.kind == Other { "What you find there" } else { "Only for one thing? Leave it empty for all." }}</span>
+                <input class="field" bind:value={about} placeholder="Such as {row.example}" maxlength=80>
+              </label>
+              <div class="line"><Button solid idle={!ready} does={submit}>Save</Button><Button does={() => { open = none }}>Cancel</Button></div>
+            </form>
+          {/if}
+        </div>
+      {/each}
+    </div>
+  </Section>
+  <style>
+    .kinds { display: grid; gap: 18px }
+    .kind, label { display: grid; gap: 6px }
+    .head { display: flex; align-items: center; justify-content: space-between; gap: 12px }
+    h3 { font-size: 15px; font-weight: 400; color: var(--silver) }
+    .does { display: flex; flex: none }
+    form { display: grid; gap: 12px; padding: 16px; border-radius: var(--radius); background: var(--surface) }
+    .where, .towns { display: grid; justify-items: start; gap: 8px }
+    .line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px }
+    .line input { flex: 1 1 200px; width: auto }
+    .place { height: auto; white-space: normal; min-height: 44px; overflow-wrap: anywhere }
+    .place[aria-pressed="true"] { background: var(--elevated); box-shadow: inset 0 0 0 1px var(--silver) }
+  </style>
+}

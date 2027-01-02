@@ -1,0 +1,54 @@
+// The Phone page of the settings: letting phones in, a code to pair one, and removing one.
+use tester { click, pass, sees }
+use json
+use time
+use /cli/local { local_date }
+use /client/sail { ask }
+use /core/protocol { Problem }
+use ./common/settings_page as page
+use ./common/settings_page { answer, answers, asked, begin, last }
+swap ask with answer
+
+let _on = `{"phone":{"enabled":true}}`
+fn _invite {
+  let ends = time.moment(2026, 12, 12, 17, 22)
+  answers["pairPhone"] = json.read(`{"code":"3SBH-9W64","qr":"lull-sail:3SBH","hosts":["192.168.1.20"],"port":47800,"expiresAt":${ends},"firewall":"sudo ufw allow 47800/tcp"}`)
+}
+test "phones are let in and kept out" {
+  begin("Phone", "\{}")
+  check(!sees("Pair a phone"))
+  click("Let your phone reach Sail")
+  check(asked[1] == `configure {"patch":{"phone":{"enabled":true}}}` && sees("Pair a phone"))
+  page.refused = "configure"
+  click("Let your phone reach Sail")
+  check(sees("The disk is full.") && sees("Pair a phone"))
+}
+test "a code is shown until it runs out or a phone used it" {
+  _invite()
+  begin("Phone", _on)
+  click("Pair a phone")
+  check(last() == "pairPhone null" && sees("192.168.1.20:47800") && sees("3SBH-9W64") && sees("sudo ufw allow 47800/tcp"))
+  click("Cancel")
+  check(!sees("3SBH-9W64") && !sees("no longer valid"))
+  click("Pair a phone")
+  pass(601000)
+  check(!sees("3SBH-9W64") && sees("That code is no longer valid."))
+  page.refused = "pairPhone"
+  click("Pair a phone")
+  check(sees("The disk is full.") && !sees("no longer valid"))
+}
+test "a phone goes only after a yes" {
+  answers["phones"] = json.read(`[{"id":"a","name":"Pixel","addedAt":0,"connected":true},{"id":"b","name":"Old phone","addedAt":1797000000000,"connected":false}]`)
+  begin("Phone", _on)
+  check(sees("Connected") && sees("Paired {local_date(1797000000000)}"))
+  click("Remove Old phone")
+  click("Keep it")
+  check(!asked.any(a => a.starts("removePhone")))
+  click("Remove Old phone")
+  click("Remove", 2)
+  check(asked.has(`removePhone {"id":"b"}`))
+}
+test "why phones cannot connect takes the place of the code" {
+  begin("Phone", _on, s => s.problems = [Problem("phones", "Another program uses port 47800.")])
+  check(sees("Another program uses port 47800.") && !sees("Pair a phone"))
+}

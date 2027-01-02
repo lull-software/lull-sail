@@ -9,6 +9,7 @@ import { EXAMPLES } from '../src/core/routines/examples.ts';
 import {
 	SAMPLE_SPEAKERS,
 	SAMPLE_WELCOME,
+	sampleCheck,
 	sampleHistory,
 	sampleStatus,
 	sampleTurn,
@@ -18,7 +19,7 @@ import {
 // Works the window the way app/scripts/screenshots.mjs works the Electron one. window-shots.sh starts it in a home of its own.
 
 const out = process.argv[2];
-const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'window-shots-'));
+const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'shots-'));
 const socket = path.join(scratch, 'run/daemon.sock');
 const SIZES = { desktop: [1100, 760], phone: [390, 844], narrow: [360, 760] };
 const [WIDE, HIGH] = SIZES.desktop;
@@ -30,13 +31,15 @@ fs.mkdirSync(bin);
 fs.writeFileSync(path.join(bin, 'lull-sail'), '#!/bin/sh\nexec sleep 3\n', { mode: 0o755 });
 
 let page;
-function open() {
+/** `picks` is the file or the folder that somebody chooses in this window. */
+function open(picks) {
 	const child = spawn(program, [], {
 		env: {
 			...process.env,
 			PATH: `${bin}:${process.env.PATH}`,
 			LULL_SAIL_SOCKET: socket,
-			FRET_STAGE: `${WIDE}x${HIGH}@2`
+			FRET_STAGE: `${WIDE}x${HIGH}@2`,
+			...(picks && { FRET_CHOOSE: picks })
 		},
 		stdio: ['pipe', 'pipe', 'inherit']
 	});
@@ -54,11 +57,11 @@ function open() {
 	};
 	page = { child, ended, say, all: async (what) => JSON.parse(await say(`all ${what}`)) };
 }
-async function reload() {
+async function reload(picks) {
 	await page.say('wait 50');
 	page.child.stdin.write('quit\n');
 	await page.ended;
-	open();
+	open(picks);
 }
 
 /** Looks again until it gives something. */
@@ -141,6 +144,24 @@ async function call(...what) {
 	await client.call(...what);
 	client.close();
 }
+/** What a method of the daemon answers. */
+async function answer(...what) {
+	const client = await connect(socket);
+	const found = await client.call(...what);
+	client.close();
+	return found;
+}
+/** Opens a page of the settings. */
+async function settings(name) {
+	if (!(await page.all('.settings')).length) await press('Settings');
+	await press(name, '.settings .way');
+}
+/** Made-up settings of another AI app, in the home of this story. */
+function otherApp(file, mcpServers) {
+	const at = path.join(process.env.HOME, file);
+	fs.mkdirSync(path.dirname(at), { recursive: true });
+	fs.writeFileSync(at, JSON.stringify({ mcpServers }));
+}
 let fake = null;
 const moon = sampleTurn('moon', 0, {
 	request: 'How far away is the moon?',
@@ -166,7 +187,6 @@ async function later() {
 }
 
 const full = { fullPage: true };
-const settings = (name) => press(name, '.settings .way');
 async function inSettings() {
 	await later();
 	fake.set({ phase: 'listening', route: null, turn: null });
@@ -619,6 +639,293 @@ const stories = {
 		});
 		await text('Needs attention');
 		await shot('download-failed');
+	},
+	async commands() {
+		await later();
+		const routines = async () => (await answer('config')).config.routines;
+		const whole = { fullPage: true };
+		await settings('Commands');
+		await shot('commands', whole);
+		await press("Do Let's get to work now");
+		await text('Step 1 of 4');
+		await shot('commands-running', whole);
+		await press('Stop');
+		await gone('Step 1 of 4');
+
+		await press("Change Let's get to work");
+		await shot('command-change', whole);
+		await fill('Name', 'Office');
+		await press('Move step 2 up');
+		await press('Remove step 3');
+		await press('Save');
+		await press('Change Office');
+		const { Office, ...left } = await routines();
+		assert.deepEqual(
+			Office.steps.map((s) => s.do),
+			['music', 'open', 'ask']
+		);
+		assert.deepEqual(Object.keys(left), ['Take a break']);
+		await press('Remove');
+		await text('Remove Office?');
+		await shot('command-remove', whole);
+		await press('Remove');
+		await gone('Office');
+
+		await press(/^Workout/);
+		await shot('command-example', whole);
+		await press('Save');
+		await until('Change Workout', async () => (await routines()).Workout);
+		assert.deepEqual((await routines()).Workout, EXAMPLES.Workout);
+
+		await press('Make a command');
+		await shot('command-new', whole);
+		await press('Save');
+		await text('Give it a name.');
+		await fill('Name', 'Every step');
+		await fill('Sentence 1', 'stop');
+		for (const kind of ['Say', 'Open app', 'Music', 'Volume', 'Ask', 'Wait', 'Exercise'])
+			await press(kind);
+		await press('Save');
+		await text('Sail needs "stop" itself');
+		await fill('Sentence 1', 'every step');
+		await press('Save');
+		await text('Step 1: write what Sail says.');
+		await shot('command-every-step', whole);
+		await press('Cancel');
+
+		await call('configure', { patch: { routines: { Workout: null, 'Take a break': null } } });
+		await reload();
+		await settings('Commands');
+		await text('Examples to start from');
+		await shot('commands-none', whole);
+	},
+	async tools() {
+		await later();
+		const whole = { fullPage: true };
+		const tools = async () => (await answer('config')).config.tools;
+		const picked = path.join(scratch, 'All tasks.md');
+		fs.writeFileSync(picked, '- [ ] Call the plumber\n');
+		await reload(picked);
+		await settings('Tools');
+		await shot('settings-tools', whole);
+
+		// Where Sail looks something up: a town, a file, a server or a page.
+		await shot('places-none');
+		await press('Set town, Weather');
+		await fill('Your town', 'Nowhere');
+		await press('Find');
+		await text('No town is called that');
+		await fill('Your town', 'Antwerp');
+		await press('Find');
+		await text('Antwerp, Ohio, United States');
+		await shot('places-town');
+		await press('Antwerp, Flanders, Belgium');
+		await press('Add, Tasks');
+		await press('Pick a file');
+		await shot('places-tasks');
+		await press('Save');
+		await press('Add, Anything else');
+		await fill('What you find there', 'the opening hours of my gym');
+		await fill('Address of a web page', 'https://gym.example/hours');
+		await shot('places-other');
+		await press('Save');
+		await until('the gym', async () => (await tools()).sources.length === 3);
+		assert.deepEqual(
+			(await tools()).sources.map((s) => s.for),
+			['weather', 'tasks', 'other']
+		);
+		await shot('places', whole);
+
+		await press(/^mail/, '[role="checkbox"]');
+		await until('mail is off', async () => !(await tools()).servers.mail.enabled);
+		fake.setCheck('mail', { state: 'signIn' });
+		fake.setCheck('home-assistant', {
+			state: 'failed',
+			reason: 'Nothing answers at homeassistant.local:8123.'
+		});
+		await press(/^mail/, '[role="checkbox"]');
+		await text('Does not work now');
+		await text('Wants you to sign in');
+		await shot('settings-tools-broken', whole);
+
+		// Adding a known tool: one click, and a sign-in in the browser.
+		await press('Add a tool');
+		await shot('add-tool', whole);
+		fake.setCheck('notion', { state: 'signIn' });
+		const release = fake.holdChecks();
+		await press(/^Notion/);
+		await text('Connecting to mcp.notion.com');
+		await shot('add-tool-connecting', whole);
+		release();
+		await text('Sign in in your browser, and Sail adds it');
+		await shot('add-tool-signing-in', whole);
+		fake.finishSignIn();
+		await text('Added. It looks things up without asking, and asks');
+		await shot('add-tool-added', whole);
+		assert.deepEqual((await tools()).servers.notion, {
+			type: 'http',
+			url: 'https://mcp.notion.com/mcp',
+			headers: {},
+			enabled: true,
+			allow: ['search_pages', 'read_page'],
+			unasked: [],
+			category: 'notes',
+			about: ''
+		});
+
+		// Known tools that want a key, an address or a folder.
+		await press('Add a tool');
+		await press(/^GitHub/);
+		await shot('add-tool-github', whole);
+		await fill('Key', 'made-up');
+		fake.setCheck('github', { state: 'failed', reason: 'It did not accept the key.' });
+		await press('Add');
+		await text('It did not accept the key');
+		await shot('add-tool-key-refused', whole);
+		await press('Cancel');
+		await press('Remove home-assistant');
+		await text('Removed home-assistant');
+		await press('Add a tool');
+		await press(/^Home Assistant/);
+		await shot('add-tool-home-assistant', whole);
+		fake.setCheck('home-assistant', sampleCheck('home-assistant'));
+		await fill('Key', 'made-up');
+		await press('Add');
+		await gone('Removed home-assistant');
+		await reload('/home/you/Recipes');
+		await settings('Tools');
+		await press('Add a tool');
+		await press(/^A folder/);
+		await until('recipes', async () => (await tools()).servers.recipes);
+		const { recipes } = (await tools()).servers;
+		assert.equal(recipes.args.at(-1), '/home/you/Recipes');
+		assert.equal(recipes.about, 'the files in /home/you/Recipes');
+
+		// Taking over a tool from another app, with its key.
+		await press('Add a tool');
+		await press('Look in your other apps');
+		await text('Found no tools in Claude Code');
+		await shot('add-tool-no-others', whole);
+		await press('Cancel');
+		const notionThere = { type: 'http', url: 'https://mcp.notion.com/mcp' };
+		otherApp('.claude.json', {
+			notion: notionThere,
+			sentry: {
+				type: 'http',
+				url: 'https://mcp.sentry.dev/mcp',
+				headers: { Authorization: 'Bearer ${SENTRY_TOKEN}' }
+			},
+			books: {
+				command: 'uvx',
+				args: ['book-shelf-mcp', '--library', '/home/you/Books'],
+				env: { SHELF_KEY: 'made-up' }
+			}
+		});
+		otherApp('.gemini/settings.json', { notion: notionThere });
+		await press('Add a tool');
+		await press('Look in your other apps');
+		await text('Tools in your other apps');
+		assert.ok(!(await reads('made-up')));
+		await shot('add-tool-others', whole);
+		await press('Add sentry from Claude Code');
+		await text('Key');
+		await shot('add-tool-other-key', whole);
+		await press('Cancel');
+		await press('Add a tool');
+		await press('Look in your other apps');
+		await press('Add books from Claude Code');
+		await until('books', async () => (await tools()).servers.books);
+		assert.deepEqual((await tools()).servers.books.env, { SHELF_KEY: 'made-up' });
+		await press('Remove books');
+		await text('Removed books');
+
+		// Pasting what the page of another tool says.
+		const paste = 'Or paste what the page of another tool says';
+		await press('Add a tool');
+		await fill(paste, '{ "mcpServers": { "weather": {');
+		await text('Sail cannot read this');
+		await shot('add-tool-unreadable', whole);
+		const weather = {
+			command: 'npx',
+			args: ['-y', 'weather-mcp'],
+			env: { WEATHER_API_KEY: '<your key>' }
+		};
+		await fill(paste, JSON.stringify({ mcpServers: { weather } }, null, 2));
+		await text('WEATHER_API_KEY');
+		await shot('add-tool-pasted', whole);
+		fake.setCheck('weather', {
+			state: 'failed',
+			reason: 'It stopped right away: WEATHER_API_KEY is not set'
+		});
+		await press('Add');
+		await text('It stopped right away');
+		await shot('add-tool-failed', whole);
+		await fill(paste, 'https://mcp.example.com/mcp');
+		fake.setCheck('example', { state: 'wantsKey' });
+		await press('Add');
+		await text('It wants a key.');
+		await shot('add-tool-wants-key', whole);
+		await press('Cancel');
+
+		fake.setCheck('home-assistant', {
+			state: 'failed',
+			reason: 'Nothing answers at homeassistant.local:8123.'
+		});
+		await press('Change home-assistant');
+		await text('Nothing answers at');
+		fake.setCheck('home-assistant', sampleCheck('home-assistant'));
+		await press('Check it again');
+		await text('set_temperature');
+		await shot('change-tool', whole);
+		await press('Choose for each one');
+		await press('set_temperature', '[role="checkbox"]');
+		await text('It still asks after Claude read a web page');
+		await shot('change-tool-each', whole);
+		await press('Cancel');
+
+		// Removing takes one click, and Undo brings back the key.
+		const before = (await tools()).servers['home-assistant'];
+		await press('Remove home-assistant');
+		await text('Removed home-assistant');
+		assert.equal(JSON.parse(await page.say('active')).text.trim(), 'Undo');
+		await shot('remove-tool', whole);
+		await page.say('key Enter 0');
+		await gone('Removed home-assistant');
+		assert.deepEqual((await tools()).servers['home-assistant'], before);
+		assert.equal(before.headers.Authorization, 'Bearer made-up');
+	},
+	async phone() {
+		await later();
+		const whole = { fullPage: true };
+		await settings('Phone');
+		await shot('settings-phone-off');
+		await press(/^Let your phone/, '[role="checkbox"]');
+		await press('Pair a phone');
+		await text('Scan this with Lull Sail');
+		await shot('settings-phone-pairing', whole);
+		const added = Date.now() - 86_400_000;
+		fake.setPhones([
+			{ id: 'a', name: 'Pixel 9 Pro', addedAt: added, connected: true },
+			{ id: 'b', name: 'Old phone', addedAt: added, connected: false }
+		]);
+		await text('Paired phones');
+		await gone('Scan this with Lull Sail');
+		await press('Remove Old phone');
+		await text('Remove Old phone?');
+		await shot('settings-phone-paired', whole);
+		await press('Remove');
+		await gone('Old phone');
+		fake.set({
+			problems: [
+				{
+					code: 'phones',
+					message:
+						'Phones cannot connect: another program uses port 47800. Pick another in phone.port.'
+				}
+			]
+		});
+		await text('another program uses port');
+		await shot('settings-phone-problem', whole);
 	}
 };
 

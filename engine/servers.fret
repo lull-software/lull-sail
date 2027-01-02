@@ -136,7 +136,7 @@ fn _tool(tool: Json): ServerTool {
 }
 fn _web_check(url: text, has_key: bool, error: text): ServerCheck {
   if _wants_key.fits(error) || _unknown_app.fits(error) { return if has_key { Broken("It did not accept the key.") } else { WantsKey } }
-  let host = _host(url)
+  let host = site_of(url)
   if error == "" || _no_answer.fits(error) { return Broken("Nothing answers at {host}.") }
   Broken("{host} answered with an error: {error.cut(0, 200)}")
 }
@@ -144,14 +144,14 @@ fn _web_check(url: text, has_key: bool, error: text): ServerCheck {
 let _before_host = pattern(`^https?://([^/?#\\\\]*@)?`)
 let _after_host = pattern(`[/?#\\\\][\\s\\S]*$`)
 /// The name of the site in an address, with the port when it is not the usual one.
-fn _host(url: text): text {
+fn site_of(url: text): text {
   let host = _after_host.replace(_before_host.replace(url, hit => ""), hit => "").lower
   let usual = if url.starts("https:") { ":443" } else { ":80" }
   if host.ends(usual) { host.cut(0, -usual.size) } else { host }
 }
 let _this_computer = pattern(`^(localhost|127\\.[\\d.]+|\\[::1\\])(:\\d+)?$`)
 /// Claude Code signs in over https only, or on this computer itself.
-fn _can_sign_in(url: text) = url.starts("https:") || _this_computer.fits(_host(url))
+fn _can_sign_in(url: text) = url.starts("https:") || _this_computer.fits(site_of(url))
 
 class _SigningIn {
   name: text

@@ -1,0 +1,45 @@
+// What Sail may use when it answers: where to look, its tools, the user's own ones, and the files it may read.
+use /core/config { Config }
+use /core/fields { all_words, object }
+use /core/types { Claude }
+use /parts/press { Button }
+use ../styles
+use ../view { view }
+use ./check { Check }
+use ./editing
+use ./places { Places }
+use ./section { Section }
+use ./servers { Servers }
+use json { Many, Yes }
+
+component ToolsPage(config: Config) {
+  let t = config.tools
+  /// Sail may no longer read it, so it is no place to look either.
+  fn forget(file: text) {
+    view.configure(object(["tools": object([
+      "files": all_words(t.files.filter(f => f != file)), "sources": Many(t.sources.filter(s => s.place != file).map(s => s.json)),
+    ])]))
+  }
+  {#snippet tool(id: text, title: text, about: text, on: bool)}
+    <Check {title} {about} checked={on} onchange={on => view.configure(object(["tools": object([id: Yes(on)])]))} />
+  {/snippet}
+
+  <Places {config} />
+  <Section title="Tools">
+    {tool("t3", "T3 Code", "Sees your T3 Code projects and threads, and starts a thread or sends a message when you ask. After a web page, an email or music in the same conversation, it asks you first.", t.t3)}
+    {tool("desktop", "Apps and sound", "Opens apps and sets the volume when you ask. Claude asks you first after a web page, an email or music in the same conversation.", t.desktop)}
+    {tool("music", "Lull Music", "Plays your vibes and playlists, pauses, skips and says what plays, without asking first. Needs the Lull Music app on this computer.", t.music)}
+    {tool("recall", "What was just said", "Lets you say \"Sail, do this\" right after you talked about something. Sail keeps the words of the last two minutes in memory, also those of people near you. Claude gets them only when your request needs them, and then asks before it changes something.", t.recall)}
+    {#if config.provider != Claude}<p class="small">Only Claude can use tools when it answers.</p>{/if}
+  </Section>
+  <Servers />
+  <Section title="Files it may read">
+    <div class="files">
+      {#each t.files as file (file)}
+        <div class="item"><span>{file}</span><Button aria-label="Remove {file}" does={() => forget(file)}>Remove</Button></div>
+      {/each}
+      <p class="dim small">Ask Sail about a Markdown or text file, such as your todo list. It asks before it reads a new one.</p>
+    </div>
+  </Section>
+  <style> .files { display: grid; gap: 4px } </style>
+}

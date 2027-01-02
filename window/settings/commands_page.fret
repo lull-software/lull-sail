@@ -1,0 +1,84 @@
+// The user's own commands: what they say, what Sail then does, and examples to start from.
+use /client/sail { sail }
+use /core/config { Config }
+use /core/fields { object }
+use /core/protocol { RunRoutine }
+use /core/routines/beats { step_label }
+use /core/routines/examples { examples }
+use /core/routines/routine { OwnCommand }
+use /core/types { Claude }
+use /parts/press { Button }
+use ../running { Running }
+use ../styles
+use ../view { view }
+use ../width { columns, up_to }
+use ./check { Check }
+use ./command_editor { CommandEditor }
+use ./editing
+use ./section { Section }
+
+fn _said(c: OwnCommand) = if c.phrases.empty { "Starts only from here" } else { c.phrases.map(p => "\"{p}\"").join(" or ") }
+let _shown = 4
+fn _short(c: OwnCommand): text {
+  let more = c.steps.size - _shown
+  let first = c.steps.cut(0, if more == 1 { _shown + 1 } else { _shown }).map(step_label)
+  (first + if more > 1 { ["{more} more steps"] } else { [] }).join(" · ")
+}
+
+/// What is in the editor. `saved` is the name of the command it changes, or none for a new one.
+type _Editing { saved: text?, name: text, command: OwnCommand }
+
+component CommandsPage(config: Config) {
+  state editing: _Editing? = none
+  let free = examples.keys.filter(name => !config.routines.has(name))
+  fn close { editing = none }
+  fn turn(name: text, c: OwnCommand, on: bool) { view.configure(object(["routines": object([name: OwnCommand(on, c.phrases, c.steps).json])])) }
+
+  <Section title="Your own commands">
+    <p class="dim small">
+      Say a sentence of your own and Sail does what you chose.{if config.provider == Claude {
+        " You can also ask for one: \"Hey {sail.now?.name ?? "Sail"}, make a command for when I start work\"."
+      }}
+    </p>
+    {#if let r = sail.now?.routine}<Running {r} />{/if}
+    {#each config.routines.keys as name (name)}
+      {#if let e = editing}{#if e.saved == name}<CommandEditor saved={name} {name} command={e.command} done={close} />{/if}{/if}
+      {#if let c = config.routines[name]}{#if editing?.saved != name}
+        <div class="command" class:narrow={up_to(640)}>
+          <Check title={name} about={_said(c)} checked={c.enabled} onchange={on => turn(name, c, on)}><span class="dim small">{_short(c)}</span></Check>
+          <div class="does">
+            <Button aria-label="Do {name} now" title="Does every step for real" idle={sail.now?.routine != none} does={() => sail.does(RunRoutine(name))}>Do it now</Button>
+            <Button aria-label="Change {name}" does={() => { editing = _Editing(name, name, c) }}>Change</Button>
+          </div>
+        </div>
+      {/if}{/if}
+    {/each}
+    {#if let e = editing}{#if e.saved == none}<CommandEditor saved={none} name={e.name} command={e.command} done={close} />{/if}{/if}
+    {#if editing == none || editing?.saved != none}
+      <div><button class="voice" type="button" onclick={() => { editing = _Editing(none, "", OwnCommand(true, [], [])) }}>Make a command</button></div>
+    {/if}
+  </Section>
+
+  {#if !free.empty && editing == none}
+    <Section title="Examples to start from">
+      <p class="dim small">Pick one and change it. Nothing is saved until you choose Save.</p>
+      <div class="examples" style:grid-template-columns={columns(240, 8)}>
+        {#each free as name (name)}{#if let c = examples[name]}
+          <button type="button" class="voice example" onclick={() => { editing = _Editing(none, name, c) }}>
+            <span class="name">{name}</span><span class="dim small">{_said(c)}</span><span class="dim small">{_short(c)}</span>
+          </button>
+        {/if}{/each}
+      </div>
+    </Section>
+  {/if}
+  <style>
+    .command { display: flex; align-items: flex-start; justify-content: space-between; gap: 4px 12px }
+    .does { display: flex; flex: none; margin-top: -6px }
+    .narrow { flex-direction: column }
+    /* Below the words, in line with them. */
+    .narrow .does { margin: 0 0 0 14px }
+    .examples { display: grid; gap: 8px }
+    .example { text-align: left; display: flex; flex-direction: column; gap: 2px; padding: 12px 16px }
+    .name { color: var(--silver) }
+  </style>
+}

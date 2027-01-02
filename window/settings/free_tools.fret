@@ -1,0 +1,46 @@
+// What a tool may do without asking: per kind, and for each one apart.
+use /core/servers/categories { Category, own_words }
+use /core/servers/check { ServerTool }
+use ../styles
+use ./check { Check }
+
+type _Group { label: text, tools: [ServerTool] }
+
+/// `allow` are the ones that only look things up, and `unasked` the ones that change something.
+component FreeTools(tools: [ServerTool], category: Category, bind allow: [text], bind unasked: [text]) {
+  state each_one = false
+  let groups = [
+    _Group("Look things up without asking", tools.filter(t => t.reads)), _Group("Change things without asking", tools.filter(t => !t.reads)),
+  ].filter(g => !g.tools.empty)
+  let free = (t: ServerTool) => allow.has(t.name) || unasked.has(t.name)
+  fn set_free(which: [ServerTool], on: bool) {
+    let others = (list: [text]) => list.filter(n => !which.any(t => t.name == n))
+    let added = (reads: bool) => if on { which.filter(t => t.reads == reads).map(t => t.name) } else { [] }
+    allow = others(allow) + added(true)
+    unasked = others(unasked) + added(false)
+  }
+  <div class="free">
+    {#each groups as g (g.label)}
+      {let all = g.tools.all(free)}
+      <Check title={g.label} about={g.tools.map(t => t.name).join(", ")} checked={all} some={!all && g.tools.any(free)} onchange={on => set_free(g.tools, on)} />
+    {/each}
+    {#if tools.any(t => !t.reads && free(t))}
+      <p class="dim small">{if own_words(category) { "It still asks after Claude read a web page or an email in the same conversation." } else {
+        "It still asks when you leave out the name, and after Claude read something other people wrote, such as a web page or an email."
+      }}</p>
+    {/if}
+    {#if tools.size > 1}
+      <div class="each">
+        <button type="button" class="more small" aria-expanded={each_one} onclick={each_one = !each_one}><span class="mark" class:open={each_one}></span>Choose for each one</button>
+        {#if each_one}{#each tools as t (t.name)}<Check title={t.name} checked={free(t)} onchange={on => set_free([t], on)} />{/each}{/if}
+      </div>
+    {/if}
+  </div>
+  <style>
+    .free { display: grid; gap: 12px }
+    .each { display: grid }
+    .more { display: flex; align-items: center; gap: 3px; margin-bottom: 4px; padding: 6px 0; color: var(--soft) }
+    .mark { width: 8px; height: 9px; background: var(--soft); clip-path: polygon(0 0, 100% 50%, 0 100%) }
+    .open { clip-path: polygon(0 10%, 100% 10%, 50% 90%) }
+  </style>
+}

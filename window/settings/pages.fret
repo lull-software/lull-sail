@@ -1,2 +1,2 @@
 // The pages of the settings, in the order they are listed. `settings.fret` has what is on each.
-let pages = ["Answers", "Welcome", "Listening", "Voice", "Sound", "History", "Status"]
+let pages = ["Answers", "Welcome", "Commands", "Listening", "Voice", "Sound", "Tools", "Phone", "History", "Status"]
