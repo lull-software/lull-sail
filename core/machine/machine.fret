@@ -22,6 +22,8 @@ use ./timers { hush_ring, ring, rings, set_alarm, set_timer, steer_timer, stop_r
 
 /// Speech that started gets this long to be written down before the end of a wait may end the request.
 let _hearing = 20000
+/// Who starts to speak again this soon after a request went out goes on with it.
+let _second_thoughts = 4000
 /// After this many pauses for its own voice, an answer no longer pauses: the echo is not removed.
 let _most_misses = 2
 /// On speakers, this many words that end this long after the voice paused are the user's. It counts the half second without speech that ends an
@@ -51,6 +53,10 @@ fn step(s: State, event: Event, now: num): [Effect] {
 fn _take(s: State, event: Event) {
   if !_take_early(s, event) { _handle(s, event) }
   go_on(s)
+  if s.phase.work?.draft == none {
+    s.release(s.kept)
+    s.kept = []
+  }
 }
 
 fn _handle(s: State, event: Event) {
@@ -151,7 +157,8 @@ fn _speech_starts(s: State) {
   }
   match s.phase {
     // Hold off sending while the user is still talking, but never past the longest request.
-    Capturing(draft) => s.tell(Wake(CaptureEnd, min(s.now + _hearing, draft.started_at + s.settings.max_capture)))
+    Capturing(draft) => _hold_off(s, draft)
+    Thinking(work) => _take_back(s, work)
     FollowUp(conversation, route, until) => {
       let at = max(until, s.now + _hearing)
       s.phase = FollowUp(conversation, route, at)
@@ -159,6 +166,22 @@ fn _speech_starts(s: State) {
     }
     else => {}
   }
+}
+
+fn _hold_off(s: State, draft: Draft) { s.tell(Wake(CaptureEnd, min(s.now + _hearing, draft.started_at + s.settings.max_capture))) }
+/// The user was not done after all. The answer goes on meanwhile, and it counts when nothing more is said.
+fn _take_back(s: State, work: Work) {
+  let draft = work.draft ?? return
+  let run = draft.early ?? return
+  if work.reading?.talk != none || s.now - work.sent_at > _second_thoughts { return }
+  run.turn = work.turn
+  run.reply = work.turn.reply
+  run.session = work.session
+  run.read = work.read
+  run.held = []
+  s.kept = []
+  s.phase = Capturing(draft)
+  _hold_off(s, draft)
 }
 
 /// What a routine says is no conversation, so talk over it is only for Sail with the name.
@@ -379,7 +402,7 @@ fn _take_early(s: State, event: Event): bool {
     ReplyFailed(turn, why) => if mine(turn) { run.held.add(event) } else { return false }
     Transcribed(turn, said) => if mine(turn) { run.turn = run.turn.with_request(said) } else { return false }
     ToolUsed(turn, name) => if mine(turn) { run.read = _read_more(s, run.read, name) } else { return false }
-    Quick(turn) => if mine(turn) { _commit(s, draft, run, draft.unnamed) } else { return false }
+    Quick(turn) => if mine(turn) { _commit(s, draft, run, true) } else { return false }
     ReplyGrows(turn, reply, session) => if mine(turn) { _grow_early(s, run, reply, session) } else { return false }
     else => return false
   }
@@ -397,11 +420,14 @@ fn _grow_early(s: State, run: Early, reply: text, session: text?) {
   s.tell(Prepare(new, language_of(reply, language_of(run.turn.request ?? run.turn.heard))))
 }
 /// The user is done: what the provider did meanwhile counts now.
-fn _commit(s: State, draft: Draft, run: Early, no_follow_up = false) {
-  s.phase = Thinking(Work(run.turn, reading: reading_for(s, run.turn), session: run.session, read: run.read, no_follow_up: no_follow_up))
+fn _commit(s: State, draft: Draft, run: Early, quick = false) {
+  let work = Work(run.turn, reading: reading_for(s, run.turn), session: run.session, read: run.read, no_follow_up: quick && draft.unnamed)
+  // Without the name, what is said next may well be for someone else.
+  if !quick && !draft.unnamed { work.draft = draft; work.sent_at = s.now }
+  s.phase = Thinking(work)
   s.last_turn = run.turn
   s.tell(NoWake(CaptureEnd))
-  s.release(draft.utterances.map(u => u.id))
+  s.kept = draft.utterances.map(u => u.id)
   if run.reply != "" { _take(s, ReplyGrows(run.turn.id, run.reply, run.session)) }
   for event in run.held { _take(s, event) }
 }

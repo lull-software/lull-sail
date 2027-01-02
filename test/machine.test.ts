@@ -8,6 +8,7 @@ import {
 	type State
 } from '../src/core/machine/state.ts';
 import { listensForWords, step } from '../src/core/machine/machine.ts';
+import { patience } from '../src/core/patience.ts';
 import { wakeWords } from '../src/core/wake-name.ts';
 import type { GateVerdict } from '../src/core/types.ts';
 import { DEFAULT_CONFIG, parseConfig } from '../src/core/config.ts';
@@ -730,6 +731,69 @@ describe('asking at the first pause', () => {
 		expect(said.state.conversations.ask?.sessionId).toBe('s1');
 	});
 
+	it('waits longer for somebody who tells something, pauses halfway or paused before', () => {
+		const waits = (...said: string[]) => patience(said, settings.wake);
+		for (const one of ['Hey Sail, what is the capital of Australia?', 'Sail, tell me about it.'])
+			expect(waits(one)).toBe(1);
+		for (const one of [
+			'Hey Sale, my back is hurting a lot. I slipped.',
+			'Hé Sail, ik heb hoofdpijn.'
+		])
+			expect(waits(one)).toBe(2);
+		for (const one of ['Hey Sail, write an email to Bob and', 'Zeg Sail, bel mij omdat'])
+			expect(waits(one)).toBe(3);
+		expect(waits('Hey Sail', 'tell me about penguins.')).toBe(1);
+		expect(waits('Hey Sail, tell me about penguins.', 'And whales.')).toBe(2);
+		expect(waits('Hey Sail, I was at the market.', 'What is in season?')).toBe(1);
+	});
+
+	describe('who goes on after the request went out', () => {
+		const speech: [number, Event] = [4000, { type: 'speechStart' }];
+		const sent = (...events: [number, Event][]) =>
+			run([
+				[0, heard('hey sail my back is hurting a lot', ask)],
+				delta(600, 'Canberra is the capital of Australia.'),
+				[2800, { type: 'timeout', timer: 'capture' }],
+				...events
+			]).state;
+
+		it('takes the request back before Sail says anything', () => {
+			const back = run([speech], sent());
+			expect(back.effects).toEqual([{ type: 'timer', timer: 'capture', at: 24_000 }]);
+			const more = run([[6000, heard('I think I slipped')]], back.state, 'more');
+			expect(more.effects).toContainEqual({ type: 'abort', turnId: 'id1' });
+			expect(more.effects.map((e) => e.type)).not.toContain('finished');
+			expect(runEffect(more.effects)).toMatchObject({
+				turn: { heard: 'hey sail my back is hurting a lot I think I slipped' },
+				utteranceIds: [uid - 1, uid],
+				resume: 's1'
+			});
+		});
+
+		it('gives the answer after all when nothing more was said', () => {
+			const reply: Event = { type: 'replyDone', turnId: 'id1', text: full, sessionId: 's1' };
+			const before = sent();
+			const nothing = run([speech, [4200, reply], [5000, heard('')]], before);
+			expect(nothing.effects.map((e) => e.type)).toEqual(['timer', 'timer', 'release']);
+			const done = run([[7000, { type: 'timeout', timer: 'capture' }]], nothing.state);
+			expect(done.state.lastTurn).toMatchObject({ reply: full, status: 'done' });
+			expect(done.effects).toContainEqual({ type: 'release', utteranceIds: [uid - 1] });
+		});
+
+		it('does not take it back later, or once a tool did something', () => {
+			const late = run([[7000, { type: 'speechStart' }]], sent());
+			const tool = 'mcp__lull__t3_start_thread';
+			const acted = run(
+				[speech],
+				sent([3000, { type: 'ask', id: 'q1', title: '', detail: '', tool }])
+			);
+			for (const s of [late, acted]) {
+				expect(s.effects).toEqual([]);
+				expect(s.state.phase.kind).toBe('thinking');
+			}
+		});
+	});
+
 	it('starts again with the whole request when the user goes on', () => {
 		const first = run([
 			[0, heard('hey sail what is the capital of', ask)],
@@ -747,7 +811,7 @@ describe('asking at the first pause', () => {
 		const before = run([[0, heard('hey sail what is the capital of', ask)]]);
 		const quick = run([[900, heard('australia')]], before.state, 'quick');
 		expect(runEffect(quick.effects)?.resume).toBeNull();
-		expect(again.effects).toContainEqual({ type: 'timer', timer: 'capture', at: 2700 });
+		expect(again.effects).toContainEqual({ type: 'timer', timer: 'capture', at: 3900 });
 
 		const late = run(
 			[

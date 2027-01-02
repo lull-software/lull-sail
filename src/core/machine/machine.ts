@@ -62,6 +62,8 @@ import {
 
 /** Speech that started gets this long to be transcribed before a timer may end the capture. */
 const HEARD_WAIT_MS = 20_000;
+/** Who starts to speak again this soon after a request went out goes on with it. */
+const SECOND_THOUGHTS_MS = 4_000;
 /** After this many pauses for its own voice, an answer no longer pauses: the echo is not removed. */
 const MAX_MISSES = 2;
 /**
@@ -84,7 +86,11 @@ export function step(state: State, event: Event, ctx: Ctx): Step {
 	const on = next.state.routine ? goOn(next.state, ctx) : same(next.state);
 	const effects = [...next.effects, ...on.effects];
 	if (next.state.timers !== state.timers) effects.push(alarm(next.state));
-	return { state: on.state, effects };
+	const { phase, kept } = on.state;
+	if (!kept.length || (phase.kind === 'thinking' && phase.draft)) {
+		return { state: on.state, effects };
+	}
+	return { state: { ...on.state, kept: [] }, effects: [...effects, ...release(kept)] };
 }
 
 function handle(state: State, event: Event, ctx: Ctx): Step {
@@ -201,6 +207,28 @@ function mute(state: State, ctx: Ctx): Step {
 	};
 }
 
+/** Holds off sending while the user is still talking, but never past the capture limit. */
+function holdOff(state: State, draft: Draft, ctx: Ctx): Effect {
+	const at = Math.min(ctx.now + HEARD_WAIT_MS, draft.startedAt + state.settings.maxCaptureMs);
+	return { type: 'timer', timer: 'capture', at };
+}
+
+/**
+ * The user was not done after all. The answer goes on meanwhile, and it counts when nothing more
+ * is said.
+ */
+function takeBack(state: State, phase: Extract<Phase, { kind: 'thinking' }>, ctx: Ctx): Step {
+	const { draft, turn, sentAt = 0 } = phase;
+	const late = ctx.now - sentAt > SECOND_THOUGHTS_MS;
+	if (!draft?.early || phase.reading?.talk || late) return same(state);
+	const { sessionId, read } = phase;
+	const early: Early = { ...draft.early, turn, reply: turn.reply, sessionId, read, held: [] };
+	return {
+		state: { ...state, kept: [], phase: { kind: 'capturing', draft: { ...draft, early } } },
+		effects: [holdOff(state, draft, ctx)]
+	};
+}
+
 /** What a routine says is no conversation, so talk over it is only for Sail with the name. */
 const alone = ({ phase }: State) => phase.kind === 'talking' && !phase.conversation;
 /**
@@ -230,13 +258,9 @@ function speechStart(state: State, ctx: Ctx): Step {
 		};
 	}
 	if (phase.kind === 'capturing') {
-		// Hold off sending while the user is still talking, but never past the capture limit.
-		const at = Math.min(
-			ctx.now + HEARD_WAIT_MS,
-			phase.draft.startedAt + state.settings.maxCaptureMs
-		);
-		return { state, effects: [{ type: 'timer', timer: 'capture', at }] };
+		return { state, effects: [holdOff(state, phase.draft, ctx)] };
 	}
+	if (phase.kind === 'thinking') return takeBack(state, phase, ctx);
 	if (phase.kind === 'followup') {
 		const until = Math.max(phase.until, ctx.now + HEARD_WAIT_MS);
 		return {
@@ -425,7 +449,7 @@ function early(state: State, event: Event, ctx: Ctx): Step | null {
 		case 'transcribed':
 			return keep({ turn: { ...run.turn, request: event.text, status: 'thinking' } });
 		case 'quick':
-			return commit(state, phase.draft, run, ctx, phase.draft.unnamed);
+			return commit(state, phase.draft, run, ctx, true);
 		case 'toolUsed':
 			return keep({ read: started(run.read, event.name, state) });
 		case 'replyDone':
@@ -449,7 +473,7 @@ function early(state: State, event: Event, ctx: Ctx): Step | null {
 	return null;
 }
 
-function commit(state: State, draft: Draft, run: Early, ctx: Ctx, noFollowUp = false): Step {
+function commit(state: State, draft: Draft, run: Early, ctx: Ctx, quick = false): Step {
 	const { turn } = run;
 	let next: State = {
 		...state,
@@ -460,14 +484,14 @@ function commit(state: State, draft: Draft, run: Early, ctx: Ctx, noFollowUp = f
 			reading: readingFor(state, turn),
 			sessionId: run.sessionId,
 			read: run.read,
-			noFollowUp
+			noFollowUp: quick && draft.unnamed,
+			// Without the name, what is said next may well be for someone else.
+			...(quick || draft.unnamed ? {} : { draft, sentAt: ctx.now })
 		},
+		kept: draft.utterances.map((u) => u.id),
 		lastTurn: turn
 	};
-	const effects: Effect[] = [
-		{ type: 'clearTimer', timer: 'capture' },
-		...release(draft.utterances.map((u) => u.id))
-	];
+	const effects: Effect[] = [{ type: 'clearTimer', timer: 'capture' }];
 	const replay = (event: Event) => {
 		const result = step(next, event, ctx);
 		next = result.state;

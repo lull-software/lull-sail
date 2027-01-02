@@ -1,4 +1,5 @@
 // Taking down a request, and handing it to the provider.
+use ../patience { patience }
 use ../routines/phrase { Begun }
 use ../tools { talk as from_talk }
 use ../types { Ask, Idea, Route, Transcribing, Thinking as Asking, Turn, Utterance }
@@ -7,7 +8,10 @@ use ./state { Abort, Answered, Asks, Capturing, CaptureEnd, Conversation, Draft,
 
 /// Comes back when the user has been quiet for long enough.
 fn wait_for_more(s: State, draft: Draft) {
-  let wait = if draft.begun != none { halves } else if draft.has_content { s.settings.end_silence } else { s.settings.opener_wait }
+  let wait =
+    if draft.begun != none { halves }
+    else if draft.has_content { s.settings.end_silence * patience(draft.utterances.map(u => u.text), s.settings.wake) }
+    else { s.settings.opener_wait }
   s.tell(Wake(CaptureEnd, min(s.now + wait, draft.started_at + s.settings.max_capture)))
 }
 
