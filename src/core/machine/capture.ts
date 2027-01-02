@@ -1,3 +1,4 @@
+import { patience } from '../patience.ts';
 import type { Begun } from '../routines/phrase.ts';
 import { TALK } from '../tools.ts';
 import type { RouteId, Turn, Utterance } from '../types.ts';
@@ -20,7 +21,9 @@ import {
 
 export function captureTimer(state: State, draft: Draft, ctx: Ctx): Effect {
 	const { endSilenceMs, openerWaitMs } = state.settings;
-	const wait = draft.begun ? HALVES_MS : draft.hasContent ? endSilenceMs : openerWaitMs;
+	const said = draft.utterances.map((u) => u.text);
+	const silence = endSilenceMs * patience(said, state.settings.wake);
+	const wait = draft.begun ? HALVES_MS : draft.hasContent ? silence : openerWaitMs;
 	const at = Math.min(ctx.now + wait, draft.startedAt + state.settings.maxCaptureMs);
 	return { type: 'timer', timer: 'capture', at };
 }

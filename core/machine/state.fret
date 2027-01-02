@@ -98,6 +98,9 @@ type Work {
   read: [text]
   /// It was a short order without the name. What is said next may well be for someone else.
   no_follow_up = false
+  /// The request as it was taken down, while the user may still go on with it. None once a tool did something for it.
+  draft: Draft? = none
+  sent_at = 0.0
 }
 /// An answer that is read aloud while it streams in.
 type Reading {
@@ -243,6 +246,8 @@ class State {
   /// With `recall`: what was said in the last two minutes and was not for Sail.
   recent: [Utterance] = []
   last_heard: LastHeard? = none
+  /// The utterances of `work.draft`, which the daemon keeps the sound of.
+  kept: [int] = []
   /// The routine under way. It only takes a step while the phase is `Listening`.
   routine: Running? = none
   /// When this step is, in ms since 1970.

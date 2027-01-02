@@ -121,6 +121,12 @@ export type Phase =
 			read: string[];
 			/** A short order without the name. What is said next may well be for someone else. */
 			noFollowUp?: boolean;
+			/**
+			 * The request as it was taken down, while the user may still go on with it. Null once a
+			 * tool did something for it.
+			 */
+			draft?: Draft | null;
+			sentAt?: number;
 	  }
 	| { kind: 'followup'; conversationId: string; route: RouteId; until: number }
 	/** After an answer, the follow-up opens once Sail is done. `conversation` is null for a sample. */
@@ -170,6 +176,8 @@ export interface State {
 	recent: Utterance[];
 	/** When someone last spoke. `call` and `begun` hold words only if they may be half of a call. */
 	lastHeard: { at: number; call: string; begun: Begun | null } | null;
+	/** The utterances of the phase's `draft` while thinking, which the daemon keeps the sound of. */
+	kept: number[];
 	/** The routine under way. It only takes a step while the phase is `listening`. */
 	routine: Running | null;
 	/** The user's own timers. They go on whatever the phase is. */
@@ -276,6 +284,7 @@ export function initialState(
 		lastTurn: null,
 		recent: [],
 		lastHeard: null,
+		kept: [],
 		routine: null,
 		timers,
 		settings

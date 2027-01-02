@@ -1,7 +1,8 @@
 // A question goes to the provider at the first pause, and its answer waits until the user is done.
-use ../core/machine/state { Abort, Answered, Asks, CancelSound, CaptureEnd, Mute, Play, Prepare, Release, ReplyFailed, Speak, Typed, Wake }
+use ../core/machine/state { Abort, Answered, Asks, CancelSound, CaptureEnd, Mute, Play, Prepare, Release, ReplyFailed, Speak, State, Typed, Wake }
+use ../core/patience { patience }
 use ../core/spoken { English }
-use ../core/types { Ask, TurnError }
+use ../core/types { Ask, ForSail, Intent, TurnError }
 use ./common/story { At, Story, for_sail, grows, heard, idea_opener, replied, run, settings, silent, speaking, talks }
 
 let _first = "Canberra is the capital of Australia."
@@ -31,7 +32,7 @@ test "starts again with the whole request when the user goes on" {
   check(again.effects.has(Abort("id1")))
   let ran = again.ran()
   check(ran.turn.id == "more1" && ran.turn.heard == "hey sail what is the capital of australia" && ran.utterances == [1, 2] && ran.resume == "s1")
-  check(again.effects.has(Wake(CaptureEnd, 1500 + settings.end_silence)))
+  check(again.effects.has(Wake(CaptureEnd, 1500 + 2 * settings.end_silence)))
   check(run([heard(900, "australia", id: 2)], run([start]).after, "quick").ran().resume == none)
 
   let late = run([grows(1600, "The capital of what? Please"), At(1700, ReplyFailed("id1", TurnError("aborted", "x")))], again.after)
@@ -60,6 +61,44 @@ test "stops the early run on cancel, on mute and for a typed request" {
   let typed = run([At(800, Typed("what time is it", Ask, false))], held.after)
   check(stopped(typed) && typed.ran().turn.request == "what time is it")
   check(run([replied(900, _full, "s1")], never.after).effects.empty)
+}
+// ---- who goes on after the request went out ----
+let _told = [heard(0, "hey sail my back is hurting a lot", for_sail), grows(600, _first, session: "s1")]
+fn _sent(events: [At] = []): State = run(_told + [silent(2800)] + events).after
+
+test "waits longer for somebody who tells something, pauses halfway or paused before" {
+  let waits = (said: [text]) => patience(said, settings.wake)
+  for one in ["Hey Sail, what is the capital of Australia?", "Sail, tell me about penguins.", "Hey Sail", "Hoe laat is het?"] { check(waits([one]) == 1) }
+  for one in ["Hey Sale, my back is hurting a lot. I think it is because I slipped.", "I was at the market.", "Hé Sail, ik heb hoofdpijn."] { check(waits([one]) == 2) }
+  for one in ["Hey Sail, write an email to Bob and", "Sail, what is the capital of...", "Zeg Sail, bel mij omdat"] { check(waits([one]) == 3) }
+  check(waits(["Hey Sail", "tell me about penguins."]) == 1)
+  check(waits(["Hey Sail, tell me about penguins.", "And whales."]) == 2)
+  check(waits(["Hey Sail, I was at the market.", "What is in season?"]) == 1)
+}
+test "takes the request back when the user goes on before Sail says anything" {
+  let back = run([talks(4000)], _sent())
+  check(back.effects == [Wake(CaptureEnd, 24000)] && back.after.phase.draft?.early?.turn?.id == "id1")
+  let more = run([heard(6000, "I think it is because I slipped", id: 2)], back.after, "more")
+  check(more.effects.has(Abort("id1")) && more.finished().empty)
+  let ran = more.ran()
+  check(ran.turn.heard == "hey sail my back is hurting a lot I think it is because I slipped" && ran.utterances == [1, 2] && ran.resume == "s1")
+}
+test "gives the answer after all when nothing more was said" {
+  let nothing = run([talks(4000), replied(4200, _full, "s1"), heard(5000, "", id: 2)], _sent())
+  check(nothing.finished().empty && nothing.effects.has(Release([2])) && !nothing.effects.has(Abort("id1")))
+  let done = run([silent(7000)], nothing.after)
+  check(done.finished().map(t => t.reply) == [_full] && done.effects.has(Release([1])))
+}
+test "does not take it back later, without the name, or once a tool did something" {
+  let kept = (s: Story) => s.effects.empty && s.after.phase.work != none
+  check(kept(run([talks(7000)], _sent())))
+  check(kept(run([talks(4000)], _sent([_order(3000, "q1", "mcp__lull__t3_start_thread")]))))
+  let unnamed = run([heard(0, "my back is hurting a lot", ForSail(Ask, true, Intent, none, none)), silent(2800)]).after
+  check(kept(run([talks(4000)], unnamed)))
+}
+test "drops the sound of a request once it is over" {
+  check(run([replied(4000, _full, "s1")], _sent()).effects.has(Release([1])))
+  check(run([At(4000, ReplyFailed("id1", TurnError("failed", "x")))], _sent()).effects.has(Release([1])))
 }
 test "waits for the end silence with an idea, and sends at once on \"that's it\"" {
   check(run([heard(0, "hey I got an idea", idea_opener), heard(3000, "what if the bar showed the moon")]).runs().empty)

@@ -1,0 +1,25 @@
+// How long Sail waits for more after somebody paused.
+use ./text { word_list, words }
+use ./wake_name { WakeWords, greetings, without_name }
+
+/// What somebody opens with who tells something. Who wants something opens with a question word or a verb.
+let _telling = word_list(
+  "i im ive ill my we weve our it its he hes she shes they theyre there theres this that thats the because and but also then today yesterday " +
+    "ik mijn wij ons onze het hij zij ze er de dit dus want en maar ook toen vandaag gisteren",
+)
+/// No sentence ends in these.
+let _unfinished = word_list(
+  "a an the to of from with and or but if because so um uh er my your our their een de van met en of als want maar omdat dus uh um euh eh mijn",
+)
+
+/// How many times the usual silence has to pass before a request with these words counts as whole.
+fn patience(said: [text], wake: WakeWords): num {
+  let parts = said.filter(t => without_name(t, wake).any(w => !greetings.has(w)))
+  let last = parts.last ?? return 1
+  if last.trim.ends("?") { return 1 }
+  if _unfinished.has(words(last).last ?? "") { return 3 }
+  // Who paused and went on once does it again.
+  if parts.size > 1 { return 2 }
+  let opening = without_name(last, wake).pick(w => !greetings.has(w)) ?? return 1
+  if _telling.has(opening) { 2 } else { 1 }
+}

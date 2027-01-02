@@ -81,7 +81,10 @@ class Play {
 
 const effectOf = (e: Effect): unknown => (e.type === 'hush' ? { ...e, over: !!e.over } : e);
 function phaseOf(phase: Phase): unknown {
-	if (phase.kind === 'thinking') return { ...phase, noFollowUp: !!phase.noFollowUp };
+	if (phase.kind === 'thinking') {
+		const { draft, sentAt = 0, noFollowUp, ...rest } = phase;
+		return { ...rest, sentAt, draft: !!draft, noFollowUp: !!noFollowUp };
+	}
 	if (phase.kind !== 'capturing' || !phase.draft.early) return phase;
 	const { early } = phase.draft;
 	return { ...phase, draft: { ...phase.draft, early: { ...early, held: early.held.length } } };

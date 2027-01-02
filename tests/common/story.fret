@@ -49,7 +49,7 @@ fn _maybe(value: A?): A? = if let it = value { copy(it) } else { none }
 /// `copy` gives the same object for a class, so each part is copied by itself.
 fn _another(s: State, new_id: () => text) = State(
   copy(s.settings), new_id, muted: s.muted, timers: copy(s.timers), phase: copy(s.phase), conversations: copy(s.conversations),
-  last_turn: _maybe(s.last_turn), recent: copy(s.recent), last_heard: _maybe(s.last_heard), routine: _maybe(s.routine),
+  last_turn: _maybe(s.last_turn), recent: copy(s.recent), last_heard: _maybe(s.last_heard), routine: _maybe(s.routine), kept: copy(s.kept),
 )
 /// What happens from a state on. The state itself stays as it is, so a test can go on from it in two ways.
 fn run(events: [At], start: State = fresh(), prefix = "id"): Story {

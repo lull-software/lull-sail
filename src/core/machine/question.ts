@@ -21,14 +21,14 @@ export const QUESTION_MS = 60_000;
 export function ask(before: State, event: Extract<Event, { type: 'ask' }>, ctx: Ctx): Step {
 	const { phase } = before;
 	const refuse = (reason: string): Step => ({
-		state: before,
+		state: phase.kind === 'thinking' ? { ...before, phase: { ...phase, draft: null } } : before,
 		effects: [{ type: 'answered', id: event.id, allow: false, reason }]
 	});
 	if (phase.kind !== 'thinking') return refuse('Sail is not working on a request.');
 	const { unasked } = before.settings;
 	const read =
 		event.tool && event.tool in unasked ? withSource(phase.read, sourceOf(event.tool)) : phase.read;
-	const state: State = { ...before, phase: { ...phase, read } };
+	const state: State = { ...before, phase: { ...phase, read, draft: null } };
 	if (event.tool && runsUnasked(event.tool, phase.read, unasked)) {
 		return { state, effects: [{ type: 'answered', id: event.id, allow: true, reason: '' }] };
 	}
@@ -47,7 +47,7 @@ export function ask(before: State, event: Extract<Event, { type: 'ask' }>, ctx: 
 	const aloud = phase.reading && !phase.reading.hushed ? ctx.newId() : null;
 	const reading = phase.reading && { ...phase.reading, talk: aloud, paused: false };
 	return {
-		state: { ...state, phase: { ...phase, read, question, reading } },
+		state: { ...state, phase: { ...phase, read, question, reading, draft: null } },
 		effects: [
 			...(talk ? [{ type: 'hush', id: talk } as const] : []),
 			{ type: 'asked', question },

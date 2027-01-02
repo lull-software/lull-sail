@@ -14,6 +14,7 @@ fn ask(s: State, id: text, title: text, detail: text, tool: text?, choices: [tex
     s.tell(Answered(id, false, "Sail is not working on a request.", none))
     return
   }
+  work.draft = none
   let unasked = s.settings.unasked
   let free = tool != none && runs_unasked(tool, work.read, unasked)
   if !free && work.question != none {

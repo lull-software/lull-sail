@@ -128,6 +128,7 @@ fn _phase(s: State): Json = match s.phase {
   Thinking(work) => object([
     "kind": Words("thinking"), "turn": work.turn.json, "question": maybe(work.question, q => q.json), "reading": maybe(work.reading, _reading),
     "sessionId": words_or_null(work.session), "read": all_words(work.read), "noFollowUp": Yes(work.no_follow_up),
+    "draft": Yes(work.draft != none), "sentAt": Number(work.sent_at),
   ])
   FollowUp(conversation, route, until) =>
     object(["kind": Words("followup"), "conversationId": Words(conversation), "route": Words(name_of(routes, route)), "until": Number(until)])
@@ -159,7 +160,7 @@ fn _conversations(s: State): Json {
   Things(out)
 }
 fn _state(s: State): Json = object([
-  "muted": Yes(s.muted), "phase": _phase(s), "conversations": _conversations(s), "lastTurn": maybe(s.last_turn, t => t.json), "recent": rows(s.recent, _said),
+  "muted": Yes(s.muted), "phase": _phase(s), "conversations": _conversations(s), "lastTurn": maybe(s.last_turn, t => t.json), "recent": rows(s.recent, _said), "kept": rows(s.kept, n => Number(n)),
   "lastHeard": maybe(s.last_heard, h => object(["at": Number(h.at), "call": Words(h.call), "begun": maybe(h.begun, begun)])), "routine": maybe(s.routine, _running),
   "timers": rows(s.timers, t => t.json), "working": maybe(s.working_on(), t => Words(t.id)),
   "recentSpeech": maybe(s.recent_speech(), all => rows(all, r => object(["secondsBefore": Number(r.seconds_before), "text": Words(r.text)]))),
