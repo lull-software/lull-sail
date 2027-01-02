@@ -121,7 +121,7 @@ fn _draft(d: Draft): Json = object([
 ])
 fn _said(u: Utterance): Json = object(["id": Number(u.id), "text": Words(u.text), "at": Number(u.at)])
 fn _reading(r: Reading): Json =
-  object(["said": all_words(r.said), "talk": words_or_null(r.talk), "hushed": Yes(r.hushed), "paused": Yes(r.paused), "misses": Number(r.misses)])
+  object(["said": all_words(r.said), "talk": words_or_null(r.talk), "hushed": Yes(r.hushed), "paused": Yes(r.paused), "pausedAt": Number(r.paused_at), "misses": Number(r.misses)])
 fn _phase(s: State): Json = match s.phase {
   Listening => object(["kind": Words("listening")])
   Capturing(draft) => object(["kind": Words("capturing"), "draft": _draft(draft)])
@@ -132,7 +132,7 @@ fn _phase(s: State): Json = match s.phase {
   FollowUp(conversation, route, until) =>
     object(["kind": Words("followup"), "conversationId": Words(conversation), "route": Words(name_of(routes, route)), "until": Number(until)])
   Talking(talk) => object([
-    "kind": Words("talking"), "id": Words(talk.id), "said": Words(talk.said), "paused": Yes(talk.paused), "misses": Number(talk.misses),
+    "kind": Words("talking"), "id": Words(talk.id), "said": Words(talk.said), "paused": Yes(talk.paused), "pausedAt": Number(talk.paused_at), "misses": Number(talk.misses),
     "conversation": maybe(talk.conversation, c => object(["id": Words(c.id), "route": Words(name_of(routes, c.route))])),
   ])
 }

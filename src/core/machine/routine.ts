@@ -50,7 +50,7 @@ export function phraseIn(state: State, text: string, start: number, alike?: Alik
 	const found = heardPhrase({ text, silenceMs, before }, settings.routines, settings.wake, alike);
 	if (!found) return null;
 	const talking = phase.kind === 'talking' || phase.kind === 'thinking';
-	const needsName = talking && settings.talkOver === 'name';
+	const needsName = talking && settings.talkOver === 'pastEcho';
 	return needsName && !('named' in found && found.named) ? null : found;
 }
 

@@ -10,7 +10,7 @@ use ../tools { talk as from_talk }
 use ../types { Ask }
 use ./cancel { cancel, drop }
 use ./capture { typed, with_source }
-use ./state { Acting, CancelSound, Carry, Counting, DoneSound, Due, Intro, Listening, NoWake, Play, Prepare, RoutineTime, Running, State, Talking, Thinking, Voice, Waiting, Wake, WithName, halves }
+use ./state { Acting, CancelSound, Carry, Counting, DoneSound, Due, Intro, Listening, NoWake, Play, Prepare, RoutineTime, Running, State, Talking, Thinking, Voice, Waiting, Wake, PastEcho, halves }
 use ./talk { talk }
 
 /// Lull Music may have to start first, and then fetch the songs.
@@ -30,7 +30,7 @@ fn phrase_in(s: State, t: text, from: num, alike: ((text, [text]) => [num])? = n
   let found = heard_phrase(Begun(t, silence), before, s.settings.routines, s.settings.wake, alike) ?? return none
   let talking = s.phase.talk != none || s.phase.work != none
   let named = match found { Whole(routine, named) => named, Half(begun) => false }
-  if talking && s.settings.talk_over == WithName && !named { none } else { found }
+  if talking && s.settings.talk_over == PastEcho && !named { none } else { found }
 }
 
 /// What a sentence means to the workout under way. Other routines only tell how long is left.

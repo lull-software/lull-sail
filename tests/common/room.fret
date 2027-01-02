@@ -1,11 +1,9 @@
 // A room that Sail hears: frames go through the listener, a stand-in writes them down, and the real gate and machine take it from there, as the
 // daemon wires them. What is said is in the sound itself, as how loud it is.
 use ../../core/config { Config, machine_settings }
-use ../../core/machine/machine { step }
+use ../../core/machine/machine { listens_for_words, step }
 use ../../core/machine/state { Changed, Effect, Event, Microphone, Mute, NoWake, Rang, Release, Run, State, Unmute, Wake }
-use ../../core/machine/timers { rings }
 use ../../core/protocol { Stats }
-use ../../core/routines/beats { is_workout }
 use ../../core/text { normalize }
 use ../../core/types { Removed, Verdict }
 use ../../engine/audio { sample }
@@ -46,6 +44,8 @@ class Room {
   strangers = false
   /// Sail reads aloud.
   talks = false
+  /// The listening model makes no words of these sounds.
+  deaf_to: (bytes) => bool = s => false
   /// Nothing is written down until `let_go`. The sound goes on, as it does with a microphone.
   holds = false
   /// Why the next sound cannot be written down.
@@ -85,6 +85,7 @@ class Room {
       mine.wait
     }
     if let why = fails { fails = none; fail why }
+    if deaf_to(sound) { return "" }
     words_in(sound)
   }
   /// What was said in a sound.
@@ -99,7 +100,7 @@ class Room {
 
   fn apply(event: Event) {
     let effects = copy(step(machine, event, clock().now()))
-    hearing().listener().for_words(rings(machine) || machine.routine != none && is_workout(machine.routine?.beats ?? []))
+    hearing().listener().for_words(listens_for_words(machine))
     told(event, effects)
     _do(effects)
   }

@@ -220,7 +220,7 @@ describe('a workout', () => {
 	});
 
 	it('leaves all other talk alone', () => {
-		for (const talkOver of [null, 'words', 'name'] as const) {
+		for (const talkOver of [null, 'words', 'pastEcho'] as const) {
 			const r = gym({ talkOver });
 			for (const text of [
 				'Are you done with that?',

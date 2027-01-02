@@ -1,5 +1,6 @@
-// Talking while Sail talks: on headphones with any words, and on speakers with its name.
-use ../core/machine/state { Abort, Asks, DoneSound, GoOn, Hush, Listening, NoWake, Pause, Play, Quick, Rang, Release, ReplyFailed, Speak, State, VoiceBack, Wake, WithName, WithWords }
+// Talking while Sail talks: on headphones with any words, and on speakers with its name or words that go on once it is quiet.
+use ../core/machine/machine { listens_for_words }
+use ../core/machine/state { Abort, Asks, DoneSound, GoOn, Hush, Listening, NoWake, Pause, Play, Preview, Quick, Rang, Release, ReplyFailed, Speak, State, VoiceBack, Wake, PastEcho, WithWords }
 use ../core/spoken { English }
 use ../core/types { TurnError }
 use ./common/story { At, Story, ambient, asks, follows_until, for_sail, grows, heard, only_called, replied, run, speaking, talks }
@@ -66,18 +67,44 @@ test "does none of this where the voice reaches the microphone" {
 }
 
 // ---- on speakers, where some of its voice gets past the echo canceller ----
-fn _leaky(events: [At] = _asked): State = run(events, speaking(WithName)).after
+fn _leaky(events: [At] = _asked): State = run(events, speaking(PastEcho)).after
 
-test "talks on through whatever it hears without its name" {
-  let s = run([
-    talks(4000), heard(5000, "Yeah."), talks(6000), heard(7000, "You do."), heard(8000, "The capital some people leaf there and more", ambient),
-  ], _leaky())
-  check(s.after.phase.talk?.id == "id3" && s.effects == [Release([1]), Release([1]), Release([1])])
+test "goes quiet when it hears speech, and talks on when that ends with its voice" {
+  let quiet = run([talks(4000)], _leaky())
+  check(quiet.effects == [Pause("id3"), Wake(VoiceBack, 24000)])
+  for s in [heard(4800, "some people leaf there"), heard(5500, "Yeah."), heard(5500, "You do."), heard(5500, "")] {
+    let on = run([s], quiet.after)
+    check(on.effects == [NoWake(VoiceBack), GoOn("id3"), Release([1])] && on.after.phase.talk?.misses == 1)
+  }
+}
+test "takes what goes on after it went quiet as the next request" {
+  for events in [_asked, _streaming] {
+    let cut = run([talks(4000), heard(5500, "and how far is it from Sydney", ambient)], _leaky(events), "next")
+    check(cut.effects.has(_over) && cut.ran().resume == "s1" && cut.ran().turn.heard == "and how far is it from Sydney")
+  }
+}
+test "takes a request in the words of the answer once it went quiet" {
+  let cut = run([talks(4000), heard(5500, "how many people live there")], _leaky(), "next")
+  check(cut.effects.has(_over))
+}
+test "needs its name in an answer that its own voice paused twice" {
+  let twice = run([talks(4000), heard(4800, "Yeah."), talks(6000), heard(6800, "You do.")], _leaky()).after
+  let deaf = run([talks(8000), heard(9500, "and how far is it from Sydney", ambient)], twice)
+  check(deaf.effects == [Release([1])] && deaf.after.phase.talk?.id == "id3")
+  check(run([heard(9500, "Sail, and Sydney?", for_sail)], twice, "next").effects.has(_over))
+}
+test "does not pause what a routine says" {
+  let sample = run([At(0, Preview("Ten push-ups.")), talks(1000)], _leaky([]))
+  check(!_paused(sample) && sample.after.phase.talk != none)
 }
 test "takes a request with its name, unless Sail said that itself" {
   check(run([heard(5000, "sale capital of Australia", for_sail)], _leaky()).after.phase.talk != none)
   let cut = run([heard(5000, "Sail, how far is it from Sydney", for_sail)], _leaky(), "next")
   check(cut.effects.has(_over) && cut.ran().resume == "s1")
+}
+test "listens for single words while it talks there, but not while it thinks or on headphones" {
+  check(listens_for_words(_leaky()) && listens_for_words(_leaky(_streaming)))
+  check(!listens_for_words(_leaky(_request)) && !listens_for_words(run(_asked, speaking(WithWords)).after))
 }
 test "stops on a \"stop\" that comes with a piece of its own voice" {
   for events in [_asked, _streaming] {
@@ -87,7 +114,7 @@ test "stops on a \"stop\" that comes with a piece of its own voice" {
   check(bus.after.phase.talk != none)
 }
 test "never takes its own voice for a yes" {
-  let s = run(_request + [At(2100, Asks("q1", "Send mail", "To Bob", none, none)), heard(2300, "Yeah.")], speaking(WithName))
+  let s = run(_request + [At(2100, Asks("q1", "Send mail", "To Bob", none, none)), heard(2300, "Yeah.")], speaking(PastEcho))
   check(!s.answered() && s.after.phase.work?.question?.id == "q1")
 }
 

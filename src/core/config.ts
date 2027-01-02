@@ -199,7 +199,7 @@ export const DEFAULT_CONFIG: Config = {
 	}
 };
 
-const TALK_OVER = { none: 'words', removed: 'name', heard: null } as const;
+const TALK_OVER = { none: 'words', removed: 'pastEcho', heard: null } as const;
 
 export function machineSettings(
 	config: Config,

@@ -3,6 +3,7 @@
 use ../core/config { Config }
 use ../core/gate { rule_gate }
 use ../core/intent { is_for_sail }
+use ../core/machine/reading { overable }
 use ../core/machine/routine { guide_in, phrase_in }
 use ../core/machine/state { Capturing, Event, FollowUp, Heard, Listening, Never, SpeechStarts, State, Stranger, Talking, Thinking }
 use ../core/orders/heard { short_order, steers_music }
@@ -17,6 +18,10 @@ use ./my_voice { VoiceCheck }
 
 /// Between the utterances of one request, before it is written down again.
 let _GAP_S = 0.25
+/// Left out after the voice paused, while the player and the room still sound.
+let _FADES_MS = 500
+/// A shorter rest is not worth writing down again.
+let _LEAST_MS = 500
 let _without_name: Verdict = ForSail(Ask, true, Intent, none, none)
 
 /// What the intent model says: how likely each label is, and how likely each phrase means the same as a text.
@@ -173,7 +178,7 @@ class Hearing {
       return
     }
     let known = if whole { before?.text ?? "" } else { "" }
-    let all = if known != "" { known } else { _write_down(sound) }
+    let all = if known != "" { known } else { _words_of(sound, at) }
     let said = if acted { after(before?.text ?? "", all) } else { all }
     if acted && said == "" { return }
     var verdict = if said == "" { none } else { _gate(said, at, _start_of(sound, at)) }
@@ -182,6 +187,16 @@ class Hearing {
       if let m = meanings() { if is_for_sail(m.judge(all), infinity) { verdict = _without_name } }
     }
     if during == _round { _understood(sound, said, at, verdict) }
+  }
+  /// Sail's own voice at the start of a sound can keep the listening model from making words of what the user says after it. Then what came
+  /// after the voice paused is written down by itself.
+  fn _words_of(sound: bytes, at: num): text {
+    let all = _write_down(sound)
+    let over = overable(machine())
+    if all != "" || over == none { return all }
+    let since = at - over.paused_at - _FADES_MS
+    if !over.paused || since < _LEAST_MS || since >= seconds(sound) * 1000 { return "" }
+    _write_down(sound.cut(-2 * (since * 16).round))
   }
   fn _understood(sound: bytes, said: text, at: num, verdict: Verdict?) {
     if verdict?.route != none { stats.gated++ }

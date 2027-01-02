@@ -4,14 +4,13 @@
 use ../core/config { Config, intent_model, machine_settings, voices as voice_names }
 use ../core/fields { name_of, object }
 use ../core/intent { Timer as TimerRequest, request_in }
-use ../core/machine/machine { start_effects, step }
+use ../core/machine/machine { listens_for_words, start_effects, step }
 use ../core/machine/shown { shown }
 use ../core/machine/state {
   Abort, Acted, Answers, Asked, Asks, Cancel, Carry, Changed, Effect, Event, Finished, GoOn, Hush, Listening, Microphone,
   Mute, NoWake, Pause, Play, Prepare, Preview, Rang, Release, Run, SetTimer, Sound, Speak, Spoken, StartRoutine, State, SteerRoutine, SteerTimers,
   TimeUp, Toggle, Typed, Unmute, Wake, WakeSound
 }
-use ../core/machine/timers { rings }
 use ../core/orders/command { spoken_to, without_the_name }
 use ../core/orders/heard { short_order }
 use ../core/orders/rules { quick_command }
@@ -20,7 +19,7 @@ use ../core/protocol {
   Answer, Compared, ConfigInfo, Download, EnginesShown, FilePart, Me, Method, ModelFile, MyVoice, Outcome, PhoneCommands, RecentSpeech,
   Speaker, Speaking, Stats, Status, Teaching, TurnEnded, Unmute as AskUnmute, model_files, speakers as voices_to_learn
 }
-use ../core/routines/beats { is_workout, step_label }
+use ../core/routines/beats { step_label }
 use ../core/routines/phrase { meant_phrase }
 use ../core/routines/routine { Act, Does }
 use ../core/routines/steering { Steering }
@@ -300,7 +299,7 @@ class Sail {
   }
   fn _take(event: Event) {
     let effects = copy(step(machine, event, clock.now()))
-    hearing.listener().for_words(rings(machine) || is_workout(machine.routine?.beats ?? []))
+    hearing.listener().for_words(listens_for_words(machine))
     if machine.timers_changed { _keep_timers() }
     for effect in effects { try _perform(effect) catch why { log("effect: {why}") } }
   }

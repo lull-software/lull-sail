@@ -135,6 +135,21 @@ test "what was heard while Sail talked is gone once it stops" {
   r.quiet()
   check(all.size == 2)
 }
+test "writes down what came after the voice paused when its own voice hides the words" {
+  let r = room()
+  r.say("Hey Sail, what is the capital of Australia")
+  r.quiet(80)
+  r.apply(ReplyDone(r.machine.phase.work?.turn?.id ?? "", "Canberra is the capital of Australia.", "s1"))
+  check(r.machine.phase.talk != none)
+  let all = _heard(r)
+  let tried: [num] = []
+  r.writes = s => tried.add(seconds(s))
+  r.deaf_to = s => tried.size == 1
+  r.say("and how far is it from Sydney", 90)
+  r.quiet()
+  check(all.has("asks and how far is it from Sydney"))
+  check(tried.size == 2 && tried[1] < tried[0])
+}
 test "other settings count for what is still being written down, which is heard once" {
   let r = room()
   let all = _heard(r)

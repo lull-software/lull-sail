@@ -1,7 +1,7 @@
 // The settings: what each of them is, what it is without the user, and how the config file and the socket write them.
 use ./fields { all_words, is_object, name_of, object, one_of, shown, texts, whole, words_or_null }
 use ./lookup/sources { Source, sources_of }
-use ./machine/state { Never, Settings, WithName, WithWords }
+use ./machine/state { Never, Settings, PastEcho, WithWords }
 use ./phones { is_host, is_port }
 use ./provider_models { Effort, effort_levels }
 use ./routines/routine { OwnCommand, routines_json, routines_of }
@@ -194,7 +194,7 @@ fn _cli(cli: Cli): Json = object(["command": Words(cli.command), "model": words_
 /// What the state machine has to know of it.
 fn machine_settings(config: Config, can_speak: bool, echo: Echo): Settings = Settings(
   wake: names_of(config.wake_words), provider: config.provider, speak: config.speak.enabled && can_speak,
-  talk_over: if !config.speak.talk_over { Never } else { match echo { NoEcho => WithWords, Removed => WithName, Heard => Never } },
+  talk_over: if !config.speak.talk_over { Never } else { match echo { NoEcho => WithWords, Removed => PastEcho, Heard => Never } },
   recall: config.tools.recall && config.provider == Claude, unasked: unasked_tools(config.tools), wake_up: config.wake_up,
   routines: config.routines, end_silence: config.timing.end_silence, opener_wait: config.timing.opener_wait,
   max_capture: config.timing.max_capture, follow_up: config.timing.follow_up, conversation: config.timing.conversation,

@@ -42,22 +42,22 @@ fn hush_reading(s: State, work: Work, utterances: [int]) {
 }
 
 /// The voice that the user can talk over now.
-type Over { id: text, paused: bool, misses: int, said: text }
+type Over { id: text, paused: bool, paused_at: num, misses: int, said: text }
 fn overable(s: State): Over? {
   if s.settings.talk_over == Never || s.muted { return none }
   match s.phase {
-    Talking(talk) => Over(talk.id, talk.paused, talk.misses, talk.said)
+    Talking(talk) => Over(talk.id, talk.paused, talk.paused_at, talk.misses, talk.said)
     Thinking(work) => {
       let reading = work.reading ?? return none
-      if work.question != none { none } else { Over(reading.talk ?? return none, reading.paused, reading.misses, reading.said.join(" ")) }
+      if work.question != none { none } else { Over(reading.talk ?? return none, reading.paused, reading.paused_at, reading.misses, reading.said.join(" ")) }
     }
     else => none
   }
 }
 fn set_over(s: State, paused: bool, misses: int) {
   match s.phase {
-    Talking(talk) => { talk.paused = paused; talk.misses = misses }
-    Thinking(work) => { if let reading = work.reading { reading.paused = paused; reading.misses = misses } }
+    Talking(talk) => { talk.paused = paused; talk.misses = misses; if paused { talk.paused_at = s.now } }
+    Thinking(work) => { if let reading = work.reading { reading.paused = paused; reading.misses = misses; if paused { reading.paused_at = s.now } } }
     else => {}
   }
 }

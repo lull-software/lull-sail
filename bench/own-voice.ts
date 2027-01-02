@@ -2,10 +2,12 @@
 // the microphone, and whether someone who talks over it is still heard. Usage:
 //   node bench/own-voice.ts [--room far|desk|loud|hall] [--say <words over the answer>]
 //     [--answers 3] [--from <which of the six answers first>] [--engine parakeet-v3]
+//     [--sail <a built lull-sail>]
 // The daemon runs as it does live, on a PipeWire of its own, so nothing plays on the computer's
 // speakers and its microphone stays closed. The room is made up: the voice is distorted as by a
 // small speaker, delayed, echoed by the walls and mixed with noise. `--say` is said by another of
-// Sail's voices two seconds into every answer. The models are the installed ones.
+// Sail's voices two seconds into every answer. The models are the installed ones. Without `--sail`
+// it runs the TypeScript version.
 import { spawn, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -18,7 +20,8 @@ const { values } = parseArgs({
 		say: { type: 'string' },
 		answers: { type: 'string', default: '3' },
 		engine: { type: 'string', default: 'parakeet-v3' },
-		from: { type: 'string', default: '0' }
+		from: { type: 'string', default: '0' },
+		sail: { type: 'string' }
 	}
 });
 
@@ -226,6 +229,8 @@ children.push(mic);
 /** Whether the microphone's player runs. What is written before that would wait in its pipe. */
 let heardBack = false;
 let clickAt = 0;
+/** When the speaker last played something. */
+let loudAt = 0;
 const hears = { since: 0, samples: 0, behind: 0 };
 let carry = Buffer.alloc(0);
 speaker.stdout!.on('data', (d: Buffer) => {
@@ -239,6 +244,7 @@ speaker.stdout!.on('data', (d: Buffer) => {
 	for (let i = 0; i < n; i++) out.writeFloatLE(air.next(data.readFloatLE(i * 4)), i * 4);
 	carry = Buffer.from(data.subarray(n * 4));
 	if (heardBack) mic.stdin!.write(out);
+	for (let i = 0; i < n; i++) if (Math.abs(data.readFloatLE(i * 4)) > 0.02) loudAt = Date.now();
 	if (!clickAt && out.some((_, i) => i % 4 === 0 && Math.abs(data.readFloatLE(i)) > 0.3))
 		clickAt = Date.now();
 });
@@ -295,7 +301,10 @@ async function userSays(text: string): Promise<Float32Array> {
 const words = values.say ? await userSays(values.say) : null;
 
 const env = { ...process.env, PATH: `${bin}:${process.env.PATH}` };
-const daemon = spawn(process.execPath, ['src/cli.ts', 'daemon', '--fake-provider'], {
+const [program, ...first] = values.sail
+	? [path.resolve(values.sail)]
+	: [process.execPath, 'src/cli.ts'];
+const daemon = spawn(program!, [...first, 'daemon', '--fake-provider'], {
 	cwd: path.resolve(import.meta.dirname, '..'),
 	env,
 	stdio: ['ignore', 'pipe', 'pipe']
@@ -325,9 +334,14 @@ for (let i = 0; i < Number(values.answers); i++) {
 		aloud: true
 	});
 	await until('the answer to start', () => played() > before.starts);
+	let quiet: number | null = null;
 	if (words) {
 		await sleep(2000);
+		const said = Date.now();
 		air.say(words);
+		// Sail pauses 0.6 s between its sentences.
+		await until('quiet', () => Date.now() - Math.max(loudAt, said) > 900, 60_000);
+		quiet = loudAt - said;
 	}
 	const began = Date.now();
 	await until(
@@ -343,6 +357,7 @@ for (let i = 0; i < Number(values.answers); i++) {
 	own += spoken.length;
 	console.log(
 		`answer ${i + 1}: player started ${extra + 1}x, ${((Date.now() - began) / 1000).toFixed(1)} s` +
+			(quiet === null ? '' : `, quiet ${quiet} ms after the user started`) +
 			(spoken.length
 				? `, then heard: ${spoken.map((t) => JSON.stringify(t.heard)).join(', ')}`
 				: '')

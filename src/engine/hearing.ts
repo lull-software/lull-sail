@@ -1,6 +1,7 @@
 import type { Config } from '../core/config.ts';
 import { NONE, ruleGate } from '../core/gate.ts';
 import { isForSail } from '../core/intent.ts';
+import { overable } from '../core/machine/reading.ts';
 import { guideIn, phraseIn } from '../core/machine/routine.ts';
 import { room, silenceBefore, type Event, type State } from '../core/machine/state.ts';
 import { shortOrder, steersMusic } from '../core/orders/heard.ts';
@@ -22,6 +23,10 @@ import type { SpeechEngine } from './speech.ts';
 
 /** Silence put between the utterances of one request before it is transcribed again. */
 const GAP = new Float32Array(SAMPLE_RATE / 4);
+/** Left out after the voice paused, while the player and the room still sound. */
+const FADES_MS = 500;
+/** A shorter rest is not worth writing down again. */
+const LEAST_MS = 500;
 const WITHOUT_NAME: GateVerdict = { route: 'ask', complete: true, by: 'intent' };
 
 export interface Hearing {
@@ -151,7 +156,7 @@ export function createHearing(opts: {
 			const utterance = { id: ++lastId, text: '', at };
 			return opts.apply({ type: 'heard', utterance, verdict: null, stranger: true });
 		}
-		const all = (!paused?.wentOn && paused?.text) || (await transcribe(samples));
+		const all = (!paused?.wentOn && paused?.text) || (await wordsOf(samples, at));
 		const text = paused?.acted ? after(paused.text, all) : all;
 		if (paused?.acted && !text) return;
 		let verdict = text ? await gate(text, at, startOf(samples, at)) : null;
@@ -161,6 +166,19 @@ export function createHearing(opts: {
 			if (intent && isForSail(intent.judge(all), Infinity)) verdict = WITHOUT_NAME;
 		}
 		if (during === round) understood(samples, text, at, verdict);
+	}
+
+	/**
+	 * Sail's own voice at the start of a sound can keep the listening model from making words of
+	 * what the user says after it. Then what came after the voice paused is written down by itself.
+	 */
+	async function wordsOf(samples: Float32Array, at: number): Promise<string> {
+		const all = await transcribe(samples);
+		const over = overable(state());
+		if (all || !over?.paused) return all;
+		const since = at - over.pausedAt - FADES_MS;
+		if (since < LEAST_MS || since >= (samples.length / SAMPLE_RATE) * 1000) return '';
+		return transcribe(samples.subarray(-Math.round(since * 16)));
 	}
 
 	function understood(
