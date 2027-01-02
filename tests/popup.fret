@@ -1,106 +1,146 @@
 // The pop-up, worked the way a person does. What it asks of the daemon goes in a list instead.
 use /client/sail { Sail, ask, sail }
-use /core/protocol { Method, Status }
+use /core/protocol { DraftShown, Method, Status }
+use /core/types { Claude, Turn }
 use /demo/made_up as made
-use /popup
+use /popup as _program
+use /screens/forms { Form, popup, room }
 use json
 use json { Json, Nothing }
-use tester { click, fill, open, pass, press, sees, set_time }
+use tester { click, open, pass, press, sees, set_time }
 use time
 use window
 
 let asked: [text] = []
 fn _write_down(of: Sail, method: Method): Json { asked.add("{method.called} {(method.params ?? Nothing).text()}"); Nothing }
 swap ask with _write_down
-fn begin(change: (Status) => nothing = s => { none }) {
+/// Sail as it is when nothing goes on, with `change`. The user opened the pop-up when `opened`.
+fn begin(change: (Status) => nothing = s => { none }, opened = true) {
   set_time(time.moment(2026, 12, 12, 17, 12))
-  open(440, 700)
-  window.show()
-  made.show(made.with(change), made.turns())
+  open(420, 360)
+  popup.open = opened
+  made.show(made.with(change))
+  pass(1000)
 }
-test "a question is typed and sent, and an idea too" {
-  begin()
-  check(sees("Six and a half minutes in water that is already boiling, then straight into cold water.") && sees("17:08, saved to your ideas"))
-  fill("Ask Sail anything", "  How late is it? ")
-  press("Shift+Enter")
-  check(asked.empty)
-  press("Enter")
-  check(asked == [`say {"text":"How late is it?","route":"ask","aloud":false}`])
-  press("Enter")
-  check(asked.size == 1)
-  click("Idea")
-  fill("Type an idea to keep", "A quiet fan")
-  click("Send")
-  check(asked.last == `say {"text":"A quiet fan","route":"idea","aloud":false}`)
+/// What goes on changes to this.
+fn now(change: (Status) => nothing) { sail.now = made.with(change); pass(600) }
+
+let typed = Turn("t", "t", Ask, Claude, "Hello", "Hello", "", Done(0), time.now(), typed: true)
+test "it stays away while nothing goes on, and while the user types to Sail somewhere else" {
+  begin(opened: false)
+  check(!window.shown())
+  now(s => { s.phase = Thinking; s.turn = typed })
+  check(!window.shown())
 }
-test "what it is busy with can be stopped, and nothing else is sent" {
-  begin(s => s.phase = Thinking)
-  fill("Ask Sail anything", "And now?")
-  press("Enter")
-  check(asked.empty && sees("Asking Claude"))
-  click("Stop")
-  check(asked == ["cancel null"])
+test "it comes by itself while the user talks with Sail, and goes a moment after" {
+  begin(opened: false)
+  now(s => { s.phase = Capturing; s.draft = DraftShown(Ask, "What is the weather") })
+  check(window.shown() && popup.form == Slim && sees("What is the weather"))
+  now(s => s.phase = Thinking)
+  check(sees("Asking Claude"))
+  now(s => { s.phase = Talking; s.route = Ask })
+  check(sees("Reading the answer aloud"))
+  now(s => { none })
+  check(window.shown())
+  pass(3000)
+  check(!window.shown())
 }
-test "a timer is set, paused and stopped" {
-  begin()
-  click("Set a timer of 5 minutes")
-  click("Other")
-  fill("Minutes", "1:30")
-  fill("What for", "Tea")
-  press("Enter")
-  check(asked == [`setTimer {"seconds":300}`, `setTimer {"seconds":90,"name":"Tea"}`] && !sees("Start"))
-  sail.now = made.with(s => s.timers = made.timers())
-  check(sees("6:42") && sees("Rings at 17:18") && sees("18:40") && sees("Paused"))
+test "put away, it comes again with the next request and not before" {
+  begin(opened: false)
+  now(s => s.phase = Thinking)
+  click("Put away")
+  check(!window.shown())
+  now(s => { s.phase = Talking; s.route = Ask })
+  check(!window.shown())
+  now(s => { none })
+  now(s => s.phase = Capturing)
+  check(window.shown())
+}
+test "a press on it opens the orb, and the orb makes room for it again" {
+  begin(opened: false)
+  now(s => { s.phase = Thinking; s.timers = made.timers() })
+  click("Open Lull Sail")
+  pass(600)
+  check(popup.form == Big && room(popup.form) == vec2(280, 320))
+  popup.open = false
+  pass(600)
+  check(popup.form == Slim && window.shown())
+}
+test "a new timer shows itself for a moment, and one that ran already does not" {
+  begin(s => s.timers = made.timers(), opened: false)
+  check(!window.shown())
+  now(s => s.timers = made.timers() + [made.timer("c", "Tea", 180, 180)])
+  check(window.shown() && sees("Tea"))
+  pass(3000)
+  // The daemon tells of something else.
+  now(s => { s.muted = true; s.timers = made.timers() + [made.timer("c", "Tea", 180, 176)] })
+  check(window.shown())
   pass(2000)
-  check(sees("6:40") && sees("18:40"))
-  click("Pause Pasta")
-  click("Go on with 25 minutes")
-  click("Stop Pasta")
-  check(asked.cut(2) == [`steerTimer {"do":"pause","id":"a"}`, `steerTimer {"do":"resume","id":"b"}`, `steerTimer {"do":"stop","id":"a"}`])
+  check(window.shown())
+  pass(8000)
+  check(!window.shown())
 }
-test "a press on Start sets one timer, and a press on the cross none" {
-  begin()
-  for button in ["Don't set a timer", "Start"] {
-    click("Other")
-    fill("Minutes", "2")
-    click(button)
-  }
-  check(asked == [`setTimer {"seconds":120,"name":""}`])
-}
-test "a timer that rings" {
-  begin(s => s.timers = [made.timer("a", "Pasta", 600, 0, ringing: true)])
-  check(sees("Time is up") && sees("A timer rings"))
+test "a timer that rings comes by itself, and stays until it is stopped" {
+  begin(opened: false)
+  now(s => s.timers = [made.timer("a", "Pasta", 600, 0, ringing: true)])
+  pass(20000)
+  check(window.shown() && sees("0:00") && sees("Pasta"))
   click("Stop")
   check(asked == [`steerTimer {"do":"stop","id":"a"}`])
 }
-test "a question of a tool gets a yes, a no or a choice" {
+test "a press on the orb closes the microphone, and stops what Sail is busy with" {
+  begin()
+  check(popup.form == Big && sees("Listening"))
+  click("Mute")
+  now(s => s.muted = true)
+  check(sees("Muted"))
+  click("Unmute")
+  now(s => s.phase = Thinking)
+  click("Stop")
+  now(s => s.phase = Talking)
+  click("Stop")
+  check(asked == ["toggle null", "toggle null", "cancel null", "cancel null"])
+}
+test "a timer runs down in the orb, and a press puts another one there" {
+  begin()
+  check(!sees("Pasta"))
+  now(s => s.timers = made.timers())
+  check(sees("6:42") && sees("Pasta") && sees("25 minutes") && sees("18:40"))
+  pass(2000)
+  check(sees("6:40") && sees("18:40"))
+  click("Pause Pasta")
+  click("Stop Pasta")
+  click("25 minutes 18:40")
+  pass(600)
+  click("Go on with 25 minutes")
+  check(asked == [`steerTimer {"do":"pause","id":"a"}`, `steerTimer {"do":"stop","id":"a"}`, `steerTimer {"do":"resume","id":"b"}`])
+  now(s => { none })
+  check(!sees("Pasta"))
+}
+test "a question of a tool gets a yes, a no or a choice, also when the orb was open" {
   begin(s => s.question = made.question)
+  check(popup.form == Slim)
   click("Allow")
   click("Don't")
   check(asked == [`answer {"allow":true,"question":"q"}`, `answer {"allow":false,"question":"q"}`])
-  sail.now = made.with(s => s.question = made.pick)
+  now(s => s.question = made.pick)
   click("~/Notes/work/todo.md")
   check(asked.last == `answer {"allow":true,"choice":2,"question":"p"}` && !sees("Allow"))
 }
 test "a workout is steered" {
-  begin(s => s.routine = made.workout())
-  check(sees("12 reps") && sees("Set 2 of 3") && sees("step 2 of 6"))
+  begin(s => s.routine = made.workout(), opened: false)
+  check(sees("12 reps") && sees("Set 2 of 3") && sees("2 of 6"))
   click("Done")
-  click("The step before")
-  click("Pause")
   click("Stop Push day")
-  check(asked == ["next", "back", "pause", "stop"].map(w => `steerRoutine {"do":"` + w + `"}`))
+  now(s => s.routine = made.rest())
+  click("Pause")
+  click("The next step")
+  check(asked == ["next", "stop", "pause", "next"].map(w => `steerRoutine {"do":"` + w + `"}`))
 }
 test "why something did not work is there to read" {
   begin()
   sail.trouble = "Sail is still answering. Cancel it first."
   check(sees("Sail is still answering. Cancel it first."))
-}
-test "only what is of today is in the chat" {
-  begin()
-  let old = made.turn("old", 60 * 20, "Something of yesterday", "Long gone.")
-  sail.history = [old] + sail.history
-  check(!sees("Long gone.") && sees("Here is a draft:"))
 }
 test "Escape puts it away" {
   begin()
@@ -111,5 +151,6 @@ test "Escape puts it away" {
 test "there is no daemon" {
   begin()
   sail.now = none
-  check(sees("Sail is not running") && !sees("5 min"))
+  pass(600)
+  check(sees("Not running") && sees("lull-sail daemon"))
 }

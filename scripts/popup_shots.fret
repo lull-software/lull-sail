@@ -1,33 +1,50 @@
 // Pictures of the pop-up in every state, for whoever changed something on it. scripts/popup-shots.sh runs this, and says where they go.
-use /core/protocol { DraftShown }
+use /core/protocol { DraftShown, Status }
 use /demo/made_up as made
-use /popup
+use /popup as _program
+use /screens/forms { popup, room }
 use system
 use tester
 use time
-use window
 
 let to = system.env("SHOTS") ?? fail "SHOTS says which folder the pictures go in"
-fn begin { tester.set_time(time.moment(2026, 12, 12, 17, 12)); tester.open(440, 700); tester.dark(); window.show() }
-fn take(name: text) { sleep(900); tester.shot("{to}/popup-{name}.png") }
-
-test "chat" { begin(); made.show(made.status(), made.turns()); take("chat") }
-test "nothing yet" { begin(); made.show(made.status()); take("empty") }
-test "not running" { begin(); made.show(none); take("off") }
-test "timers" { begin(); made.show(made.with(s => s.timers = made.timers()), made.turns()); take("timers") }
-test "a timer rings" { begin(); made.show(made.with(s => s.timers = [made.timer("a", "Pasta", 600, 0, ringing: true)]), made.turns()); take("rings") }
-test "another timer" { begin(); made.show(made.status(), made.turns()); tester.click("Other"); tester.fill("Minutes", "1:30"); tester.fill("What for", "Tea"); take("other") }
-test "a workout" { begin(); made.show(made.with(s => s.routine = made.workout()), made.turns()); take("workout") }
-test "a rest" { begin(); made.show(made.with(s => s.routine = made.rest()), made.turns()); take("rest") }
-test "a question" { begin(); made.show(made.with(s => { s.phase = Thinking; s.question = made.question }), made.turns()); take("question") }
-test "a choice" { begin(); made.show(made.with(s => { s.phase = Thinking; s.question = made.pick }), made.turns()); take("choice") }
-test "taking down" { begin(); made.show(made.with(s => { s.phase = Capturing; s.draft = DraftShown(Ask, "What is the weather in") }), made.turns()); take("hears") }
-test "thinking" {
-  begin()
-  let t = made.turn("now", 0, "And what should I wear tomorrow?", "", status: Thinking)
-  made.show(made.with(s => { s.phase = Thinking; s.turn = t.turn }), made.turns() + [t])
-  take("thinks")
+/// The window is as large as it asks for.
+fn begin(change: (Status) => nothing = s => { none }, open = false) {
+  tester.set_time(time.moment(2026, 12, 12, 17, 12))
+  tester.open(280, 320)
+  tester.dark()
+  popup.open = open
+  made.show(made.with(change))
+  tester.pass(50)
+  fit()
 }
-test "failed" { begin(); made.show(made.status(), made.turns() + [made.turn("bad", 0, "What is on my calendar?", "", status: made.limit)]); take("failed") }
-test "a problem" { begin(); made.show(made.with(s => s.problems = [made.problem("Sail cannot hear you: no microphone is connected.")]), made.turns()); take("problem") }
-test "muted" { begin(); made.show(made.with(s => s.muted = true), made.turns()); take("muted") }
+fn fit { let size = room(popup.form); tester.size(size.x, size.y) }
+fn take(name: text) { tester.pass(1500); tester.shot("{to}/popup-{name}.png") }
+
+test "listening" { begin(open: true); take("listening") }
+test "not running" { begin(open: true); made.show(none); take("off") }
+test "muted" { begin(s => s.muted = true, open: true); take("muted") }
+test "thinking" { begin(s => s.phase = Thinking, open: true); take("thinks") }
+test "reading aloud" { begin(s => s.phase = Talking, open: true); take("talks") }
+test "a problem" { begin(s => s.problems = [made.problem("Sail cannot hear you: no microphone is connected.")], open: true); take("problem") }
+test "a timer" { begin(s => s.timers = made.timers().cut(0, 1), open: true); take("timer") }
+test "two timers" { begin(s => s.timers = made.timers(), open: true); take("timers") }
+test "five timers" {
+  begin(s => s.timers = made.timers() + [made.timer("c", "Bread", 5400, 3725), made.timer("d", none, 60, 21), made.timer("e", "Call the plumber back", 1800, 1500)], open: true)
+  take("many")
+}
+test "a timer rings" { begin(s => s.timers = [made.timer("a", "Pasta", 600, 0, ringing: true)], open: true); take("rings") }
+
+test "slim: taking down" { begin(s => { s.phase = Capturing; s.draft = DraftShown(Ask, "What is the weather in Antwerp") }); take("slim-hears") }
+test "slim: thinking" { begin(s => s.phase = Thinking); take("slim-thinks") }
+test "slim: reading aloud" { begin(s => { s.phase = Talking; s.route = Ask }); take("slim-talks") }
+test "slim: a timer" { begin(s => { s.phase = Talking; s.route = Ask; s.timers = made.timers().cut(0, 1) }); take("slim-timer") }
+test "slim: three timers" {
+  begin(s => { s.phase = Talking; s.route = Ask; s.timers = made.timers() + [made.timer("c", "Bread", 5400, 3725)] })
+  take("slim-timers")
+}
+test "slim: a timer rings" { begin(s => s.timers = [made.timer("a", "Pasta", 600, 0, ringing: true)]); take("slim-rings") }
+test "slim: a workout" { begin(s => s.routine = made.workout()); take("slim-workout") }
+test "slim: a rest" { begin(s => s.routine = made.rest()); take("slim-rest") }
+test "slim: a question" { begin(s => { s.phase = Thinking; s.question = made.question }); take("slim-question") }
+test "slim: a choice" { begin(s => { s.phase = Thinking; s.question = made.pick }); take("slim-choice") }

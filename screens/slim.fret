@@ -1,0 +1,61 @@
+// The pop-up as it comes by itself: low and wide, with the orb at the side and next to it what goes on. A press on it opens the large one.
+use motion { back_out, flip, slide, spring }
+use /client/sail { sail }
+use /core/types { Claude }
+use /parts/press { IconPress }
+use /parts/words
+use /parts/words { say }
+use ./forms { popup }
+use ./orb { Ball, Doing, left, name, upcoming }
+use ./question { Asks }
+use ./routine { Running }
+use ./timers { Steer }
+
+component Slim {
+  let s = sail.now
+  let all = upcoming()
+  let large = s?.question != none || s?.routine != none
+  // With nothing to tell there is only the orb, in the middle.
+  let quiet = s?.phase == Listening && !(s?.muted ?? false) && (s?.problems.empty ?? true) && sail.trouble == ""
+  // Talking comes before a timer that only runs.
+  let talks = !(all.first?.ringing ?? false) && (s?.phase == Capturing || s?.phase == Thinking)
+  let size = spring(if large || !all.empty { 0.66 } else { 0.8 }, duration: 480, bounce: 0.3)
+  <div class="all" onmouseenter={popup.held = true} onmouseleave={popup.held = false}>
+    <button type="button" class="open" aria-label={say("Open Lull Sail", "Lull Sail openen")} onclick={popup.open = true}></button>
+    <div class="orb" style:width="{112 * size + 24}px"><Ball {size} of={all.first} /></div>
+    {#if let q = s?.question}
+      <div class="next" transition:slide={axis: "x", duration: 480, easing: back_out}><div class="wide"><Asks {q} by={s?.provider ?? Claude} /></div></div>
+    {:else if let r = s?.routine}
+      <div class="next" transition:slide={axis: "x", duration: 480, easing: back_out}><div class="wide"><Running {r} /></div></div>
+    {:else if !all.empty && !talks}
+      <div class="next" transition:slide={axis: "x", duration: 480, easing: back_out}><div class="wide">
+        {#each all.cut(0, 3) as t (t.id)}
+          <div transition:slide={duration: 360} animate:flip><div class="row" role="group" aria-label={name(t)}>
+            <p class="left" class:many={all.size > 1} class:still={t.ends_at == none && !t.ringing} role="timer">{words.clock(left(t))}</p>
+            <p class="name">{name(t)}</p>
+            <div class="steer"><Steer {t} /></div>
+          </div></div>
+        {/each}
+      </div></div>
+    {:else if !quiet}
+      <div class="next" transition:slide={axis: "x", duration: 420}><div class="wide"><Doing /></div></div>
+    {/if}
+    <div class="close"><IconPress icon={Close} name={say("Put away", "Wegdoen")} does={() => popup.close()} /></div>
+  </div>
+  <style>
+    .all { position: relative; flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding-right: 20px }
+    /* Under everything else that can be pressed. */
+    .open { position: absolute; inset: 0; width: 100% }
+    .orb { position: relative; flex: none; display: grid; place-items: center }
+    .next { position: relative; pointer-events: none }
+    .wide { width: 268px; padding-left: 12px }
+    .row { display: flex; align-items: center; gap: 10px }
+    .left { font-size: 40px; font-weight: 300; line-height: 1.2; color: var(--silver); font-variant-numeric: tabular-nums }
+    .many { font-size: 22px; line-height: 34px }
+    .still { color: var(--dim) }
+    .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--soft) }
+    .steer { pointer-events: auto }
+    .close { position: absolute; right: 2px; top: 2px; opacity: 0; transition: opacity 160ms ease }
+    .all:hover .close, .close:focus-within { opacity: 1 }
+  </style>
+}

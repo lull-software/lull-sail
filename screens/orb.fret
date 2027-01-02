@@ -1,0 +1,69 @@
+// The orb of the pop-up, and in a few words what Sail does. A press on the orb stops what Sail is busy with, or closes and opens the microphone.
+use motion { scale, spring }
+use /client/sail { sail }
+use /core/protocol { Cancel, RunningTimer, Toggle }
+use /parts/left { left_of }
+use /parts/orb { Orb, Shows, shows }
+use /parts/words
+use /parts/words { say }
+
+/// The timers: what rings comes first, then what is over first. One on pause waits at the end.
+fn upcoming: [RunningTimer] = (sail.now?.timers ?? []).sort(t => if t.ringing { 0 } else { t.ends_at ?? 1e15 })
+fn left(t: RunningTimer): num = left_of(t.ends_at, t.left, t.seconds) ?? 0
+fn name(t: RunningTimer): text = t.name ?? words.lasts(t.seconds * 1000)
+
+/// How much is left, as an arc around something round.
+gpu fn arc(at: vec2, size: vec2, part: num, light: num = 1): color {
+  let from = at - size / 2
+  let rim = 1 - smooth(0.6, 1.6, (from.length - size.x / 2 + 2).abs)
+  let turn = (atan2(from.x, -from.y) / (2 * pi) + 1) % 1
+  mix(#26272b, mix(#6a6d75, #e6e7ea, light), 1 - smooth(part - 0.003, part + 0.003, turn)).faded(rim)
+}
+
+/// `size` 1 is 112 px, and it takes no more room when it is larger. What is left `of` a timer goes around it.
+component Ball(size: num, of: RunningTimer?) {
+  let s = sail.now
+  let busy = s?.phase == Thinking || s?.phase == Talking
+  // Around a timer there is a ring already, so the one of waiting for an answer stays away.
+  let is: Shows = if of?.ringing ?? false { Talking } else if of != none && s?.question == none && shows(s) == FollowUp { Listening } else { shows(s) }
+  // It moves the way a voice goes, while somebody talks.
+  state beat = 0
+  effect {
+    var step = 0
+    while is == Talking || is == Speaking { step += 1; beat = step; sleep(110) }
+    beat = 0
+  }
+  let voice = spring(1 + (sin(beat * 1.7) * sin(beat * 0.63)).abs * 0.13, duration: 200)
+  let does = if busy { say("Stop", "Stoppen") } else if s?.muted ?? false { say("Unmute", "Weer luisteren") } else { say("Mute", "Dempen") }
+  <button type="button" class="ball" disabled={s == none} aria-label={does} title={does} style:scale={size} onclick={sail.does(if busy { Cancel } else { Toggle })}>
+    // A timer that rings moves the orb as a voice does.
+    <div style:scale={voice}><Orb of={is} bright /></div>
+    {#if is != Talking}{#if let t = of}
+      <div class="arc" paint={arc(part: left(t) / (t.seconds * 1000), light: if t.ends_at == none { 0 } else { 1 })} transition:scale={start: 0.8, duration: 400}></div>
+    {/if}{/if}
+  </button>
+  <style>
+    .ball { position: relative; flex: none; width: 112px; height: 112px; border-radius: 50% }
+    .arc { position: absolute; inset: -14px; border-radius: 50%; pointer-events: none }
+  </style>
+}
+
+component Doing {
+  let s = sail.now
+  // What the user says, while they say it.
+  let heard = if s?.phase == Capturing { s?.draft?.text ?? "" } else { "" }
+  // Why the last press did nothing comes before what has been wrong for longer.
+  let wrong = if sail.trouble != "" { [sail.trouble] } else { s?.problems.map(p => p.message) ?? [] }
+  <div class="doing">
+    <p role="status" class:said={heard != ""}>{if heard != "" { heard } else { words.doing(s) }}</p>
+    {#each wrong as why (why)}<p class="wrong" role="alert">{why}</p>{/each}
+    {#if s == none && sail.link != Connecting}<p class="how">{say("Start it with", "Start het met")} <span>lull-sail daemon</span></p>{/if}
+  </div>
+  <style>
+    .doing { font-size: 15px; color: var(--mid); overflow-wrap: anywhere }
+    .said { max-height: 68px; overflow: hidden; color: var(--silver) }
+    .wrong, .how { margin-top: 4px; font-size: 13px; color: var(--dim) }
+    .wrong { color: var(--silver); font-weight: 500 }
+    .how span { color: var(--mid) }
+  </style>
+}

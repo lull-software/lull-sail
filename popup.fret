@@ -1,4 +1,4 @@
-// The pop-up of Sail: an icon in the bar of the desktop, and the chat and the timers behind it.
+// The pop-up of Sail: an icon in the bar of the desktop, and the orb behind it. It also comes up by itself while something goes on.
 use line
 use system
 use time
@@ -7,17 +7,14 @@ use tray { Look as Sign }
 use window
 use /client/sail { sail }
 use /core/protocol { Toggle }
-use /core/types { Claude }
 use /engine/paths
+use /parts/left { tick }
 use /parts/look { Look }
 use /parts/mark
 use /parts/words
-use /screens/chat { Chat }
-use /screens/composer { Composer }
-use /screens/head { Head }
-use /screens/question { Asks }
-use /screens/routine { Running }
-use /screens/timers { Timers }
+use /screens/big { Big }
+use /screens/forms { popup, room }
+use /screens/slim { Slim }
 
 let _quiet = system.args().has("--quiet")
 if let odd = system.args().pick(w => w != "--quiet") {
@@ -34,11 +31,11 @@ if !_tested {
 
 /// When it last went away because somebody clicked elsewhere. A click on the icon does that too, just before it is heard.
 var _left = 0.0
-fn leave { if window.shown() { _left = time.clock(); window.away() } }
-fn press { if window.shown() { window.away() } else if time.clock() - _left > 300 { window.show() } }
+fn leave { if popup.open { _left = time.clock(); popup.open = false } }
+fn press { if popup.open { popup.close() } else if time.clock() - _left > 300 { popup.open = true } }
 
 app "Lull Sail" {
-  window.panel(440, 700, round: 4, id: "software.lull.sail")
+  window.panel(280, 320, round: 4, id: "software.lull.sail")
   if !_tested {
     start { sail.follow() }
     start { try { line.listen_at(_door, l => { if l.until("\n") != none { press() } }) } catch why { print("a second pop-up can't reach this one: {why}") } }
@@ -46,18 +43,32 @@ app "Lull Sail" {
       Middle => sail.does(Toggle)
       else => press()
     })
-    if !_quiet { start { window.show() } }
+    if !_quiet { popup.open = true }
   }
 
-  <window onblur={leave()} onkeydown={e => if e.key == "Escape" { window.away() }} />
-  <Look>
-    <Head />
-    {#if sail.now != none}<Timers />{/if}
-    {#if let r = sail.now?.routine}<Running {r} />{/if}
-    <Chat />
-    {#if let q = sail.now?.question}<Asks {q} by={sail.now?.provider ?? Claude} />{/if}
-    <Composer />
-  </Look>
+  // As text, so that other news of Sail does not count as a change.
+  let ids: text? = sail.now?.timers.map(t => t.id).join(" ")
+  effect {
+    let new = popup.look_at(ids)
+    popup.fresh = new
+    if new != "" { sleep(4000); popup.fresh = "" }
+  }
+  // It stays long enough to read how it ended.
+  effect { if popup.wants { popup.here = true } else if !popup.held { sleep(2500); popup.here = false } }
+  // What was put away comes again with the next thing that goes on.
+  effect { if popup.why == none { popup.put_away = "" } }
+  let form = popup.form
+  let size = room(form)
+  effect {
+    if form == Away { window.away(); return }
+    window.resize(size.x, size.y)
+    if popup.open { window.show() } else { window.peek() }
+  }
+  let runs = form != Away && ((ids ?? "") != "" || sail.now?.routine != none)
+  effect { while runs { tick(); sleep(200) } }
+
+  <window onblur={leave()} onkeydown={e => if e.key == "Escape" { popup.close() }} />
+  <Look>{#if form == Slim}<Slim />{:else}<Big />{/if}</Look>
   <style>
     @font-face { font-family: 'Inter'; font-weight: 300; src: url('/fonts/Inter-Light.ttf') }
     @font-face { font-family: 'Inter'; font-weight: 400; src: url('/fonts/Inter-Regular.ttf') }
