@@ -4,20 +4,7 @@ use /core/messages { provider_name }
 use /core/protocol { Status }
 
 type Headline { title: text, sub: text = "" }
-type Shows = Offline | Muted | Listening | Speaking | Capturing | Thinking | FollowUp | Talking
 
-fn shows(s: Status?): Shows {
-  if s == none { return Offline }
-  if s.muted { return Muted }
-  if s.question != none { return FollowUp }
-  match s.phase {
-    Listening => if s.speaking { Speaking } else { Listening }
-    Capturing => Capturing
-    Thinking => Thinking
-    FollowUp => FollowUp
-    Talking => Talking
-  }
-}
 /// Whether Sail talks for the command under way, and not to read an answer.
 fn leads(s: Status) = s.routine != none && s.route == none
 

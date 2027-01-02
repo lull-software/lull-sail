@@ -4,10 +4,10 @@ use /client/sail { sail }
 use /core/protocol { Cancel, Toggle }
 use /core/types { TurnRecord }
 use /parts/left { tick }
+use /parts/orb { Orb, shows }
 use /parts/press { Button }
 use ./asks { Asks }
-use ./headline { headline, leads, shows }
-use ./orb { Orb }
+use ./headline { headline, leads }
 use ./running { Running }
 use ./start { daemon_command, start_daemon }
 use ./styles
@@ -26,7 +26,7 @@ component Home {
   let current: TurnRecord? = sail.turns.pick(t => t.turn.id == s?.turn?.id)
   state adds = false
   let runs = s != none && (s.timers.any(t => t.ends_at != none) || s.routine?.ends_at != none)
-  effect { if runs { tick() } }
+  effect { while runs { tick(); sleep(200) } }
 
   <main class:narrow={up_to(820)}>
     <div class="now">

@@ -484,14 +484,14 @@ There is no installable package yet. Run it from the checkout.
 
 ## The pop-up
 
-![The pop-up with two timers and the chat, and with a question of a tool](docs/popup.png)
+![The pop-up with a timer in the orb, and the bar with a request, a timer that rings and a question of a tool](docs/popup.png)
 
-An icon in the bar of the desktop shows what Sail is doing. A click on it opens a window in the corner of the screen, and a click next to it, or Escape, puts it away.
+An icon in the bar of the desktop shows what Sail is doing. A click on it opens the orb in the corner of the screen. A click next to it, or Escape, puts it away.
 
-- Timers run down at the top. Start one of 1, 5, 10 or 25 minutes with one click, or press Other for a time and a name of your own. "1:30" is a minute and a half.
-- Below it is today's chat. Type a question or an idea at the bottom. Enter sends it, and Shift+Enter starts a new line.
-- A command of your own shows its step and its time, with buttons to steer it. When Claude asks before it changes something, Allow and Don't are here too.
-- The button at the top mutes the microphone. So does a click on the icon with the middle button.
+- A timer runs down in the orb. The others wait below it, and a click puts one in the orb.
+- While something goes on, a low bar comes up by itself: when you talk to Sail, when a timer was just set or rings, and while a command of your own runs. It leaves the keyboard to the window you type in. The bar leaves a moment later, or with its cross, and a click on it opens the orb.
+- When Claude asks before it changes something, Allow and Don't are in the bar too.
+- A click on the orb stops what Sail is busy with, or else mutes the microphone. A click on the icon with the middle button mutes it as well.
 
 It speaks English, and Dutch when the computer does.
 
@@ -500,7 +500,7 @@ scripts/install-popup.sh            # needs the Fret compiler
 scripts/install-popup.sh --remove
 ```
 
-`lull-sail-popup` opens the window, or closes it when it is open, so you can put it under a key. On Hyprland that is `bind = SUPER, S, exec, lull-sail-popup`.
+`lull-sail-popup` opens the orb, or closes it when it is open, so you can put it under a key. On Hyprland that is `bind = SUPER, S, exec, lull-sail-popup`.
 
 It is made in [Fret](https://github.com/trueferret-labs/fret), for Linux, Windows and the Mac. Sail itself runs on Linux, and the pop-up was only tried there so far. The desktop needs a bar that shows tray icons, as Omarchy, KDE and Waybar have. GNOME needs an extension for that, and shows the pop-up as a plain window.
 

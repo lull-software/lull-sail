@@ -1,0 +1,54 @@
+// The pop-up as the user opens it: only the orb. A timer runs down in it, and the others wait below. A press puts one in the orb.
+use motion { back_out, fly, scale, slide, spring }
+use /client/sail { sail }
+use /parts/words
+use ./orb { Ball, Doing, left, name, upcoming }
+use ./timers { Steer }
+
+component Big {
+  state picked = ""
+  let all = upcoming()
+  let shown = all.pick(t => t.ringing) ?? all.pick(t => t.id == picked) ?? all.first
+  let size = spring(if all.empty { 1.25 } else if all.size == 1 { 1.55 } else { 1.45 }, duration: 560, bounce: 0.35)
+  let bright = sail.now?.phase == Capturing || sail.now?.phase == Talking || (sail.now?.speaking ?? false)
+  <div class="all">
+    <div class="orb" style:height="{112 * size + 24}px">
+      <Ball {size} of={shown} />
+      {#if let t = shown}
+        <div class="in" class:dark={t.ringing || bright} class:still={t.ends_at == none && !t.ringing} transition:scale={start: 0.5, duration: 420, easing: back_out}>
+          <p class="left" role="timer">{words.clock(left(t))}</p>
+          <p class="name">{name(t)}</p>
+        </div>
+      {/if}
+    </div>
+    {#if let t = shown}
+      <div transition:slide={duration: 360}><div class="steer"><Steer {t} /></div></div>
+    {:else}
+      <div transition:slide={duration: 360}><div class="doing"><Doing /></div></div>
+    {/if}
+    {#if all.size > 1}
+      <div class="others">
+        {#each all.filter(t => t.id != shown?.id) as t (t.id)}
+          <button type="button" class="other" class:alone={all.size == 2} onclick={picked = t.id} transition:fly={y: 14, duration: 360}><span class="what">{name(t)}</span><span class="when">{words.clock(left(t))}</span></button>
+        {/each}
+      </div>
+    {/if}
+  </div>
+  <style>
+    .all { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center }
+    .orb { position: relative; display: grid; place-items: center }
+    .in { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; color: var(--silver) }
+    .left { font-size: 42px; font-weight: 300; line-height: 1.1; font-variant-numeric: tabular-nums }
+    .name { max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--mid) }
+    .still { color: var(--soft) }
+    .dark, .dark .name { color: var(--bg) }
+    .steer { padding-top: 14px }
+    .doing { padding: 10px 20px 0; text-align: center }
+    .others { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 4px; margin-top: 6px; padding: 0 4px }
+    .other { display: flex; align-items: center; gap: 5px; max-width: 134px; height: 32px; padding: 0 8px; border-radius: var(--radius); color: var(--silver); font-size: 13px; font-variant-numeric: tabular-nums }
+    .alone { max-width: 240px }
+    .other:hover { background: var(--hover) }
+    .what { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dim) }
+    .when { flex: none }
+  </style>
+}

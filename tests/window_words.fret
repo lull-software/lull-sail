@@ -5,7 +5,8 @@ use /core/protocol { Status, T3Thread }
 use /core/provider_models { claude_models }
 use /demo/made_up as made
 use time
-use /window/headline { Shows, headline, shows }
+use /parts/orb { Shows, shows }
+use /window/headline { headline }
 use /window/menu { Menu }
 use /window/model_choice { choices }
 use /window/opening { may_open }

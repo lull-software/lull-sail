@@ -11,42 +11,30 @@ component Running(r: RunningRoutine) {
   let left = left_of(r.ends_at, r.left, r.seconds)
   let steer = (how: Steering) => sail.does(SteerRoutine(how))
   <section aria-label={r.name}>
-    <div class="top">
-      <h2>{r.label}</h2>
-      <span class="dim">{if r.paused { say("Paused, ", "Op pauze, ") }}{say("step {r.step} of {r.steps}", "stap {r.step} van {r.steps}")}</span>
-    </div>
+    <p class="top"><span class="name">{r.label}</span><span class="dim">{say("{r.step} of {r.steps}", "{r.step} van {r.steps}")}</span></p>
     <div class="middle">
-      <div>
-        {#if left != none}<p class="big" role="timer">{words.clock(left)}</p>{:else if let set = r.set}<p class="big">{set.each}</p>{/if}
-        {#if let set = r.set}{#if set.of > 1}<p class="dim">{say("Set {set.at} of {set.of}", "Reeks {set.at} van {set.of}")}</p>{/if}{/if}
-        {#if let next = r.next}<p class="dim">{say("Then {next}", "Daarna {next}")}</p>{/if}
-      </div>
+      <p class="big" class:still={r.paused} role="timer">{if left != none { words.clock(left) } else { r.set?.each ?? "" }}</p>
       <div class="buttons">
         {#if r.paused}
           <Press main does={() => steer(Resume)}>{say("Go on", "Ga verder")}</Press>
         {:else if r.waiting}
           <Press main does={() => steer(Next)}>{say("Done", "Klaar")}</Press>
+        {:else}
+          <IconPress icon={Pause} filled name={say("Pause", "Pauze")} does={() => steer(Pause)} />
+          <IconPress icon={Skip} name={say("The next step", "De volgende stap")} does={() => steer(Next)} />
         {/if}
-        {#if r.workout}<IconPress icon={Back} name={say("The step before", "De stap ervoor")} does={() => steer(Back)} />{/if}
-        {#if !r.paused}<IconPress icon={Pause} filled name={say("Pause", "Pauze")} does={() => steer(Pause)} />{/if}
-        {#if !r.waiting || r.paused}<IconPress icon={Skip} name={say("The next step", "De volgende stap")} does={() => steer(Next)} />{/if}
         <IconPress icon={Close} name={say("Stop {r.name}", "Stop {r.name}")} does={() => steer(Stop)} />
       </div>
     </div>
-    {#if left != none}
-      <div class="track" aria-hidden="true"><div style:width="{100 - left / ((r.seconds ?? 1) * 10)}%"></div></div>
-    {/if}
+    <p class="dim">{#if let set = r.set}{#if set.of > 1}{say("Set {set.at} of {set.of}", "Reeks {set.at} van {set.of}")}{if r.next != none { ", " }}{/if}{/if}{#if let next = r.next}{say("then {next}", "daarna {next}")}{/if}</p>
   </section>
   <style>
-    section { margin: 0 16px 12px; background: var(--elevated); clip-path: var(--cut) }
-    .top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 14px 22px 0 16px }
-    h2 { min-width: 0; font-size: 15px; font-weight: 500; color: var(--silver); overflow-wrap: anywhere }
-    .dim { font-size: 12px; color: var(--dim) }
-    .top .dim { white-space: nowrap }
-    .middle { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; padding: 4px 10px 12px 16px }
-    .big { font-size: 34px; font-weight: 300; line-height: 1.25; color: var(--silver); font-variant-numeric: tabular-nums }
-    .buttons { display: flex; align-items: center }
-    .track { height: 2px; background: var(--track) }
-    .track div { height: 100%; background: var(--silver) }
+    section { pointer-events: auto }
+    .top, .middle { display: flex; align-items: center; justify-content: space-between; gap: 10px }
+    .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--silver); font-weight: 500 }
+    .dim { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--dim) }
+    .big { font-size: 32px; font-weight: 300; line-height: 1.3; white-space: nowrap; color: var(--silver); font-variant-numeric: tabular-nums }
+    .still { color: var(--dim) }
+    .buttons { display: flex; flex: none; align-items: center }
   </style>
 }

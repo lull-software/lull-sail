@@ -1,0 +1,59 @@
+// Which form the pop-up has, and when it comes up by itself.
+use /client/sail { sail }
+use /core/protocol { Status }
+
+/// `Big` is the orb, for who opened the pop-up. The `Slim` one comes by itself, and has what the orb has no room for.
+type Form = Away | Slim | Big
+
+/// What goes on that the user wants to see without asking for it: something they said, a timer that rings or was just set (`fresh`),
+/// a question, or a command of their own. None when it can stay away. What they typed is in another window already.
+fn reason(s: Status?, fresh: text): text? {
+  if s == none { return none }
+  if let q = s.question { return "question {q.id}" }
+  if let t = s.timers.pick(t => t.ringing) { return "rings {t.id}" }
+  if s.phase == Capturing { return "talk" }
+  let tries_voice = s.phase == Talking && s.route == none
+  if s.phase != Listening && !tries_voice && !(s.turn?.typed ?? false) { return "talk" }
+  if let r = s.routine { return "routine {r.name}" }
+  if fresh != "" { "timer {fresh}" } else { none }
+}
+
+class Popup {
+  /// The user opened it.
+  state open = false
+  /// It is here by itself, or still is for a moment.
+  state here = false
+  state fresh = ""
+  /// What the user put away. It stays away until something else goes on.
+  state put_away = ""
+  /// The pointer is on it.
+  state held = false
+  _seen: [text]? = none
+
+  let why = reason(sail.now, fresh)
+  let wants = why != none && why != put_away
+  let form: Form = if open || here { if open && sail.now?.question == none && sail.now?.routine == none { Big } else { Slim } } else { Away }
+
+  /// The timer that was just set, out of all of them. The ones that ran already when Sail came are not new. None are known without Sail.
+  fn look_at(ids: text?): text {
+    let all = ids?.split(" ").filter(i => i != "")
+    let new = if let old = _seen { all?.pick(i => !old.has(i)) } else { none }
+    _seen = all
+    new ?? ""
+  }
+  fn close { open = false; here = false; put_away = why ?? "" }
+}
+let popup = Popup()
+/// How large the window is for what is in it.
+fn room(form: Form): vec2 {
+  let s = sail.now
+  if form == Slim {
+    if let q = s?.question {
+      let choices = q.choices?.size ?? 0
+      return vec2(420, if choices > 0 { 108 + 40 * min(choices, 6) } else if q.detail == "" { 148 } else { 156 + 20 * min(q.detail.lines.size, 5) })
+    }
+    return vec2(420, 132)
+  }
+  let others = (s?.timers.size ?? 0) - 1
+  vec2(280, 320 + 32 * max(0, div(others + 1, 2) - 1))
+}
